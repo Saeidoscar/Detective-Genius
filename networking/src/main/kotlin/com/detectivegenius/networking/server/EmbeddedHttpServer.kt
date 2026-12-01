@@ -5,6 +5,7 @@ import java.io.InputStreamReader
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
+import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
@@ -15,11 +16,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Lightweight, robust, pure standard library embedded HTTP REST server for
+ * Production-grade, zero-dependency embedded HTTP REST & UDP Beacon server for
  * offline Wi-Fi and Hotspot multiplayer networking in Detective Genius.
- * Binds strictly to 0.0.0.0 and handles room radar beaconing, client joins,
- * heartbeat polling, password protection, and authoritative state synchronization.
- * Zero external dependencies: works on all Android versions and standard JVMs.
+ * Binds strictly to 0.0.0.0 and handles multi-interface broadcast beaconing,
+ * client joins, heartbeat polling, password authentication, and authoritative state synchronization.
  */
 class EmbeddedHttpServer(
     private val preferredPort: Int = 8080
@@ -36,6 +36,7 @@ class EmbeddedHttpServer(
     var roomName: String = "اتاق کارآگاهان"
     var roomPassword: String = ""
     var hostNickname: String = "کارآگاه (میزبان)"
+    var hostIp: String = "192.168.43.1"
 
     private val roomStateRef = AtomicReference<String>("{}")
     private val pendingJoins = ConcurrentLinkedQueue<String>() // Raw JSON strings
@@ -47,17 +48,21 @@ class EmbeddedHttpServer(
         name: String = "اتاق کارآگاهان",
         password: String = "",
         hostNick: String = "کارآگاه (میزبان)",
+        hostIpAddress: String = "192.168.43.1",
         initialRoomStateJson: String = "{}"
     ): Int {
         currentRoomId = roomId
         roomName = if (name.isNotBlank()) name.trim() else "اتاق کارآگاهان"
         roomPassword = password.trim()
         hostNickname = if (hostNick.isNotBlank()) hostNick.trim() else "کارآگاه (میزبان)"
+        hostIp = if (hostIpAddress.isNotBlank()) hostIpAddress.trim() else "192.168.43.1"
         roomStateRef.set(initialRoomStateJson)
 
-        if (isRunning.get()) {
+        if (isRunning.get() && serverSocket?.isClosed == false) {
             return activePort
         }
+
+        stop()
 
         pendingJoins.clear()
         pendingActions.clear()
@@ -98,7 +103,7 @@ class EmbeddedHttpServer(
             }
         }
 
-        // 2. UDP Radar Broadcast Beacon Thread (Every 1.2s to 255.255.255.255:8889)
+        // 2. Multi-Interface UDP Radar Broadcast Beacon Thread (Every 1.0s)
         threadPool.execute {
             var bSocket: DatagramSocket? = null
             try {
@@ -112,14 +117,49 @@ class EmbeddedHttpServer(
                         val hasPw = roomPassword.isNotEmpty()
                         val safeName = roomName.replace("\"", "\\\"")
                         val safeNick = hostNickname.replace("\"", "\\\"")
-                        val payload = """{"type":"DG_ROOM_BEACON","roomId":"$currentRoomId","roomName":"$safeName","hostNickname":"$safeNick","port":$activePort,"hasPassword":$hasPw,"playerCount":$playerCount,"timestamp":${System.currentTimeMillis()}}"""
+                        val payload = """{"type":"DG_ROOM_BEACON","status":"ok","roomId":"$currentRoomId","roomName":"$safeName","hostNickname":"$safeNick","hostIp":"$hostIp","port":$activePort,"hasPassword":$hasPw,"playerCount":$playerCount,"timestamp":${System.currentTimeMillis()}}"""
                         val bytes = payload.toByteArray(Charsets.UTF_8)
-                        val packet = DatagramPacket(bytes, bytes.size, InetAddress.getByName("255.255.255.255"), 8889)
-                        bSocket.send(packet)
+
+                        // A. Global IPv4 broadcast
+                        try {
+                            val globalPkt = DatagramPacket(bytes, bytes.size, InetAddress.getByName("255.255.255.255"), 8889)
+                            bSocket.send(globalPkt)
+                        } catch (_: Throwable) {}
+
+                        // B. Dedicated Hotspot broadcast
+                        try {
+                            val hotspotPkt = DatagramPacket(bytes, bytes.size, InetAddress.getByName("192.168.43.255"), 8889)
+                            bSocket.send(hotspotPkt)
+                        } catch (_: Throwable) {}
+
+                        // C. Every local network interface's calculated subnet broadcast
+                        try {
+                            val ifaces = NetworkInterface.getNetworkInterfaces()
+                            while (ifaces.hasMoreElements()) {
+                                val iface = ifaces.nextElement()
+                                if (iface.isLoopback || !iface.isUp) continue
+                                for (addr in iface.interfaceAddresses) {
+                                    val bcast = addr.broadcast
+                                    if (bcast != null) {
+                                        try {
+                                            val ifacePkt = DatagramPacket(bytes, bytes.size, bcast, 8889)
+                                            bSocket.send(ifacePkt)
+                                        } catch (_: Throwable) {}
+                                    }
+                                }
+                            }
+                        } catch (_: Throwable) {}
+
+                        // D. Standard Multicast group
+                        try {
+                            val mcastPkt = DatagramPacket(bytes, bytes.size, InetAddress.getByName("239.255.255.250"), 8889)
+                            bSocket.send(mcastPkt)
+                        } catch (_: Throwable) {}
+
                     } catch (_: Throwable) {}
 
                     try {
-                        Thread.sleep(1200)
+                        Thread.sleep(1000)
                     } catch (_: InterruptedException) {
                         break
                     }
@@ -132,6 +172,17 @@ class EmbeddedHttpServer(
         }
 
         return activePort
+    }
+
+    // Overload for backward compatibility
+    fun start(
+        roomId: String,
+        name: String = "اتاق کارآگاهان",
+        password: String = "",
+        hostNick: String = "کارآگاه (میزبان)",
+        initialRoomStateJson: String = "{}"
+    ): Int {
+        return start(roomId, name, password, hostNick, "192.168.43.1", initialRoomStateJson)
     }
 
     fun stop() {
@@ -302,7 +353,7 @@ class EmbeddedHttpServer(
         val hasPw = roomPassword.isNotEmpty()
         val count = getConnectedPlayerCount()
 
-        val json = """{"status":"ok","roomId":"$currentRoomId","roomName":"$safeName","hostNickname":"$safeNick","port":$activePort,"hasPassword":$hasPw,"playerCount":$count,"isRunning":true,"timestamp":$now}"""
+        val json = """{"status":"ok","roomId":"$currentRoomId","roomName":"$safeName","hostNickname":"$safeNick","hostIp":"$hostIp","port":$activePort,"hasPassword":$hasPw,"playerCount":$count,"isRunning":true,"timestamp":$now}"""
         return HttpResponse(200, "application/json", json)
     }
 
@@ -336,36 +387,44 @@ class EmbeddedHttpServer(
 
         val state = roomStateRef.get()
         val safeName = roomName.replace("\"", "\\\"")
-        val resp = """{"status":"ok","roomId":"$currentRoomId","roomName":"$safeName","playerId":"$playerId","gameState":$state}"""
+        val resp = """{"status":"ok","roomId":"$currentRoomId","roomName":"$safeName","hostIp":"$hostIp","playerId":"$playerId","gameState":$state}"""
         return HttpResponse(200, "application/json", resp)
     }
 
-    private fun handlePoll(query: Map<String, String>): HttpResponse {
-        val playerId = query["playerId"]
-        if (!playerId.isNullOrBlank()) {
+    private fun handlePoll(queryParams: Map<String, String>): HttpResponse {
+        val playerId = queryParams["playerId"]
+        if (playerId != null && playerId.isNotEmpty()) {
             connectedPlayers[playerId] = System.currentTimeMillis()
         }
 
-        val now = System.currentTimeMillis()
         val state = roomStateRef.get()
+        val now = System.currentTimeMillis()
         val safeName = roomName.replace("\"", "\\\"")
-        val resp = """{"status":"ok","roomId":"$currentRoomId","roomName":"$safeName","timestamp":$now,"gameState":$state}"""
+        val resp = """{"status":"ok","roomId":"$currentRoomId","roomName":"$safeName","hostIp":"$hostIp","timestamp":$now,"gameState":$state}"""
         return HttpResponse(200, "application/json", resp)
     }
 
     private fun handleAction(body: String): HttpResponse {
-        pendingActions.add(body)
+        if (body.isNotEmpty()) {
+            pendingActions.add(body)
+        }
         val state = roomStateRef.get()
-        val resp = """{"status":"ok","gameState":$state}"""
+        val resp = """{"status":"ok","roomId":"$currentRoomId","gameState":$state}"""
         return HttpResponse(200, "application/json", resp)
     }
 
     private fun handleSync(body: String): HttpResponse {
-        val stateRegex = Regex("\"gameState\"\\s*:\\s*(\\{[\\s\\S]*\\})")
-        val matchedState = stateRegex.find(body)?.groupValues?.get(1)
-        val newState = matchedState ?: body
-        roomStateRef.set(newState)
-        return HttpResponse(200, "application/json", """{"status":"ok"}""")
+        if (body.isNotEmpty()) {
+            roomStateRef.set(body)
+            val newName = extractJsonField(body, "roomName")
+            if (newName.isNotEmpty()) roomName = newName
+            val newPw = extractJsonField(body, "roomPassword")
+            if (newPw.isNotEmpty()) roomPassword = newPw
+            val newNick = extractJsonField(body, "hostNickname")
+            if (newNick.isNotEmpty()) hostNickname = newNick
+        }
+        val resp = """{"status":"ok","roomId":"$currentRoomId"}"""
+        return HttpResponse(200, "application/json", resp)
     }
 
     data class HttpResponse(

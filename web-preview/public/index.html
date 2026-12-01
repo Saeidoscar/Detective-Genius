@@ -1108,10 +1108,38 @@
             </div>
         </div>
 
+        <!-- ALWAYS VISIBLE DIRECT QUICK CONNECT BY IP -->
+        <div class="card card-elevated" style="padding: 12px; gap: 8px; border: 1.5px solid var(--accent); background: linear-gradient(135deg, rgba(6, 182, 212, 0.1), rgba(15, 23, 42, 0.95)); margin-top: 4px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <span style="font-size: 20px;">⚡</span>
+                    <h4 style="font-size: 13.5px; font-weight: 800; color: #FFF; margin: 0;">یا ورود مستقیم با IP میزبان</h4>
+                </div>
+                <span class="tag-pill" style="font-size: 10px; background: rgba(6, 182, 212, 0.15); color: var(--accent);">اتصال ۱-لمسی</span>
+            </div>
+            <p style="font-size: 11px; color: var(--text-secondary); margin: 0; line-height: 1.4;">
+                آدرس IP نمایش داده شده روی گوشی میزبان را وارد کرده و دکمه را لمس کنید:
+            </p>
+            <div style="display: flex; gap: 6px;">
+                <input class="input-field" id="joinDirectIpInput" value="192.168.43.1" dir="ltr" style="flex: 1.8; font-family: monospace; font-size: 14px; font-weight: 700; text-align: center;" placeholder="192.168.43.1" />
+                <button class="btn btn-sm" style="flex: 1; padding: 6px 10px; font-weight: 800; font-size: 12px;" onclick="connectDirectToIp()">
+                    🔗 ورود مستقیم
+                </button>
+            </div>
+            <div style="display: flex; gap: 6px; margin-top: 2px;">
+                <button class="btn btn-secondary btn-sm" style="flex: 1; font-size: 10.5px; padding: 4px 6px;" onclick="setDirectIpPreset('192.168.43.1')">
+                    📱 هات‌اسپات (192.168.43.1)
+                </button>
+                <button class="btn btn-secondary btn-sm" id="presetWifiGwBtn" style="flex: 1; font-size: 10.5px; padding: 4px 6px;" onclick="setDirectIpPreset(detectedGatewayIp || '192.168.1.1')">
+                    📶 وای‌فای مودم
+                </button>
+            </div>
+        </div>
+
         <!-- COLLAPSIBLE MANUAL IP CONNECT FOR ADVANCED USERS -->
         <div style="margin-top: 6px; text-align: center;">
             <span style="font-size: 11.5px; color: var(--text-muted); cursor: pointer; text-decoration: underline;" onclick="toggleManualIpSection()">
-                ⚙️ اتصال دستی پیشرفته با آدرس IP (اختیاری) ▼
+                ⚙️ تنظیمات پیشرفته (پین و نشان کارآگاهی) ▼
             </span>
         </div>
 
@@ -1150,7 +1178,7 @@
             </div>
 
             <button class="btn btn-secondary" onclick="startLobby(false)" data-i18n="join_room_connect_btn">
-                🔗 اتصال مستقیم با IP
+                🔗 اتصال پیشرفته
             </button>
         </div>
     </div>
@@ -4062,7 +4090,9 @@ en: {
             updateHomeActiveCaseCard();
         }
         if (screenName === 'join-room') {
-            setTimeout(triggerRadarScan, 150);
+            startRadarLoop();
+        } else {
+            stopRadarLoop();
         }
     }
 
@@ -4331,27 +4361,88 @@ en: {
         playSfx('click');
     }
 
+    let radarLoopInterval = null;
+    let detectedGatewayIp = "192.168.43.1";
+
+    function startRadarLoop() {
+        stopRadarLoop();
+        if (window.DetectiveNative && window.DetectiveNative.getGatewayIp) {
+            try {
+                const gw = window.DetectiveNative.getGatewayIp();
+                if (gw && gw !== '0.0.0.0') {
+                    detectedGatewayIp = gw;
+                    const gwBtn = document.getElementById('presetWifiGwBtn');
+                    if (gwBtn) {
+                        gwBtn.textContent = `📶 وای‌فای (${gw})`;
+                    }
+                }
+            } catch (_) {}
+        }
+        triggerRadarScan(false);
+        radarLoopInterval = setInterval(() => {
+            const activeScreen = document.querySelector('.screen.active');
+            if (activeScreen && activeScreen.id === 'screen-join-room') {
+                triggerRadarScan(true);
+            } else {
+                stopRadarLoop();
+            }
+        }, 2200);
+    }
+
+    function stopRadarLoop() {
+        if (radarLoopInterval) {
+            clearInterval(radarLoopInterval);
+            radarLoopInterval = null;
+        }
+    }
+
+    function setDirectIpPreset(ip) {
+        const input = document.getElementById('joinDirectIpInput');
+        if (input) input.value = ip;
+        playSfx('click');
+    }
+
+    function connectDirectToIp() {
+        const input = document.getElementById('joinDirectIpInput');
+        let hostIp = input?.value?.trim() || "192.168.43.1";
+        let port = 8080;
+        if (hostIp.includes(':')) {
+            const parts = hostIp.split(':');
+            hostIp = parts[0].trim();
+            port = parseInt(parts[1].trim()) || 8080;
+        } else if (window.location && window.location.port === '3000') {
+            port = 3000;
+        }
+        executeJoinRoom({
+            hostIp: hostIp,
+            port: port,
+            roomId: "DG-1842",
+            roomName: "پرونده میزبان",
+            hasPassword: false
+        }, '');
+    }
+
     // AUTOMATIC NETWORK SEARCH RADAR
-    async function triggerRadarScan() {
+    async function triggerRadarScan(isSilent = false) {
         if (isRadarScanning) return;
         isRadarScanning = true;
 
         const statusTitle = document.getElementById('radarStatusTitle');
         const statusText = document.getElementById('radarStatusText');
         const refreshBtn = document.getElementById('radarRefreshBtn');
-        const countTag = document.getElementById('discoveredRoomsCountTag');
-        const listEl = document.getElementById('radarDiscoveredRoomsList');
 
-        if (refreshBtn) {
-            refreshBtn.disabled = true;
-            refreshBtn.textContent = '⏳ در حال جستجو...';
+        if (!isSilent) {
+            if (refreshBtn) {
+                refreshBtn.disabled = true;
+                refreshBtn.textContent = '⏳ در حال جستجو...';
+            }
+            if (statusTitle && discoveredRooms.length === 0) statusTitle.textContent = '📡 رادار در حال پایش شبکه...';
+            if (statusText && discoveredRooms.length === 0) statusText.textContent = 'پایش پورت‌های هات‌اسپات، مودم محلی و امواج UDP...';
         }
-        if (statusTitle) statusTitle.textContent = '📡 رادار در حال پایش شبکه...';
-        if (statusText) statusText.textContent = 'پایش پورت‌های هات‌اسپات، مودم محلی و امواج UDP...';
 
-        discoveredRooms = [];
+        const freshDiscovered = [];
 
-        // 1. Android Native Radar Probe (UDP beacon + local gateway probe)
+        // 1. Android Native Radar Probe (UDP beacon + fast parallel subnet probe)
         if (window.DetectiveNative && window.DetectiveNative.scanLocalRooms) {
             try {
                 const jsonStr = window.DetectiveNative.scanLocalRooms();
@@ -4360,7 +4451,7 @@ en: {
                     if (Array.isArray(parsed)) {
                         parsed.forEach(r => {
                             if (r && (r.status === 'ok' || r.roomId)) {
-                                discoveredRooms.push(r);
+                                freshDiscovered.push(r);
                             }
                         });
                     }
@@ -4372,6 +4463,9 @@ en: {
 
         // 2. HTTP Probes to standard candidate IPs and ports
         const candidateIps = ['192.168.43.1', '127.0.0.1', '10.0.2.2'];
+        if (detectedGatewayIp && !candidateIps.includes(detectedGatewayIp) && detectedGatewayIp !== '0.0.0.0') {
+            candidateIps.push(detectedGatewayIp);
+        }
         if (window.location && window.location.hostname && !candidateIps.includes(window.location.hostname)) {
             candidateIps.push(window.location.hostname);
         }
@@ -4384,7 +4478,7 @@ en: {
                     dgNetworkRequest('GET', `http://${ip}:${port}/api/ping`)
                         .then(res => {
                             if (res && res.status === 'ok') {
-                                return { ...res, hostIp: ip, port: port };
+                                return { ...res, hostIp: res.hostIp || ip, port: port };
                             }
                             return null;
                         })
@@ -4410,16 +4504,16 @@ en: {
             results.forEach(item => {
                 if (!item) return;
                 if (Array.isArray(item)) {
-                    item.forEach(r => discoveredRooms.push(r));
+                    item.forEach(r => freshDiscovered.push(r));
                 } else if (item.status === 'ok' || item.roomId) {
-                    discoveredRooms.push(item);
+                    freshDiscovered.push(item);
                 }
             });
         } catch (_) {}
 
         // Deduplicate discovered rooms by roomId or hostIp:port
         const uniqueMap = new Map();
-        discoveredRooms.forEach(r => {
+        freshDiscovered.forEach(r => {
             const key = r.roomId || `${r.hostIp}:${r.port}`;
             if (!uniqueMap.has(key)) {
                 uniqueMap.set(key, r);
