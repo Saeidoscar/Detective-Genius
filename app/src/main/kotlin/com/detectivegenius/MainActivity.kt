@@ -29,10 +29,8 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.URL
-import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -129,8 +127,11 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         val wv = webView
-        if (wv != null && wv.canGoBack()) {
-            wv.goBack()
+        if (wv != null) {
+            wv.evaluateJavascript(
+                "if (typeof handleAppBackPress === 'function') { handleAppBackPress(); } else if (window.history.length > 1) { window.history.back(); }",
+                null
+            )
         } else {
             @Suppress("DEPRECATION")
             super.onBackPressed()
@@ -149,8 +150,8 @@ class MainActivity : Activity() {
 
 /**
  * JavaScript interface exposed to WebView as window.DetectiveNative.
- * Implements high-performance multi-threaded subnet scanning, multicast locking,
- * background UDP beacon monitoring, and embedded HTTP server management.
+ * Implements non-blocking background subnet scanning, multicast locking,
+ * UDP beacon monitoring, and embedded HTTP server management.
  */
 class DetectiveNativeBridge(private val context: Context) {
 
@@ -159,6 +160,8 @@ class DetectiveNativeBridge(private val context: Context) {
     private val isBridgeActive = AtomicBoolean(true)
     private val cachedDiscoveredRooms = ConcurrentHashMap<String, CachedRoom>()
     private var udpReceiverThread: Thread? = null
+    private var backgroundProberThread: Thread? = null
+    private val probeExecutor = Executors.newFixedThreadPool(8)
 
     data class CachedRoom(
         val roomJson: String,
@@ -178,11 +181,17 @@ class DetectiveNativeBridge(private val context: Context) {
 
         // 2. Start continuous background UDP Beacon Receiver
         startBackgroundUdpReceiver()
+
+        // 3. Start non-blocking background HTTP Prober for Gateway & Hotspot
+        startBackgroundHttpProber()
     }
 
     fun destroy() {
         isBridgeActive.set(false)
         stopHostServer()
+        try {
+            probeExecutor.shutdownNow()
+        } catch (_: Throwable) {}
         try {
             multicastLock?.let {
                 if (it.isHeld) it.release()
@@ -235,6 +244,59 @@ class DetectiveNativeBridge(private val context: Context) {
         th.isDaemon = true
         th.start()
         udpReceiverThread = th
+    }
+
+    private fun startBackgroundHttpProber() {
+        val th = Thread {
+            while (isBridgeActive.get()) {
+                try {
+                    triggerBackgroundProbe()
+                } catch (_: Throwable) {}
+
+                try {
+                    Thread.sleep(2500)
+                } catch (_: InterruptedException) {
+                    break
+                }
+            }
+        }
+        th.isDaemon = true
+        th.start()
+        backgroundProberThread = th
+    }
+
+    private fun triggerBackgroundProbe() {
+        val candidateIps = LinkedHashSet<String>()
+        val gw = getGatewayIp()
+        if (gw.isNotEmpty() && gw != "0.0.0.0") candidateIps.add(gw)
+        candidateIps.add("192.168.43.1")
+
+        try {
+            File("/proc/net/arp").forEachLine { line ->
+                val parts = line.split("\\s+".toRegex())
+                if (parts.size >= 4 && parts[0].matches(Regex("\\d+\\.\\d+\\.\\d+\\.\\d+"))) {
+                    val ip = parts[0]
+                    val flags = parts[2]
+                    if (flags != "0x0" && ip != "0.0.0.0" && !ip.startsWith("127.")) {
+                        candidateIps.add(ip)
+                    }
+                }
+            }
+        } catch (_: Throwable) {}
+
+        val ports = listOf(8080, 8081, 3000)
+        for (ip in candidateIps) {
+            for (p in ports) {
+                if (!isBridgeActive.get()) return
+                probeExecutor.execute {
+                    val roomInfo = probeHttpRoom(ip, p)
+                    if (roomInfo != null) {
+                        val key = "$ip:$p"
+                        cachedDiscoveredRooms[key] = CachedRoom(roomInfo, System.currentTimeMillis())
+                    }
+                }
+            }
+        }
     }
 
     @JavascriptInterface
@@ -310,104 +372,33 @@ class DetectiveNativeBridge(private val context: Context) {
     }
 
     /**
-     * High-speed parallel local room discovery radar.
-     * Sweeps Default Gateway, Hotspot Gateway (192.168.43.1), ARP table entries,
-     * local interface subnet, and merges with background UDP beacons.
-     * Always completes in <= 1.2s.
+     * Non-blocking room scanner for JavaScript.
+     * Instantly returns cached rooms discovered by the background UDP receiver
+     * and background HTTP prober. Guaranteed execution time < 1ms (zero JS thread freeze).
      */
     @JavascriptInterface
     fun scanLocalRooms(): String {
-        val foundMap = ConcurrentHashMap<String, String>() // roomId/endpoint -> roomJson
         val now = System.currentTimeMillis()
+        val foundList = mutableListOf<String>()
 
-        // 1. Collect valid cached UDP rooms (keep rooms seen in last 12 seconds)
         val iterator = cachedDiscoveredRooms.entries.iterator()
         while (iterator.hasNext()) {
             val entry = iterator.next()
-            if (now - entry.value.timestamp < 12000) {
-                foundMap[entry.key] = entry.value.roomJson
+            if (now - entry.value.timestamp < 15000) {
+                foundList.add(entry.value.roomJson)
             } else {
                 iterator.remove()
             }
         }
 
-        // 2. Build prioritized candidate IPs for fast HTTP probing
-        val candidateIps = LinkedHashSet<String>()
-
-        // A. Wi-Fi DHCP Gateway (if Joiner is connected to Hotspot or Wi-Fi Router)
-        val gw = getGatewayIp()
-        if (gw.isNotEmpty() && gw != "0.0.0.0") {
-            candidateIps.add(gw)
+        // Trigger an asynchronous background sweep without blocking caller
+        probeExecutor.execute {
+            try {
+                triggerBackgroundProbe()
+            } catch (_: Throwable) {}
         }
 
-        // B. Standard Android Hotspot Gateway
-        candidateIps.add("192.168.43.1")
-
-        // C. Linux ARP Table entries (/proc/net/arp)
-        try {
-            File("/proc/net/arp").forEachLine { line ->
-                val parts = line.split("\\s+".toRegex())
-                if (parts.size >= 4 && parts[0].matches(Regex("\\d+\\.\\d+\\.\\d+\\.\\d+"))) {
-                    val ip = parts[0]
-                    val flags = parts[2]
-                    if (flags != "0x0" && ip != "0.0.0.0" && !ip.startsWith("127.")) {
-                        candidateIps.add(ip)
-                    }
-                }
-            }
-        } catch (_: Throwable) {}
-
-        // D. Local interface IP and its immediate neighbors
-        val localIps = getActiveIpv4Addresses()
-        for (localIp in localIps) {
-            val prefix = localIp.substringBeforeLast(".") + "."
-            candidateIps.add(prefix + "1")
-            candidateIps.add(prefix + "2")
-            candidateIps.add(prefix + "100")
-            candidateIps.add(prefix + "101")
-            candidateIps.add(prefix + "102")
-            candidateIps.add(prefix + "105")
-            candidateIps.add(prefix + "254")
-
-            // Scan immediate neighbors around this device's IP (±10)
-            val lastOctet = localIp.substringAfterLast(".").toIntOrNull() ?: 1
-            for (delta in 1..10) {
-                val down = lastOctet - delta
-                val up = lastOctet + delta
-                if (down in 1..254) candidateIps.add(prefix + down)
-                if (up in 1..254) candidateIps.add(prefix + up)
-            }
-        }
-
-        // E. Localhost / emulator fallback
-        candidateIps.add("127.0.0.1")
-        candidateIps.add("10.0.2.2")
-
-        // 3. Multi-threaded parallel probe across candidate IPs
-        val ports = listOf(8080, 8081, 8888, 3000)
-        val executor = Executors.newFixedThreadPool(32)
-        val tasks = mutableListOf<Callable<Unit>>()
-
-        for (ip in candidateIps) {
-            for (p in ports) {
-                tasks.add(Callable {
-                    val roomInfo = probeHttpRoom(ip, p)
-                    if (roomInfo != null) {
-                        val key = "$ip:$p"
-                        foundMap[key] = roomInfo
-                    }
-                })
-            }
-        }
-
-        try {
-            executor.invokeAll(tasks, 1200, TimeUnit.MILLISECONDS)
-        } catch (_: Throwable) {
-        } finally {
-            executor.shutdownNow()
-        }
-
-        return "[" + foundMap.values.distinct().joinToString(",") + "]"
+        return "[" + foundList.distinct().joinToString(",") + "]"
     }
 
     private fun probeHttpRoom(ip: String, port: Int): String? {
@@ -415,8 +406,8 @@ class DetectiveNativeBridge(private val context: Context) {
         return try {
             val url = URL("http://$ip:$port/api/ping")
             conn = url.openConnection() as HttpURLConnection
-            conn.connectTimeout = 320
-            conn.readTimeout = 320
+            conn.connectTimeout = 400
+            conn.readTimeout = 400
             conn.requestMethod = "GET"
             conn.setRequestProperty("Accept", "application/json")
             if (conn.responseCode in 200..299) {
@@ -438,6 +429,7 @@ class DetectiveNativeBridge(private val context: Context) {
     /**
      * Native HTTP request implementation using standard Java HttpURLConnection.
      * Guaranteed to bypass WebView CORS, file:/// scheme barriers, and sandbox limitations.
+     * Connect/read timeouts capped at 1500ms to eliminate UI thread latency.
      */
     @JavascriptInterface
     fun httpRequest(method: String, urlString: String, body: String?): String {
@@ -446,8 +438,8 @@ class DetectiveNativeBridge(private val context: Context) {
             val url = URL(urlString)
             conn = url.openConnection() as HttpURLConnection
             conn.requestMethod = method.uppercase()
-            conn.connectTimeout = 4000
-            conn.readTimeout = 4000
+            conn.connectTimeout = 1500
+            conn.readTimeout = 1500
             conn.setRequestProperty("Accept", "application/json")
 
             if (body != null && body.isNotEmpty() && (method.equals("POST", ignoreCase = true) || method.equals("PUT", ignoreCase = true))) {
@@ -574,34 +566,6 @@ class DetectiveNativeBridge(private val context: Context) {
         } catch (_: Throwable) {
             return "192.168.43.1"
         }
-    }
-
-    private fun getActiveIpv4Addresses(): List<String> {
-        val ips = mutableListOf<String>()
-        try {
-            val interfaces = NetworkInterface.getNetworkInterfaces()
-            while (interfaces.hasMoreElements()) {
-                val iface = interfaces.nextElement()
-                val name = iface.name.lowercase()
-                if (name.contains("rmnet") || name.contains("ccmni") || name.contains("pdp") ||
-                    name.contains("lte") || name.contains("data") || name.contains("radio") ||
-                    name.contains("wwan") || name.contains("tun") || name.contains("ppp") ||
-                    name.contains("dummy")) {
-                    continue
-                }
-                val addresses = iface.inetAddresses
-                while (addresses.hasMoreElements()) {
-                    val addr = addresses.nextElement()
-                    if (!addr.isLoopbackAddress && addr is java.net.Inet4Address) {
-                        val ip = addr.hostAddress ?: continue
-                        if (!ip.startsWith("127.")) {
-                            ips.add(ip)
-                        }
-                    }
-                }
-            }
-        } catch (_: Throwable) {}
-        return ips
     }
 
     private fun intToIp(i: Int): String {
