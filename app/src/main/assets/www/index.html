@@ -59,8 +59,14 @@
             margin: 0;
             padding: 0;
             -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
             user-select: none;
             -webkit-user-select: none;
+        }
+
+        button, .btn, .nav-tab, .avatar-item, .chip, [onclick] {
+            touch-action: manipulation;
+            cursor: pointer;
         }
 
         input, textarea {
@@ -1055,7 +1061,7 @@
     <div id="screen-join-room" class="screen">
         <div style="display: flex; justify-content: space-between; align-items: center;">
             <h2 data-i18n="join_room_title" style="font-size: 18px;">پیوستن به پرونده</h2>
-            <button class="btn btn-secondary btn-sm" onclick="goToScreen('home')" data-i18n="btn_back">بازگشت</button>
+            <button class="btn btn-secondary btn-sm" onclick="handleRadarBackClick(event)" data-i18n="btn_back">بازگشت</button>
         </div>
 
         <div class="card" style="padding: 10px 14px;">
@@ -2831,19 +2837,24 @@ en: {
     let privateChatMessages = {};
 
     // --- 5. AUDIO & HAPTIC BRIDGE ---
+    const sfxCache = {};
     function playSfx(name) {
         try {
             const toggle = document.getElementById('settingSfxToggle');
             if (toggle && !toggle.checked) return;
-            const audio = new Audio(`audio/${name}.wav`);
-            audio.play().catch(() => {});
+            if (!sfxCache[name]) {
+                sfxCache[name] = new Audio(`audio/${name}.wav`);
+            }
+            const sound = sfxCache[name];
+            sound.currentTime = 0;
+            sound.play().catch(() => {});
         } catch (_) {}
 
         try {
             const haptic = document.getElementById('settingHapticToggle');
             if (haptic && !haptic.checked) return;
             if (window.DetectiveNative && window.DetectiveNative.vibrate) {
-                window.DetectiveNative.vibrate(35);
+                window.DetectiveNative.vibrate(30);
             }
         } catch (_) {}
     }
@@ -3162,6 +3173,14 @@ en: {
             handlePhaseTransition(newPhase, state);
         }
 
+        // 3.1. Sync 8-Hour Clock: Starts ONLY when sealed documents & packages are distributed!
+        if (state.roomStartTime && (state.phase === 'distribution' || state.phase === 'mystery-board' || state.phase === 'victory' || state.phase === 'elimination')) {
+            if (!roomStartTime || Math.abs(roomStartTime - state.roomStartTime) > 3000) {
+                roomStartTime = state.roomStartTime;
+                startRoomClock(roomStartTime);
+            }
+        }
+
         // 4. Sync Chats
         if (Array.isArray(state.chats)) {
             syncChatMessages(state.chats);
@@ -3181,6 +3200,10 @@ en: {
         } else if (newPhase === 'answering') {
             setupLocalAnsweringPhase();
         } else if (newPhase === 'distribution' || newPhase === 'mystery-board') {
+            if (state && state.roomStartTime) {
+                roomStartTime = state.roomStartTime;
+                startRoomClock(roomStartTime);
+            }
             setupLocalMysteryBoard();
         } else if (newPhase === 'victory') {
             const winner = state.winner || realPlayers[0];
@@ -4076,6 +4099,40 @@ en: {
         }
     }
 
+    function handleRadarBackClick(e) {
+        if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        stopRadarLoop();
+        goToScreen('home');
+    }
+
+    function handleAppBackPress() {
+        const active = document.querySelector('.screen.active');
+        if (!active || active.id === 'screen-home') {
+            return;
+        }
+        if (active.id === 'screen-join-room') {
+            stopRadarLoop();
+            goToScreen('home');
+            return;
+        }
+        if (active.id === 'screen-create-room' || active.id === 'screen-profile' || active.id === 'screen-how-to-play') {
+            goToScreen('home');
+            return;
+        }
+        if (active.id === 'screen-lobby') {
+            goToScreen('home');
+            return;
+        }
+        if (active.id === 'screen-package-viewer' || active.id === 'screen-chat') {
+            goToScreen('mystery-board');
+            return;
+        }
+        goToScreen('home');
+    }
+
     // --- 6. NAVIGATION ---
     function goToScreen(screenName) {
         playSfx('click');
@@ -4442,7 +4499,7 @@ en: {
 
         const freshDiscovered = [];
 
-        // 1. Android Native Radar Probe (UDP beacon + fast parallel subnet probe)
+        // 1. Android Native Radar Probe (Instant O(1) query from background UDP daemon & HTTP prober)
         if (window.DetectiveNative && window.DetectiveNative.scanLocalRooms) {
             try {
                 const jsonStr = window.DetectiveNative.scanLocalRooms();
@@ -4459,57 +4516,15 @@ en: {
             } catch (e) {
                 console.error("Native scanLocalRooms error:", e);
             }
-        }
-
-        // 2. HTTP Probes to standard candidate IPs and ports
-        const candidateIps = ['192.168.43.1', '127.0.0.1', '10.0.2.2'];
-        if (detectedGatewayIp && !candidateIps.includes(detectedGatewayIp) && detectedGatewayIp !== '0.0.0.0') {
-            candidateIps.push(detectedGatewayIp);
-        }
-        if (window.location && window.location.hostname && !candidateIps.includes(window.location.hostname)) {
-            candidateIps.push(window.location.hostname);
-        }
-        const ports = (window.location && window.location.port === '3000') ? [3000, 8080, 8081] : [8080, 8081, 3000];
-
-        const probePromises = [];
-        for (const ip of candidateIps) {
-            for (const port of ports) {
-                probePromises.push(
-                    dgNetworkRequest('GET', `http://${ip}:${port}/api/ping`)
-                        .then(res => {
-                            if (res && res.status === 'ok') {
-                                return { ...res, hostIp: res.hostIp || ip, port: port };
-                            }
-                            return null;
-                        })
-                        .catch(() => null)
-                );
-            }
-        }
-
-        // Also query /api/rooms
-        probePromises.push(
-            dgNetworkRequest('GET', '/api/rooms')
-                .then(res => {
-                    if (res && res.status === 'ok' && Array.isArray(res.rooms)) {
-                        return res.rooms;
-                    }
-                    return null;
-                })
-                .catch(() => null)
-        );
-
-        try {
-            const results = await Promise.all(probePromises);
-            results.forEach(item => {
-                if (!item) return;
-                if (Array.isArray(item)) {
-                    item.forEach(r => freshDiscovered.push(r));
-                } else if (item.status === 'ok' || item.roomId) {
-                    freshDiscovered.push(item);
+        } else {
+            // 2. Web browser / Preview fallback
+            try {
+                const res = await fetch('/api/rooms', { cache: 'no-store' }).then(r => r.json()).catch(() => null);
+                if (res && res.status === 'ok' && Array.isArray(res.rooms)) {
+                    res.rooms.forEach(r => freshDiscovered.push(r));
                 }
-            });
-        } catch (_) {}
+            } catch (_) {}
+        }
 
         // Deduplicate discovered rooms by roomId or hostIp:port
         const uniqueMap = new Map();
@@ -4954,9 +4969,7 @@ en: {
     function beginQuestionPhase() {
         playSfx('card_deal');
         initJokerRole();
-        if (!roomStartTime) {
-            startRoomClock();
-        }
+        // 8-Hour clock must NOT start here: per rules, it starts ONLY when all questions/answers and sealed documents are distributed!
 
         if (isHostMode) {
             if (!serverGameState) serverGameState = {};
@@ -5142,6 +5155,118 @@ en: {
         }
     }
 
+    // --- PASS-THE-PHONE QC (LOCAL FRIENDS) ---
+    function showLocalFriendQcScreen() {
+        const localFriends = realPlayers.filter(p => p.isLocalFriend && p.id !== myPlayerId);
+        if (!localFriends || localFriendQcIndex >= localFriends.length) {
+            // All local friends completed question registration
+            const hostSec = document.getElementById('qcHostSection');
+            const localSec = document.getElementById('localFriendsQcSection');
+            if (hostSec) hostSec.style.display = 'flex';
+            if (localSec) localSec.style.display = 'none';
+            checkAndProceedToAnsweringPhase();
+            return;
+        }
+
+        const friend = localFriends[localFriendQcIndex];
+        const av = AVATARS.find(a => a.id === friend.avatar) || AVATARS[0];
+
+        const hostSec = document.getElementById('qcHostSection');
+        const localSec = document.getElementById('localFriendsQcSection');
+        if (hostSec) hostSec.style.display = 'none';
+        if (localSec) localSec.style.display = 'flex';
+
+        const avEl = document.getElementById('localFriendQcAvatar');
+        const nameEl = document.getElementById('localFriendQcName');
+        const nameBoldEl = document.getElementById('localFriendQcNameBold');
+        const stepEl = document.getElementById('localFriendQcStep');
+
+        if (avEl) avEl.textContent = av.emoji;
+        if (nameEl) nameEl.textContent = friend.nickname;
+        if (nameBoldEl) nameBoldEl.textContent = friend.nickname;
+        if (stepEl) stepEl.textContent = `رفیق ${localFriendQcIndex + 1} از ${localFriends.length}`;
+
+        const q1 = document.getElementById('localQInput1');
+        const q2 = document.getElementById('localQInput2');
+        const q3 = document.getElementById('localQInput3');
+        if (q1) q1.value = '';
+        if (q2) q2.value = '';
+        if (q3) q3.value = '';
+
+        const submitBtn = document.getElementById('localQcSubmitBtn');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = currentLang === 'fa' ? "مهروموم و ثبت سوالات" : "Seal & Submit Questions";
+        }
+
+        updateLocalQcProgress();
+        goToScreen('question-creation');
+        playSfx('card_deal');
+
+        showGameNotification({
+            title: `📱 تحویل گوشی به ${friend.nickname}`,
+            message: `گوشی را به ${friend.nickname} بدهید تا ۳ سوال محرمانه خود را ثبت کند.`,
+            type: 'info'
+        });
+    }
+
+    function updateLocalQcProgress() {
+        const q1 = document.getElementById('localQInput1')?.value?.trim() || '';
+        const q2 = document.getElementById('localQInput2')?.value?.trim() || '';
+        const q3 = document.getElementById('localQInput3')?.value?.trim() || '';
+
+        let filled = 0;
+        if (q1.length >= 3) filled++;
+        if (q2.length >= 3) filled++;
+        if (q3.length >= 3) filled++;
+
+        const label = document.getElementById('localQcProgressLabel');
+        const submitBtn = document.getElementById('localQcSubmitBtn');
+
+        if (label) label.textContent = `${filled} / ۳ ${currentLang === 'fa' ? 'سوال تکمیل شده' : 'Questions Formulated'}`;
+        if (submitBtn) submitBtn.disabled = filled < 3;
+    }
+
+    function fillRandomLocalQuestions() {
+        const pool = SUGGESTED_QUESTIONS[currentLang] || SUGGESTED_QUESTIONS.fa;
+        const shuffled = [...pool].sort(() => 0.5 - Math.random());
+        const q1 = document.getElementById('localQInput1');
+        const q2 = document.getElementById('localQInput2');
+        const q3 = document.getElementById('localQInput3');
+        if (q1) q1.value = shuffled[0] || "در شب حادثه بین ساعت ۹ تا ۱۱ شب دقیقاً کجا بودی؟";
+        if (q2) q2.value = shuffled[1] || "کدام شیء در صحنه جرم یا اتاق کار بیشترین ارزش را دارد؟";
+        if (q3) q3.value = shuffled[2] || "چه رازی را هرگز به هیچ کارآگاهی نخواهی گفت؟";
+        updateLocalQcProgress();
+        playSfx('click');
+    }
+
+    function submitLocalFriendQuestions() {
+        const localFriends = realPlayers.filter(p => p.isLocalFriend && p.id !== myPlayerId);
+        const friend = localFriends[localFriendQcIndex];
+        if (!friend) return;
+
+        const q1 = document.getElementById('localQInput1')?.value?.trim() || '';
+        const q2 = document.getElementById('localQInput2')?.value?.trim() || '';
+        const q3 = document.getElementById('localQInput3')?.value?.trim() || '';
+
+        if (!serverGameState.submittedQuestions) serverGameState.submittedQuestions = {};
+        serverGameState.submittedQuestions[friend.id] = [q1, q2, q3];
+
+        playSfx('envelope_rip');
+        localFriendQcIndex++;
+
+        if (localFriendQcIndex < localFriends.length) {
+            showLocalFriendQcScreen();
+        } else {
+            const hostSec = document.getElementById('qcHostSection');
+            const localSec = document.getElementById('localFriendsQcSection');
+            if (hostSec) hostSec.style.display = 'flex';
+            if (localSec) localSec.style.display = 'none';
+
+            checkAndProceedToAnsweringPhase();
+        }
+    }
+
     function checkAndProceedToAnsweringPhase() {
         if (!isHostMode) return;
         if (!serverGameState.submittedQuestions) serverGameState.submittedQuestions = {};
@@ -5263,6 +5388,127 @@ en: {
         }
     }
 
+    // --- PASS-THE-PHONE ANSWERING (LOCAL FRIENDS) ---
+    function showLocalFriendAnsScreen() {
+        const localFriends = realPlayers.filter(p => p.isLocalFriend && p.id !== myPlayerId);
+        if (!localFriends || localFriendAnsIndex >= localFriends.length) {
+            // All local friends completed answers
+            const hostSec = document.getElementById('ansHostSection');
+            const localSec = document.getElementById('localFriendsAnsSection');
+            if (hostSec) hostSec.style.display = 'flex';
+            if (localSec) localSec.style.display = 'none';
+            checkAndProceedToMysteryBoard();
+            return;
+        }
+
+        const friend = localFriends[localFriendAnsIndex];
+        const av = AVATARS.find(a => a.id === friend.avatar) || AVATARS[0];
+
+        const hostSec = document.getElementById('ansHostSection');
+        const localSec = document.getElementById('localFriendsAnsSection');
+        if (hostSec) hostSec.style.display = 'none';
+        if (localSec) localSec.style.display = 'flex';
+
+        const avEl = document.getElementById('localFriendAnsAvatar');
+        const nameEl = document.getElementById('localFriendAnsName');
+        const nameBoldEl = document.getElementById('localFriendAnsNameBold');
+        const stepEl = document.getElementById('localFriendAnsStep');
+
+        if (avEl) avEl.textContent = av.emoji;
+        if (nameEl) nameEl.textContent = friend.nickname;
+        if (nameBoldEl) nameBoldEl.textContent = friend.nickname;
+        if (stepEl) stepEl.textContent = `رفیق ${localFriendAnsIndex + 1} از ${localFriends.length}`;
+
+        // Assigned questions for this friend
+        const assigned = (serverGameState && serverGameState.assignedQuestions && serverGameState.assignedQuestions[friend.id])
+            || ["سوال اول محرمانه", "سوال دوم محرمانه", "سوال سوم محرمانه"];
+
+        const d1 = document.getElementById('localAnsDisplayQ1');
+        const d2 = document.getElementById('localAnsDisplayQ2');
+        const d3 = document.getElementById('localAnsDisplayQ3');
+        if (d1) d1.textContent = assigned[0] || "سوال اول";
+        if (d2) d2.textContent = assigned[1] || "سوال دوم";
+        if (d3) d3.textContent = assigned[2] || "سوال سوم";
+
+        const a1 = document.getElementById('localAnsInput1');
+        const a2 = document.getElementById('localAnsInput2');
+        const a3 = document.getElementById('localAnsInput3');
+        if (a1) a1.value = '';
+        if (a2) a2.value = '';
+        if (a3) a3.value = '';
+
+        const submitBtn = document.getElementById('localAnsSubmitBtn');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = currentLang === 'fa' ? "مهروموم و ثبت پاسخ‌ها" : "Seal & Submit Answers";
+        }
+
+        updateLocalAnsProgress();
+        goToScreen('answering');
+        playSfx('card_deal');
+
+        showGameNotification({
+            title: `📱 تحویل گوشی به ${friend.nickname}`,
+            message: `گوشی را به ${friend.nickname} بدهید تا به ۳ سوال دریافتی پاسخ دهد.`,
+            type: 'info'
+        });
+    }
+
+    function updateLocalAnsProgress() {
+        const a1 = document.getElementById('localAnsInput1')?.value?.trim() || '';
+        const a2 = document.getElementById('localAnsInput2')?.value?.trim() || '';
+        const a3 = document.getElementById('localAnsInput3')?.value?.trim() || '';
+
+        let filled = 0;
+        if (a1.length >= 2) filled++;
+        if (a2.length >= 2) filled++;
+        if (a3.length >= 2) filled++;
+
+        const label = document.getElementById('localAnsProgressLabel');
+        const submitBtn = document.getElementById('localAnsSubmitBtn');
+
+        if (label) label.textContent = `${filled} / ۳ ${currentLang === 'fa' ? 'پاسخ تکمیل شده' : 'Answers Completed'}`;
+        if (submitBtn) submitBtn.disabled = filled < 3;
+    }
+
+    function fillRandomLocalAnswers() {
+        const a1 = document.getElementById('localAnsInput1');
+        const a2 = document.getElementById('localAnsInput2');
+        const a3 = document.getElementById('localAnsInput3');
+        if (a1) a1.value = "در کتابخانه مشغول مطالعه پرونده‌های قدیمی بودم.";
+        if (a2) a2.value = "ساعت جیبی عتیقه‌ای که روی میز بر جا مانده بود.";
+        if (a3) a3.value = "راز مربوط به هویت واقعی یکی از مظنونین است.";
+        updateLocalAnsProgress();
+        playSfx('click');
+    }
+
+    function submitLocalFriendAnswers() {
+        const localFriends = realPlayers.filter(p => p.isLocalFriend && p.id !== myPlayerId);
+        const friend = localFriends[localFriendAnsIndex];
+        if (!friend) return;
+
+        const a1 = document.getElementById('localAnsInput1')?.value?.trim() || '';
+        const a2 = document.getElementById('localAnsInput2')?.value?.trim() || '';
+        const a3 = document.getElementById('localAnsInput3')?.value?.trim() || '';
+
+        if (!serverGameState.submittedAnswers) serverGameState.submittedAnswers = {};
+        serverGameState.submittedAnswers[friend.id] = [a1, a2, a3];
+
+        playSfx('envelope_rip');
+        localFriendAnsIndex++;
+
+        if (localFriendAnsIndex < localFriends.length) {
+            showLocalFriendAnsScreen();
+        } else {
+            const hostSec = document.getElementById('ansHostSection');
+            const localSec = document.getElementById('localFriendsAnsSection');
+            if (hostSec) hostSec.style.display = 'flex';
+            if (localSec) localSec.style.display = 'none';
+
+            checkAndProceedToMysteryBoard();
+        }
+    }
+
     function checkAndProceedToMysteryBoard() {
         if (!isHostMode) return;
         if (!serverGameState.submittedAnswers) serverGameState.submittedAnswers = {};
@@ -5334,29 +5580,101 @@ en: {
         }
 
         serverGameState.phase = 'distribution';
+        // 8-HOUR COUNTDOWN STARTS EXACTLY HERE when all questions, answers, and sealed documents are distributed!
+        serverGameState.roomStartTime = Date.now();
+        roomStartTime = serverGameState.roomStartTime;
+        startRoomClock(roomStartTime);
+
         syncRoomStateToNetwork();
         setupLocalMysteryBoard();
     }
 
     // --- 12. GAME ASSIGNMENT ENGINE (EXACTLY 1 PACKAGE!) ---
     function setupLocalMysteryBoard() {
-        if (serverGameState && serverGameState.playerPackages && serverGameState.playerPackages[myPlayerId]) {
-            mySinglePackage = serverGameState.playerPackages[myPlayerId];
+        const viewingId = activeLocalViewingPlayerId || myPlayerId;
+        if (serverGameState && serverGameState.playerPackages && serverGameState.playerPackages[viewingId]) {
+            mySinglePackage = serverGameState.playerPackages[viewingId];
         } else {
             // Fallback for single-device offline test
             computeGameAssignmentAndSinglePackageFallback();
         }
 
-        if (serverGameState && serverGameState.playerSolutions && serverGameState.playerSolutions[myPlayerId]) {
-            correctSuspects = serverGameState.playerSolutions[myPlayerId];
+        if (serverGameState && serverGameState.playerSolutions && serverGameState.playerSolutions[viewingId]) {
+            correctSuspects = serverGameState.playerSolutions[viewingId];
         }
 
         renderSinglePackageContent();
         setupLocalFriendsMysterySwitcher();
         updateScoreboardDisplay();
         updateMistakesDisplay();
+        renderPublishedWills();
         goToScreen('distribution');
         saveActiveCaseState('distribution');
+    }
+
+    function setupLocalFriendsMysterySwitcher() {
+        const switcher = document.getElementById('localFriendsMysterySwitcher');
+        const container = document.getElementById('localMysteryPlayerTabs');
+        if (!switcher || !container) return;
+
+        const localPlayers = realPlayers.filter(p => p.id === myPlayerId || p.isLocalFriend);
+        if (localPlayers.length <= 1) {
+            switcher.style.display = 'none';
+            return;
+        }
+
+        switcher.style.display = 'block';
+        container.innerHTML = '';
+
+        if (!activeLocalViewingPlayerId) {
+            activeLocalViewingPlayerId = myPlayerId;
+        }
+
+        localPlayers.forEach(p => {
+            const av = AVATARS.find(a => a.id === p.avatar) || AVATARS[0];
+            const isViewing = p.id === activeLocalViewingPlayerId;
+            const btn = document.createElement('button');
+            btn.className = isViewing ? 'btn btn-sm' : 'btn btn-secondary btn-sm';
+            btn.style.padding = '4px 10px';
+            btn.style.fontSize = '11px';
+            btn.style.whiteSpace = 'nowrap';
+            btn.innerHTML = `${av.emoji} ${escapeHtml(p.nickname)} ${p.isHost ? '👑' : ''}`;
+            btn.onclick = () => switchActiveLocalMysteryPlayer(p.id);
+            container.appendChild(btn);
+        });
+    }
+
+    function switchActiveLocalMysteryPlayer(playerId) {
+        playSfx('click');
+        activeLocalViewingPlayerId = playerId;
+
+        if (serverGameState && serverGameState.playerPackages && serverGameState.playerPackages[playerId]) {
+            mySinglePackage = serverGameState.playerPackages[playerId];
+        }
+        if (serverGameState && serverGameState.playerSolutions && serverGameState.playerSolutions[playerId]) {
+            correctSuspects = serverGameState.playerSolutions[playerId];
+        }
+
+        renderSinglePackageContent();
+        setupLocalFriendsMysterySwitcher();
+        updateScoreboardDisplay();
+        updateMistakesDisplay();
+
+        const viewingPlayer = realPlayers.find(p => p.id === playerId);
+        showGameNotification({
+            title: `📱 پرونده کارآگاه ${viewingPlayer ? viewingPlayer.nickname : ''}`,
+            message: `نمایش تخته معما و پاکت مدارک اختصاصی این کارآگاه.`,
+            type: 'info'
+        });
+    }
+
+    function renderPublishedWills() {
+        const countEl = document.getElementById('mbWillCount');
+        if (countEl) countEl.textContent = publishedWills.length;
+    }
+
+    function renderSinglePackageInViewer() {
+        renderSinglePackageContent();
     }
 
     function computeGameAssignmentAndSinglePackageFallback() {
