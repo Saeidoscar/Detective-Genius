@@ -1587,18 +1587,6 @@
             </p>
         </div>
 
-        <!-- Joker Confidential Tracker (Visible ONLY to the secret Joker!) -->
-        <div id="jokerTrackerCard" class="joker-gradient-card" style="display: none; justify-content: space-between; align-items: center;">
-            <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="font-size: 26px;">🃏</span>
-                <div>
-                    <span style="font-size: 10px; color: #D8B4FE; font-weight: 800; text-transform: uppercase;">ماموریت محرمانه: جوکر پرونده</span>
-                    <div style="font-size: 13px; font-weight: 800; color: #FFF;" id="jokerProgressText">حذف‌های واجد شرایط: ۰ / ۳</div>
-                </div>
-            </div>
-            <span class="tag-pill" style="background: rgba(147, 51, 234, 0.35); color: #E9D5FF; border: 1px solid #C084FC;" id="jokerTargetBadge">هدف: ۳ حذف</span>
-        </div>
-
         <div style="display: flex; gap: 8px;">
             <button class="btn btn-secondary" style="flex: 1.2; padding: 8px;" onclick="goToScreen('package-viewer')">
                 📂 <span data-i18n="mb_inspect_packages" style="font-size: 12px;">پاکت مدارک (۱)</span>
@@ -1956,22 +1944,31 @@
     </div>
 </div>
 
-<!-- Confidential Joker Role Modal (Exclusively shown to the assigned Joker) -->
+<!-- Confidential Joker Role Modal (Exclusively shown to the assigned Joker once at the beginning) -->
 <div class="modal-overlay" id="jokerRoleModal">
-    <div class="modal-sheet" style="text-align: center; border: 2px solid #A855F7;">
+    <div class="modal-sheet" style="text-align: center; border: 2px solid #A855F7; background: linear-gradient(180deg, rgba(88, 28, 135, 0.95), rgba(15, 23, 42, 0.98));">
         <div style="font-size: 56px; margin-bottom: 2px;">🃏</div>
-        <h3 style="font-size: 20px; font-weight: 800; color: #C084FC;" data-i18n="joker_modal_title">شما جوکر این پرونده هستید!</h3>
-        <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5; margin-top: 6px;" id="jokerModalDesc">
-            هدف اختصاصی و محرمانه شما: باید حداقل <b id="jokerTargetSpan" style="color: #F43F5E;">X</b> نفر از مجموع کارآگاهان حذف شوند پیش از آنکه کارآگاهی هر ۴ معما را حل کند.
-        </p>
-        <div class="card card-elevated" style="border-color: #A855F7; padding: 12px; margin-top: 8px; text-align: right; font-size: 11.5px; line-height: 1.6;">
-            • <b>نیازی به حل معماهای ۴گانه ندارید.</b><br>
-            • <b>اشتراک اطلاعات و پاسخ‌ها کاملاً داوطلبانه است.</b><br>
-            • <b>هیچ کارآگاهی از هویت جوکر باخبر نیست.</b><br>
-            • اگر خودتان ۳ اشتباه کنید حذف می‌شوید و پیروزی جوکر از دست می‌رود.
+        <span class="tag-pill" style="background: rgba(168, 85, 247, 0.35); color: #E9D5FF; border: 1px solid #C084FC; font-size: 11px; margin-bottom: 6px;">
+            نقش فوق‌محرمانه
+        </span>
+        <h3 style="font-size: 20px; font-weight: 800; color: #E9D5FF;" data-i18n="joker_modal_title">شما جوکر این پرونده هستید!</h3>
+        
+        <div class="card card-elevated" style="border: 1px solid rgba(168, 85, 247, 0.5); background: rgba(0, 0, 0, 0.45); padding: 12px; margin-top: 10px; text-align: right; font-size: 12px; line-height: 1.6;">
+            <p style="color: #F1F5F9; margin-bottom: 8px;">
+                ⚠️ <b>هشدار بسیار مهم (حفظ رازداری):</b><br>
+                این پیام <b>فقط و فقط یک‌بار همین الان</b> به شما نمایش داده می‌شود و در هیچ کجای دیگر بازی نشان داده نخواهد شد تا هویت شما لو نرود. لطفاً <b>حتماً به خاطر بسپارید</b> که شما جوکر این پرونده هستید!
+            </p>
+            <p style="color: #D8B4FE; margin-bottom: 6px;">
+                🎯 <b>هدف اختصاصی شما:</b> اگر حداقل <b id="jokerTargetSpan" style="color: #F43F5E;">۳</b> نفر از مجموع کارآگاهان حذف شوند (با ۳ اشتباه)، شما برنده پرونده می‌شوید!
+            </p>
+            <span style="font-size: 11px; color: var(--text-muted);">
+                • نیازی به حل معماهای ۴گانه ندارید.<br>
+                • با بلوف و اطلاعات گمراه‌کننده، بقیه را به اشتباه بیندازید تا حذف شوند!
+            </span>
         </div>
+
         <button class="btn" style="margin-top: 12px; width: 100%; background: #9333EA; font-weight: 800;" onclick="closeJokerRoleModal()" data-i18n="btn_accept_joker_mission">
-            🃏 پذیرش ماموریت مخفی جوکر
+            🔒 فهمیدم و به خاطر سپردم (محرمانه)
         </button>
     </div>
 </div>
@@ -3731,6 +3728,8 @@ en: {
 
 
     // --- JOKER ENGINE & ASYMMETRIC VICTORY ---
+    let shownJokerModalPlayerIds = new Set();
+
     function initJokerRole() {
         if (!jokerPlayerId && realPlayers.length > 0) {
             // Randomly select exactly one Joker from original players
@@ -3742,45 +3741,23 @@ en: {
             jokerStatus = 'ACTIVE';
             countedEliminations = new Set();
         }
+        // STRICT PRIVACY: Joker identity is strictly secret and NEVER shown on the mystery board or anywhere else!
+    }
 
-        const isMeJoker = (realPlayers[0].id === jokerPlayerId);
-        const trackerCard = document.getElementById('jokerTrackerCard');
+    function checkAndShowJokerModalForPlayer(playerId) {
+        if (!jokerPlayerId || playerId !== jokerPlayerId) return;
+        if (shownJokerModalPlayerIds.has(playerId)) return;
+        shownJokerModalPlayerIds.add(playerId);
 
-        if (isMeJoker) {
-            // Confidential Role Reveal Modal for the Joker
-            const modal = document.getElementById('jokerRoleModal');
-            const targetSpan = document.getElementById('jokerTargetSpan');
-            if (targetSpan) targetSpan.textContent = jokerTarget;
-            if (modal) modal.classList.add('active');
-
-            // Show private tracker on Mystery Board
-            if (trackerCard) {
-                trackerCard.style.display = 'flex';
-                updateJokerTrackerDisplay();
-            }
-        } else {
-            // STRICT PRIVACY: Non-jokers NEVER see tracker or hint!
-            if (trackerCard) trackerCard.style.display = 'none';
-        }
+        const modal = document.getElementById('jokerRoleModal');
+        const targetSpan = document.getElementById('jokerTargetSpan');
+        if (targetSpan) targetSpan.textContent = jokerTarget || Math.ceil((2 * realPlayers.length) / 3);
+        if (modal) modal.classList.add('active');
+        playSfx('card_deal');
     }
 
     function updateJokerTrackerDisplay() {
-        const isMeJoker = (realPlayers[0].id === jokerPlayerId);
-        const trackerCard = document.getElementById('jokerTrackerCard');
-        if (!isMeJoker || !trackerCard) return;
-
-        const progText = document.getElementById('jokerProgressText');
-        const badge = document.getElementById('jokerTargetBadge');
-        if (progText) {
-            progText.textContent = currentLang === 'fa'
-                ? `حذف‌های واجد شرایط: ${eligibleEliminationCount} / ${jokerTarget}`
-                : `Eligible Eliminations: ${eligibleEliminationCount} / ${jokerTarget}`;
-        }
-        if (badge) {
-            badge.textContent = currentLang === 'fa'
-                ? `هدف: ${jokerTarget} حذف`
-                : `Target: ${jokerTarget} Eliminations`;
-        }
+        // Kept for internal engine tracking; never displayed on public mystery board
     }
 
     function closeJokerRoleModal() {
@@ -5001,6 +4978,7 @@ en: {
         renderSuggestionsChips();
         goToScreen('question-creation');
         saveActiveCaseState('question-creation');
+        checkAndShowJokerModalForPlayer(myPlayerId);
     }
 
     function updateQcProgress() {
@@ -5208,6 +5186,8 @@ en: {
             message: `گوشی را به ${friend.nickname} بدهید تا ۳ سوال محرمانه خود را ثبت کند.`,
             type: 'info'
         });
+
+        checkAndShowJokerModalForPlayer(friend.id);
     }
 
     function updateLocalQcProgress() {
