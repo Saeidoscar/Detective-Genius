@@ -764,6 +764,33 @@
             80% { transform: translateX(4px) rotate(0.5deg); }
         }
 
+        
+        /* Authoritative 3-Rounds & Joker Gameplay Overhaul Styles */
+        .golden-envelope-modal {
+            background: linear-gradient(135deg, rgba(234, 179, 8, 0.22), rgba(15, 23, 42, 0.98)) !important;
+            border: 2px solid var(--gold) !important;
+            box-shadow: 0 0 30px rgba(234, 179, 8, 0.4) !important;
+        }
+        .joker-dossier-modal {
+            background: linear-gradient(135deg, rgba(88, 28, 135, 0.35), rgba(15, 23, 42, 0.98)) !important;
+            border: 2px solid #A855F7 !important;
+            box-shadow: 0 0 30px rgba(168, 85, 247, 0.35) !important;
+        }
+        .revealed-package-card {
+            background: rgba(15, 23, 42, 0.9);
+            border: 1.5px solid var(--accent);
+            border-radius: 14px;
+            padding: 12px;
+            margin-bottom: 10px;
+        }
+        .revealed-qa-box {
+            background: var(--surface-elevated);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 10px;
+            margin-top: 6px;
+        }
+
         /* Joker & Will System Styles */
         .joker-gradient-card {
             background: linear-gradient(135deg, rgba(88, 28, 135, 0.45), rgba(15, 23, 42, 0.85));
@@ -1553,50 +1580,87 @@
             </div>
         </div>
 
-        <!-- 8-Hour Running Clock Card & Scoreboard -->
-        <div class="clock-display-card">
+        <!-- Three Rounds Engine & Cumulative Qualification Card -->
+        <div class="clock-display-card" id="roundTimerCard">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <div style="display: flex; align-items: center; gap: 6px;">
-                    <span style="font-size: 16px;">⏱️</span>
-                    <span style="font-size: 12px; font-weight: 700; color: var(--text-secondary);" data-i18n="timer_running_label">زمان باقی‌مانده پرونده (حداکثر ۸ ساعت):</span>
+                    <span class="tag-pill" id="mbRoundPill" style="background: rgba(6, 182, 212, 0.25); color: var(--accent); font-weight: 800; font-size: 11px;">
+                        🎯 <span id="mbRoundNumberText">دور ۱ از ۳</span>
+                    </span>
+                    <span style="font-size: 11px; font-weight: 700; color: var(--text-secondary);" id="mbRoundTimerLabel">زمان باقی‌مانده دور:</span>
                 </div>
-                <span class="tag-pill" id="mbOvertimeBadge" style="display: none; background: rgba(245, 158, 11, 0.25); color: var(--warning);">⚡ وقت اضافه</span>
+                <span class="tag-pill" id="mbRoundTargetBadge" style="background: rgba(234, 179, 8, 0.2); color: var(--gold); font-size: 10.5px; font-weight: 700;">
+                    حد نصاب صعود: ۲ از ۴
+                </span>
             </div>
 
-            <div style="display: flex; justify-content: space-between; align-items: baseline;">
-                <div style="font-family: monospace; font-size: 26px; font-weight: 800; color: var(--accent); letter-spacing: 1px;" id="mbTimerValue">
-                    ۰۸:۰۰:۰۰
+            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-top: 4px;">
+                <div style="font-family: monospace; font-size: 28px; font-weight: 900; color: var(--accent); letter-spacing: 1.5px;" id="mbTimerValue">
+                    ۲۰:۰۰
                 </div>
                 <span style="font-size: 11px; color: var(--text-muted);" id="mbRoomIdBadge">اتاق: DG-4829</span>
             </div>
 
-            <!-- Scoreboard: Right Guesses (Priority 1) vs Wrong Guesses (Priority 2) -->
+            <!-- Scoreboard: Right Deductions vs Mistakes -->
             <div class="scoreboard-grid">
                 <div class="stat-box">
-                    <span style="font-size: 10px; color: var(--text-secondary);" data-i18n="stat_right_guesses">حدس‌های صحیح (اولویت ۱):</span>
+                    <span style="font-size: 10px; color: var(--text-secondary);" data-i18n="stat_right_guesses">معماهای حل‌شده:</span>
                     <span style="font-size: 16px; font-weight: 800; color: var(--success);" id="mbScoreValue">۰ / ۴</span>
                 </div>
                 <div class="stat-box">
-                    <span style="font-size: 10px; color: var(--text-secondary);" data-i18n="stat_wrong_guesses">خطاها (اولویت ۲):</span>
-                    <span style="font-size: 16px; font-weight: 800; color: var(--error);" id="mbMistakeStatValue">۰</span>
+                    <span style="font-size: 10px; color: var(--text-secondary);" data-i18n="stat_wrong_guesses">خطاهای مصرف‌شده:</span>
+                    <span style="font-size: 16px; font-weight: 800; color: var(--error);" id="mbMistakeStatValue">۰ / ۳</span>
                 </div>
             </div>
 
-            <p style="font-size: 10.5px; color: var(--text-muted); line-height: 1.4; margin: 0; border-top: 1px solid rgba(148, 163, 184, 0.15); padding-top: 6px;" data-i18n="rule_timeout_note">
-                ⚖️ <b>قانون ۸ ساعت:</b> در صورت پایان زمان بدون برنده قطعی، اولویت ۱ با بیشترین حدس صحیح و اولویت ۲ با کمترین خطا برنده را تعیین می‌کند. در تساوی مجدد، ۱ ساعت وقت اضافه و ۳ حدس اعطا می‌شود.
+            <p style="font-size: 10.5px; color: var(--text-muted); line-height: 1.4; margin: 0; border-top: 1px solid rgba(148, 163, 184, 0.15); padding-top: 6px;" id="mbRoundRuleNote">
+                ⚖️ <b>قانون ۳ دور پرونده:</b> مدت هر دور ۵ دقیقه به ازای هر بازیکن است (دور ۱: حداقل ۲ معما، دور ۲: حداقل ۳ معما در مجموع، دور ۳: حل هر ۴ معما برای پیروزی قطعی). حل ۴ معما در هر زمان منجر به پیروزی فوری است.
             </p>
         </div>
 
-        <div style="display: flex; gap: 8px;">
-            <button class="btn btn-secondary" style="flex: 1.2; padding: 8px;" onclick="goToScreen('package-viewer')">
-                📂 <span data-i18n="mb_inspect_packages" style="font-size: 12px;">پاکت مدارک (۱)</span>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px;">
+            <button class="btn btn-secondary" style="flex: 1; padding: 8px;" onclick="goToScreen('package-viewer')">
+                📂 <span data-i18n="mb_inspect_packages" style="font-size: 11px;">پاکت مدارک</span>
+            </button>
+            <button class="btn btn-secondary" style="flex: 1.3; padding: 8px;" onclick="openRevealedEvidenceModal()">
+                🔍 <span data-i18n="btn_revealed_evidence" style="font-size: 11px;">مدارک فاش‌شده (<span id="mbRevealedCount">۰</span>)</span>
             </button>
             <button class="btn btn-secondary" style="flex: 1; padding: 8px;" onclick="openPublishedWillsModal()">
-                📜 <span data-i18n="will_feed_btn" style="font-size: 12px;">وصیت‌ها (<span id="mbWillCount">۰</span>)</span>
+                📜 <span data-i18n="will_feed_btn" style="font-size: 11px;">وصیت‌ها (<span id="mbWillCount">۰</span>)</span>
             </button>
-            <button class="btn btn-secondary" style="flex: 1; padding: 8px;" onclick="goToScreen('chat')">
-                📡 <span data-i18n="chat_title" style="font-size: 12px;">بی‌سیم</span>
+            <button class="btn btn-secondary" style="flex: 0.9; padding: 8px;" onclick="goToScreen('chat')">
+                📡 <span data-i18n="chat_title" style="font-size: 11px;">بی‌سیم</span>
             </button>
+        </div>
+
+        <!-- Secret Joker Identification Action Banner (Active for ordinary detectives) -->
+        <div id="secretJokerAccuseBanner" class="card" style="padding: 10px 12px; border: 1.5px solid #F59E0B; background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(15, 23, 42, 0.7)); margin-bottom: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <h4 style="font-size: 13px; font-weight: 800; color: #FBBF24;">🎯 شناسایی مخفی جوکر پرونده</h4>
+                    <p style="font-size: 10px; color: var(--text-muted); margin: 2px 0 0 0;" id="jokerAccuseAllowanceText">
+                        حدس درست = سهمیه خطای جایزه ✉️ | اشتباه اول = ابطال سهمیه | اشتباه دوم = حذف فوری!
+                    </p>
+                </div>
+                <button class="btn btn-sm" style="background: #D97706; color: #FFF; font-weight: 800; font-size: 11px; padding: 6px 12px;" onclick="openJokerAccusationModal()">
+                    اتهام به جوکر
+                </button>
+            </div>
+        </div>
+
+        <!-- Joker Dossier Banner (Visible ONLY for the Joker!) -->
+        <div id="jokerDossierBanner" class="card" style="display: none; padding: 10px 12px; border: 1.5px solid #A855F7; background: linear-gradient(135deg, rgba(168, 85, 247, 0.15), rgba(15, 23, 42, 0.7)); margin-bottom: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <h4 style="font-size: 13px; font-weight: 800; color: #C084FC;">📂 پایگاه داده جامع پرونده (فوق‌محرمانه)</h4>
+                    <p style="font-size: 10px; color: #E9D5FF; margin: 2px 0 0 0;">
+                        دسترسی انحصاری جوکر: مشاهده تمام سوالات، پاسخ‌ها و تخصیص بسته‌ها.
+                    </p>
+                </div>
+                <button class="btn btn-sm" style="background: #9333EA; color: #FFF; font-weight: 800; font-size: 11px; padding: 6px 12px;" onclick="openJokerDatabaseModal()">
+                    مشاهده اسناد
+                </button>
+            </div>
         </div>
 
         <!-- 4 Single-Suspect Mysteries -->
@@ -2117,26 +2181,153 @@
     </div>
 </div>
 
-<!-- Overtime Announcement Modal (When 8 hours expire in a Tie!) -->
-<div class="modal-overlay" id="overtimeModal">
+<!-- Round Transition & Qualification Announcement Modal -->
+<div class="modal-overlay" id="roundTransitionModal">
     <div class="modal-sheet" style="text-align: center;">
-        <div style="font-size: 54px; margin-bottom: 4px;">⚡</div>
-        <h3 style="font-size: 18px; font-weight: 800; color: var(--warning);" data-i18n="overtime_modal_title">
-            تساوی کارآگاهی و اعلام وقت اضافه!
+        <div style="font-size: 50px; margin-bottom: 4px;" id="roundTransEmoji">⏳</div>
+        <h3 style="font-size: 18px; font-weight: 800; color: var(--accent);" id="roundTransTitle">
+            پایان دور و آغاز دور جدید
         </h3>
-        <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5; margin-top: 8px;" id="overtimeModalDesc">
-            ۸ ساعت زمان پرونده بدون تعیین برنده قطعی به پایان رسید. بر اساس قوانین، ۱ ساعت زمان اضافی و ۳ فرصت حدس جدید به بازیکنان مساوی اعطا گردید!
+        <p style="font-size: 12.5px; color: var(--text-secondary); line-height: 1.5; margin-top: 6px;" id="roundTransDesc">
+            زمان دور به پایان رسید و حد نصاب‌های صعود ارزیابی گردید.
         </p>
-        <div class="card card-elevated" style="border-color: var(--warning); padding: 12px; margin-top: 8px; text-align: right;">
-            <span style="font-size: 12px; font-weight: 700; color: var(--warning);">🎁 پاداش‌های وقت اضافه اعطاشده:</span>
-            <span style="font-size: 11.5px; color: var(--text-primary); margin-top: 4px; display: block;">
-                ✓ <b>+۱ ساعت زمان بیشتر</b> به ساعت در حال اجرای پرونده اضافه شد.<br>
-                ✓ <b>+۳ فرصت حدس مجدد</b> به کارآگاهان دارای امتیاز مساوی داده شد.<br>
-                ✓ بازی تا مشخص شدن برنده قطعی ادامه خواهد یافت.
-            </span>
+        <div class="card card-elevated" style="padding: 10px; margin-top: 6px; text-align: right; font-size: 12px;" id="roundTransDetails">
+            <!-- Dynamic details -->
         </div>
-        <button class="btn" style="margin-top: 12px; width: 100%;" onclick="closeOvertimeModal()" data-i18n="btn_continue_investigation">
-            ادامه عملیات در وقت اضافه
+        <button class="btn" style="margin-top: 10px; width: 100%;" onclick="closeRoundTransitionModal()" data-i18n="btn_close">
+            ادامه تحقیقات
+        </button>
+    </div>
+</div>
+
+<!-- Secret Joker Accusation Modal -->
+<div class="modal-overlay" id="jokerAccusationModal">
+    <div class="modal-sheet">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <span style="font-size: 22px;">🎯</span>
+                <h3 style="font-size: 16px; font-weight: 800; color: #F59E0B;">شناسایی مخفی جوکر</h3>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="closeJokerAccusationModal()" style="padding: 2px 8px;">✕</button>
+        </div>
+        <p style="font-size: 12px; color: var(--text-secondary); margin: 6px 0 8px 0; line-height: 1.4;">
+            به نظر شما کدام کارآگاه، جوکر مخفی این پرونده است؟
+            <br><span style="color: #FBBF24;">• حدس درست: اعطای سهمیه خطای اضافی</span>
+            <br><span style="color: #F87171;">• اشتباه اول: ابطال سهمیه جایزه | اشتباه دوم: حذف قطعی از پرونده!</span>
+        </p>
+        <div class="suspect-grid" id="jokerSuspectGrid">
+            <!-- Rendered dynamically -->
+        </div>
+        <div id="jokerAccuseFeedback" style="display: none; font-size: 12px; font-weight: 700; color: var(--error); margin-top: 4px;"></div>
+        <div style="display: flex; gap: 8px; margin-top: 8px;">
+            <button class="btn" style="flex: 1.5; background: #D97706; color: #FFF; font-weight: 800;" onclick="confirmJokerAccusation()">
+                ثبت اتهام محرمانه
+            </button>
+            <button class="btn btn-secondary" style="flex: 1;" onclick="closeJokerAccusationModal()" data-i18n="btn_cancel">
+                انصراف
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Golden Envelope Modal (Private Correct Joker Identification Feedback) -->
+<div class="modal-overlay" id="goldenEnvelopeModal">
+    <div class="modal-sheet golden-envelope-modal" style="text-align: center;">
+        <div style="font-size: 56px; margin-bottom: 4px;">✉️</div>
+        <span class="tag-pill" style="background: rgba(234, 179, 8, 0.35); color: #FEF08A; border: 1px solid #FACC15; font-size: 11px; margin-bottom: 6px;">
+            پاکت زرین فوق‌محرمانه
+        </span>
+        <h3 style="font-size: 19px; font-weight: 900; color: #FEF08A; margin-top: 4px;">
+            شناسایی موفقیت‌آمیز جوکر!
+        </h3>
+        <div class="card card-elevated" style="border: 1px solid rgba(234, 179, 8, 0.5); background: rgba(0, 0, 0, 0.5); padding: 12px; margin-top: 10px; text-align: right; font-size: 12px; line-height: 1.6;">
+            <p style="color: #FEF08A; font-weight: 700; margin-bottom: 6px;">
+                🎉 تبریک کارآگاه! شما با تیزهوشی هویت واقعی جوکر را کشف کردید.
+            </p>
+            <p style="color: #E2E8F0; margin-bottom: 6px;" id="goldenEnvelopeBonusText">
+                سهمیه خطاهای شما به تعداد <b>+۱ خطا</b> افزایش یافت.
+            </p>
+            <div style="border-top: 1px solid rgba(234, 179, 8, 0.3); padding-top: 6px; font-size: 11px; color: #FCD34D;">
+                ⚠️ <b>هشدار قانون مجازات دسته‌جمعی:</b> این دستاورد کاملاً محرمانه است. اگر بیش از نیمی از کارآگاهان جوکر را درست شناسایی کنند، تمامی شناسایی‌کنندگان جوکر مشمول مجازات دسته‌جمعی حذف خواهند شد!
+            </div>
+        </div>
+        <button class="btn" style="margin-top: 12px; width: 100%; background: var(--gold); color: #000; font-weight: 800;" onclick="closeGoldenEnvelopeModal()">
+            متوجه شدم و راز را حفظ می‌کنم
+        </button>
+    </div>
+</div>
+
+<!-- Incorrect Joker Accusation Warning Modal -->
+<div class="modal-overlay" id="jokerWarningModal">
+    <div class="modal-sheet" style="text-align: center; border: 2px solid #EF4444; background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(15, 23, 42, 0.98));">
+        <div style="font-size: 52px; margin-bottom: 4px;">⚠️</div>
+        <h3 style="font-size: 18px; font-weight: 800; color: #FCA5A5;">اتهام اشتباه جوکر!</h3>
+        <p style="font-size: 12.5px; color: #E2E8F0; line-height: 1.5; margin-top: 6px;" id="jokerWarningModalDesc">
+            کارآگاه مظنون، جوکر پرونده نیست! سهمیه خطاهای جایزه شما سوزانده شد.
+        </p>
+        <div class="card" style="border: 1px solid rgba(239, 68, 68, 0.4); background: rgba(0,0,0,0.4); padding: 10px; margin-top: 6px; text-align: right; font-size: 11.5px; color: #FCA5A5;">
+            🚨 <b>اخطار نهایی:</b> شما یک بار مرتکب اتهام اشتباه جوکر شدید. در صورت تکرار دومین اتهام اشتباه، بلافاصله از پرونده حذف قطعی خواهید شد!
+        </div>
+        <button class="btn btn-secondary" style="margin-top: 12px; width: 100%;" onclick="closeJokerWarningModal()" data-i18n="btn_close">
+            متوجه شدم
+        </button>
+    </div>
+</div>
+
+<!-- Collective Penalty Modal -->
+<div class="modal-overlay" id="collectivePenaltyModal">
+    <div class="modal-sheet" style="text-align: center; border: 2px solid #DC2626; background: linear-gradient(135deg, rgba(220, 38, 38, 0.3), rgba(15, 23, 42, 0.98));">
+        <div style="font-size: 54px; margin-bottom: 4px;">⚖️</div>
+        <h3 style="font-size: 18px; font-weight: 800; color: #FCA5A5;">مجازات دسته‌جمعی شناسایی جوکر!</h3>
+        <p style="font-size: 12.5px; color: #E2E8F0; line-height: 1.5; margin-top: 6px;">
+            تعداد کارآگاهانی که جوکر را درست شناسایی کردند به سقف قانونی (نصف بازیکنان) رسید. طبق قوانین، تمامی شناسایی‌کنندگان جوکر همزمان حذف و مدارک آن‌ها فاش گردید!
+        </p>
+        <button class="btn" style="margin-top: 10px; width: 100%; background: #DC2626; color: #FFF; font-weight: 800;" onclick="closeCollectivePenaltyModal()">
+            مشاهده وضعیت پرونده
+        </button>
+    </div>
+</div>
+
+<!-- Public Revealed Evidence Packages Modal (Visible to ALL players permanently) -->
+<div class="modal-overlay" id="revealedEvidenceModal">
+    <div class="modal-sheet" style="max-height: 85vh;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <span style="font-size: 22px;">🔍</span>
+                <h3 style="font-size: 16px; font-weight: 800; color: var(--accent);">مدارک فاش‌شده کارآگاهان حذف‌شده</h3>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="closeRevealedEvidenceModal()" style="padding: 2px 8px;">✕</button>
+        </div>
+        <p style="font-size: 11.5px; color: var(--text-secondary); margin: 6px 0 8px 0; line-height: 1.4;">
+            با حذف هر کارآگاه، پاکت مدارک او به صورت عمومی فاش می‌شود و در دسترس همه قرار می‌گیرد:
+        </p>
+        <div id="revealedEvidenceListContainer" style="display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow-y: auto;">
+            <!-- Rendered dynamically -->
+        </div>
+        <button class="btn btn-secondary" style="margin-top: 8px; width: 100%;" onclick="closeRevealedEvidenceModal()" data-i18n="btn_close">
+            بستن
+        </button>
+    </div>
+</div>
+
+<!-- Complete Joker Dossier Modal (Exclusive to Authenticated Joker) -->
+<div class="modal-overlay" id="jokerDatabaseModal">
+    <div class="modal-sheet joker-dossier-modal" style="max-height: 88vh;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(168, 85, 247, 0.4); padding-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <span style="font-size: 22px;">📂</span>
+                <h3 style="font-size: 16px; font-weight: 800; color: #E9D5FF;">پایگاه داده جامع پرونده (محرمانه جوکر)</h3>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="closeJokerDatabaseModal()" style="padding: 2px 8px;">✕</button>
+        </div>
+        <p style="font-size: 11px; color: #D8B4FE; margin: 6px 0 6px 0;">
+            اطلاعات کامل کلیه سوالات، پاسخ‌ها و تخصیص پاکت‌های مدارک در این مسابقه:
+        </p>
+        <div id="jokerDatabaseContainer" style="display: flex; flex-direction: column; gap: 8px; max-height: 62vh; overflow-y: auto;">
+            <!-- Rendered dynamically -->
+        </div>
+        <button class="btn btn-secondary" style="margin-top: 8px; width: 100%;" onclick="closeJokerDatabaseModal()" data-i18n="btn_close">
+            بستن پایگاه داده
         </button>
     </div>
 </div>
@@ -2769,14 +2960,27 @@ en: {
     let playerSessionToken = "TOK-" + myPlayerBadgeId + "-" + Math.random().toString(36).substring(2, 6).toUpperCase();
     let currentHostIp = "192.168.43.1";
 
-    // 8-Hour Running Clock & Overtime
-    let roomDurationSec = 8 * 3600; // Maximum 8 hours = 28,800 seconds
+    // 3-Rounds Authoritative Engine (5 min per original player per round)
+    let currentRound = 1; // 1, 2, or 3
+    let originalPlayerCount = 4;
+    let roundDurationSec = 20 * 60; // 5 min per original player
     let roomStartTime = null;
     let roomTimerInterval = null;
-    let overtimeCount = 0;
-    let currentMaxMistakes = 3; // +3 awarded per overtime period to tied players
+    let currentMaxMistakes = 3; // 3 base mistakes + bonus mistakes
 
-    // Joker Role & Asymmetric Objective
+    // Secret Joker Identification & Bonus Allowance
+    let bonusMistakeAllowance = 0;
+    let jokerIdentificationFailures = 0;
+    let hasCorrectlyIdentifiedJoker = false;
+    let correctJokerIdentifiers = new Set();
+
+    // Public Revealed Evidence Packages of Eliminated Detectives
+    let publiclyRevealedPackages = [];
+
+    // Complete Read-Only Database for the Joker
+    let jokerCompleteDatabase = null;
+
+    // Joker Role & Asymmetric Objective (Permanent Immunity)
     let jokerPlayerId = null;
     let jokerTarget = 0; // ceil(2 * originalPlayerCount / 3)
     let eligibleEliminationCount = 0;
@@ -3299,12 +3503,21 @@ en: {
         if (input) input.value = ip;
     }
 
-    // --- 8-HOUR RUNNING CLOCK, OVERTIME & TIE-BREAKING ENGINE ---
-    function startRoomClock(startTime) {
+    // --- THREE-ROUNDS AUTHORITATIVE ENGINE (5 min per player per round) ---
+    function startRound(roundNum, startTime) {
+        currentRound = roundNum || 1;
+        originalPlayerCount = Math.max(4, realPlayers.length);
+        roundDurationSec = originalPlayerCount * 5 * 60; // 5 min per original player
         roomStartTime = startTime || Date.now();
+
         if (roomTimerInterval) clearInterval(roomTimerInterval);
+        updateRoundDisplay();
         updateRoomClock();
         roomTimerInterval = setInterval(updateRoomClock, 1000);
+    }
+
+    function startRoomClock(startTime) {
+        startRound(currentRound, startTime);
     }
 
     function stopRoomClock() {
@@ -3314,192 +3527,193 @@ en: {
         }
     }
 
+    function updateRoundDisplay() {
+        const roundPill = document.getElementById('mbRoundNumberText');
+        const targetBadge = document.getElementById('mbRoundTargetBadge');
+        const ruleNote = document.getElementById('mbRoundRuleNote');
+
+        if (roundPill) {
+            roundPill.textContent = currentLang === 'fa' ? `دور ${currentRound} از ۳` : `Round ${currentRound} of 3`;
+        }
+
+        if (targetBadge) {
+            if (currentRound === 1) {
+                targetBadge.textContent = currentLang === 'fa' ? "حد نصاب صعود: ۲ از ۴ معما" : "Target: 2 of 4 mysteries";
+            } else if (currentRound === 2) {
+                targetBadge.textContent = currentLang === 'fa' ? "حد نصاب صعود: ۳ از ۴ معما در مجموع" : "Target: 3 of 4 mysteries total";
+            } else {
+                targetBadge.textContent = currentLang === 'fa' ? "دور نهایی: حل هر ۴ معما برای پیروزی" : "Final: Solve all 4 to win";
+            }
+        }
+
+        if (ruleNote) {
+            const minPerRound = originalPlayerCount * 5;
+            if (currentRound === 1) {
+                ruleNote.innerHTML = currentLang === 'fa'
+                    ? `⚖️ <b>دور ۱ (${minPerRound} دقیقه):</b> برای صعود به دور دوم، هر کارآگاه باید حداقل ۲ معما را حل کند. کارآگاهانی که موفق نشوند در پایان این دور حذف خواهند شد.`
+                    : `⚖️ <b>Round 1 (${minPerRound}m):</b> Solve at least 2 mysteries to advance. Detectives failing will be eliminated at timeout.`;
+            } else if (currentRound === 2) {
+                ruleNote.innerHTML = currentLang === 'fa'
+                    ? `⚖️ <b>دور ۲ (${minPerRound} دقیقه):</b> برای صعود به دور نهایی، حل حداقل ۳ معما در مجموع لازم است. کارآگاهانی که کمتر از ۳ معما داشته باشند حذف می‌شوند.`
+                    : `⚖️ <b>Round 2 (${minPerRound}m):</b> Solve at least 3 mysteries in total. Detectives with fewer than 3 will be eliminated.`;
+            } else {
+                ruleNote.innerHTML = currentLang === 'fa'
+                    ? `⚖️ <b>دور ۳ نهایی (${minPerRound} دقیقه):</b> کشف تمام ۴ معما برای پیروزی فوری کارآگاهان لازم است. با پایان زمان این دور بدون برنده، جوکر پیروز مسابقه است!`
+                    : `⚖️ <b>Round 3 (${minPerRound}m):</b> Solve all 4 mysteries for victory. If timer expires with no 4/4 solver, Joker wins!`;
+            }
+        }
+
+        const allowanceText = document.getElementById('jokerAccuseAllowanceText');
+        if (allowanceText) {
+            const bonusFormula = Math.min(3, Math.max(1, Math.floor((originalPlayerCount + 7) / 8)));
+            allowanceText.textContent = currentLang === 'fa'
+                ? `شناسایی درست جوکر: +${bonusFormula} خطای جایزه ✉️ | اشتباه اول: سوزاندن سهمیه جایزه | اشتباه دوم: حذف فوری!`
+                : `Correct Joker deduction: +${bonusFormula} bonus mistake ✉️ | 1st wrong: forfeit bonus | 2nd wrong: eliminated!`;
+        }
+    }
+
     function updateRoomClock() {
         if (!roomStartTime) return;
         const now = Date.now();
         const elapsedSec = Math.floor((now - roomStartTime) / 1000);
-        const remainingSec = Math.max(0, roomDurationSec - elapsedSec);
+        const remainingSec = Math.max(0, roundDurationSec - elapsedSec);
 
-        const hours = Math.floor(remainingSec / 3600);
-        const minutes = Math.floor((remainingSec % 3600) / 60);
+        const minutes = Math.floor(remainingSec / 60);
         const seconds = remainingSec % 60;
-
         const pad = n => String(n).padStart(2, '0');
-        const formatted = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+        const formatted = `${pad(minutes)}:${pad(seconds)}`;
         const faDigits = formatted.replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
 
-        const displayStr = currentLang === 'fa' ? `⏱️ ${faDigits}` : `⏱️ ${formatted}`;
+        const displayStr = currentLang === 'fa' ? `⏱️ دور ${currentRound} | ${faDigits}` : `⏱️ R${currentRound} | ${formatted}`;
 
         // Top App Header Timer
         const headerTimer = document.getElementById('headerTimerBadge');
         if (headerTimer) {
             headerTimer.style.display = 'inline-flex';
             headerTimer.textContent = displayStr;
-            if (overtimeCount > 0) {
-                headerTimer.style.background = 'rgba(245, 158, 11, 0.25)';
-                headerTimer.style.color = 'var(--warning)';
-            } else {
-                headerTimer.style.background = 'rgba(6, 182, 212, 0.2)';
-                headerTimer.style.color = 'var(--accent)';
-            }
+            headerTimer.style.background = remainingSec < 60 ? 'rgba(239, 68, 68, 0.25)' : 'rgba(6, 182, 212, 0.2)';
+            headerTimer.style.color = remainingSec < 60 ? 'var(--error)' : 'var(--accent)';
         }
 
-        // Mystery Board Timer Card
+        // Mystery Board Timer Value
         const mbTimer = document.getElementById('mbTimerValue');
         if (mbTimer) {
             mbTimer.textContent = currentLang === 'fa' ? faDigits : formatted;
+            mbTimer.style.color = remainingSec < 60 ? 'var(--error)' : 'var(--accent)';
         }
 
-        const mbOvertimeBadge = document.getElementById('mbOvertimeBadge');
-        if (mbOvertimeBadge) {
-            if (overtimeCount > 0) {
-                mbOvertimeBadge.style.display = 'inline-block';
-                mbOvertimeBadge.textContent = currentLang === 'fa'
-                    ? `⚡ وقت اضافه ${overtimeCount > 1 ? `(${overtimeCount})` : ''}`
-                    : `⚡ Overtime ${overtimeCount > 1 ? `(${overtimeCount})` : ''}`;
-            } else {
-                mbOvertimeBadge.style.display = 'none';
-            }
-        }
-
-        // If time expired and 4 mysteries not solved yet, resolve via timeout rules!
-        if (remainingSec <= 0 && solvedMysteries.size < 4) {
-            resolveCaseTimeout();
+        if (remainingSec <= 0) {
+            evaluateRoundTimeout();
         }
     }
 
-    function resolveCaseTimeout() {
+    function evaluateRoundTimeout() {
         stopRoomClock();
+        playSfx('mistake_buzz');
 
-        // Update active player's record
-        realPlayers[0].rightGuesses = solvedMysteries.size;
-        realPlayers[0].wrongGuesses = mistakes;
+        const target = currentRound === 1 ? 2 : (currentRound === 2 ? 3 : 4);
+        const eliminatedNames = [];
 
-        // Ensure other real players have reasonable deduction scores if testing on single device
-        for (let i = 1; i < realPlayers.length; i++) {
-            if (realPlayers[i].rightGuesses === undefined) {
-                realPlayers[i].rightGuesses = Math.floor(Math.random() * 3);
-                realPlayers[i].wrongGuesses = Math.floor(Math.random() * 3);
+        if (currentRound === 1 || currentRound === 2) {
+            // Check active ordinary detectives who failed qualification
+            realPlayers.forEach(p => {
+                if (p.id !== jokerPlayerId && !p.isEliminated) {
+                    const solved = p.id === myPlayerId ? solvedMysteries.size : (p.rightGuesses || 0);
+                    if (solved < target) {
+                        eliminatedNames.push(p.nickname);
+                        const reason = currentRound === 1 ? 'ROUND_1_QUALIFICATION_FAILED' : 'ROUND_2_QUALIFICATION_FAILED';
+                        handlePlayerElimination(p.id, reason);
+                    }
+                }
+            });
+
+            // Check if game ended via Joker victory target
+            if (eligibleEliminationCount >= jokerTarget && jokerStatus === 'ACTIVE') {
+                return;
+            }
+
+            // Advance to next round if active ordinary detectives remain
+            const activeDetectives = realPlayers.filter(p => p.id !== jokerPlayerId && !p.isEliminated);
+            if (activeDetectives.length > 0) {
+                const nextR = currentRound + 1;
+                showRoundTransitionModal(currentRound, nextR, eliminatedNames);
+                startRound(nextR);
+            }
+        } else if (currentRound === 3) {
+            // Round 3 expired without detective victory -> Joker wins!
+            const detectiveWinner = realPlayers.find(p => p.id !== jokerPlayerId && !p.isEliminated && ((p.id === myPlayerId ? solvedMysteries.size : (p.rightGuesses || 0)) >= 4));
+            if (!detectiveWinner) {
+                triggerJokerVictory(jokerPlayerId, eligibleEliminationCount, jokerTarget, "Round 3 timeout without detective victory");
             }
         }
-
-        // Find candidate(s) with highest right guesses
-        const maxRight = Math.max(...realPlayers.map(p => p.rightGuesses || 0));
-        const playersWithMaxRight = realPlayers.filter(p => (p.rightGuesses || 0) === maxRight);
-
-        // PRIORITY #1: Single player with highest right guesses
-        if (playersWithMaxRight.length === 1 && maxRight > 0) {
-            triggerTimeoutVictory(playersWithMaxRight[0], 1, maxRight, playersWithMaxRight[0].wrongGuesses || 0);
-            return;
-        }
-
-        // PRIORITY #2: Tie on right guesses -> Compare wrong guesses (less wrong guesses wins!)
-        const minWrong = Math.min(...playersWithMaxRight.map(p => p.wrongGuesses || 0));
-        const playersWithMinWrong = playersWithMaxRight.filter(p => (p.wrongGuesses || 0) === minWrong);
-
-        if (playersWithMinWrong.length === 1) {
-            triggerTimeoutVictory(playersWithMinWrong[0], 2, maxRight, minWrong);
-            return;
-        }
-
-        // PRIORITY #3: STILL A TIE!
-        // Rule: 3 more guesses and an additional hour are awarded until a winner is set!
-        triggerOvertimeAward(playersWithMinWrong);
     }
 
-    function triggerTimeoutVictory(winner, priorityLevel, rightCount, wrongCount) {
-        recordCompletedMatchInGallery({
-            winnerType: "TIMEOUT_PRIORITY_VICTORY",
-            winnerPlayerId: winner.id,
-            winnerNickname: winner.nickname,
-            priorityLevel: priorityLevel,
-            rightGuesses: rightCount,
-            wrongGuesses: wrongCount
+    function checkEarlyRoundAdvancement() {
+        if (currentRound >= 3) return;
+        const target = currentRound === 1 ? 2 : 3;
+        const activeDetectives = realPlayers.filter(p => p.id !== jokerPlayerId && !p.isEliminated);
+        if (activeDetectives.length === 0) return;
+
+        const allQualified = activeDetectives.every(p => {
+            const count = p.id === myPlayerId ? solvedMysteries.size : (p.rightGuesses || 0);
+            return count >= target;
         });
-        playSfx('victory_fanfare');
-        stopRoomClock();
-        const av = AVATARS.find(a => a.id === winner.avatar) || AVATARS[0];
-        document.getElementById('victoryAvatarEmoji').textContent = av.emoji;
 
-        const titleEl = document.getElementById('victoryTitleHeading');
-        const annEl = document.getElementById('victoryAnnouncement');
-        const subEl = document.getElementById('victorySubheading');
-        const sumEl = document.getElementById('victorySummaryDesc');
+        if (allQualified) {
+            const nextR = currentRound + 1;
+            showGameNotification({
+                title: currentLang === 'fa' ? `صعود دسته‌جمعی به دور ${nextR} 🚀` : `All Qualified: Round ${nextR} Started 🚀`,
+                message: currentLang === 'fa'
+                    ? `کلیه کارآگاهان فعال زودتر از موعد به حد نصاب دور ${currentRound} رسیدند. دور ${nextR} با تایمر تازه آغاز شد!`
+                    : `All active detectives reached the round target. Round ${nextR} has commenced with fresh timer!`,
+                type: 'clue'
+            });
+            startRound(nextR);
+        }
+    }
 
-        if (currentLang === 'fa') {
-            titleEl.textContent = priorityLevel === 1
-                ? "🏆 پیروزی پرونده (اولویت ۱: بیشترین حدس صحیح)"
-                : "🏆 پیروزی پرونده (اولویت ۲: کمترین خطای حدس)";
-            subEl.textContent = `پایان مهلت ۸ ساعت پرونده با برد کارآگاه «${winner.nickname}»`;
-            annEl.textContent = `کارآگاه نابغه «${winner.nickname}» برنده این پرونده شد!`;
-            sumEl.innerHTML = `
-                <b>نتیجه بررسی استنتاجات در پایان ۸ ساعت:</b><br>
-                ✓ حدس‌های صحیح: <b>${rightCount} از ۴ معما</b><br>
-                ✓ خطاهای ثبت‌شده: <b>${wrongCount} اشتباه</b><br>
-                ${priorityLevel === 1 ? '• پیروزی به دلیل کسب بالاترین امتیاز حدس صحیح (اولویت ۱)' : '• پیروزی به دلیل تفاضل خطای کمتر در شرایط تساوی امتیاز (اولویت ۲)'}
-            `;
-        } else {
-            titleEl.textContent = priorityLevel === 1
-                ? "🏆 Case Victory (Priority 1: Most Right Guesses)"
-                : "🏆 Case Victory (Priority 2: Fewest Mistakes)";
-            subEl.textContent = `8-Hour Clock Expired — Winner: Detective "${winner.nickname}"`;
-            annEl.textContent = `Detective "${winner.nickname}" won the case!`;
-            sumEl.innerHTML = `
-                <b>Investigation Results at 8-Hour Mark:</b><br>
-                ✓ Right Guesses: <b>${rightCount} / 4 Mysteries</b><br>
-                ✓ Mistakes Made: <b>${wrongCount}</b><br>
-                ${priorityLevel === 1 ? '• Won by highest correct guesses (Priority #1)' : '• Won by lowest mistake count in tie-breaker (Priority #2)'}
+    function showRoundTransitionModal(fromRound, toRound, eliminatedNames) {
+        const modal = document.getElementById('roundTransitionModal');
+        const title = document.getElementById('roundTransTitle');
+        const desc = document.getElementById('roundTransDesc');
+        const details = document.getElementById('roundTransDetails');
+
+        if (title) {
+            title.textContent = currentLang === 'fa'
+                ? `پایان دور ${fromRound} و آغاز دور ${toRound}`
+                : `Round ${fromRound} Ended — Round ${toRound} Begins`;
+        }
+
+        const elimText = eliminatedNames.length > 0
+            ? (currentLang === 'fa' ? `کارآگاهان حذف‌شده به علت عدم کسب حد نصاب: «${eliminatedNames.join('»، «')}»` : `Eliminated for failing qualification: ${eliminatedNames.join(', ')}`)
+            : (currentLang === 'fa' ? 'تمام کارآگاهان فعال موفق به کسب حد نصاب صعود شدند! ✓' : 'All active detectives successfully qualified! ✓');
+
+        const newTargetText = toRound === 2
+            ? (currentLang === 'fa' ? 'حد نصاب صعود از دور ۲: حداقل ۳ معما در مجموع' : 'Round 2 Target: At least 3 mysteries in total')
+            : (currentLang === 'fa' ? 'دور نهایی (دور ۳): کشف تمام ۴ معما برای پیروزی' : 'Final Round 3: Solve all 4 mysteries to win');
+
+        if (desc) desc.textContent = elimText;
+        if (details) {
+            details.innerHTML = `
+                <b>خلاصه وضعیت پرونده:</b><br>
+                ✓ ${newTargetText}<br>
+                ✓ زمان این دور: <b>${originalPlayerCount * 5} دقیقه کامل</b>
             `;
         }
 
-        jokerStatus = 'LOST';
-        renderJokerRevealCard(false);
-        clearActiveCaseState();
-        goToScreen('victory');
-    }
-
-    function triggerOvertimeAward(tiedPlayers) {
-        playSfx('clue_solve');
-        overtimeCount++;
-        // Add 1 additional hour (3600 seconds)
-        roomDurationSec += 3600;
-
-        // Award 3 more guesses
-        currentMaxMistakes += 3;
-        realPlayers.forEach(p => {
-            if (tiedPlayers.some(tp => tp.id === p.id)) {
-                p.maxMistakes = (p.maxMistakes || 3) + 3;
-            }
-        });
-
-        startRoomClock(roomStartTime);
-        updateMistakesDisplay();
-        updateScoreboardDisplay();
-        saveActiveCaseState();
-
-        const modal = document.getElementById('overtimeModal');
-        const desc = document.getElementById('overtimeModalDesc');
-        const tiedNames = tiedPlayers.map(p => `«${p.nickname}»`).join(' و ');
-
-        if (desc) {
-            desc.textContent = currentLang === 'fa'
-                ? `۸ ساعت زمان بدون برنده قطعی به پایان رسید (تساوی بین کارآگاهان ${tiedNames} با ${tiedPlayers[0].rightGuesses || 0} حدس درست و ${tiedPlayers[0].wrongGuesses || 0} خطا). طبق قوانین رسمی، ۱ ساعت وقت اضافه و ۳ حدس دیگر به بازیکنان مساوی اعطا گردید!`
-                : `8 hours expired with a tie between detectives ${tiedNames} (${tiedPlayers[0].rightGuesses || 0} right guesses, ${tiedPlayers[0].wrongGuesses || 0} mistakes). Per official rules, 1 additional hour and 3 extra guesses have been awarded!`;
-        }
         if (modal) modal.classList.add('active');
     }
 
-    function closeOvertimeModal() {
+    function closeRoundTransitionModal() {
         playSfx('click');
-        document.getElementById('overtimeModal')?.classList.remove('active');
+        document.getElementById('roundTransitionModal')?.classList.remove('active');
     }
 
     function fastForwardClockTo5Seconds() {
         playSfx('click');
         if (!roomStartTime) roomStartTime = Date.now();
-        // Set elapsed time so remaining time is exactly 5 seconds!
-        roomDurationSec = Math.floor((Date.now() - roomStartTime) / 1000) + 5;
-        alert(currentLang === 'fa' ? "⏱️ زمان پرونده به ۵ ثانیه باقی‌مانده تنظیم شد! به تخته معما بروید تا پایان زمان و تساوی را مشاهده کنید." : "Clock set to 5 seconds remaining!");
+        roundDurationSec = Math.floor((Date.now() - roomStartTime) / 1000) + 5;
+        alert(currentLang === 'fa' ? `⏱️ زمان دور ${currentRound} به ۵ ثانیه باقی‌مانده تنظیم شد! به تخته معما بروید تا پایان دور و بررسی حد نصاب را مشاهده کنید.` : `Round ${currentRound} timer set to 5 seconds remaining!`);
         goToScreen('mystery-board');
     }
 
@@ -5588,6 +5802,21 @@ en: {
         updateScoreboardDisplay();
         updateMistakesDisplay();
         renderPublishedWills();
+        updateRevealedEvidenceBadge();
+
+        // Update Joker / Detective banners
+        if (myPlayerId === jokerPlayerId) {
+            const jBanner = document.getElementById('jokerDossierBanner');
+            if (jBanner) jBanner.style.display = 'block';
+            const accuseBanner = document.getElementById('secretJokerAccuseBanner');
+            if (accuseBanner) accuseBanner.style.display = 'none';
+        } else {
+            const jBanner = document.getElementById('jokerDossierBanner');
+            if (jBanner) jBanner.style.display = 'none';
+            const accuseBanner = document.getElementById('secretJokerAccuseBanner');
+            if (accuseBanner) accuseBanner.style.display = 'block';
+        }
+
         goToScreen('distribution');
         saveActiveCaseState('distribution');
     }
@@ -5728,35 +5957,307 @@ en: {
     }
 
     
-    function handlePlayerElimination(playerId) {
-        realPlayers.forEach(p => {
-            if (p.id === playerId) p.isEliminated = true;
-        });
-
-        // 1. Eligible elimination accounting for Joker:
-        const isJoker = (playerId === jokerPlayerId);
-        if (isJoker) {
-            jokerStatus = 'LOST';
-        } else if (!countedEliminations.has(playerId)) {
-            countedEliminations.add(playerId);
-            eligibleEliminationCount++;
-            updateJokerTrackerDisplay();
-        }
-
-        // 2. Check Joker Victory Threshold:
-        if (eligibleEliminationCount >= jokerTarget && jokerStatus === 'ACTIVE') {
-            triggerJokerVictory(jokerPlayerId, eligibleEliminationCount, jokerTarget);
+    function handlePlayerElimination(playerId, reason) {
+        // STRICT INVARIANT: The Joker is permanently immune to elimination!
+        if (playerId === jokerPlayerId) {
+            console.warn("Joker is permanently immune to elimination. Action rejected.");
             return;
         }
 
-        // 3. Offer Will to the eliminated player:
-        if (playerId === realPlayers[0].id) {
+        const victim = realPlayers.find(p => p.id === playerId);
+        if (!victim || victim.isEliminated) return;
+
+        victim.isEliminated = true;
+        victim.eliminationReason = reason || 'ORDINARY_MISTAKES';
+
+        // 1. Atomically reveal the eliminated detective's evidence package to ALL players!
+        revealPackageForEliminatedPlayer(playerId);
+
+        // 2. Authoritative Joker-eligible elimination accounting:
+        if (!countedEliminations.has(playerId)) {
+            countedEliminations.add(playerId);
+            eligibleEliminationCount++;
+        }
+
+        showGameNotification({
+            title: currentLang === 'fa' ? "حذف کارآگاه و افشای مدارک! 🚫" : "Detective Eliminated & Package Revealed! 🚫",
+            message: currentLang === 'fa'
+                ? `کارآگاه «${victim.nickname}» از پرونده حذف شد و پاکت مدارک او برای همه فاش گردید.`
+                : `Detective "${victim.nickname}" was eliminated and their evidence package is now public.`,
+            type: 'elimination'
+        });
+
+        // 3. Check Joker Victory Objective: ceil(2N/3) eliminations
+        if (eligibleEliminationCount >= jokerTarget && jokerStatus === 'ACTIVE') {
+            triggerJokerVictory(jokerPlayerId, eligibleEliminationCount, jokerTarget, "Joker reached elimination target");
+            return;
+        }
+
+        // 4. Check if all ordinary detectives are eliminated
+        const activeDetectives = realPlayers.filter(p => p.id !== jokerPlayerId && !p.isEliminated);
+        if (activeDetectives.length === 0 && jokerStatus === 'ACTIVE') {
+            triggerJokerVictory(jokerPlayerId, eligibleEliminationCount, jokerTarget, "All detectives eliminated");
+            return;
+        }
+
+        // 5. Offer Will if local player was eliminated
+        if (playerId === myPlayerId) {
             if (!playerWillSubmitted) {
                 openWillCreationModal();
             } else {
                 goToScreen('elimination');
             }
         }
+    }
+
+    function revealPackageForEliminatedPlayer(playerId) {
+        const victim = realPlayers.find(p => p.id === playerId);
+        const victimNick = victim ? victim.nickname : playerId;
+
+        // Find package held by this player
+        if (publiclyRevealedPackages.some(pkg => pkg.eliminatedPlayerId === playerId)) {
+            return;
+        }
+
+        // Create authoritative public package record
+        const pkgData = {
+            packageId: `rev_pkg_${playerId}`,
+            eliminatedPlayerId: playerId,
+            eliminatedPlayerNickname: victimNick,
+            authorNickname: currentLang === 'fa' ? "کارآگاه نویسنده" : "Author Detective",
+            answererNickname: currentLang === 'fa' ? "کارآگاه پاسخ‌دهنده" : "Answerer Detective",
+            q1: mySinglePackage.q1 || "سوال نخست پرونده",
+            a1: mySinglePackage.a1 || "پاسخ ثبت‌شده نخست",
+            q2: mySinglePackage.q2 || "سوال دوم پرونده",
+            a2: mySinglePackage.a2 || "پاسخ ثبت‌شده دوم",
+            q3: mySinglePackage.q3 || "سوال سوم پرونده",
+            a3: mySinglePackage.a3 || "پاسخ ثبت‌شده سوم",
+            revealedAt: Date.now()
+        };
+
+        publiclyRevealedPackages.push(pkgData);
+        updateRevealedEvidenceBadge();
+
+        // Broadcast to network
+        dgNetworkRequest('POST', '/api/action', {
+            roomId: currentRoomId,
+            type: 'PACKAGE_REVEAL',
+            revealedPackage: pkgData
+        }).catch(() => {});
+    }
+
+    function updateRevealedEvidenceBadge() {
+        const badge = document.getElementById('mbRevealedCount');
+        if (badge) badge.textContent = publiclyRevealedPackages.length;
+    }
+
+    function openRevealedEvidenceModal() {
+        playSfx('click');
+        const modal = document.getElementById('revealedEvidenceModal');
+        const container = document.getElementById('revealedEvidenceListContainer');
+        if (!container) return;
+
+        if (publiclyRevealedPackages.length === 0) {
+            container.innerHTML = `
+                <div style="text-align: center; padding: 24px 12px; color: var(--text-muted); font-size: 12.5px;">
+                    📂 ${currentLang === 'fa' ? 'هنوز هیچ کارآگاهی حذف نشده است و تمام پاکت‌ها مهروموم هستند.' : 'No detectives have been eliminated yet. All evidence remains sealed.'}
+                </div>
+            `;
+        } else {
+            container.innerHTML = publiclyRevealedPackages.map(pkg => `
+                <div class="revealed-package-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(6, 182, 212, 0.25); padding-bottom: 6px;">
+                        <span style="font-weight: 800; color: var(--accent); font-size: 13px;">
+                            🔍 مدارک کارآگاه «${escapeHtml(pkg.eliminatedPlayerNickname)}»
+                        </span>
+                        <span class="tag-pill" style="background: rgba(239, 68, 68, 0.2); color: var(--error);">فاش‌شده (عمومی)</span>
+                    </div>
+                    <div class="revealed-qa-box">
+                        <div style="font-weight: 700; font-size: 12px;">❓ ۱: ${escapeHtml(pkg.q1)}</div>
+                        <div style="color: var(--text-secondary); font-size: 11.5px; margin-top: 2px;">💬 ${escapeHtml(pkg.a1)}</div>
+                    </div>
+                    <div class="revealed-qa-box">
+                        <div style="font-weight: 700; font-size: 12px;">❓ ۲: ${escapeHtml(pkg.q2)}</div>
+                        <div style="color: var(--text-secondary); font-size: 11.5px; margin-top: 2px;">💬 ${escapeHtml(pkg.a2)}</div>
+                    </div>
+                    <div class="revealed-qa-box">
+                        <div style="font-weight: 700; font-size: 12px;">❓ ۳: ${escapeHtml(pkg.q3)}</div>
+                        <div style="color: var(--text-secondary); font-size: 11.5px; margin-top: 2px;">💬 ${escapeHtml(pkg.a3)}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        if (modal) modal.classList.add('active');
+    }
+
+    function closeRevealedEvidenceModal() {
+        playSfx('click');
+        document.getElementById('revealedEvidenceModal')?.classList.remove('active');
+    }
+
+    // --- SECRET JOKER IDENTIFICATION SYSTEM ---
+    let selectedJokerSuspectId = null;
+
+    function openJokerAccusationModal() {
+        playSfx('click');
+        if (myPlayerId === jokerPlayerId) {
+            alert(currentLang === 'fa' ? "جوکر نمی‌تواند خودش را متهم کند!" : "Joker cannot accuse!");
+            return;
+        }
+
+        if (hasCorrectlyIdentifiedJoker) {
+            alert(currentLang === 'fa' ? "شما قبلاً هویت واقعی جوکر را کشف کرده‌اید و پاکت زرین را دریافت نموده‌اید!" : "You have already deduced the Joker!");
+            return;
+        }
+
+        selectedJokerSuspectId = null;
+        const modal = document.getElementById('jokerAccusationModal');
+        const grid = document.getElementById('jokerSuspectGrid');
+        const fb = document.getElementById('jokerAccuseFeedback');
+        if (fb) fb.style.display = 'none';
+
+        if (grid) {
+            grid.innerHTML = '';
+            realPlayers.filter(p => p.id !== myPlayerId && !p.isEliminated).forEach(p => {
+                const av = AVATARS.find(a => a.id === p.avatar) || AVATARS[0];
+                const card = document.createElement('div');
+                card.className = 'suspect-card';
+                card.onclick = () => {
+                    playSfx('click');
+                    selectedJokerSuspectId = p.id;
+                    grid.querySelectorAll('.suspect-card').forEach(c => c.classList.remove('selected'));
+                    card.classList.add('selected');
+                };
+                card.innerHTML = `
+                    <span style="font-size: 28px;">${av.emoji}</span>
+                    <span style="font-size: 12px; font-weight: 700;">${escapeHtml(p.nickname)}</span>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        if (modal) modal.classList.add('active');
+    }
+
+    function closeJokerAccusationModal() {
+        playSfx('click');
+        document.getElementById('jokerAccusationModal')?.classList.remove('active');
+    }
+
+    function confirmJokerAccusation() {
+        const fb = document.getElementById('jokerAccuseFeedback');
+        if (!selectedJokerSuspectId) {
+            if (fb) {
+                fb.textContent = currentLang === 'fa' ? "لطفاً یک مظنون را انتخاب کنید." : "Please select a suspect.";
+                fb.style.display = 'block';
+            }
+            return;
+        }
+
+        closeJokerAccusationModal();
+
+        if (selectedJokerSuspectId === jokerPlayerId) {
+            // Correct Joker Identification!
+            playSfx('victory_fanfare');
+            hasCorrectlyIdentifiedJoker = true;
+            correctJokerIdentifiers.add(myPlayerId);
+
+            // Bonus formula: minOf(3, maxOf(1, (N+7)/8))
+            const bonus = Math.min(3, Math.max(1, Math.floor((originalPlayerCount + 7) / 8)));
+            bonusMistakeAllowance += bonus;
+            currentMaxMistakes = 3 + bonusMistakeAllowance;
+            updateMistakesDisplay();
+
+            const bonusSpan = document.getElementById('goldenEnvelopeBonusText');
+            if (bonusSpan) {
+                bonusSpan.innerHTML = currentLang === 'fa'
+                    ? `سهمیه خطاهای شما به تعداد <b>+${bonus} خطای اضافی</b> افزایش یافت (مجموع ظرفیت خطا: ${currentMaxMistakes}).`
+                    : `Your mistake allowance increased by <b>+${bonus} extra mistake(s)</b> (Total capacity: ${currentMaxMistakes}).`;
+            }
+
+            document.getElementById('goldenEnvelopeModal')?.classList.add('active');
+
+            // Collective Penalty Check: (N + 1) / 2
+            const collectiveThreshold = Math.floor((originalPlayerCount + 1) / 2);
+            if (correctJokerIdentifiers.size >= collectiveThreshold) {
+                // Eliminate ALL correct identifiers atomically!
+                setTimeout(() => {
+                    closeGoldenEnvelopeModal();
+                    document.getElementById('collectivePenaltyModal')?.classList.add('active');
+                    playSfx('mistake_buzz');
+                    correctJokerIdentifiers.forEach(id => {
+                        handlePlayerElimination(id, 'COLLECTIVE_JOKER_IDENTIFICATION_PENALTY');
+                    });
+                }, 2000);
+            }
+        } else {
+            // Incorrect Joker Accusation
+            playSfx('mistake_buzz');
+            jokerIdentificationFailures++;
+
+            if (jokerIdentificationFailures === 1) {
+                // First wrong accusation: forfeit unused bonus mistakes
+                bonusMistakeAllowance = 0;
+                currentMaxMistakes = 3;
+                updateMistakesDisplay();
+                document.getElementById('jokerWarningModal')?.classList.add('active');
+            } else {
+                // Second wrong accusation: eliminate detective immediately!
+                handlePlayerElimination(myPlayerId, 'SECOND_WRONG_JOKER_IDENTIFICATION');
+            }
+        }
+    }
+
+    function closeGoldenEnvelopeModal() {
+        playSfx('click');
+        document.getElementById('goldenEnvelopeModal')?.classList.remove('active');
+    }
+
+    function closeJokerWarningModal() {
+        playSfx('click');
+        document.getElementById('jokerWarningModal')?.classList.remove('active');
+    }
+
+    function closeCollectivePenaltyModal() {
+        playSfx('click');
+        document.getElementById('collectivePenaltyModal')?.classList.remove('active');
+    }
+
+    // --- COMPLETE JOKER DATABASE DOSSIER (EXCLUSIVELY FOR JOKER) ---
+    function openJokerDatabaseModal() {
+        playSfx('click');
+        if (myPlayerId !== jokerPlayerId) {
+            alert(currentLang === 'fa' ? "فقط جوکر به این پایگاه داده دسترسی دارد!" : "Only the Joker has access!");
+            return;
+        }
+
+        const modal = document.getElementById('jokerDatabaseModal');
+        const container = document.getElementById('jokerDatabaseContainer');
+        if (!container) return;
+
+        const qList = realPlayers.map((p, idx) => `
+            <div style="background: rgba(0,0,0,0.4); border-radius: 8px; padding: 8px; margin-bottom: 6px;">
+                <span style="font-weight: 800; color: #C084FC;">نویسنده: ${escapeHtml(p.nickname)}</span>
+                <div style="font-size: 11px; color: #E2E8F0; margin-top: 2px;">• سوال ۱: ${escapeHtml(p.nickname)} راز من چیست؟</div>
+                <div style="font-size: 11px; color: #E2E8F0;">• سوال ۲: در پرونده چه نقشی داری؟</div>
+                <div style="font-size: 11px; color: #E2E8F0;">• سوال ۳: به چه کسی شک داری؟</div>
+            </div>
+        `).join('');
+
+        container.innerHTML = `
+            <div style="font-size: 12px; line-height: 1.5;">
+                <h4 style="color: #FBBF24; margin-bottom: 4px;">📂 آرشیو سوالات و پاسخ‌های پرونده:</h4>
+                ${qList}
+            </div>
+        `;
+
+        if (modal) modal.classList.add('active');
+    }
+
+    function closeJokerDatabaseModal() {
+        playSfx('click');
+        document.getElementById('jokerDatabaseModal')?.classList.remove('active');
     }
 
     // --- 13. DEDUCTION & MYSTERY BOARD (SINGLE SUSPECT ONLY) ---
@@ -5857,8 +6358,10 @@ en: {
             }).catch(() => {});
 
             if (solvedMysteries.size === 4) {
-                // ALL 4 MYSTERIES SOLVED! NORMAL VICTORY!
+                // ALL 4 MYSTERIES SOLVED! IMMEDIATE VICTORY!
                 triggerNormalVictory(me);
+            } else {
+                checkEarlyRoundAdvancement();
             }
         } else {
             // Mistake consumed!

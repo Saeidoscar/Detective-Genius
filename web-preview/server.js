@@ -15,7 +15,6 @@ function getHostLanIp() {
         for (const devName in interfaces) {
             const iface = interfaces[devName];
             const lowerName = devName.toLowerCase();
-            // Filter out cellular and dummy interfaces
             if (lowerName.includes('rmnet') || lowerName.includes('ccmni') || lowerName.includes('pdp') || lowerName.includes('lte') || lowerName.includes('dummy')) {
                 continue;
             }
@@ -99,6 +98,7 @@ const server = http.createServer((req, res) => {
                 port: PORT,
                 hasPassword: !!room.roomPassword,
                 playerCount: room.realPlayers ? room.realPlayers.length : 1,
+                currentRound: room.currentRound || 1,
                 timestamp: room.updatedAt || Date.now()
             });
         }
@@ -119,7 +119,6 @@ const server = http.createServer((req, res) => {
                 const player = payload.player || {};
                 const normReq = normalizePin(reqRoomId);
 
-                // Find matching room
                 let foundRoomKey = null;
                 for (const key of rooms.keys()) {
                     if (normalizePin(key) === normReq) {
@@ -135,15 +134,17 @@ const server = http.createServer((req, res) => {
                         roomName: payload.roomName || 'اتاق کارآگاهان',
                         roomPassword: '',
                         phase: 'lobby',
+                        currentRound: 1,
                         realPlayers: [],
                         chats: [],
+                        publiclyRevealedPackages: [],
+                        publishedWills: [],
                         updatedAt: Date.now()
                     });
                 }
 
                 const room = rooms.get(foundRoomKey);
 
-                // Password Verification
                 if (room.roomPassword && room.roomPassword.length > 0) {
                     if (suppliedPw !== room.roomPassword) {
                         res.writeHead(401, { 'Content-Type': 'application/json' });
@@ -158,7 +159,6 @@ const server = http.createServer((req, res) => {
 
                 if (!room.realPlayers) room.realPlayers = [];
 
-                // Check if player already exists
                 const existingIdx = room.realPlayers.findIndex(p => p.id === player.id || (player.badgeId && p.badgeId === player.badgeId));
                 if (existingIdx >= 0) {
                     room.realPlayers[existingIdx] = { ...room.realPlayers[existingIdx], ...player };
@@ -202,8 +202,11 @@ const server = http.createServer((req, res) => {
                 roomId: roomId,
                 roomName: 'اتاق کارآگاهان',
                 phase: 'lobby',
+                currentRound: 1,
                 realPlayers: [],
                 chats: [],
+                publiclyRevealedPackages: [],
+                publishedWills: [],
                 updatedAt: Date.now()
             };
             rooms.set(roomId, roomData);
@@ -238,15 +241,32 @@ const server = http.createServer((req, res) => {
                     }
                 }
 
-                if (room && payload.type === 'CHAT') {
-                    if (!room.chats) room.chats = [];
-                    room.chats.push({
-                        id: `msg_${Date.now()}`,
-                        senderId: payload.playerId,
-                        text: payload.text,
-                        recipientId: payload.recipientId || null,
-                        timestamp: Date.now()
-                    });
+                if (room) {
+                    if (payload.type === 'CHAT') {
+                        if (!room.chats) room.chats = [];
+                        room.chats.push({
+                            id: `msg_${Date.now()}`,
+                            senderId: payload.playerId,
+                            text: payload.text,
+                            recipientId: payload.recipientId || null,
+                            timestamp: Date.now()
+                        });
+                    } else if (payload.type === 'PACKAGE_REVEAL') {
+                        if (!room.publiclyRevealedPackages) room.publiclyRevealedPackages = [];
+                        if (payload.revealedPackage && !room.publiclyRevealedPackages.some(p => p.packageId === payload.revealedPackage.packageId)) {
+                            room.publiclyRevealedPackages.push(payload.revealedPackage);
+                        }
+                    } else if (payload.type === 'ROUND_ADVANCE') {
+                        room.currentRound = payload.currentRound || (room.currentRound ? room.currentRound + 1 : 2);
+                    } else if (payload.type === 'DEDUCTION_UPDATE') {
+                        const p = room.realPlayers?.find(pl => pl.id === payload.playerId);
+                        if (p) {
+                            if (payload.solvedCount !== undefined) p.rightGuesses = payload.solvedCount;
+                            if (payload.mistakes !== undefined) p.wrongGuesses = payload.mistakes;
+                            if (payload.isEliminated !== undefined) p.isEliminated = payload.isEliminated;
+                        }
+                    }
+                    room.updatedAt = Date.now();
                 }
 
                 res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -277,6 +297,8 @@ const server = http.createServer((req, res) => {
                     roomName: payload.roomName || stateObj.roomName || existing.roomName || 'اتاق کارآگاهان',
                     roomPassword: payload.roomPassword !== undefined ? payload.roomPassword : (existing.roomPassword || ''),
                     hostNickname: payload.hostNickname || stateObj.hostNickname || existing.hostNickname || 'کارآگاه (میزبان)',
+                    currentRound: stateObj.currentRound || existing.currentRound || 1,
+                    publiclyRevealedPackages: stateObj.publiclyRevealedPackages || existing.publiclyRevealedPackages || [],
                     updatedAt: Date.now()
                 });
                 res.writeHead(200, { 'Content-Type': 'application/json' });

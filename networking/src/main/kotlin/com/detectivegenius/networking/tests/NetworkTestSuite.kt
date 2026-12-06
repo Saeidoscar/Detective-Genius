@@ -2,6 +2,8 @@ package com.detectivegenius.networking.tests
 
 import com.detectivegenius.core.model.ChallengeType
 import com.detectivegenius.core.model.GamePhase
+import com.detectivegenius.core.model.GameRound
+import com.detectivegenius.core.model.JokerIdentificationResult
 import com.detectivegenius.core.protocol.ServerPacket
 import com.detectivegenius.networking.client.DetectiveClient
 import com.detectivegenius.networking.discovery.LocalDiscoveryManager
@@ -37,6 +39,9 @@ fun main() {
 
     testJokerPrivacyAndWillBroadcastingOnWire()
     println("✓ testJokerPrivacyAndWillBroadcastingOnWire passed")
+
+    testJokerIdentificationAndPublicEvidenceOnWire()
+    println("✓ testJokerIdentificationAndPublicEvidenceOnWire passed")
 
     println("=== ALL NETWORKING TESTS PASSED SUCCESSFULLY! ===")
 }
@@ -119,6 +124,7 @@ fun testMultiClientMultiplayerAndStateSync() {
     assertEquals(GamePhase.INVESTIGATION, hostClient.currentView.value?.phase)
     clients.forEach { c ->
         assertEquals(1, c.currentView.value!!.receivedPackages.size)
+        assertEquals(GameRound.ROUND_1, c.currentView.value!!.roundState?.currentRound)
     }
 }
 
@@ -210,14 +216,15 @@ fun testJokerPrivacyAndWillBroadcastingOnWire() {
     server.engine.assignJoker("p1", target = 3)
     c1.startGame()
 
-    // Non-joker clients (c2, c3, c4) must NOT receive joker identity or target
+    // Non-joker clients (c2, c3, c4) must NOT receive joker identity, target, or database
     val c2View = c2.currentView.value!!
     assert(!c2View.isJoker, "c2 must NOT be marked as Joker")
     assertEquals(0, c2View.jokerTarget, "Non-joker c2 must receive 0 for jokerTarget")
     assertEquals(0, c2View.eligibleEliminationCount, "Non-joker c2 must receive 0 for eligibleCount")
     assert(c2View.jokerReveal == null, "c2 must NOT have jokerReveal before match end")
+    assert(c2View.jokerCompleteDatabase == null, "c2 must NOT receive jokerCompleteDatabase")
 
-    // Joker client (c1) receives role
+    // Joker client (c1) receives role and target
     val c1View = c1.currentView.value!!
     assert(c1View.isJoker, "c1 must be marked as Joker")
     assertEquals(3, c1View.jokerTarget, "c1 receives target 3")
@@ -232,16 +239,23 @@ fun testJokerPrivacyAndWillBroadcastingOnWire() {
     }
     server.broadcastStateUpdate()
 
+    // Joker client now receives complete database
+    val c1InvestView = c1.currentView.value!!
+    assert(c1InvestView.jokerCompleteDatabase != null, "Joker receives complete database in investigation")
+
     // Eliminate c2
     repeat(3) {
         c2.submitGuess(ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "WRONG")
     }
 
-    // Verify c2 has pending will
+    // Verify c2 has pending will and public package is revealed to all
     val c2ElimView = c2.currentView.value!!
     assert(c2ElimView.isEliminated, "c2 must be eliminated")
     assert(c2ElimView.pendingWill != null, "c2 must receive pendingWill")
     assertEquals("p2", c2ElimView.pendingWill!!.playerId)
+
+    val c4ViewAfterElim = c4.currentView.value!!
+    assertEquals(1, c4ViewAfterElim.publiclyRevealedPackages.size, "c4 must see revealed package")
 
     // c2 submits a Will Accusation targeting p3
     c2.submitWill(
@@ -257,3 +271,57 @@ fun testJokerPrivacyAndWillBroadcastingOnWire() {
     assertEquals("p3", p4View.publishedWills[0].targetPlayerId)
 }
 
+fun testJokerIdentificationAndPublicEvidenceOnWire() {
+    val pin = "1212"
+    val server = DetectiveHostServer(roomPin = pin, hostPlayerId = "p1")
+    val c1 = DetectiveClient(playerId = "p1", nickname = "P1", avatarId = "detective")
+    val c2 = DetectiveClient(playerId = "p2", nickname = "P2", avatarId = "owl")
+    val c3 = DetectiveClient(playerId = "p3", nickname = "P3", avatarId = "fox")
+    val c4 = DetectiveClient(playerId = "p4", nickname = "P4", avatarId = "robot")
+
+    c1.connectDirectToHost(server, pin)
+    c2.connectDirectToHost(server, pin)
+    c3.connectDirectToHost(server, pin)
+    c4.connectDirectToHost(server, pin)
+
+    c1.setReady(true)
+    c2.setReady(true)
+    c3.setReady(true)
+    c4.setReady(true)
+
+    server.engine.assignJoker("p4")
+    c1.startGame()
+
+    listOf("p1", "p2", "p3", "p4").forEach {
+        server.engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?"))
+    }
+    listOf("p1", "p2", "p3", "p4").forEach {
+        val view = server.engine.createClientView(it)
+        server.engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
+    }
+    server.broadcastStateUpdate()
+
+    // c1 makes correct Joker identification over the wire:
+    c1.submitJokerIdentification("p4")
+    val result = c1.lastJokerIdentificationResult.value
+    assert(result is JokerIdentificationResult.Correct, "c1 identification of p4 must be Correct")
+    val c1View = c1.currentView.value!!
+    assertEquals(1, c1View.bonusMistakeAllowance, "c1 receives 1 bonus mistake")
+    assert(c1View.hasCorrectlyIdentifiedJoker, "c1 has correctly identified Joker")
+
+    // c2 makes first wrong Joker identification over the wire:
+    c2.submitJokerIdentification("p3")
+    val rWrong1 = c2.lastJokerIdentificationResult.value
+    assert(rWrong1 is JokerIdentificationResult.IncorrectFirst, "First wrong accusation is IncorrectFirst")
+
+    // c2 makes second wrong Joker identification over the wire:
+    c2.submitJokerIdentification("p1")
+    val rWrong2 = c2.lastJokerIdentificationResult.value
+    assert(rWrong2 is JokerIdentificationResult.IncorrectSecondEliminated, "Second wrong accusation is IncorrectSecondEliminated")
+
+    // c2 is eliminated and its package is publicly revealed
+    val c2View = c2.currentView.value!!
+    assert(c2View.isEliminated, "c2 must be eliminated")
+    val c3View = c3.currentView.value!!
+    assertEquals(1, c3View.publiclyRevealedPackages.size, "c3 must see c2's revealed package")
+}

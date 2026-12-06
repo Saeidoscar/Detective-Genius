@@ -87,8 +87,8 @@ class MysteryValidator {
         return if (isCorrect) {
             GuessValidationResult.Correct(challengeType)
         } else {
-            val newMistakes = currentProgress.mistakes + 1
-            val eliminated = newMistakes >= ValidationRules.ELIMINATION_MISTAKES_THRESHOLD
+            val newMistakes = currentProgress.ordinaryMistakesUsed + 1
+            val eliminated = newMistakes >= currentProgress.totalMistakeAllowance
             GuessValidationResult.Incorrect(
                 challengeType = challengeType,
                 currentMistakes = newMistakes,

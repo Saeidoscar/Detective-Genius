@@ -14,10 +14,14 @@ data class GameSessionSnapshot(
     val phase: GamePhase,
     val roomPin: String,
     val hostPlayerId: String,
+    val originalPlayerCount: Int = 0,
+    val currentRound: GameRound = GameRound.ROUND_1,
+    val roundState: RoundState? = null,
     val players: List<Player>,
     val questions: List<Question>,
     val answers: List<Answer>,
     val packages: List<QuestionPackage>,
+    val publiclyRevealedPackages: List<PublicRevealedPackage> = emptyList(),
     val playerProgress: Map<String, PlayerProgress>,
     val assignedAnswererToAuthor: Map<String, String>, // answererId -> authorId
     val winnerPlayerId: String?,
@@ -27,9 +31,11 @@ data class GameSessionSnapshot(
     val jokerStatus: JokerStatus = JokerStatus.ACTIVE,
     val gameWinnerType: GameWinnerType = GameWinnerType.NONE,
     val gameEndReason: String? = null,
+    val correctJokerIdentifiers: Set<String> = emptySet(),
     val playerWillStatus: Map<String, WillStatus> = emptyMap(),
     val publishedWills: List<WillRecord> = emptyList(),
-    val countedEliminations: Set<String> = emptySet()
+    val countedEliminations: Set<String> = emptySet(),
+    val jokerCompleteDatabase: JokerCompleteDatabase? = null
 )
 
 class DetectiveGameEngine(
@@ -44,6 +50,15 @@ class DetectiveGameEngine(
     var phase: GamePhase = GamePhase.LOBBY
         private set
 
+    var originalPlayerCount: Int = 0
+        private set
+
+    var currentRound: GameRound = GameRound.ROUND_1
+        private set
+
+    var roundState: RoundState? = null
+        private set
+
     private val _players = mutableMapOf<String, Player>()
     val players: Map<String, Player> get() = synchronized(lock) { _players.toMap() }
 
@@ -55,6 +70,9 @@ class DetectiveGameEngine(
 
     private val _packages = mutableListOf<QuestionPackage>()
     val packages: List<QuestionPackage> get() = synchronized(lock) { _packages.toList() }
+
+    private val _publiclyRevealedPackages = mutableListOf<PublicRevealedPackage>()
+    val publiclyRevealedPackages: List<PublicRevealedPackage> get() = synchronized(lock) { _publiclyRevealedPackages.toList() }
 
     private val _playerProgress = mutableMapOf<String, PlayerProgress>()
     val playerProgress: Map<String, PlayerProgress> get() = synchronized(lock) { _playerProgress.toMap() }
@@ -79,6 +97,14 @@ class DetectiveGameEngine(
     var gameEndReason: String? = null
         private set
 
+    // Host-only secret tracking of correct Joker identifiers
+    private val _correctJokerIdentifiers = mutableSetOf<String>()
+    val correctJokerIdentifiers: Set<String> get() = synchronized(lock) { _correctJokerIdentifiers.toSet() }
+
+    // Complete read-only database generated for the Joker
+    private var _jokerCompleteDatabase: JokerCompleteDatabase? = null
+    val jokerCompleteDatabase: JokerCompleteDatabase? get() = synchronized(lock) { _jokerCompleteDatabase }
+
     // --- WILL STATE ---
     private val _playerWillStatus = mutableMapOf<String, WillStatus>()
     val playerWillStatus: Map<String, WillStatus> get() = synchronized(lock) { _playerWillStatus.toMap() }
@@ -91,7 +117,12 @@ class DetectiveGameEngine(
 
     fun assignJoker(playerId: String, target: Int? = null) = synchronized(lock) {
         jokerPlayerId = playerId
-        jokerTarget = target ?: Math.ceil(2.0 * _players.size / 3.0).toInt()
+        val count = if (originalPlayerCount > 0) originalPlayerCount else _players.size
+        // Authoritative integer formula for ceil(2N/3): (2 * N + 2) / 3
+        jokerTarget = target ?: ((2 * count + 2) / 3)
+        // Mark player role
+        _players[playerId]?.let { _players[playerId] = it.copy(role = PlayerRole.JOKER) }
+        _playerProgress[playerId]?.let { _playerProgress[playerId] = it.copy(role = PlayerRole.JOKER) }
     }
 
     fun joinPlayer(player: Player): Result<Unit> = synchronized(lock) {
@@ -102,7 +133,7 @@ class DetectiveGameEngine(
             return Result.failure(IllegalStateException("Room is full (max ${ValidationRules.MAX_PLAYERS})"))
         }
         _players[player.id] = player
-        _playerProgress[player.id] = PlayerProgress(playerId = player.id)
+        _playerProgress[player.id] = PlayerProgress(playerId = player.id, role = PlayerRole.DETECTIVE)
         Result.success(Unit)
     }
 
@@ -141,12 +172,13 @@ class DetectiveGameEngine(
             return Result.failure(IllegalStateException(reason ?: "Cannot start game"))
         }
 
-        // Randomly select exactly one Joker from the original players
+        originalPlayerCount = _players.size
+
+        // Randomly select exactly one Joker from the original players if not already set
         if (jokerPlayerId == null && _players.isNotEmpty()) {
             val playerIds = _players.keys.toList()
-            jokerPlayerId = playerIds.random(random)
-            // Fixed target: ceil(2 * originalPlayerCount / 3.0)
-            jokerTarget = Math.ceil(2.0 * playerIds.size / 3.0).toInt()
+            val chosenJoker = playerIds.random(random)
+            assignJoker(chosenJoker)
         }
 
         phase = GamePhase.QUESTION_CREATION
@@ -163,7 +195,6 @@ class DetectiveGameEngine(
             return Result.failure(IllegalArgumentException(validation.message))
         }
 
-        // Avoid duplicate submission from same author
         if (_questions.any { it.authorId == playerId }) {
             return Result.failure(IllegalStateException("Questions already submitted for this author"))
         }
@@ -178,7 +209,6 @@ class DetectiveGameEngine(
             )
         }
 
-        // Check if all players have submitted questions
         val authorsCount = _questions.map { it.authorId }.distinct().size
         if (authorsCount == _players.size) {
             setupAnsweringPhase()
@@ -258,9 +288,187 @@ class DetectiveGameEngine(
         }
 
         phase = GamePhase.DISTRIBUTION
+
+        // Generate complete read-only database strictly for the Joker
+        generateJokerDatabase()
+
+        // Transition to INVESTIGATION and start ROUND_1
         phase = GamePhase.INVESTIGATION
+        startRound(GameRound.ROUND_1)
     }
 
+    private fun generateJokerDatabase() {
+        val qSummaries = _questions.map { q ->
+            val authorNick = _players[q.authorId]?.nickname ?: q.authorId
+            JokerCompleteDatabase.QuestionSummary(
+                id = q.id,
+                authorId = q.authorId,
+                authorNickname = authorNick,
+                text = q.text
+            )
+        }
+        val aSummaries = _answers.map { a ->
+            val ansNick = _players[a.answererId]?.nickname ?: a.answererId
+            JokerCompleteDatabase.AnswerSummary(
+                id = a.id,
+                questionId = a.questionId,
+                answererId = a.answererId,
+                answererNickname = ansNick,
+                text = a.text
+            )
+        }
+        val pSummaries = _packages.map { p ->
+            val authorNick = _players[p.authorId]?.nickname ?: p.authorId
+            val ansNick = _players[p.answererId]?.nickname ?: p.answererId
+            val qTexts = p.questionIds.mapNotNull { qId -> _questions.find { it.id == qId }?.text }
+            val aTexts = p.questionIds.mapNotNull { qId -> _answers.find { it.questionId == qId }?.text }
+            JokerCompleteDatabase.PackageSummary(
+                id = p.id,
+                authorId = p.authorId,
+                authorNickname = authorNick,
+                answererId = p.answererId,
+                answererNickname = ansNick,
+                recipientIds = p.recipientIds,
+                questions = qTexts,
+                answers = aTexts
+            )
+        }
+        _jokerCompleteDatabase = JokerCompleteDatabase(
+            allQuestions = qSummaries,
+            allAnswers = aSummaries,
+            allPackages = pSummaries
+        )
+    }
+
+    /**
+     * Starts a new round with duration: originalPlayerCount * 5 minutes.
+     */
+    private fun startRound(round: GameRound) {
+        currentRound = round
+        val durationMinutes = originalPlayerCount * 5
+        val durationMillis = durationMinutes * 60 * 1000L
+        val now = System.currentTimeMillis()
+        roundState = RoundState(
+            currentRound = round,
+            originalPlayerCount = originalPlayerCount,
+            durationMinutes = durationMinutes,
+            durationMillis = durationMillis,
+            startedAtEpochMillis = now,
+            deadlineEpochMillis = now + durationMillis,
+            isResolved = false
+        )
+    }
+
+    /**
+     * Authoritative, atomic detective elimination helper.
+     * CENTRAL ELIMINATION GUARD:
+     * - The Joker is permanently immune to elimination.
+     * - Every eliminated detective has their evidence package permanently revealed to all players.
+     * - Atomically updates Joker-eligible elimination accounting.
+     * - Evaluates Joker victory target.
+     */
+    fun eliminateDetectiveAtomically(playerId: String, reason: EliminationReason): Boolean = synchronized(lock) {
+        if (phase != GamePhase.INVESTIGATION && phase != GamePhase.FINISHED) {
+            return false
+        }
+
+        // STRICT INVARIANT 1: Joker is permanently immune to elimination
+        if (playerId == jokerPlayerId) {
+            return false
+        }
+
+        val progress = _playerProgress[playerId] ?: return false
+
+        // STRICT INVARIANT 2: Only ordinary detectives can be eliminated
+        if (progress.role != PlayerRole.DETECTIVE) {
+            return false
+        }
+
+        // Idempotency: return safely if already eliminated
+        if (progress.isEliminated) {
+            return false
+        }
+
+        // Mark detective eliminated
+        val updatedProgress = progress.copy(
+            isEliminated = true,
+            eliminationReason = reason,
+            evidencePackagePublic = true
+        )
+        _playerProgress[playerId] = updatedProgress
+
+        _players[playerId]?.let {
+            _players[playerId] = it.copy(isEliminated = true)
+        }
+
+        // Reveal the detective's held evidence package to all players permanently
+        revealHeldPackageForEliminatedDetective(playerId)
+
+        // Increment eligible elimination count exactly once
+        if (_countedEliminations.add(playerId)) {
+            eligibleEliminationCount++
+        }
+
+        // Evaluate Joker Victory Objective:
+        if (eligibleEliminationCount >= jokerTarget && gameWinnerType == GameWinnerType.NONE && jokerStatus == JokerStatus.ACTIVE) {
+            winnerPlayerId = jokerPlayerId
+            gameWinnerType = GameWinnerType.JOKER
+            jokerStatus = JokerStatus.WON
+            phase = GamePhase.FINISHED
+            gameEndReason = "Joker reached elimination target ($eligibleEliminationCount / $jokerTarget)"
+        }
+
+        // Will availability if game has not ended
+        if (phase != GamePhase.FINISHED) {
+            _playerWillStatus[playerId] = WillStatus.PENDING
+        } else {
+            _playerWillStatus[playerId] = WillStatus.UNAVAILABLE
+        }
+
+        // Check if all ordinary detectives are eliminated
+        val activeDetectives = _playerProgress.values.filter { it.role == PlayerRole.DETECTIVE && !it.isEliminated }
+        if (activeDetectives.isEmpty() && phase != GamePhase.FINISHED) {
+            winnerPlayerId = jokerPlayerId
+            gameWinnerType = GameWinnerType.JOKER
+            jokerStatus = JokerStatus.WON
+            phase = GamePhase.FINISHED
+            gameEndReason = "All detectives eliminated"
+        }
+
+        return true
+    }
+
+    private fun revealHeldPackageForEliminatedDetective(playerId: String) {
+        val heldPkg = _packages.find { it.recipientIds.contains(playerId) } ?: return
+        if (_publiclyRevealedPackages.any { it.packageId == heldPkg.id }) {
+            return
+        }
+
+        val victimNick = _players[playerId]?.nickname ?: playerId
+        val authorNick = _players[heldPkg.authorId]?.nickname ?: heldPkg.authorId
+        val ansNick = _players[heldPkg.answererId]?.nickname ?: heldPkg.answererId
+        val qTexts = heldPkg.questionIds.mapNotNull { qId -> _questions.find { it.id == qId }?.text }
+        val aTexts = heldPkg.questionIds.mapNotNull { qId -> _answers.find { it.questionId == qId }?.text }
+
+        val revealed = PublicRevealedPackage(
+            packageId = heldPkg.id,
+            eliminatedPlayerId = playerId,
+            eliminatedPlayerNickname = victimNick,
+            authorId = heldPkg.authorId,
+            authorNickname = authorNick,
+            answererId = heldPkg.answererId,
+            answererNickname = ansNick,
+            questions = qTexts,
+            answers = aTexts,
+            revealedAtEpochMillis = System.currentTimeMillis()
+        )
+        _publiclyRevealedPackages.add(revealed)
+    }
+
+    /**
+     * Submits a mystery guess for an active detective.
+     * The Joker cannot submit mystery deductions.
+     */
     fun submitGuess(
         playerId: String,
         challengeType: ChallengeType,
@@ -269,6 +477,11 @@ class DetectiveGameEngine(
     ): GuessValidationResult = synchronized(lock) {
         if (phase != GamePhase.INVESTIGATION) {
             return GuessValidationResult.InvalidSubmission("Investigation is not currently active")
+        }
+
+        // Joker does not solve mysteries
+        if (playerId == jokerPlayerId) {
+            return GuessValidationResult.InvalidSubmission("The Joker does not solve mystery challenges")
         }
 
         val currentProgress = _playerProgress[playerId]
@@ -298,56 +511,26 @@ class DetectiveGameEngine(
                 val updatedProgress = currentProgress.copy(solvedChallenges = updatedSolved)
                 _playerProgress[playerId] = updatedProgress
 
-                // Check Regular Player Victory
+                // Check Immediate Detective Victory (all 4 challenges solved in any round)
                 if (updatedProgress.isComplete && winnerPlayerId == null) {
                     winnerPlayerId = playerId
                     gameWinnerType = GameWinnerType.REGULAR
                     gameEndReason = "Player $playerId solved all 4 mystery challenges"
                     jokerStatus = JokerStatus.LOST
                     phase = GamePhase.FINISHED
+                } else {
+                    // Check early round advancement if all active detectives qualified
+                    checkEarlyRoundAdvancement()
                 }
             }
             is GuessValidationResult.Incorrect -> {
                 val updatedProgress = currentProgress.copy(
-                    mistakes = result.currentMistakes,
-                    isEliminated = result.isEliminated
+                    ordinaryMistakesUsed = result.currentMistakes
                 )
                 _playerProgress[playerId] = updatedProgress
 
                 if (result.isEliminated) {
-                    _players[playerId]?.let {
-                        _players[playerId] = it.copy(isEliminated = true)
-                    }
-
-                    // 1. Eligible elimination accounting for Joker:
-                    val isJokerEliminated = (playerId == jokerPlayerId)
-                    if (isJokerEliminated) {
-                        jokerStatus = JokerStatus.LOST
-                    } else if (_countedEliminations.add(playerId)) {
-                        eligibleEliminationCount++
-                    }
-
-                    // 2. Check Joker Victory Threshold:
-                    if (eligibleEliminationCount >= jokerTarget && gameWinnerType == GameWinnerType.NONE && jokerStatus == JokerStatus.ACTIVE) {
-                        winnerPlayerId = jokerPlayerId
-                        gameWinnerType = GameWinnerType.JOKER
-                        jokerStatus = JokerStatus.WON
-                        phase = GamePhase.FINISHED
-                        gameEndReason = "Joker reached elimination target ($eligibleEliminationCount / $jokerTarget)"
-                    }
-
-                    // 3. If game has not ended, offer 1 Will opportunity:
-                    if (phase != GamePhase.FINISHED) {
-                        _playerWillStatus[playerId] = WillStatus.PENDING
-                    } else {
-                        _playerWillStatus[playerId] = WillStatus.UNAVAILABLE
-                    }
-
-                    // Check if all players are eliminated
-                    if (_playerProgress.values.all { it.isEliminated } && phase != GamePhase.FINISHED) {
-                        phase = GamePhase.FINISHED
-                        gameEndReason = "All detectives eliminated"
-                    }
+                    eliminateDetectiveAtomically(playerId, EliminationReason.ORDINARY_MISTAKES)
                 }
             }
             else -> Unit
@@ -356,7 +539,171 @@ class DetectiveGameEngine(
         result
     }
 
+    /**
+     * Secret Joker Identification Action.
+     * Ordinary detectives only. Joker cannot accuse.
+     */
+    fun submitJokerIdentification(playerId: String, accusedPlayerId: String): JokerIdentificationResult = synchronized(lock) {
+        if (phase != GamePhase.INVESTIGATION) {
+            return JokerIdentificationResult.InvalidSubmission("Investigation is not currently active")
+        }
+
+        if (playerId == jokerPlayerId) {
+            return JokerIdentificationResult.InvalidSubmission("The Joker cannot participate in Joker identification")
+        }
+
+        val detective = _playerProgress[playerId]
+            ?: return JokerIdentificationResult.InvalidSubmission("Player not found")
+
+        if (detective.isEliminated) {
+            return JokerIdentificationResult.InvalidSubmission("Eliminated detectives cannot accuse the Joker")
+        }
+
+        if (detective.hasCorrectlyIdentifiedJoker) {
+            return JokerIdentificationResult.InvalidSubmission("You have already correctly identified the Joker")
+        }
+
+        if (accusedPlayerId == playerId) {
+            return JokerIdentificationResult.InvalidSubmission("You cannot accuse yourself of being the Joker")
+        }
+
+        if (!_players.containsKey(accusedPlayerId)) {
+            return JokerIdentificationResult.InvalidSubmission("Suspect player not found in this match")
+        }
+
+        if (accusedPlayerId == jokerPlayerId) {
+            // Correct identification!
+            _correctJokerIdentifiers.add(playerId)
+            val bonusMistakes = minOf(3, maxOf(1, (originalPlayerCount + 7) / 8))
+            val updated = detective.copy(
+                hasCorrectlyIdentifiedJoker = true,
+                bonusMistakeAllowance = detective.bonusMistakeAllowance + bonusMistakes
+            )
+            _playerProgress[playerId] = updated
+
+            // Check collective penalty threshold:
+            val collectiveThreshold = (originalPlayerCount + 1) / 2
+            if (_correctJokerIdentifiers.size >= collectiveThreshold) {
+                // Batch eliminate ALL correct identifiers atomically!
+                val identifiersToEliminate = _correctJokerIdentifiers.filter { id ->
+                    _playerProgress[id]?.isEliminated == false
+                }
+                for (id in identifiersToEliminate) {
+                    eliminateDetectiveAtomically(id, EliminationReason.COLLECTIVE_JOKER_IDENTIFICATION_PENALTY)
+                }
+            }
+
+            return JokerIdentificationResult.Correct(bonusMistakes)
+        } else {
+            // Incorrect identification
+            val newFailures = detective.jokerIdentificationFailures + 1
+            if (newFailures == 1) {
+                // First wrong identification: forfeit bonus mistakes, base allowance untouched
+                val forfeited = detective.bonusMistakeAllowance
+                val updated = detective.copy(
+                    jokerIdentificationFailures = 1,
+                    bonusMistakeAllowance = 0
+                )
+                _playerProgress[playerId] = updated
+                return JokerIdentificationResult.IncorrectFirst(forfeited)
+            } else {
+                // Second wrong identification: detective eliminated immediately!
+                val updated = detective.copy(
+                    jokerIdentificationFailures = newFailures,
+                    bonusMistakeAllowance = 0
+                )
+                _playerProgress[playerId] = updated
+                eliminateDetectiveAtomically(playerId, EliminationReason.SECOND_WRONG_JOKER_IDENTIFICATION)
+                return JokerIdentificationResult.IncorrectSecondEliminated
+            }
+        }
+    }
+
+    /**
+     * Checks if all active ordinary detectives have met the cumulative target for the current round.
+     * If so, advance immediately to the next round with a fresh timer.
+     */
+    fun checkEarlyRoundAdvancement(): Boolean = synchronized(lock) {
+        if (phase != GamePhase.INVESTIGATION) return false
+
+        val activeDetectives = _playerProgress.values.filter {
+            it.role == PlayerRole.DETECTIVE && !it.isEliminated
+        }
+        if (activeDetectives.isEmpty()) return false
+
+        val target = currentRound.cumulativeMysteryThreshold
+        val allMet = activeDetectives.all { it.solvedChallenges.size >= target }
+
+        if (allMet) {
+            val nextRound = currentRound.next()
+            if (nextRound != null) {
+                startRound(nextRound)
+                return true
+            }
+        }
+        return false
+    }
+
+    /**
+     * Evaluates round timeout when the round timer expires.
+     * Round 1: active detectives with < 2 solved mysteries are eliminated.
+     * Round 2: active detectives with < 3 solved mysteries are eliminated.
+     * Round 3: if no detective solved 4, Joker wins!
+     */
+    fun evaluateRoundTimeout(): List<String> = synchronized(lock) {
+        if (phase != GamePhase.INVESTIGATION) return emptyList()
+
+        val eliminatedIds = mutableListOf<String>()
+        val target = currentRound.cumulativeMysteryThreshold
+
+        when (currentRound) {
+            GameRound.ROUND_1 -> {
+                val toEliminate = _playerProgress.values.filter {
+                    it.role == PlayerRole.DETECTIVE && !it.isEliminated && it.solvedChallenges.size < target
+                }.map { it.playerId }
+
+                for (id in toEliminate) {
+                    if (eliminateDetectiveAtomically(id, EliminationReason.ROUND_1_QUALIFICATION_FAILED)) {
+                        eliminatedIds.add(id)
+                    }
+                }
+
+                if (phase != GamePhase.FINISHED) {
+                    startRound(GameRound.ROUND_2)
+                }
+            }
+            GameRound.ROUND_2 -> {
+                val toEliminate = _playerProgress.values.filter {
+                    it.role == PlayerRole.DETECTIVE && !it.isEliminated && it.solvedChallenges.size < target
+                }.map { it.playerId }
+
+                for (id in toEliminate) {
+                    if (eliminateDetectiveAtomically(id, EliminationReason.ROUND_2_QUALIFICATION_FAILED)) {
+                        eliminatedIds.add(id)
+                    }
+                }
+
+                if (phase != GamePhase.FINISHED) {
+                    startRound(GameRound.ROUND_3)
+                }
+            }
+            GameRound.ROUND_3 -> {
+                // Round 3 expired without detective victory -> Joker wins!
+                if (gameWinnerType == GameWinnerType.NONE && phase != GamePhase.FINISHED) {
+                    winnerPlayerId = jokerPlayerId
+                    gameWinnerType = GameWinnerType.JOKER
+                    jokerStatus = JokerStatus.WON
+                    phase = GamePhase.FINISHED
+                    gameEndReason = "Round 3 timeout without detective solving all 4 mysteries"
+                }
+            }
+        }
+
+        eliminatedIds
+    }
+
     // --- WILL SUBMISSION & MANAGEMENT ---
+
     fun submitWill(
         playerId: String,
         willType: WillType,
@@ -366,30 +713,17 @@ class DetectiveGameEngine(
     ): Result<WillRecord> = synchronized(lock) {
         val status = _playerWillStatus[playerId]
         if (status != WillStatus.PENDING) {
-            return Result.failure(IllegalStateException("Will is not pending for player $playerId (current status: $status)"))
-        }
-
-        val player = _players[playerId]
-            ?: return Result.failure(IllegalArgumentException("Player not found: $playerId"))
-
-        // Target validation for ACCUSATION and QUESTION: Target must be an ACTIVE player at submission time!
-        if (willType == WillType.ACCUSATION || willType == WillType.QUESTION) {
-            if (targetPlayerId == null) {
-                return Result.failure(IllegalArgumentException("Target player is required for $willType"))
-            }
-            val target = _players[targetPlayerId]
-                ?: return Result.failure(IllegalArgumentException("Target player not found: $targetPlayerId"))
-            val targetProgress = _playerProgress[targetPlayerId]
-            if (target.isEliminated || targetProgress?.isEliminated == true) {
-                return Result.failure(IllegalStateException("Target player $targetPlayerId is not active"))
-            }
+            return Result.failure(IllegalStateException("Will submission is not pending for player $playerId"))
         }
 
         if (payloadText.isBlank()) {
-            return Result.failure(IllegalArgumentException("Will payload cannot be blank"))
+            return Result.failure(IllegalArgumentException("Will payload text cannot be blank"))
         }
 
+        val player = _players[playerId] ?: return Result.failure(IllegalArgumentException("Player not found"))
+
         val targetNickname = targetPlayerId?.let { _players[it]?.nickname }
+
         val record = WillRecord(
             id = "will_${playerId}_${System.currentTimeMillis()}",
             playerId = playerId,
@@ -453,8 +787,10 @@ class DetectiveGameEngine(
 
     /**
      * Sanitizes game state for a specific player view.
-     * ZERO AUTHOR / ANSWERER IDS LEAKED.
+     * ZERO AUTHOR / ANSWERER IDS LEAKED FOR ACTIVE DETECTIVES.
      * ZERO JOKER IDENTITY LEAKED BEFORE GAME END.
+     * Complete database provided ONLY to authenticated Joker.
+     * Public revealed packages provided to ALL players.
      */
     fun createClientView(playerId: String): ClientPlayerViewDto = synchronized(lock) {
         val playerSummaries = _players.values.map { p ->
@@ -467,7 +803,10 @@ class DetectiveGameEngine(
                 isConnected = p.isConnected,
                 isEliminated = p.isEliminated,
                 solvedChallengesCount = prog?.solvedChallenges?.size ?: 0,
-                mistakes = prog?.mistakes ?: 0
+                mistakes = prog?.ordinaryMistakesUsed ?: 0,
+                role = if (phase == GamePhase.FINISHED) p.role else PlayerRole.DETECTIVE,
+                eliminationReason = prog?.eliminationReason,
+                hasPublicPackage = _publiclyRevealedPackages.any { it.eliminatedPlayerId == p.id }
             )
         }
 
@@ -493,9 +832,9 @@ class DetectiveGameEngine(
         } else emptyList()
 
         val progress = _playerProgress[playerId]
-
-        // Joker privacy enforcement:
         val isCurrentJoker = (playerId == jokerPlayerId)
+
+        // Joker reveal strictly at game end (FINISHED)
         val jokerRevealDto = if (phase == GamePhase.FINISHED) {
             JokerRevealDto(
                 jokerPlayerId = jokerPlayerId ?: "",
@@ -527,17 +866,27 @@ class DetectiveGameEngine(
 
         ClientPlayerViewDto(
             playerId = playerId,
+            role = if (isCurrentJoker) PlayerRole.JOKER else PlayerRole.DETECTIVE,
             phase = phase,
             players = playerSummaries,
+            roundState = roundState,
             assignedQuestionsToAnswer = assignedQuestions,
             receivedPackages = receivedPackages,
+            publiclyRevealedPackages = _publiclyRevealedPackages.toList(),
             solvedChallenges = progress?.solvedChallenges ?: emptySet(),
-            mistakes = progress?.mistakes ?: 0,
+            mistakes = progress?.ordinaryMistakesUsed ?: 0,
+            ordinaryMistakesUsed = progress?.ordinaryMistakesUsed ?: 0,
+            baseMistakeAllowance = progress?.ordinaryMistakeAllowance ?: 3,
+            bonusMistakeAllowance = progress?.bonusMistakeAllowance ?: 0,
+            remainingMistakes = progress?.remainingMistakes ?: 3,
+            hasCorrectlyIdentifiedJoker = progress?.hasCorrectlyIdentifiedJoker ?: false,
             isEliminated = progress?.isEliminated ?: false,
+            eliminationReason = progress?.eliminationReason,
             winnerPlayerId = winnerPlayerId,
             roomPin = roomPin,
             hostPlayerId = hostPlayerId,
             isJoker = isCurrentJoker,
+            jokerCompleteDatabase = if (isCurrentJoker) _jokerCompleteDatabase else null,
             jokerTarget = if (isCurrentJoker || phase == GamePhase.FINISHED) jokerTarget else 0,
             eligibleEliminationCount = if (isCurrentJoker || phase == GamePhase.FINISHED) eligibleEliminationCount else 0,
             jokerStatus = jokerStatus.name,
@@ -554,10 +903,14 @@ class DetectiveGameEngine(
             phase = phase,
             roomPin = roomPin,
             hostPlayerId = hostPlayerId,
+            originalPlayerCount = originalPlayerCount,
+            currentRound = currentRound,
+            roundState = roundState,
             players = _players.values.toList(),
             questions = _questions.toList(),
             answers = _answers.toList(),
             packages = _packages.toList(),
+            publiclyRevealedPackages = _publiclyRevealedPackages.toList(),
             playerProgress = _playerProgress.toMap(),
             assignedAnswererToAuthor = _assignedAnswererToAuthor.toMap(),
             winnerPlayerId = winnerPlayerId,
@@ -567,9 +920,11 @@ class DetectiveGameEngine(
             jokerStatus = jokerStatus,
             gameWinnerType = gameWinnerType,
             gameEndReason = gameEndReason,
+            correctJokerIdentifiers = _correctJokerIdentifiers.toSet(),
             playerWillStatus = _playerWillStatus.toMap(),
             publishedWills = _publishedWills.toList(),
-            countedEliminations = _countedEliminations.toSet()
+            countedEliminations = _countedEliminations.toSet(),
+            jokerCompleteDatabase = _jokerCompleteDatabase
         )
     }
 
@@ -577,6 +932,9 @@ class DetectiveGameEngine(
         phase = snapshot.phase
         roomPin = snapshot.roomPin
         hostPlayerId = snapshot.hostPlayerId
+        originalPlayerCount = snapshot.originalPlayerCount
+        currentRound = snapshot.currentRound
+        roundState = snapshot.roundState
         _players.clear()
         snapshot.players.forEach { _players[it.id] = it }
         _questions.clear()
@@ -585,6 +943,8 @@ class DetectiveGameEngine(
         _answers.addAll(snapshot.answers)
         _packages.clear()
         _packages.addAll(snapshot.packages)
+        _publiclyRevealedPackages.clear()
+        _publiclyRevealedPackages.addAll(snapshot.publiclyRevealedPackages)
         _playerProgress.clear()
         _playerProgress.putAll(snapshot.playerProgress)
         _assignedAnswererToAuthor.clear()
@@ -596,11 +956,14 @@ class DetectiveGameEngine(
         jokerStatus = snapshot.jokerStatus
         gameWinnerType = snapshot.gameWinnerType
         gameEndReason = snapshot.gameEndReason
+        _correctJokerIdentifiers.clear()
+        _correctJokerIdentifiers.addAll(snapshot.correctJokerIdentifiers)
         _playerWillStatus.clear()
         _playerWillStatus.putAll(snapshot.playerWillStatus)
         _publishedWills.clear()
         _publishedWills.addAll(snapshot.publishedWills)
         _countedEliminations.clear()
         _countedEliminations.addAll(snapshot.countedEliminations)
+        _jokerCompleteDatabase = snapshot.jokerCompleteDatabase
     }
 }

@@ -21,7 +21,7 @@ fun assertEquals(expected: Any?, actual: Any?, message: String = "") {
 
 fun main() {
     println("=== STARTING DETECTIVE GENIUS ENGINE TEST SUITE ===")
-    
+
     testValidationRules()
     println("✓ testValidationRules passed")
 
@@ -37,50 +37,61 @@ fun main() {
     testMistakesAndElimination()
     println("✓ testMistakesAndElimination passed")
 
-    testWinnerDeterminationAndTieBreaking()
-    println("✓ testWinnerDeterminationAndTieBreaking passed")
+    testWinnerDeterminationAndImmediateVictory()
+    println("✓ testWinnerDeterminationAndImmediateVictory passed")
 
-    testSnapshotAndRestore()
-    println("✓ testSnapshotAndRestore passed")
+    testRoundsAndCumulativeQualification()
+    println("✓ testRoundsAndCumulativeQualification passed")
 
-    testDataPrivacySanitization()
-    println("✓ testDataPrivacySanitization passed")
+    testRoundTimersFormula()
+    println("✓ testRoundTimersFormula passed")
 
-    testJokerSelectionAndTargetCalculation()
-    println("✓ testJokerSelectionAndTargetCalculation passed")
+    testJokerPermanentImmunity()
+    println("✓ testJokerPermanentImmunity passed")
 
-    testJokerVictoryAndEligibleEliminationAccounting()
-    println("✓ testJokerVictoryAndEligibleEliminationAccounting passed")
+    testJokerCompleteDatabaseDistribution()
+    println("✓ testJokerCompleteDatabaseDistribution passed")
 
-    testJokerEliminationAndRegularVictoryPrecedence()
-    println("✓ testJokerEliminationAndRegularVictoryPrecedence passed")
+    testPublicEvidencePackageReveal()
+    println("✓ testPublicEvidencePackageReveal passed")
+
+    testSecretJokerIdentificationAndBonusMistakes()
+    println("✓ testSecretJokerIdentificationAndBonusMistakes passed")
+
+    testCollectiveJokerIdentificationPenalty()
+    println("✓ testCollectiveJokerIdentificationPenalty passed")
+
+    testJokerVictoryByEliminationTarget()
+    println("✓ testJokerVictoryByEliminationTarget passed")
+
+    testJokerVictoryByRound3Timeout()
+    println("✓ testJokerVictoryByRound3Timeout passed")
 
     testWillSubmissionAndValidation()
     println("✓ testWillSubmissionAndValidation passed")
 
-    testJokerPrivacyAndSnapshotRecovery()
-    println("✓ testJokerPrivacyAndSnapshotRecovery passed")
+    testSnapshotAndRestoreWithNewRules()
+    println("✓ testSnapshotAndRestoreWithNewRules passed")
+
+    testDataPrivacySanitization()
+    println("✓ testDataPrivacySanitization passed")
 
     println("=== ALL ENGINE TESTS PASSED SUCCESSFULLY! ===")
 }
 
 fun testValidationRules() {
-    // Question length < 5
     val shortQ = listOf("Hey", "Valid question two?", "Valid question three?")
     val res1 = ValidationRules.validateQuestions(shortQ)
     assert(res1 is ValidationRules.QuestionValidationResult.Error, "Should reject question < 5 chars")
 
-    // Question duplicates
     val dupQ = listOf("What is your secret?", "what is your secret?", "A distinct question?")
     val res2 = ValidationRules.validateQuestions(dupQ)
     assert(res2 is ValidationRules.QuestionValidationResult.Error, "Should reject duplicate questions")
 
-    // Valid questions
     val validQ = listOf("Who do you trust most?", "Where were you at 9 PM?", "What is in your briefcase?")
     val res3 = ValidationRules.validateQuestions(validQ)
     assert(res3 is ValidationRules.QuestionValidationResult.Valid, "Should accept valid questions")
 
-    // Player counts
     val (canStartOdd, _) = ValidationRules.canStartGame(playerCount = 5, allReady = true)
     assert(!canStartOdd, "Should reject odd player count")
 
@@ -118,104 +129,77 @@ fun testCompleteGameFlowAndRules() {
     )
 
     val playerIds = listOf("player_1", "player_2", "player_3", "player_4")
-    playerIds.forEach { id ->
-        engine.joinPlayer(Player(id = id, nickname = "Nick_$id", avatarId = "detective"))
-        engine.setPlayerReady(id, true)
+    playerIds.forEach {
+        val res = engine.joinPlayer(Player(id = it, nickname = "Nick_$it", avatarId = "avatar_$it"))
+        assert(res.isSuccess, "Player $it should join")
+        engine.setPlayerReady(it, true)
     }
 
-    assertEquals(GamePhase.LOBBY, engine.phase)
-    engine.startGame("player_1")
+    engine.assignJoker("player_4")
+    val startRes = engine.startGame("player_1")
+    assert(startRes.isSuccess, "Game should start")
     assertEquals(GamePhase.QUESTION_CREATION, engine.phase)
+    assertEquals(4, engine.originalPlayerCount)
 
-    // Submit questions for all 4 players
-    playerIds.forEach { id ->
-        val qs = listOf(
-            "Question 1 from $id?",
-            "Question 2 from $id?",
-            "Question 3 from $id?"
+    playerIds.forEach { pId ->
+        val questions = listOf(
+            "Question 1 from $pId with enough text?",
+            "Question 2 from $pId with enough text?",
+            "Question 3 from $pId with enough text?"
         )
-        val res = engine.submitQuestions(id, qs)
-        assert(res.isSuccess, "Questions submission should succeed")
+        val qRes = engine.submitQuestions(pId, questions)
+        assert(qRes.isSuccess, "Questions submission should succeed for $pId")
     }
 
     assertEquals(GamePhase.ANSWERING, engine.phase)
 
-    // Submit answers for all 4 players
-    playerIds.forEach { id ->
-        val view = engine.createClientView(id)
-        val assigned = view.assignedQuestionsToAnswer
-        assertEquals(3, assigned.size, "Should receive 3 assigned questions")
-        val ansMap = assigned.associate { it.id to "Answer from $id to ${it.id}" }
-        val res = engine.submitAnswers(id, ansMap)
-        assert(res.isSuccess, "Answers submission should succeed")
+    playerIds.forEach { pId ->
+        val view = engine.createClientView(pId)
+        val answers = view.assignedQuestionsToAnswer.associate { it.id to "Authoritative answer from $pId" }
+        val aRes = engine.submitAnswers(pId, answers)
+        assert(aRes.isSuccess, "Answers submission should succeed for $pId")
     }
 
     assertEquals(GamePhase.INVESTIGATION, engine.phase)
-
-    // Verify packages
-    assertEquals(4, engine.packages.size)
-    playerIds.forEach { id ->
-        val view = engine.createClientView(id)
-        assertEquals(1, view.receivedPackages.size, "Each player must receive exactly 1 package")
-    }
+    assertEquals(GameRound.ROUND_1, engine.currentRound)
+    assert(engine.roundState != null, "Round state must be active")
+    assertEquals(20, engine.roundState!!.durationMinutes, "4 players * 5 min = 20 min")
 }
 
 fun testMysteryChallengesAndPartialCorrectnessSecrecy() {
-    val engine = DetectiveGameEngine(
-        roomPin = "5678",
-        hostPlayerId = "p1",
-        random = Random(99)
-    )
+    val engine = DetectiveGameEngine(roomPin = "5678", hostPlayerId = "p1", random = Random(101))
     val players = listOf("p1", "p2", "p3", "p4")
-    players.forEach {
-        engine.joinPlayer(Player(id = it, nickname = "Nick_$it", avatarId = "magician", isReady = true))
-    }
+    players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "owl", isReady = true)) }
+    engine.assignJoker("p4")
     engine.startGame("p1")
 
-    players.forEach { id ->
-        engine.submitQuestions(id, listOf("Q1 of $id?", "Q2 of $id?", "Q3 of $id?"))
+    players.forEach { pId ->
+        engine.submitQuestions(pId, listOf("First question $pId?", "Second question $pId?", "Third question $pId?"))
     }
-    players.forEach { id ->
-        val view = engine.createClientView(id)
-        val ansMap = view.assignedQuestionsToAnswer.associate { it.id to "Ans $id" }
-        engine.submitAnswers(id, ansMap)
+    players.forEach { pId ->
+        val view = engine.createClientView(pId)
+        val ansMap = view.assignedQuestionsToAnswer.associate { it.id to "Answer" }
+        engine.submitAnswers(pId, ansMap)
     }
 
-    // Solve for p1
     val validator = MysteryValidator()
     val correct = validator.deriveCorrectAnswers("p1", engine.packages)
 
-    // Q1: Guess correctly
+    // Q1 correct
     val q1Res = engine.submitGuess("p1", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, correct.q1AnswererOfMyQuestions, null)
-    assert(q1Res is GuessValidationResult.Correct, "Q1 correct guess should be Correct")
+    assert(q1Res is GuessValidationResult.Correct, "Q1 guess should be Correct")
 
-    // Q2: Guess incorrectly first
-    val wrongP = players.first { it != correct.q2AuthorOfQuestionsIAnswered }
-    val q2Wrong = engine.submitGuess("p1", ChallengeType.Q2_WHOSE_QUESTIONS_DID_I_ANSWER, wrongP, null)
-    assert(q2Wrong is GuessValidationResult.Incorrect, "Wrong Q2 guess must be Incorrect")
-    assertEquals(1, (q2Wrong as GuessValidationResult.Incorrect).currentMistakes)
+    // Q1 duplicate
+    val q1Dup = engine.submitGuess("p1", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, correct.q1AnswererOfMyQuestions, null)
+    assert(q1Dup is GuessValidationResult.AlreadySolved, "Q1 retry should be AlreadySolved")
 
-    // Retry Q2 with correct answer
+    // Q2 wrong then right
+    val wrongQ2 = players.first { it != correct.q2AuthorOfQuestionsIAnswered }
+    val q2Wrong = engine.submitGuess("p1", ChallengeType.Q2_WHOSE_QUESTIONS_DID_I_ANSWER, wrongQ2, null)
+    assert(q2Wrong is GuessValidationResult.Incorrect, "Q2 wrong suspect should be Incorrect")
+
     val q2Right = engine.submitGuess("p1", ChallengeType.Q2_WHOSE_QUESTIONS_DID_I_ANSWER, correct.q2AuthorOfQuestionsIAnswered, null)
-    assert(q2Right is GuessValidationResult.Correct, "Q2 retry with correct answer should be Correct")
-
-    // Q3: Guess incorrectly first
-    val wrongAuthor = players.first { it != correct.q3AuthorOfPackageIHeld }
-    val q3Wrong = engine.submitGuess("p1", ChallengeType.Q3_WHOSE_QUESTIONS_AM_I_HOLDING, wrongAuthor, null)
-    assert(q3Wrong is GuessValidationResult.Incorrect, "Wrong Q3 guess must be Incorrect")
-    assertEquals(2, (q3Wrong as GuessValidationResult.Incorrect).currentMistakes)
-
-    // Now submit correct author for Q3
-    val q3Right = engine.submitGuess("p1", ChallengeType.Q3_WHOSE_QUESTIONS_AM_I_HOLDING, correct.q3AuthorOfPackageIHeld, null)
-    assert(q3Right is GuessValidationResult.Correct, "Q3 correct author should succeed")
-
-    // Q4: Correct answerer for Q4
-    val q4Right = engine.submitGuess("p1", ChallengeType.Q4_WHOSE_ANSWERS_AM_I_HOLDING, correct.q4AnswererOfPackageIHeld, null)
-    assert(q4Right is GuessValidationResult.Correct, "Q4 correct answerer should succeed")
-
-    // Player 1 has solved all 4 mysteries!
-    assertEquals(GamePhase.FINISHED, engine.phase)
-    assertEquals("p1", engine.winnerPlayerId)
+    assert(q2Right is GuessValidationResult.Correct, "Q2 right suspect should be Correct")
 }
 
 fun testMistakesAndElimination() {
@@ -224,6 +208,7 @@ fun testMistakesAndElimination() {
     players.forEach {
         engine.joinPlayer(Player(id = it, nickname = "Nick_$it", avatarId = "cat", isReady = true))
     }
+    engine.assignJoker("p4")
     engine.startGame("p1")
     players.forEach { engine.submitQuestions(it, listOf("Q1 of $it?", "Q2 of $it?", "Q3 of $it?")) }
     players.forEach {
@@ -250,16 +235,18 @@ fun testMistakesAndElimination() {
     assertEquals(3, m3.currentMistakes)
     assert(m3.isEliminated, "Player must be eliminated after 3 mistakes")
     assert(engine.players["p2"]!!.isEliminated, "Player state must be updated to eliminated")
+    assertEquals(EliminationReason.ORDINARY_MISTAKES, engine.playerProgress["p2"]!!.eliminationReason)
 
     // Attempting further guess after elimination
     val postElimGuess = engine.submitGuess("p2", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, correct.q1AnswererOfMyQuestions, null)
     assert(postElimGuess is GuessValidationResult.PlayerEliminated, "Eliminated player cannot submit guesses")
 }
 
-fun testWinnerDeterminationAndTieBreaking() {
+fun testWinnerDeterminationAndImmediateVictory() {
     val engine = DetectiveGameEngine(roomPin = "1111", hostPlayerId = "p1", random = Random(123))
     val players = listOf("p1", "p2", "p3", "p4")
     players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "fox", isReady = true)) }
+    engine.assignJoker("p4")
     engine.startGame("p1")
     players.forEach { engine.submitQuestions(it, listOf("Q1 of $it?", "Q2 of $it?", "Q3 of $it?")) }
     players.forEach {
@@ -268,53 +255,27 @@ fun testWinnerDeterminationAndTieBreaking() {
     }
 
     val validator = MysteryValidator()
-    // Solve all 4 for p3 first
-    val c3 = validator.deriveCorrectAnswers("p3", engine.packages)
-    engine.submitGuess("p3", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, c3.q1AnswererOfMyQuestions, null)
-    engine.submitGuess("p3", ChallengeType.Q2_WHOSE_QUESTIONS_DID_I_ANSWER, c3.q2AuthorOfQuestionsIAnswered, null)
-    engine.submitGuess("p3", ChallengeType.Q3_WHOSE_QUESTIONS_AM_I_HOLDING, null, c3.q3AuthorsOfPackagesIHeld)
-    engine.submitGuess("p3", ChallengeType.Q4_WHOSE_ANSWERS_AM_I_HOLDING, null, c3.q4AnswerersOfPackagesIHeld)
+    val c1 = validator.deriveCorrectAnswers("p1", engine.packages)
+    engine.submitGuess("p1", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, c1.q1AnswererOfMyQuestions, null)
+    engine.submitGuess("p1", ChallengeType.Q2_WHOSE_QUESTIONS_DID_I_ANSWER, c1.q2AuthorOfQuestionsIAnswered, null)
+    engine.submitGuess("p1", ChallengeType.Q3_WHOSE_QUESTIONS_AM_I_HOLDING, c1.q3AuthorOfPackageIHeld, null)
 
-    assertEquals("p3", engine.winnerPlayerId)
+    // Still active at 3/4
+    assertEquals(GamePhase.INVESTIGATION, engine.phase)
+
+    // 4th challenge solved -> Immediate victory!
+    engine.submitGuess("p1", ChallengeType.Q4_WHOSE_ANSWERS_AM_I_HOLDING, c1.q4AnswererOfPackageIHeld, null)
     assertEquals(GamePhase.FINISHED, engine.phase)
-
-    // Now p4 submits all 4 (simulating serialized race condition): p3 won first!
-    val c4 = validator.deriveCorrectAnswers("p4", engine.packages)
-    engine.submitGuess("p4", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, c4.q1AnswererOfMyQuestions, null)
-    engine.submitGuess("p4", ChallengeType.Q2_WHOSE_QUESTIONS_DID_I_ANSWER, c4.q2AuthorOfQuestionsIAnswered, null)
-    engine.submitGuess("p4", ChallengeType.Q3_WHOSE_QUESTIONS_AM_I_HOLDING, null, c4.q3AuthorsOfPackagesIHeld)
-    engine.submitGuess("p4", ChallengeType.Q4_WHOSE_ANSWERS_AM_I_HOLDING, null, c4.q4AnswerersOfPackagesIHeld)
-
-    // p3 remains the winner!
-    assertEquals("p3", engine.winnerPlayerId)
+    assertEquals("p1", engine.winnerPlayerId)
+    assertEquals(GameWinnerType.REGULAR, engine.gameWinnerType)
+    assertEquals(JokerStatus.LOST, engine.jokerStatus)
 }
 
-fun testSnapshotAndRestore() {
-    val engine1 = DetectiveGameEngine(roomPin = "9999", hostPlayerId = "p1", random = Random(456))
+fun testRoundsAndCumulativeQualification() {
+    val engine = DetectiveGameEngine(roomPin = "2222", hostPlayerId = "p1", random = Random(888))
     val players = listOf("p1", "p2", "p3", "p4")
-    players.forEach { engine1.joinPlayer(Player(id = it, nickname = it, avatarId = "owl", isReady = true)) }
-    engine1.startGame("p1")
-    players.forEach { engine1.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
-
-    // Take snapshot during answering phase
-    val snapshot = engine1.createSnapshot()
-    assertEquals(GamePhase.ANSWERING, snapshot.phase)
-
-    // Restore into a fresh engine instance
-    val engine2 = DetectiveGameEngine(roomPin = "0000", hostPlayerId = "other")
-    engine2.restoreFromSnapshot(snapshot)
-
-    assertEquals(GamePhase.ANSWERING, engine2.phase)
-    assertEquals("9999", engine2.roomPin)
-    assertEquals("p1", engine2.hostPlayerId)
-    assertEquals(4, engine2.players.size)
-    assertEquals(12, engine2.questions.size)
-}
-
-fun testDataPrivacySanitization() {
-    val engine = DetectiveGameEngine(roomPin = "7777", hostPlayerId = "p1", random = Random(789))
-    val players = listOf("p1", "p2", "p3", "p4")
-    players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "robot", isReady = true)) }
+    players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+    engine.assignJoker("p4")
     engine.startGame("p1")
     players.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
     players.forEach {
@@ -322,148 +283,311 @@ fun testDataPrivacySanitization() {
         engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
     }
 
-    // Inspect client view for p1
-    val p1View = engine.createClientView("p1")
+    assertEquals(GameRound.ROUND_1, engine.currentRound)
 
-    // The assigned questions to answer do not leak authorId (AssignedQuestionDto only has id and text)
-    // The received packages do not leak authorId or answererId (ClientPackageDto only has id, questions, answers)
-    p1View.receivedPackages.forEach { pkg ->
-        assertEquals(3, pkg.questions.size)
-        assertEquals(3, pkg.answers.size)
-    }
+    val validator = MysteryValidator()
+    val c1 = validator.deriveCorrectAnswers("p1", engine.packages)
+    val c2 = validator.deriveCorrectAnswers("p2", engine.packages)
 
-    // Solved challenges should only be p1's
-    assertEquals(emptySet<ChallengeType>(), p1View.solvedChallenges)
-    assertEquals(0, p1View.mistakes)
-    assert(!p1View.isEliminated, "p1 should not be eliminated")
+    // p1 solves 2 mysteries
+    engine.submitGuess("p1", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, c1.q1AnswererOfMyQuestions, null)
+    engine.submitGuess("p1", ChallengeType.Q2_WHOSE_QUESTIONS_DID_I_ANSWER, c1.q2AuthorOfQuestionsIAnswered, null)
+
+    // p2 solves only 1 mystery
+    engine.submitGuess("p2", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, c2.q1AnswererOfMyQuestions, null)
+
+    // p3 solves 2 mysteries (qualifies for Round 2)
+    val c3 = validator.deriveCorrectAnswers("p3", engine.packages)
+    engine.submitGuess("p3", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, c3.q1AnswererOfMyQuestions, null)
+    engine.submitGuess("p3", ChallengeType.Q2_WHOSE_QUESTIONS_DID_I_ANSWER, c3.q2AuthorOfQuestionsIAnswered, null)
+
+    // Round 1 timeout happens: p2 has not met 2/4 cumulative target, so p2 is eliminated!
+    val eliminatedInR1 = engine.evaluateRoundTimeout()
+    assert(eliminatedInR1.contains("p2"), "p2 should be eliminated for failing Round 1 qualification")
+    assert(!eliminatedInR1.contains("p3"), "p3 solved 2/4 so should not be eliminated in Round 1")
+    assertEquals(EliminationReason.ROUND_1_QUALIFICATION_FAILED, engine.playerProgress["p2"]!!.eliminationReason)
+    assertEquals(GameRound.ROUND_2, engine.currentRound, "Engine should advance to Round 2")
+
+    // Now in Round 2: cumulative target is 3/4
+    // p1 solves 3rd mystery (total 3/4)
+    engine.submitGuess("p1", ChallengeType.Q3_WHOSE_QUESTIONS_AM_I_HOLDING, c1.q3AuthorOfPackageIHeld, null)
+    assertEquals(3, engine.playerProgress["p1"]!!.solvedChallenges.size)
+    // p3 stays at 2/4
+
+    // If Round 2 times out, p3 with 2/4 is eliminated
+    val eliminatedInR2 = engine.evaluateRoundTimeout()
+    assert(eliminatedInR2.contains("p3"), "p3 should be eliminated in Round 2")
+    assertEquals(EliminationReason.ROUND_2_QUALIFICATION_FAILED, engine.playerProgress["p3"]!!.eliminationReason)
+    assertEquals(GameRound.ROUND_3, engine.currentRound, "Engine should advance to Round 3")
 }
 
-fun testJokerSelectionAndTargetCalculation() {
-    val expectedTargets = mapOf(
-        4 to 3,
-        6 to 4,
-        8 to 6,
-        10 to 7,
-        12 to 8,
-        14 to 10,
-        16 to 11,
-        18 to 12,
-        20 to 14
-    )
-
-    for ((count, expectedTarget) in expectedTargets) {
-        val calculatedTarget = Math.ceil(2.0 * count / 3.0).toInt()
-        assertEquals(expectedTarget, calculatedTarget, "Target mismatch for player count $count")
-
-        val engine = DetectiveGameEngine(roomPin = "PIN$count", hostPlayerId = "p1", random = Random(42 + count))
-        (1..count).forEach {
-            engine.joinPlayer(Player(id = "p$it", nickname = "P$it", avatarId = "detective", isReady = true))
+fun testRoundTimersFormula() {
+    val counts = listOf(4, 6, 8, 10, 12, 14, 16, 18, 20)
+    for (count in counts) {
+        val engine = DetectiveGameEngine(roomPin = "PIN_$count", hostPlayerId = "p1", random = Random(42))
+        val players = (1..count).map { "p$it" }
+        players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+        engine.startGame("p1")
+        players.forEach { engine.submitQuestions(it, listOf("Q1 of $it?", "Q2 of $it?", "Q3 of $it?")) }
+        players.forEach {
+            val view = engine.createClientView(it)
+            engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
         }
-        val startResult = engine.startGame("p1")
-        assert(startResult.isSuccess, "Game should start")
-        assert(engine.jokerPlayerId != null, "Joker must be assigned")
-        assert(engine.players.containsKey(engine.jokerPlayerId), "Joker must be one of the original players")
-        assertEquals(expectedTarget, engine.jokerTarget, "Engine jokerTarget must match formula")
-        assertEquals(0, engine.eligibleEliminationCount)
-        assertEquals(JokerStatus.ACTIVE, engine.jokerStatus)
-        assertEquals(GameWinnerType.NONE, engine.gameWinnerType)
+        val expectedMinutes = count * 5
+        val expectedMillis = expectedMinutes * 60 * 1000L
+        assertEquals(expectedMinutes, engine.roundState!!.durationMinutes)
+        assertEquals(expectedMillis, engine.roundState!!.durationMillis)
     }
 }
 
-fun testJokerVictoryAndEligibleEliminationAccounting() {
-    val engine = DetectiveGameEngine(roomPin = "1001", hostPlayerId = "p1", random = Random(123))
-    val playerIds = listOf("p1", "p2", "p3", "p4")
-    playerIds.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "robot", isReady = true)) }
+fun testJokerPermanentImmunity() {
+    val engine = DetectiveGameEngine(roomPin = "3333", hostPlayerId = "p1", random = Random(555))
+    val players = listOf("p1", "p2", "p3", "p4")
+    players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+    engine.assignJoker("p4")
     engine.startGame("p1")
-    engine.assignJoker("p1", target = 3)
-
-    playerIds.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
-    playerIds.forEach {
+    players.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+    players.forEach {
         val view = engine.createClientView(it)
         engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
     }
 
-    // Eliminate p2 with 3 mistakes
+    // 1. Joker cannot submit guesses
+    val jokerGuess = engine.submitGuess("p4", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "p1", null)
+    assert(jokerGuess is GuessValidationResult.InvalidSubmission, "Joker cannot submit mystery deductions")
+
+    // 2. Direct attempt to eliminate Joker must fail safely with zero mutations
+    val elim1 = engine.eliminateDetectiveAtomically("p4", EliminationReason.ORDINARY_MISTAKES)
+    assert(!elim1, "Joker elimination must be rejected")
+    val elim2 = engine.eliminateDetectiveAtomically("p4", EliminationReason.ROUND_1_QUALIFICATION_FAILED)
+    assert(!elim2, "Joker qualification elimination must be rejected")
+    val elim3 = engine.eliminateDetectiveAtomically("p4", EliminationReason.SECOND_WRONG_JOKER_IDENTIFICATION)
+    assert(!elim3, "Joker wrong accusation elimination must be rejected")
+    val elim4 = engine.eliminateDetectiveAtomically("p4", EliminationReason.COLLECTIVE_JOKER_IDENTIFICATION_PENALTY)
+    assert(!elim4, "Joker collective penalty elimination must be rejected")
+
+    assert(!engine.players["p4"]!!.isEliminated, "Joker must NEVER be marked eliminated")
+    assertEquals(0, engine.eligibleEliminationCount, "Eligible elimination count must remain 0")
+}
+
+fun testJokerCompleteDatabaseDistribution() {
+    val engine = DetectiveGameEngine(roomPin = "4444", hostPlayerId = "p1", random = Random(999))
+    val players = listOf("p1", "p2", "p3", "p4")
+    players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+    engine.assignJoker("p4")
+    engine.startGame("p1")
+    players.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+    players.forEach {
+        val view = engine.createClientView(it)
+        engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
+    }
+
+    // Joker view MUST have complete database
+    val jokerView = engine.createClientView("p4")
+    assert(jokerView.isJoker, "p4 is the Joker")
+    assert(jokerView.jokerCompleteDatabase != null, "Joker must receive complete database")
+    assertEquals(12, jokerView.jokerCompleteDatabase!!.allQuestions.size)
+    assertEquals(12, jokerView.jokerCompleteDatabase!!.allAnswers.size)
+    assertEquals(4, jokerView.jokerCompleteDatabase!!.allPackages.size)
+
+    // Ordinary detective views MUST NOT have complete database
+    val d1View = engine.createClientView("p1")
+    assert(!d1View.isJoker, "p1 is ordinary detective")
+    assert(d1View.jokerCompleteDatabase == null, "Detective must not receive Joker database")
+}
+
+fun testPublicEvidencePackageReveal() {
+    val engine = DetectiveGameEngine(roomPin = "5555", hostPlayerId = "p1", random = Random(42))
+    val players = listOf("p1", "p2", "p3", "p4")
+    players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+    engine.assignJoker("p4")
+    engine.startGame("p1")
+    players.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+    players.forEach {
+        val view = engine.createClientView(it)
+        engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
+    }
+
+    assertEquals(0, engine.publiclyRevealedPackages.size)
+
+    // Eliminate p2
     repeat(3) {
         engine.submitGuess("p2", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "WRONG_ID", null)
     }
-    assert(engine.players["p2"]!!.isEliminated, "p2 must be eliminated")
-    assertEquals(1, engine.eligibleEliminationCount, "Eliminating regular player p2 increments count to 1")
 
-    // Attempting another guess from p2 fails and does not increment count
-    val eliminatedGuess = engine.submitGuess("p2", ChallengeType.Q2_WHOSE_QUESTIONS_DID_I_ANSWER, "WRONG_ID", null)
-    assert(eliminatedGuess is GuessValidationResult.PlayerEliminated)
-    assertEquals(1, engine.eligibleEliminationCount, "Duplicate elimination events must not increment count")
+    assert(engine.players["p2"]!!.isEliminated)
+    assertEquals(1, engine.publiclyRevealedPackages.size, "p2 package must be publicly revealed")
+    val revealed = engine.publiclyRevealedPackages.first()
+    assertEquals("p2", revealed.eliminatedPlayerId)
+    assertEquals(3, revealed.questions.size)
+    assertEquals(3, revealed.answers.size)
 
-    // Eliminate p3 with 3 mistakes
-    repeat(3) {
-        engine.submitGuess("p3", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "WRONG_ID", null)
-    }
-    assert(engine.players["p3"]!!.isEliminated, "p3 must be eliminated")
-    assertEquals(2, engine.eligibleEliminationCount, "Eliminating regular player p3 increments count to 2")
-    assertEquals(GameWinnerType.NONE, engine.gameWinnerType)
-
-    // Eliminate p4 with 3 mistakes -> Reaches target of 3!
-    repeat(3) {
-        engine.submitGuess("p4", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "WRONG_ID", null)
-    }
-    assert(engine.players["p4"]!!.isEliminated, "p4 must be eliminated")
-    assertEquals(3, engine.eligibleEliminationCount, "Count must reach 3")
-
-    // Joker threshold reached -> JOKER WINS!
-    assertEquals(GameWinnerType.JOKER, engine.gameWinnerType, "Joker must win when target reached")
-    assertEquals("p1", engine.winnerPlayerId, "Joker p1 is the winner")
-    assertEquals(JokerStatus.WON, engine.jokerStatus, "Joker status must be WON")
-    assertEquals(GamePhase.FINISHED, engine.phase, "Game must finish")
+    // All players (including Joker and other detectives) now see this revealed package
+    val p1View = engine.createClientView("p1")
+    assertEquals(1, p1View.publiclyRevealedPackages.size)
+    val jokerView = engine.createClientView("p4")
+    assertEquals(1, jokerView.publiclyRevealedPackages.size)
 }
 
-fun testJokerEliminationAndRegularVictoryPrecedence() {
-    val engine = DetectiveGameEngine(roomPin = "2002", hostPlayerId = "p1", random = Random(456))
-    val playerIds = listOf("p1", "p2", "p3", "p4")
-    playerIds.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+fun testSecretJokerIdentificationAndBonusMistakes() {
+    val engine = DetectiveGameEngine(roomPin = "6666", hostPlayerId = "p1", random = Random(12345))
+    val players = listOf("p1", "p2", "p3", "p4")
+    players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+    engine.assignJoker("p4")
     engine.startGame("p1")
-    engine.assignJoker("p1", target = 3)
-
-    playerIds.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
-    playerIds.forEach {
+    players.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+    players.forEach {
         val view = engine.createClientView(it)
         engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
     }
 
-    // Eliminate the Joker (p1)
-    repeat(3) {
-        engine.submitGuess("p1", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "WRONG_ID", null)
-    }
-    assert(engine.players["p1"]!!.isEliminated, "Joker p1 must be eliminated")
-    assertEquals(0, engine.eligibleEliminationCount, "Joker's own elimination NEVER counts toward eligible eliminations")
-    assertEquals(JokerStatus.LOST, engine.jokerStatus, "Joker status must become LOST when Joker is eliminated")
-    assert(engine.phase != GamePhase.FINISHED, "Game continues even after Joker elimination")
+    // 1. Self targeting rejected
+    val selfRes = engine.submitJokerIdentification("p1", "p1")
+    assert(selfRes is JokerIdentificationResult.InvalidSubmission)
 
-    // Now regular player p2 solves all 4 challenges
-    val packages = engine.packages
-    val ansAuthor = engine.players.keys.first { it != "p2" } // any valid mapping
-    // We can simulate p2 solving challenges
-    engine.submitGuess("p2", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, null, null) // will be validated
-    // Direct completion test:
-    val p2Progress = engine.playerProgress["p2"]!!
-    val completeProgress = p2Progress.copy(
-        solvedChallenges = setOf(
-            ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS,
-            ChallengeType.Q2_WHOSE_QUESTIONS_DID_I_ANSWER,
-            ChallengeType.Q3_WHOSE_QUESTIONS_AM_I_HOLDING,
-            ChallengeType.Q4_WHOSE_ANSWERS_AM_I_HOLDING
-        )
-    )
-    // When completed, regular player wins
-    assert(completeProgress.isComplete, "p2 has completed all challenges")
+    // 2. Joker cannot accuse
+    val jokerRes = engine.submitJokerIdentification("p4", "p1")
+    assert(jokerRes is JokerIdentificationResult.InvalidSubmission)
+
+    // 3. Correct identification of p4 by p1:
+    // Bonus for 4 players = minOf(3, maxOf(1, (4+7)/8)) = 1
+    val correctRes = engine.submitJokerIdentification("p1", "p4")
+    assert(correctRes is JokerIdentificationResult.Correct)
+    assertEquals(1, (correctRes as JokerIdentificationResult.Correct).bonusMistakesAwarded)
+    assertEquals(1, engine.playerProgress["p1"]!!.bonusMistakeAllowance)
+    assertEquals(4, engine.playerProgress["p1"]!!.totalMistakeAllowance)
+
+    // Duplicate correct identification rejected
+    val dupCorrect = engine.submitJokerIdentification("p1", "p4")
+    assert(dupCorrect is JokerIdentificationResult.InvalidSubmission)
+
+    // 4. First wrong identification by p2: forfeits bonus
+    val wrong1 = engine.submitJokerIdentification("p2", "p3")
+    assert(wrong1 is JokerIdentificationResult.IncorrectFirst)
+    assertEquals(0, engine.playerProgress["p2"]!!.bonusMistakeAllowance)
+    assert(!engine.players["p2"]!!.isEliminated)
+
+    // 5. Second wrong identification by p2: eliminates p2!
+    val wrong2 = engine.submitJokerIdentification("p2", "p1")
+    assert(wrong2 is JokerIdentificationResult.IncorrectSecondEliminated)
+    assert(engine.players["p2"]!!.isEliminated)
+    assertEquals(EliminationReason.SECOND_WRONG_JOKER_IDENTIFICATION, engine.playerProgress["p2"]!!.eliminationReason)
+    assert(engine.publiclyRevealedPackages.any { it.eliminatedPlayerId == "p2" })
+}
+
+fun testCollectiveJokerIdentificationPenalty() {
+    val engine = DetectiveGameEngine(roomPin = "7777", hostPlayerId = "p1", random = Random(456))
+    val players = listOf("p1", "p2", "p3", "p4") // N = 4, collective threshold = (4+1)/2 = 2
+    players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+    engine.assignJoker("p4")
+    engine.startGame("p1")
+    players.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+    players.forEach {
+        val view = engine.createClientView(it)
+        engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
+    }
+
+    // p1 correctly identifies Joker (1/2)
+    val r1 = engine.submitJokerIdentification("p1", "p4")
+    assert(r1 is JokerIdentificationResult.Correct)
+    assert(!engine.players["p1"]!!.isEliminated)
+
+    // p2 correctly identifies Joker (2/2) -> REACHES COLLECTIVE THRESHOLD!
+    val r2 = engine.submitJokerIdentification("p2", "p4")
+    assert(r2 is JokerIdentificationResult.Correct)
+
+    // Both p1 and p2 must be atomically eliminated with COLLECTIVE_JOKER_IDENTIFICATION_PENALTY
+    assert(engine.players["p1"]!!.isEliminated, "p1 eliminated by collective penalty")
+    assertEquals(EliminationReason.COLLECTIVE_JOKER_IDENTIFICATION_PENALTY, engine.playerProgress["p1"]!!.eliminationReason)
+    assert(engine.players["p2"]!!.isEliminated, "p2 eliminated by collective penalty")
+    assertEquals(EliminationReason.COLLECTIVE_JOKER_IDENTIFICATION_PENALTY, engine.playerProgress["p2"]!!.eliminationReason)
+
+    // Packages for p1 and p2 are now publicly revealed
+    assert(engine.publiclyRevealedPackages.any { it.eliminatedPlayerId == "p1" })
+    assert(engine.publiclyRevealedPackages.any { it.eliminatedPlayerId == "p2" })
+}
+
+fun testJokerVictoryByEliminationTarget() {
+    // For N = 6, jokerTarget = (2*6 + 2)/3 = 4
+    val engine = DetectiveGameEngine(roomPin = "8888", hostPlayerId = "p1", random = Random(789))
+    val players = (1..6).map { "p$it" }
+    players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+    engine.assignJoker("p6")
+    engine.startGame("p1")
+    assertEquals(4, engine.jokerTarget, "Target for N=6 is 4 eliminations")
+
+    players.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+    players.forEach {
+        val view = engine.createClientView(it)
+        engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
+    }
+
+    // Eliminate p1, p2, p3
+    engine.eliminateDetectiveAtomically("p1", EliminationReason.ORDINARY_MISTAKES)
+    engine.eliminateDetectiveAtomically("p2", EliminationReason.ORDINARY_MISTAKES)
+    engine.eliminateDetectiveAtomically("p3", EliminationReason.ORDINARY_MISTAKES)
+    assertEquals(3, engine.eligibleEliminationCount)
+    assertEquals(GamePhase.INVESTIGATION, engine.phase)
+
+    // Eliminate p4 -> reaches target of 4!
+    engine.eliminateDetectiveAtomically("p4", EliminationReason.ORDINARY_MISTAKES)
+    assertEquals(4, engine.eligibleEliminationCount)
+
+    // Joker wins!
+    assertEquals(GamePhase.FINISHED, engine.phase)
+    assertEquals(GameWinnerType.JOKER, engine.gameWinnerType)
+    assertEquals("p6", engine.winnerPlayerId)
+    assertEquals(JokerStatus.WON, engine.jokerStatus)
+}
+
+fun testJokerVictoryByRound3Timeout() {
+    val engine = DetectiveGameEngine(roomPin = "9999", hostPlayerId = "p1", random = Random(999))
+    val players = listOf("p1", "p2", "p3", "p4")
+    players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+    engine.assignJoker("p4")
+    engine.startGame("p1")
+    players.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+    players.forEach {
+        val view = engine.createClientView(it)
+        engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
+    }
+
+    val validator = MysteryValidator()
+    val c1 = validator.deriveCorrectAnswers("p1", engine.packages)
+    val c2 = validator.deriveCorrectAnswers("p2", engine.packages)
+
+    // p1 and p2 solve 2 mysteries to qualify for Round 2
+    engine.submitGuess("p1", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, c1.q1AnswererOfMyQuestions, null)
+    engine.submitGuess("p1", ChallengeType.Q2_WHOSE_QUESTIONS_DID_I_ANSWER, c1.q2AuthorOfQuestionsIAnswered, null)
+    engine.submitGuess("p2", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, c2.q1AnswererOfMyQuestions, null)
+    engine.submitGuess("p2", ChallengeType.Q2_WHOSE_QUESTIONS_DID_I_ANSWER, c2.q2AuthorOfQuestionsIAnswered, null)
+
+    // Advance to Round 2 (p3 eliminated, but p1 and p2 survive, target 3 eliminations not reached)
+    engine.evaluateRoundTimeout()
+    assertEquals(GameRound.ROUND_2, engine.currentRound)
+
+    // In Round 2, p1 solves 3rd mystery to qualify for Round 3
+    engine.submitGuess("p1", ChallengeType.Q3_WHOSE_QUESTIONS_AM_I_HOLDING, c1.q3AuthorOfPackageIHeld, null)
+
+    // Advance to Round 3 (p2 eliminated, p1 survives with 3/4)
+    engine.evaluateRoundTimeout()
+    assertEquals(GameRound.ROUND_3, engine.currentRound)
+
+    // Round 3 times out with p1 having only 3/4 (nobody solved 4/4)
+    engine.evaluateRoundTimeout()
+    assertEquals(GamePhase.FINISHED, engine.phase)
+    assertEquals(GameWinnerType.JOKER, engine.gameWinnerType)
+    assertEquals("p4", engine.winnerPlayerId)
+    assertEquals(JokerStatus.WON, engine.jokerStatus)
+    assert(engine.gameEndReason!!.contains("Round 3 timeout"))
 }
 
 fun testWillSubmissionAndValidation() {
     val engine = DetectiveGameEngine(roomPin = "3003", hostPlayerId = "p1", random = Random(789))
     val playerIds = listOf("p1", "p2", "p3", "p4")
     playerIds.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+    engine.assignJoker("p4")
     engine.startGame("p1")
-    engine.assignJoker("p1", target = 3)
 
     playerIds.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
     playerIds.forEach {
@@ -477,12 +601,10 @@ fun testWillSubmissionAndValidation() {
     }
     assertEquals(WillStatus.PENDING, engine.playerWillStatus["p2"], "Eliminated player p2 must have PENDING will")
 
-    // Un-eliminated player p3 cannot submit a will
+    // Active player cannot submit a will
     val invalidSubmit = engine.submitWill("p3", WillType.ACCUSATION, "p1", "I accuse p1")
     assert(invalidSubmit.isFailure, "Active player cannot submit a will")
 
-    // Accusing an inactive player fails
-    // Let's test targeting an active player p1
     val accusationResult = engine.submitWill(
         playerId = "p2",
         willType = WillType.ACCUSATION,
@@ -499,58 +621,67 @@ fun testWillSubmissionAndValidation() {
     // Cannot submit will twice
     val secondSubmit = engine.submitWill("p2", WillType.REVELATION, null, "Double will")
     assert(secondSubmit.isFailure, "Cannot submit will twice")
+}
 
-    // Eliminate p3 and test Revelation
-    repeat(3) {
-        engine.submitGuess("p3", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "WRONG_ID", null)
+fun testSnapshotAndRestoreWithNewRules() {
+    val engine1 = DetectiveGameEngine(roomPin = "9999", hostPlayerId = "p1", random = Random(456))
+    val players = listOf("p1", "p2", "p3", "p4")
+    players.forEach { engine1.joinPlayer(Player(id = it, nickname = it, avatarId = "owl", isReady = true)) }
+    engine1.assignJoker("p4")
+    engine1.startGame("p1")
+    players.forEach { engine1.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+    players.forEach {
+        val view = engine1.createClientView(it)
+        engine1.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
     }
-    assertEquals(WillStatus.PENDING, engine.playerWillStatus["p3"])
-    val revelationResult = engine.submitWill(
-        playerId = "p3",
-        willType = WillType.REVELATION,
-        targetPlayerId = null,
-        payloadText = "My single package had a clue regarding a clock tower.",
-        isSelfInference = false
-    )
-    assert(revelationResult.isSuccess, "Final revelation must succeed")
-    assertEquals(2, engine.publishedWills.size)
 
-    // Skip will for another player
-    engine.skipWill("p1") // not pending -> failure
-    assert(engine.playerWillStatus["p1"] == null)
+    // Eliminate p2 and make accusation
+    repeat(3) {
+        engine1.submitGuess("p2", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "WRONG_ID", null)
+    }
+    engine1.submitJokerIdentification("p1", "p4")
+
+    val snapshot = engine1.createSnapshot()
+    assertEquals(4, snapshot.originalPlayerCount)
+    assertEquals(GameRound.ROUND_1, snapshot.currentRound)
+    assertEquals(1, snapshot.publiclyRevealedPackages.size)
+    assert(snapshot.correctJokerIdentifiers.contains("p1"))
+
+    // Restore into fresh engine
+    val engine2 = DetectiveGameEngine(roomPin = "0000", hostPlayerId = "other")
+    engine2.restoreFromSnapshot(snapshot)
+
+    assertEquals(GamePhase.INVESTIGATION, engine2.phase)
+    assertEquals(4, engine2.originalPlayerCount)
+    assertEquals(GameRound.ROUND_1, engine2.currentRound)
+    assertEquals(1, engine2.publiclyRevealedPackages.size)
+    assert(engine2.correctJokerIdentifiers.contains("p1"))
+    assertEquals("p4", engine2.jokerPlayerId)
 }
 
-fun testJokerPrivacyAndSnapshotRecovery() {
-    val engine = DetectiveGameEngine(roomPin = "4004", hostPlayerId = "p1", random = Random(999))
-    val playerIds = listOf("p1", "p2", "p3", "p4")
-    playerIds.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+fun testDataPrivacySanitization() {
+    val engine = DetectiveGameEngine(roomPin = "7777", hostPlayerId = "p1", random = Random(789))
+    val players = listOf("p1", "p2", "p3", "p4")
+    players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "robot", isReady = true)) }
+    engine.assignJoker("p4")
     engine.startGame("p1")
-    engine.assignJoker("p1", target = 3)
+    players.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+    players.forEach {
+        val view = engine.createClientView(it)
+        engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
+    }
 
-    // View for p2 (Non-Joker)
-    val p2View = engine.createClientView("p2")
-    assert(!p2View.isJoker, "p2 is NOT the Joker")
-    assertEquals(0, p2View.jokerTarget, "Non-Joker must not see jokerTarget before game end")
-    assertEquals(0, p2View.eligibleEliminationCount, "Non-Joker must not see eligibleEliminationCount before game end")
-    assert(p2View.jokerReveal == null, "jokerReveal must be null before game ends")
+    // Active detective view:
+    val dView = engine.createClientView("p1")
+    assertEquals(0, dView.jokerTarget, "Non-Joker must not see jokerTarget before game end")
+    assertEquals(0, dView.eligibleEliminationCount, "Non-Joker must not see eligibleEliminationCount before game end")
+    assert(dView.jokerReveal == null, "jokerReveal must be null before game end")
+    assert(dView.jokerCompleteDatabase == null, "Detective must not receive Joker database")
+    assert(dView.receivedPackages.size == 1, "Detective only receives 1 package")
 
-    // View for p1 (The Joker)
-    val p1View = engine.createClientView("p1")
-    assert(p1View.isJoker, "p1 IS the Joker")
-    assertEquals(3, p1View.jokerTarget, "Joker must see their target of 3")
-    assertEquals(0, p1View.eligibleEliminationCount, "Joker sees current eligible eliminations")
-
-    // Snapshot & Restore
-    val snapshot = engine.createSnapshot()
-    assertEquals("p1", snapshot.jokerPlayerId)
-    assertEquals(3, snapshot.jokerTarget)
-
-    val restoredEngine = DetectiveGameEngine(roomPin = "RESTORED", hostPlayerId = "p1")
-    restoredEngine.restoreFromSnapshot(snapshot)
-
-    assertEquals("p1", restoredEngine.jokerPlayerId, "Restored engine preserves jokerPlayerId")
-    assertEquals(3, restoredEngine.jokerTarget, "Restored engine preserves jokerTarget")
-    assertEquals(0, restoredEngine.eligibleEliminationCount, "Restored engine preserves eligibleEliminationCount")
-    assertEquals(JokerStatus.ACTIVE, restoredEngine.jokerStatus, "Restored engine preserves jokerStatus")
+    // Joker view:
+    val jView = engine.createClientView("p4")
+    assert(jView.isJoker)
+    assertEquals(3, jView.jokerTarget)
+    assert(jView.jokerCompleteDatabase != null)
 }
-

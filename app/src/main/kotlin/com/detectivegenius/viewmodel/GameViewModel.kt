@@ -185,4 +185,9 @@ class GameViewModel(
         client.sendChat(text, recipient)
         chatInputText.value = ""
     }
+
+    fun submitJokerIdentification(accusedPlayerId: String) {
+        soundAndHapticsManager.triggerHaptic(HapticPattern.LIGHT_CLICK)
+        client.submitJokerIdentification(accusedPlayerId)
+    }
 }
