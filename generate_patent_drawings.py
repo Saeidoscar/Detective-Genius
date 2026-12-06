@@ -59,26 +59,30 @@ def draw_figure_1():
     ax.text(50, 48, "104:\nLocal Offline\nNetwork Bus\n(mDNS / TCP Socket)\n(شبکه محلی آفلاین)", fontsize=8, ha='center', va='center')
 
     # Host Server Engine (105)
-    rect_host = patches.Rectangle((66, 10), 26, 72, fill=False, edgecolor='black', linewidth=1.6)
+    rect_host = patches.Rectangle((66, 6), 28, 76, fill=False, edgecolor='black', linewidth=1.6)
     ax.add_patch(rect_host)
-    ax.text(79, 78, "105: Host Authority Node\n(گره سرور میزبان)", fontsize=9, fontweight='bold', ha='center', va='center')
+    ax.text(80, 78, "105: Host Authority Node\n(گره سرور میزبان)", fontsize=9, fontweight='bold', ha='center', va='center')
 
     # Sub-modules inside Host
-    rect_sub1 = patches.Rectangle((68, 62), 22, 11, fill=False, edgecolor='black', linewidth=1.0)
+    rect_sub1 = patches.Rectangle((68, 64), 24, 9, fill=False, edgecolor='black', linewidth=1.0)
     ax.add_patch(rect_sub1)
-    ax.text(79, 67.5, "106: Invariant & Package\nSolver (موتور افراز و توزیع)", fontsize=7, ha='center', va='center')
+    ax.text(80, 68.5, "106: Invariant & Package\nSolver (موتور افراز و توزیع)", fontsize=6.8, ha='center', va='center')
 
-    rect_sub2 = patches.Rectangle((68, 48), 22, 11, fill=False, edgecolor='black', linewidth=1.0)
+    rect_sub2 = patches.Rectangle((68, 51), 24, 9, fill=False, edgecolor='black', linewidth=1.0)
     ax.add_patch(rect_sub2)
-    ax.text(79, 53.5, "107: Asymmetric Joker\nEngine (موتور توازن جوکر)", fontsize=7, ha='center', va='center')
+    ax.text(80, 55.5, "107: Asymmetric Joker &\nImmunity Engine (موتور جوکر)", fontsize=6.8, ha='center', va='center')
 
-    rect_sub3 = patches.Rectangle((68, 34), 22, 11, fill=False, edgecolor='black', linewidth=1.0)
+    rect_sub3 = patches.Rectangle((68, 38), 24, 9, fill=False, edgecolor='black', linewidth=1.0)
     ax.add_patch(rect_sub3)
-    ax.text(79, 39.5, "108: Mystery Evaluation\nEngine (موتور ارزیابی حدس)", fontsize=7, ha='center', va='center')
+    ax.text(80, 42.5, "108: Mystery Evaluation\nEngine (موتور ارزیابی حدس)", fontsize=6.8, ha='center', va='center')
 
-    rect_sub4 = patches.Rectangle((68, 20), 22, 11, fill=False, edgecolor='black', linewidth=1.0)
+    rect_sub4 = patches.Rectangle((68, 25), 24, 9, fill=False, edgecolor='black', linewidth=1.0)
     ax.add_patch(rect_sub4)
-    ax.text(79, 25.5, "109: Will & Strikeout\nEngine (موتور وصیت و حذف)", fontsize=7, ha='center', va='center')
+    ax.text(80, 29.5, "109: Will & Strikeout\nEngine (موتور وصیت و حذف)", fontsize=6.8, ha='center', va='center')
+
+    rect_sub5 = patches.Rectangle((68, 12), 24, 9, fill=False, edgecolor='black', linewidth=1.0)
+    ax.add_patch(rect_sub5)
+    ax.text(80, 16.5, "110: 3-Round Qualification &\nSecret Joker Engine (موتور ۳ دور)", fontsize=6.5, ha='center', va='center')
 
     # Communication Arrows
     ax.annotate('', xy=(42, 65), xytext=(34, 65), arrowprops=dict(arrowstyle="<->", color="black", lw=1.2))
@@ -102,30 +106,31 @@ def draw_figure_2():
     steps = [
         ("201: Start & Discovery of Host Node via mDNS (آغاز و کشف گره میزبان)", 86),
         ("202: Join Lobby & Player Registration (تشکیل لابی و ثبت کارآگاهان)", 76),
-        ("203: Secret Joker Role Selection & Ceiling Calc (انتخاب محرمانه جوکر)", 66),
+        ("203: Secret Joker Role & Permanent Immunity Setup (تخصیص جوکر و مصونیت)", 66),
         ("204: Question Creation & Handwritten Inquiries (طرح سوالات دست‌نویس)", 56),
         ("205: Package Assembly & Derangement Distribution (افراز و توزیع بسته‌ها)", 46),
-        ("206: Investigation & Comms Wire Interrogation (فاز بازجویی و تقاطع سرنخ)", 36),
-        ("207: Strikeout Evaluation / Will Protocol Trigger (ارزیابی خطاها و وصیت‌نامه)", 26),
-        ("208: Victory Condition Evaluation / Case Termination (پایان پرونده و تعیین برنده)", 16),
+        ("206: Three Rounds Cumulative Engine & Comms Wire (موتور ۳ دور و بازجویی)", 36),
+        ("207: Elimination, Public Package Reveal & Will Protocol (حذف، افشای بسته و وصیت)", 26),
+        ("208: Victory Evaluation: Detective 4 Solved / Joker Target Reached (پایان پرونده)", 16),
         ("209: Strictly Conditional Archive to Gallery (بایگانی مشروط در گالری)", 6)
     ]
 
     for text, y in steps:
-        rect = patches.FancyBboxPatch((15, y - 3.5), 70, 7, boxstyle="round,pad=0.5", fill=False, edgecolor='black', linewidth=1.2)
+        rect = patches.FancyBboxPatch((12, y - 3.5), 76, 7, boxstyle="round,pad=0.5", fill=False, edgecolor='black', linewidth=1.2)
         ax.add_patch(rect)
-        ax.text(50, y, text, fontsize=8, ha='center', va='center', fontweight='bold')
+        ax.text(50, y, text, fontsize=7.8, ha='center', va='center', fontweight='bold')
 
     for i in range(len(steps) - 1):
         y_from = steps[i][1] - 4
         y_to = steps[i+1][1] + 4
-        ax.annotate('', xy=(50, y_to), xytext=(50, y_from), arrowprops=dict(arrowstyle="->", color="black", lw=1.2))
+        ax.annotate('', xy=(50, y_to), xytext=(50, y_from),
+                    arrowprops=dict(arrowstyle="->", color="black", lw=1.2))
 
     plt.tight_layout()
     plt.savefig('patent_drawings/fig2_method_flowchart.png', dpi=300)
     plt.close()
 
-# --- FIGURE 3: SINGLE PACKAGE INFORMATION PARTITION ---
+# --- FIGURE 3: INFORMATION PARTITION MODEL ---
 def draw_figure_3():
     fig, ax = plt.subplots(figsize=(10, 8), dpi=300)
     ax.set_xlim(0, 100)
@@ -133,36 +138,50 @@ def draw_figure_3():
     ax.axis('off')
 
     ax.text(50, 96, "FIG. 3 (شکل ۳)", fontsize=14, fontweight='bold', ha='center', va='center')
-    ax.text(50, 92, "Single Package Information Partition Model (مدل افراز تک‌بسته‌ای اطلاعات)", fontsize=10, ha='center', va='center')
+    ax.text(50, 92, "Single-Package Partition & 13 Invariants Model (مدل افراز و توزیع اطلاعات)", fontsize=10, ha='center', va='center')
 
-    # Author (301)
-    rect_auth = patches.Rectangle((8, 62), 26, 20, fill=False, edgecolor='black', linewidth=1.3)
-    ax.add_patch(rect_auth)
-    ax.text(21, 74, "301: Author Detective\n(کارآگاه طراح سوال)", fontsize=8, fontweight='bold', ha='center', va='center')
-    ax.text(21, 66, "Creates 3 Inquiries\n(طرح ۳ سوال)", fontsize=7, ha='center', va='center')
+    # Author Circle (301)
+    circle_author = patches.Circle((20, 65), 11, fill=False, edgecolor='black', linewidth=1.4)
+    ax.add_patch(circle_author)
+    ax.text(20, 68, "301: Author\n(کارآگاه A)", fontsize=8, ha='center', va='center', fontweight='bold')
+    ax.text(20, 59, "Writes 3 Qs", fontsize=7, ha='center', va='center')
 
-    # Answerer (302)
-    rect_ans = patches.Rectangle((66, 62), 26, 20, fill=False, edgecolor='black', linewidth=1.3)
-    ax.add_patch(rect_ans)
-    ax.text(79, 74, "302: Answerer Detective\n(کارآگاه پاسخ‌دهنده)", fontsize=8, fontweight='bold', ha='center', va='center')
-    ax.text(79, 66, "Answers 3 Inquiries\n(ثبت ۳ پاسخ)", fontsize=7, ha='center', va='center')
+    # Answerer Circle (302)
+    circle_ans = patches.Circle((80, 65), 11, fill=False, edgecolor='black', linewidth=1.4)
+    ax.add_patch(circle_ans)
+    ax.text(80, 68, "302: Answerer\n(کارآگاه B)", fontsize=8, ha='center', va='center', fontweight='bold')
+    ax.text(80, 59, "Answers 3 Qs", fontsize=7, ha='center', va='center')
 
-    # Sealed Package (303)
-    rect_pkg = patches.Rectangle((32, 44), 36, 22, fill=False, edgecolor='black', linewidth=1.6, linestyle='--')
+    # Derangement arrow
+    ax.annotate('Derangement (A != B)\n(عدم انتساب به خود)', xy=(68, 65), xytext=(32, 65),
+                arrowprops=dict(arrowstyle="->", color="black", lw=1.2, linestyle='--'),
+                fontsize=7.5, ha='center', va='bottom')
+
+    # Sealed Package Box (303)
+    rect_pkg = patches.Rectangle((34, 30), 32, 16, fill=False, edgecolor='black', linewidth=1.6)
     ax.add_patch(rect_pkg)
-    ax.text(50, 58, "303: Sealed Evidence Package\n(بسته اطلاعاتی مهروموم)", fontsize=8, fontweight='bold', ha='center', va='center')
-    ax.text(50, 49, "Invariant: Author != Answerer\n(طراح != پاسخ‌دهنده)", fontsize=7, ha='center', va='center')
+    ax.text(50, 41, "303: Sealed Evidence Package\n(بسته مدارک مهروموم‌شده)", fontsize=8, ha='center', va='center', fontweight='bold')
+    ax.text(50, 34, "Contains (A's Qs + B's As)", fontsize=7.5, ha='center', va='center')
 
-    # Single Recipient (304)
-    rect_rec = patches.Rectangle((28, 12), 44, 20, fill=False, edgecolor='black', linewidth=1.4)
-    ax.add_patch(rect_rec)
-    ax.text(50, 24, "304: Recipient Detective (کارآگاه دریافت‌کننده بسته مدارک)", fontsize=8.5, fontweight='bold', ha='center', va='center')
-    ax.text(50, 16, "Invariants: Recipient != Author AND Recipient != Answerer\nExactly 1 Package Received per Detective (تحویل دقیقاً ۱ بسته به هر کارآگاه)", fontsize=7.5, ha='center', va='center')
+    # Arrows to Package
+    ax.annotate('', xy=(42, 47), xytext=(26, 56), arrowprops=dict(arrowstyle="->", color="black", lw=1.2))
+    ax.annotate('', xy=(58, 47), xytext=(74, 56), arrowprops=dict(arrowstyle="->", color="black", lw=1.2))
 
-    # Connecting arrows
-    ax.annotate('', xy=(42, 66), xytext=(34, 72), arrowprops=dict(arrowstyle="->", color="black", lw=1.2))
-    ax.annotate('', xy=(58, 66), xytext=(66, 72), arrowprops=dict(arrowstyle="->", color="black", lw=1.2))
-    ax.annotate('', xy=(50, 32), xytext=(50, 44), arrowprops=dict(arrowstyle="->", color="black", lw=1.4))
+    # Receiver Circle (304)
+    circle_rec = patches.Circle((50, 10), 9, fill=False, edgecolor='black', linewidth=1.4)
+    ax.add_patch(circle_rec)
+    ax.text(50, 11, "304: Holder (کارآگاه C)", fontsize=8, ha='center', va='center', fontweight='bold')
+    ax.text(50, 5.5, "(C != A and C != B)", fontsize=7, ha='center', va='center')
+
+    # Arrow to Receiver
+    ax.annotate('Package Assignment\n(انتساب تک‌بسته‌ای C != A, B)', xy=(50, 20), xytext=(50, 30),
+                arrowprops=dict(arrowstyle="->", color="black", lw=1.2), fontsize=7.5, ha='center', va='bottom')
+
+    # 13 Invariants Box
+    rect_inv = patches.Rectangle((4, 76), 92, 12, fill=False, edgecolor='black', linewidth=1.0, linestyle=':')
+    ax.add_patch(rect_inv)
+    ax.text(50, 83, "13 Structural Invariants: Exactly 1 package held per detective | Derangement of authors & answerers", fontsize=7.2, ha='center', va='center')
+    ax.text(50, 78, "Deterministic single-choice answer for all 4 mysteries: Q1(my answerer), Q2(my author), Q3(pkg author), Q4(pkg answerer)", fontsize=6.8, ha='center', va='center')
 
     plt.tight_layout()
     plt.savefig('patent_drawings/fig3_information_partition.png', dpi=300)
@@ -176,48 +195,48 @@ def draw_figure_4():
     ax.axis('off')
 
     ax.text(50, 96, "FIG. 4 (شکل ۴)", fontsize=14, fontweight='bold', ha='center', va='center')
-    ax.text(50, 92, "Asymmetric Joker State Machine & Formula (ماشین وضعیت نقش جوکر)", fontsize=10, ha='center', va='center')
+    ax.text(50, 92, "Asymmetric Joker State Machine & Permanent Immunity (ماشین وضعیت جوکر و مصونیت دائمی)", fontsize=9.5, ha='center', va='center')
 
     # Math formula box (401)
-    rect_f = patches.Rectangle((18, 74), 64, 13, fill=False, edgecolor='black', linewidth=1.4)
+    rect_f = patches.Rectangle((14, 73), 72, 14, fill=False, edgecolor='black', linewidth=1.4)
     ax.add_patch(rect_f)
-    ax.text(50, 82, "401: Dynamic Ceiling Target Formula: T = ceil(2 * N / 3)", fontsize=9, fontweight='bold', ha='center', va='center')
-    ax.text(50, 77, "For N=4: T=3 | For N=6: T=4 | For N=8: T=6", fontsize=8, ha='center', va='center')
+    ax.text(50, 82, "401: Dynamic Elimination Target Formula: T = ceil(2 * N / 3)", fontsize=8.5, fontweight='bold', ha='center', va='center')
+    ax.text(50, 77, "Permanent Immunity: Immune to 3-Mistake Strikeout & Round Timeouts | Holds Complete Solution Dossier", fontsize=7, ha='center', va='center')
 
     # State Active (402)
-    circle_active = patches.Circle((50, 52), 12, fill=False, edgecolor='black', linewidth=1.5)
+    circle_active = patches.Circle((50, 50), 12, fill=False, edgecolor='black', linewidth=1.5)
     ax.add_patch(circle_active)
-    ax.text(50, 54, "402: ACTIVE", fontsize=9, fontweight='bold', ha='center', va='center')
-    ax.text(50, 48, "(فعال و در جریان)", fontsize=7.5, ha='center', va='center')
+    ax.text(50, 52, "402: ACTIVE", fontsize=9, fontweight='bold', ha='center', va='center')
+    ax.text(50, 46, "(فعال و دارای مصونیت)", fontsize=7, ha='center', va='center')
 
     # State WON (403)
-    circle_won = patches.Circle((22, 20), 12, fill=False, edgecolor='black', linewidth=1.8)
+    circle_won = patches.Circle((22, 18), 12, fill=False, edgecolor='black', linewidth=1.8)
     ax.add_patch(circle_won)
-    circle_won_in = patches.Circle((22, 20), 10.5, fill=False, edgecolor='black', linewidth=1.0)
+    circle_won_in = patches.Circle((22, 18), 10.5, fill=False, edgecolor='black', linewidth=1.0)
     ax.add_patch(circle_won_in)
-    ax.text(22, 22, "403: JOKER WON", fontsize=8.5, fontweight='bold', ha='center', va='center')
-    ax.text(22, 16, "(پیروزی جوکر)", fontsize=7.5, ha='center', va='center')
+    ax.text(22, 20, "403: JOKER WON", fontsize=8, fontweight='bold', ha='center', va='center')
+    ax.text(22, 14, "(پیروزی جوکر)", fontsize=7, ha='center', va='center')
 
     # State LOST (404)
-    circle_lost = patches.Circle((78, 20), 12, fill=False, edgecolor='black', linewidth=1.8)
+    circle_lost = patches.Circle((78, 18), 12, fill=False, edgecolor='black', linewidth=1.8)
     ax.add_patch(circle_lost)
-    circle_lost_in = patches.Circle((78, 20), 10.5, fill=False, edgecolor='black', linewidth=1.0)
+    circle_lost_in = patches.Circle((78, 18), 10.5, fill=False, edgecolor='black', linewidth=1.0)
     ax.add_patch(circle_lost_in)
-    ax.text(78, 22, "404: JOKER LOST", fontsize=8.5, fontweight='bold', ha='center', va='center')
-    ax.text(78, 16, "(شکست جوکر)", fontsize=7.5, ha='center', va='center')
+    ax.text(78, 20, "404: JOKER LOST", fontsize=8, fontweight='bold', ha='center', va='center')
+    ax.text(78, 14, "(شکست جوکر)", fontsize=7, ha='center', va='center')
 
     # Transitions
-    ax.annotate('Eliminations >= T\n(تکمیل سقف حذفیات)', xy=(28, 30), xytext=(40, 46),
-                arrowprops=dict(arrowstyle="->", color="black", lw=1.2), fontsize=7.5, ha='center')
+    ax.annotate('Eliminations >= T OR\nFalse Accusations >= ceil((N+1)/2)\n(تکمیل سقف حذفیات یا مجازات جمعی)', xy=(28, 28), xytext=(40, 44),
+                arrowprops=dict(arrowstyle="->", color="black", lw=1.2), fontsize=6.8, ha='center')
 
-    ax.annotate('Detective Solves 4 Mysteries\n(کشف کامل معماها)', xy=(72, 30), xytext=(60, 46),
-                arrowprops=dict(arrowstyle="->", color="black", lw=1.2), fontsize=7.5, ha='center')
+    ax.annotate('Any Detective Solves 4 Mysteries\n(کشف کامل ۴ معما توسط کارآگاه)', xy=(72, 28), xytext=(60, 44),
+                arrowprops=dict(arrowstyle="->", color="black", lw=1.2), fontsize=6.8, ha='center')
 
     plt.tight_layout()
     plt.savefig('patent_drawings/fig4_joker_state_machine.png', dpi=300)
     plt.close()
 
-# --- FIGURE 5: STRIKEOUT & WILL PROTOCOL ---
+# --- FIGURE 5: STRIKEOUT, PUBLIC PACKAGE REVEAL & WILL PROTOCOL ---
 def draw_figure_5():
     fig, ax = plt.subplots(figsize=(9, 9), dpi=300)
     ax.set_xlim(0, 100)
@@ -225,12 +244,12 @@ def draw_figure_5():
     ax.axis('off')
 
     ax.text(50, 96, "FIG. 5 (شکل ۵)", fontsize=14, fontweight='bold', ha='center', va='center')
-    ax.text(50, 92, "3-Strike Elimination & Testament Protocol (فلوچارت ۳ خطا و وصیت‌نامه)", fontsize=10, ha='center', va='center')
+    ax.text(50, 92, "Elimination, Public Package Reveal & Will Protocol (حذف، افشای بسته و وصیت‌نامه)", fontsize=9.5, ha='center', va='center')
 
     # 501: Detective makes Guess
     p1 = patches.Rectangle((25, 78), 50, 9, fill=False, edgecolor='black', linewidth=1.2)
     ax.add_patch(p1)
-    ax.text(50, 82.5, "501: Detective Submits Guess on Mystery Board\n(ارسال فرضیه کارآگاهی توسط بازیکن)", fontsize=8, ha='center', va='center')
+    ax.text(50, 82.5, "501: Detective Submits Guess on Mystery Board\n(ارسال فرضیه کارآگاهی توسط بازیکن)", fontsize=7.5, ha='center', va='center')
 
     # 502: Mystery Validator Decision
     diamond = patches.Polygon([[50, 72], [70, 62], [50, 52], [30, 62]], fill=False, edgecolor='black', linewidth=1.2)
@@ -241,53 +260,55 @@ def draw_figure_5():
     ax.annotate('YES (بله)', xy=(70, 62), xytext=(85, 62), arrowprops=dict(arrowstyle="->", color="black", lw=1.2), fontsize=7.5)
     p_win = patches.Rectangle((75, 42), 22, 14, fill=False, edgecolor='black', linewidth=1.2)
     ax.add_patch(p_win)
-    ax.text(86, 49, "503: Mark Solved\n(ثبت سرنخ حل‌شده)\nIf 4 Solved -> Victory", fontsize=7, ha='center', va='center')
+    ax.text(86, 49, "503: Mark Solved\n(ثبت سرنخ حل‌شده)\nIf 4 Solved -> Victory", fontsize=6.8, ha='center', va='center')
     ax.annotate('', xy=(86, 56), xytext=(86, 62), arrowprops=dict(arrowstyle="->", color="black", lw=1.2))
 
     # If incorrect
     ax.annotate('NO (خیر)', xy=(50, 52), xytext=(50, 44), arrowprops=dict(arrowstyle="->", color="black", lw=1.2), fontsize=7.5, ha='center')
-    p_strike = patches.Rectangle((30, 36), 40, 8, fill=False, edgecolor='black', linewidth=1.2)
+    p_strike = patches.Rectangle((28, 36), 44, 8, fill=False, edgecolor='black', linewidth=1.2)
     ax.add_patch(p_strike)
-    ax.text(50, 40, "504: Increment Mistakes Counter (M = M + 1)\n(افزایش شمارنده اشتباهات)", fontsize=7.5, ha='center', va='center')
+    ax.text(50, 40, "504: Increment Mistakes (M = M + 1)\n(افزایش شمارنده اشتباهات)", fontsize=7.2, ha='center', va='center')
 
-    # Check M >= 3
+    # Check M >= Allowance
     ax.annotate('', xy=(50, 28), xytext=(50, 36), arrowprops=dict(arrowstyle="->", color="black", lw=1.2))
-    p_elim = patches.Rectangle((20, 18), 60, 10, fill=False, edgecolor='black', linewidth=1.4)
+    p_elim = patches.Rectangle((12, 17), 76, 11, fill=False, edgecolor='black', linewidth=1.4)
     ax.add_patch(p_elim)
-    ax.text(50, 23, "505: If M >= 3 -> Player Eliminated (حذف از بازی)\nState Transition -> WillStatus.PENDING", fontsize=8, fontweight='bold', ha='center', va='center')
+    ax.text(50, 24, "505: If M >= Total Allowance (3 or 4 with Golden Envelope) -> Eliminated", fontsize=7.2, fontweight='bold', ha='center', va='center')
+    ax.text(50, 19.5, "AUTOMATIC PUBLIC PACKAGE REVEAL + WillStatus -> PENDING (افشای عمومی بسته مدارک)", fontsize=6.8, ha='center', va='center')
 
     # Will submission
-    ax.annotate('', xy=(50, 10), xytext=(50, 18), arrowprops=dict(arrowstyle="->", color="black", lw=1.2))
-    p_will = patches.Rectangle((15, 2), 70, 8, fill=False, edgecolor='black', linewidth=1.2)
+    ax.annotate('', xy=(50, 10), xytext=(50, 17), arrowprops=dict(arrowstyle="->", color="black", lw=1.2))
+    p_will = patches.Rectangle((14, 2), 72, 8, fill=False, edgecolor='black', linewidth=1.2)
     ax.add_patch(p_will)
-    ax.text(50, 6, "506: Submit Sealed Testament (Accusation / Revelation) -> Public Comms Wire Broadcast", fontsize=7.5, ha='center', va='center')
+    ax.text(50, 6, "506: Submit Sealed Testament (Accusation / Revelation / Question) -> Broadcast to Wire", fontsize=7, ha='center', va='center')
 
     plt.tight_layout()
     plt.savefig('patent_drawings/fig5_strikeout_and_will.png', dpi=300)
     plt.close()
 
-# --- FIGURE 6: TIMEOUT RESOLUTION PRIORITY MATRIX ---
+# --- FIGURE 6: THREE-ROUND QUALIFICATION & SECRET JOKER ACCUSATION ENGINE ---
 def draw_figure_6():
-    fig, ax = plt.subplots(figsize=(9, 8), dpi=300)
+    fig, ax = plt.subplots(figsize=(9, 8.5), dpi=300)
     ax.set_xlim(0, 100)
     ax.set_ylim(0, 100)
     ax.axis('off')
 
     ax.text(50, 96, "FIG. 6 (شکل ۶)", fontsize=14, fontweight='bold', ha='center', va='center')
-    ax.text(50, 92, "Deterministic Timeout Priority Tree (درخت اولویت حل در انقضای زمان)", fontsize=10, ha='center', va='center')
+    ax.text(50, 92, "Three-Round Cumulative Qualification & Secret Joker Accusation Engine", fontsize=9.5, ha='center', va='center')
+    ax.text(50, 88.5, "(موتور ۳ دور حذفی تجمیعی، شناسایی مخفی جوکر و افشای عمومی مدارک)", fontsize=8.5, ha='center', va='center')
 
     boxes = [
-        ("601: Game Expiry Timer Reached (T = 8 Hours) (اتمام سقف زمان ۸ ساعت)", 82, 70),
-        ("602: Priority 1: Maximum Solved Clues (بیشترین سرنخ حل‌شده: 3 > 2 > 1)", 66, 68),
-        ("603: Priority 2: Tie-Breaker: Fewest Mistakes (کمترین اشتباه در تساوی: 0 < 1 < 2)", 50, 68),
-        ("604: Priority 3: Tie-Breaker: Fastest Submission Timestamp (سرعت ثبت سرنخ)", 34, 68),
-        ("605: Deterministic Victor Resolution & State Lock (اعلام قطعی برنده پرونده)", 18, 68)
+        ("601: Dynamic Round Countdown Clock: T_round = N * 5 Minutes (شمارش معکوس دور = ۵ دقیقه به ازای هر بازیکن)", 80, 80),
+        ("602: Cumulative Qualification: Round 1 (2/4), Round 2 (3/4), Round 3 (4/4) (حد نصاب‌های تجمیعی صعود)", 64, 80),
+        ("603: Round Timeout Elimination of Non-Qualifiers + Immediate Public Package Reveal (حذف و افشای بسته)", 48, 80),
+        ("604: Secret Joker Accusation: Golden Envelope (+1 Allowance) OR Collective Penalty at ceil((N+1)/2)", 32, 80),
+        ("605: Advance to Next Round OR Deterministic Winner Resolution (صعود به دور بعد یا پیروزی قطعی پرونده)", 16, 80)
     ]
 
     for text, y, w in boxes:
         rect = patches.Rectangle((50 - w/2, y - 4), w, 8, fill=False, edgecolor='black', linewidth=1.2)
         ax.add_patch(rect)
-        ax.text(50, y, text, fontsize=8, ha='center', va='center', fontweight='bold')
+        ax.text(50, y, text, fontsize=7.2, ha='center', va='center', fontweight='bold')
 
     for i in range(len(boxes) - 1):
         ax.annotate('', xy=(50, boxes[i+1][1] + 4), xytext=(50, boxes[i][1] - 4),
