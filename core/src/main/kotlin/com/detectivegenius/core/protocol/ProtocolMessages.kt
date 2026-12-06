@@ -1,9 +1,12 @@
 package com.detectivegenius.core.protocol
 
 import com.detectivegenius.core.model.ChallengeType
+import com.detectivegenius.core.model.JokerIdentificationResult
+import com.detectivegenius.core.model.PublicRevealedPackage
+import com.detectivegenius.core.model.RoundState
 import kotlinx.serialization.Serializable
 
-const val CURRENT_PROTOCOL_VERSION = 1
+const val CURRENT_PROTOCOL_VERSION = 2
 
 @Serializable
 sealed class ClientPacket {
@@ -67,6 +70,15 @@ sealed class ClientPacket {
         val challengeType: ChallengeType,
         val singleSuspectId: String? = null,
         val suspectPair: Set<String>? = null
+    ) : ClientPacket()
+
+    @Serializable
+    data class SubmitJokerIdentification(
+        override val messageId: String,
+        override val sessionId: String,
+        override val playerId: String,
+        override val timestamp: Long,
+        val accusedPlayerId: String
     ) : ClientPacket()
 
     @Serializable
@@ -159,6 +171,29 @@ sealed class ServerPacket {
         val currentMistakes: Int,
         val isEliminated: Boolean,
         val message: String
+    ) : ServerPacket()
+
+    @Serializable
+    data class JokerIdentificationResponse(
+        override val messageId: String,
+        override val timestamp: Long,
+        val result: JokerIdentificationResult,
+        val message: String
+    ) : ServerPacket()
+
+    @Serializable
+    data class RoundAdvanced(
+        override val messageId: String,
+        override val timestamp: Long,
+        val roundState: RoundState,
+        val eliminatedPlayerIds: List<String> = emptyList()
+    ) : ServerPacket()
+
+    @Serializable
+    data class PackageRevealed(
+        override val messageId: String,
+        override val timestamp: Long,
+        val revealedPackage: PublicRevealedPackage
     ) : ServerPacket()
 
     @Serializable

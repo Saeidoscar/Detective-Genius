@@ -6,7 +6,6 @@ import com.detectivegenius.gameengine.state.DetectiveGameEngine
 import com.detectivegenius.gameengine.state.GameSessionSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -28,7 +27,7 @@ class DetectiveHostServer(
     val chatHistory: List<ChatMessageDto> get() = synchronized(_chatHistory) { _chatHistory.toList() }
 
     private val _isServerRunning = MutableStateFlow(false)
-    val isServerRunning: StateFlow<Boolean> = _isServerRunning.asStateFlow()
+    val isServerRunning: StateFlow<Boolean> get() = _isServerRunning
 
     fun start() {
         _isServerRunning.value = true
@@ -42,7 +41,6 @@ class DetectiveHostServer(
 
     fun registerChannel(playerId: String, channel: ClientConnectionChannel) {
         playerChannels[playerId] = channel
-        // Send initial sanitized view
         val view = engine.createClientView(playerId)
         channel.send(
             ServerPacket.StateSync(
@@ -68,7 +66,6 @@ class DetectiveHostServer(
 
         // 1. Duplicate message protection
         if (!seenMessageIds.add(packet.messageId)) {
-            // Already processed this message
             return null
         }
 
@@ -193,7 +190,7 @@ class DetectiveHostServer(
                             timestamp = now,
                             challengeType = packet.challengeType,
                             isCorrect = true,
-                            currentMistakes = engine.playerProgress[packet.playerId]?.mistakes ?: 0,
+                            currentMistakes = engine.playerProgress[packet.playerId]?.ordinaryMistakesUsed ?: 0,
                             isEliminated = false,
                             message = "Correct deduction!"
                         )
@@ -237,6 +234,27 @@ class DetectiveHostServer(
 
                 broadcastStateUpdate()
                 response
+            }
+
+            is ClientPacket.SubmitJokerIdentification -> {
+                val result = engine.submitJokerIdentification(packet.playerId, packet.accusedPlayerId)
+                val msg = when (result) {
+                    is com.detectivegenius.core.model.JokerIdentificationResult.Correct ->
+                        "Golden Envelope: Correct Joker identification! Bonus mistake allowance granted."
+                    is com.detectivegenius.core.model.JokerIdentificationResult.IncorrectFirst ->
+                        "Warning: Incorrect identification. Unused bonus allowance forfeited."
+                    is com.detectivegenius.core.model.JokerIdentificationResult.IncorrectSecondEliminated ->
+                        "Elimination: Second incorrect Joker identification. You have been eliminated."
+                    is com.detectivegenius.core.model.JokerIdentificationResult.InvalidSubmission ->
+                        result.reason
+                }
+                broadcastStateUpdate()
+                ServerPacket.JokerIdentificationResponse(
+                    messageId = UUID.randomUUID().toString(),
+                    timestamp = now,
+                    result = result,
+                    message = msg
+                )
             }
 
             is ClientPacket.SendChat -> {

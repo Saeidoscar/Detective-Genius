@@ -1,7 +1,12 @@
 package com.detectivegenius.core.protocol
 
 import com.detectivegenius.core.model.ChallengeType
+import com.detectivegenius.core.model.EliminationReason
 import com.detectivegenius.core.model.GamePhase
+import com.detectivegenius.core.model.JokerCompleteDatabase
+import com.detectivegenius.core.model.PlayerRole
+import com.detectivegenius.core.model.PublicRevealedPackage
+import com.detectivegenius.core.model.RoundState
 import kotlinx.serialization.Serializable
 
 /**
@@ -34,7 +39,10 @@ data class PlayerSummaryDto(
     val isConnected: Boolean,
     val isEliminated: Boolean,
     val solvedChallengesCount: Int,
-    val mistakes: Int
+    val mistakes: Int,
+    val role: PlayerRole = PlayerRole.DETECTIVE,
+    val eliminationReason: EliminationReason? = null,
+    val hasPublicPackage: Boolean = false
 )
 
 @Serializable
@@ -72,18 +80,28 @@ data class WillRecordDto(
 @Serializable
 data class ClientPlayerViewDto(
     val playerId: String,
+    val role: PlayerRole = PlayerRole.DETECTIVE,
     val phase: GamePhase,
     val players: List<PlayerSummaryDto>,
+    val roundState: RoundState? = null,
     val assignedQuestionsToAnswer: List<AssignedQuestionDto> = emptyList(),
     val receivedPackages: List<ClientPackageDto> = emptyList(),
+    val publiclyRevealedPackages: List<PublicRevealedPackage> = emptyList(),
     val solvedChallenges: Set<ChallengeType> = emptySet(),
     val mistakes: Int = 0,
+    val ordinaryMistakesUsed: Int = 0,
+    val baseMistakeAllowance: Int = 3,
+    val bonusMistakeAllowance: Int = 0,
+    val remainingMistakes: Int = 3,
+    val hasCorrectlyIdentifiedJoker: Boolean = false,
     val isEliminated: Boolean = false,
+    val eliminationReason: EliminationReason? = null,
     val winnerPlayerId: String? = null,
     val roomPin: String = "",
     val hostPlayerId: String = "",
     // Joker & Will properties
     val isJoker: Boolean = false,
+    val jokerCompleteDatabase: JokerCompleteDatabase? = null, // ONLY non-null for authenticated Joker!
     val jokerTarget: Int = 0,
     val eligibleEliminationCount: Int = 0,
     val jokerStatus: String = "ACTIVE",

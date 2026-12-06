@@ -1,12 +1,12 @@
 package com.detectivegenius.networking.client
 
 import com.detectivegenius.core.model.ChallengeType
+import com.detectivegenius.core.model.JokerIdentificationResult
 import com.detectivegenius.core.protocol.*
 import com.detectivegenius.networking.server.ClientConnectionChannel
 import com.detectivegenius.networking.server.DetectiveHostServer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 
 sealed class ConnectionStatus {
@@ -23,22 +23,25 @@ class DetectiveClient(
     var avatarId: String = "detective"
 ) {
     private val _connectionStatus = MutableStateFlow<ConnectionStatus>(ConnectionStatus.Disconnected)
-    val connectionStatus: StateFlow<ConnectionStatus> = _connectionStatus.asStateFlow()
+    val connectionStatus: StateFlow<ConnectionStatus> get() = _connectionStatus
 
     private val _currentView = MutableStateFlow<ClientPlayerViewDto?>(null)
-    val currentView: StateFlow<ClientPlayerViewDto?> = _currentView.asStateFlow()
+    val currentView: StateFlow<ClientPlayerViewDto?> get() = _currentView
 
     private val _groupChat = MutableStateFlow<List<ChatMessageDto>>(emptyList())
-    val groupChat: StateFlow<List<ChatMessageDto>> = _groupChat.asStateFlow()
+    val groupChat: StateFlow<List<ChatMessageDto>> get() = _groupChat
 
     private val _privateChats = MutableStateFlow<Map<String, List<ChatMessageDto>>>(emptyMap())
-    val privateChats: StateFlow<Map<String, List<ChatMessageDto>>> = _privateChats.asStateFlow()
+    val privateChats: StateFlow<Map<String, List<ChatMessageDto>>> get() = _privateChats
 
     private val _typingUsers = MutableStateFlow<Map<String, Boolean>>(emptyMap())
-    val typingUsers: StateFlow<Map<String, Boolean>> = _typingUsers.asStateFlow()
+    val typingUsers: StateFlow<Map<String, Boolean>> get() = _typingUsers
 
     private val _lastGuessResult = MutableStateFlow<ServerPacket.GuessResponse?>(null)
-    val lastGuessResult: StateFlow<ServerPacket.GuessResponse?> = _lastGuessResult.asStateFlow()
+    val lastGuessResult: StateFlow<ServerPacket.GuessResponse?> get() = _lastGuessResult
+
+    private val _lastJokerIdentificationResult = MutableStateFlow<JokerIdentificationResult?>(null)
+    val lastJokerIdentificationResult: StateFlow<JokerIdentificationResult?> get() = _lastJokerIdentificationResult
 
     private var sessionToken: String? = null
     private var hostServer: DetectiveHostServer? = null
@@ -53,9 +56,6 @@ class DetectiveClient(
         }
     }
 
-    /**
-     * Connects this client directly to a local host server running on the same device.
-     */
     fun connectDirectToHost(server: DetectiveHostServer, pin: String) {
         this.hostServer = server
         _connectionStatus.value = ConnectionStatus.Connecting
@@ -89,6 +89,9 @@ class DetectiveClient(
             is ServerPacket.GuessResponse -> {
                 _lastGuessResult.value = packet
             }
+            is ServerPacket.JokerIdentificationResponse -> {
+                _lastJokerIdentificationResult.value = packet.result
+            }
             is ServerPacket.ChatDelivered -> {
                 val msg = packet.message
                 if (msg.recipientId == null) {
@@ -105,6 +108,12 @@ class DetectiveClient(
                 val updated: MutableMap<String, Boolean> = _typingUsers.value.toMutableMap()
                 updated[packet.typing.senderId] = packet.typing.isTyping
                 _typingUsers.value = updated
+            }
+            is ServerPacket.RoundAdvanced -> {
+                // Round advanced notification
+            }
+            is ServerPacket.PackageRevealed -> {
+                // Package revealed notification
             }
             is ServerPacket.Error -> {
                 _connectionStatus.value = ConnectionStatus.Error(packet.message)
@@ -179,6 +188,18 @@ class DetectiveClient(
                 challengeType = challengeType,
                 singleSuspectId = singleSuspectId,
                 suspectPair = suspectPair
+            )
+        )
+    }
+
+    fun submitJokerIdentification(accusedPlayerId: String) {
+        sendPacket(
+            ClientPacket.SubmitJokerIdentification(
+                messageId = UUID.randomUUID().toString(),
+                sessionId = sessionToken ?: "",
+                playerId = playerId,
+                timestamp = System.currentTimeMillis(),
+                accusedPlayerId = accusedPlayerId
             )
         )
     }
