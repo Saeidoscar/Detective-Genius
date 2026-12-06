@@ -1086,8 +1086,8 @@
             <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5;" data-i18n="onboarding_rule_9_desc">بازی دارای ۳ دور متوالی است (مدت هر دور = تعداد بازیکنان × ۵ دقیقه). در پایان هر دور، کارآگاهانی که به حد نصاب نرسند (دور ۱: ۲ معما، دور ۲: ۳ معما، دور ۳: ۴ معما) حذف می‌شوند.</p>
         </div>
         <div class="card" style="border-color: var(--gold);">
-            <h3 style="color: var(--gold); font-size: 15px;" data-i18n="onboarding_rule_10_title">۱۰. شناسایی مخفی جوکر، پاکت زرین و مجازات جمعی ✉️</h3>
-            <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5;" data-i18n="onboarding_rule_10_desc">هر کارآگاه ۱ فرصت مخفیانه برای اتهام جوکر دارد. اتهام درست: پاکت زرین (+۱ خطای مجاز مازاد)؛ اتهام غلط: ۱ خطای جریمه؛ رسیدن اتهام‌های غلط به اکثریت مطلق، منجر به حذف همه کارآگاهان و برد جوکر می‌شود!</p>
+            <h3 style="color: var(--gold); font-size: 15px;" data-i18n="onboarding_rule_10_title">۱۰. شناسایی مخفی جوکر، پاکت زرین و آستانه مجازات دسته‌جمعی ✉️</h3>
+            <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5;" data-i18n="onboarding_rule_10_desc">هر کارآگاه می‌تواند یک بار مخفیانه جوکر را متهم کند. اتهام درست: پاکت زرین (+خطای مجاز مازاد). اما اگر شمار اتهامات درست به آستانه مجازات جمعی ceil(N/2) (نصف کل بازیکنان شامل جوکر؛ مثلاً ۳ نفر در بازی ۶ نفره) برسد، تمام بازیکنانی که اتهام درست ثبت کردند همزمان حذف می‌شوند!</p>
         </div>
         <button class="btn" onclick="goToScreen('home')" data-i18n="btn_enter_bureau">ورود به اداره کارآگاهی</button>
     </div>
@@ -2256,7 +2256,7 @@
                 سهمیه خطاهای شما به تعداد <b>+۱ خطا</b> افزایش یافت.
             </p>
             <div style="border-top: 1px solid rgba(234, 179, 8, 0.3); padding-top: 6px; font-size: 11px; color: #FCD34D;">
-                ⚠️ <b>هشدار قانون مجازات دسته‌جمعی:</b> این دستاورد کاملاً محرمانه است. اگر بیش از نیمی از کارآگاهان جوکر را درست شناسایی کنند، تمامی شناسایی‌کنندگان جوکر مشمول مجازات دسته‌جمعی حذف خواهند شد!
+                ⚠️ <b>هشدار قانون مجازات دسته‌جمعی:</b> این دستاورد کاملاً محرمانه است. اگر شمار اتهامات درست به آستانه مجازات دسته‌جمعی ceil(N / 2) (نصف کل بازیکنان شامل جوکر؛ مثلاً ۳ نفر در بازی ۶ نفره) برسد، تمامی کارآگاهانی که اتهام درست ثبت کرده‌اند همزمان حذف خواهند شد!
             </div>
         </div>
         <button class="btn" style="margin-top: 12px; width: 100%; background: var(--gold); color: #000; font-weight: 800;" onclick="closeGoldenEnvelopeModal()">
@@ -2288,7 +2288,7 @@
         <div style="font-size: 54px; margin-bottom: 4px;">⚖️</div>
         <h3 style="font-size: 18px; font-weight: 800; color: #FCA5A5;">مجازات دسته‌جمعی شناسایی جوکر!</h3>
         <p style="font-size: 12.5px; color: #E2E8F0; line-height: 1.5; margin-top: 6px;">
-            تعداد کارآگاهانی که جوکر را درست شناسایی کردند به سقف قانونی (نصف بازیکنان) رسید. طبق قوانین، تمامی شناسایی‌کنندگان جوکر همزمان حذف و مدارک آن‌ها فاش گردید!
+            تعداد کارآگاهانی که جوکر را درست شناسایی کردند به سقف قانونی ceil(N / 2) (نصف کل بازیکنان شامل جوکر؛ مثلاً ۳ نفر در بازی ۶ نفره) رسید. طبق قوانین، تمامی بازیکنانی که اتهام درست ثبت کردند همزمان حذف و مدارک آن‌ها فاش گردید!
         </p>
         <button class="btn" style="margin-top: 10px; width: 100%; background: #DC2626; color: #FFF; font-weight: 800;" onclick="closeCollectivePenaltyModal()">
             مشاهده وضعیت پرونده
@@ -2580,8 +2580,8 @@ fa: {
             "onboarding_rule_8_title": "۸. نشان کارآگاهی و برگشت بدون سوختن مدارک 🛡️",
             "onboarding_rule_9_desc": "بازی در ۳ دور اجرا میشه (هر دور ۵ دقیقه به ازای هر بازیکن). پایان هر دور، کارآگاهانی که به حد نصاب نرسند حذف میشن و مدارکشون افشا میشه!",
             "onboarding_rule_9_title": "۹. موتور ۳ دور حذفی تجمیعی و زمان‌بندی پویا ⏱️",
-            "onboarding_rule_10_desc": "هر کارآگاه ۱ شانس شناسایی مخفی جوکر داره: درست -> پاکت زرین (+۱ خطای مجاز)؛ غلط -> ۱ خطا جریمه؛ آستانه مجازات جمعی -> برد فوری جوکر!",
-            "onboarding_rule_10_title": "۱۰. شناسایی مخفی جوکر، پاکت زرین و مجازات جمعی ✉️",
+            "onboarding_rule_10_desc": "هر کارآگاه ۱ شانس شناسایی مخفی جوکر دارد. اتهام درست: پاکت زرین (+خطای مجاز). اما اگر شمار اتهامات درست به سقف ceil(N/2) (نصف کل بازیکنان شامل جوکر؛ مثلاً ۳ نفر در بازی ۶ نفره) برسد، تمام بازیکنانی که اتهام درست ثبت کردند همزمان حذف می‌شوند!",
+            "onboarding_rule_10_title": "۱۰. شناسایی مخفی جوکر، پاکت زرین و آستانه مجازات دسته‌جمعی ✉️",
             "profile_avatar_label": "تصویر نمایه کارآگاه:",
             "profile_badge_desc": "این کد مثل اثر انگشت کارآگاهی توئه! اگه گوشیت خاموش شد یا به هر دلیلی از بازی دراومدی، کافیه با همین نشان برگردی تا ۱۰۰٪ سوالات، جواب‌ها، پاکت مدارک و حدس‌هات بدون اینکه یه سرنخ بپره لود بشن!",
             "profile_badge_label": "نشان کارآگاهی انحصاری تو:",
@@ -2759,8 +2759,8 @@ en: {
             "onboarding_rule_8_title": "8. Detective Badge & Zero-Loss Reconnect 🛡️",
             "onboarding_rule_9_desc": "Game runs across 3 rounds (5 min per player per round). Non-qualifiers at round cutoff are eliminated and their packages are publicly revealed!",
             "onboarding_rule_9_title": "9. Three-Round Cumulative Qualification Engine ⏱️",
-            "onboarding_rule_10_desc": "Each detective gets 1 secret Joker accusation: Correct -> Golden Envelope (+1 mistake allowance); Wrong -> 1 mistake penalty; Strict majority wrong -> instant Joker win!",
-            "onboarding_rule_10_title": "10. Secret Joker Accusation & Golden Envelope ✉️",
+            "onboarding_rule_10_desc": "Each detective gets 1 secret Joker accusation: Correct -> Golden Envelope bonus allowance. But beware: when correct Joker accusations reach ceil(N / 2) (where N is the total number of players INCLUDING the Joker, e.g. 3 in a 6-player game), all players who submitted correct accusations are collectively eliminated!",
+            "onboarding_rule_10_title": "10. Secret Joker Accusation & Collective Elimination Threshold ✉️",
             "profile_avatar_label": "Avatar Disguise:",
             "profile_badge_desc": "This code is your unique detective fingerprint! If your phone shuts down or connection drops, pop this badge in to restore 100% of your clues, package, and answers without losing a single piece of evidence!",
             "profile_badge_label": "Your Unique Detective Badge:",
@@ -6192,10 +6192,11 @@ en: {
 
             document.getElementById('goldenEnvelopeModal')?.classList.add('active');
 
-            // Collective Penalty Check: (N + 1) / 2
-            const collectiveThreshold = Math.floor((originalPlayerCount + 1) / 2);
+            // Collective Penalty Check: ceil(N / 2) where N is the total number of players INCLUDING the Joker
+            // For example, in a 6-player game, 3 correct Joker accusations trigger the elimination of all players who submitted correct accusations.
+            const collectiveThreshold = Math.ceil(originalPlayerCount / 2);
             if (correctJokerIdentifiers.size >= collectiveThreshold) {
-                // Eliminate ALL correct identifiers atomically!
+                // Eliminate ALL players who submitted correct accusations atomically!
                 setTimeout(() => {
                     closeGoldenEnvelopeModal();
                     document.getElementById('collectivePenaltyModal')?.classList.add('active');
@@ -6940,8 +6941,8 @@ en: {
             titleEn: "5. Secret Joker Accusation, Golden Envelope & Collective Penalty Threshold (6 Players)",
             tagFa: "شناسایی مخفی و پاکت زرین",
             tagEn: "Secret Accusation & Golden Envelope",
-            descFa: "در رقابت ۶ نفره (سقف مجازات دسته‌جمعی: ۴ اتهام اشتباه، ceil((6+1)/2)=4). کارآگاه بردیا مخفیانه بابک را به عنوان جوکر شناسایی می‌کند؛ حدسش درست است و پاکت زرین (+۱ حق خطای اضافه) می‌گیرد! کامران با ۳ خطا حذف شده و مدارکش افشا می‌شود. بردیا با استفاده از حاشیه امن پاکت زرین، هر ۴ معما را حل کرده و پیروز می‌شود.",
-            descEn: "In a 6-player match (Collective penalty threshold: 4 wrong accusations, ceil((6+1)/2)=4). Detective Bardia secretly accuses Babak as the Joker; the deduction is correct and Bardia earns the Golden Envelope (+1 bonus mistake allowance)! Kamran is eliminated at 3 mistakes, revealing his package publicly. Bardia uses the bonus cushion to solve all 4 mysteries and win!",
+            descFa: "در رقابت ۶ نفره (سقف مجازات دسته‌جمعی: ۳ شناسایی درست، ceil(N/2) = ceil(6/2) = 3، با N شامل جوکر). کارآگاه بردیا مخفیانه بابک را به عنوان جوکر شناسایی می‌کند؛ حدسش درست است و پاکت زرین (+۱ حق خطای اضافه) می‌گیرد! چون فقط ۱ اتهام درست ثبت شده (کمتر از حد آستانه ۳)، مجازات دسته‌جمعی فعال نمی‌شود. بردیا با استفاده از حاشیه امن پاکت زرین، هر ۴ معما را حل کرده و پیروز می‌شود.",
+            descEn: "In a 6-player match (Collective penalty threshold: 3 correct accusations, ceil(N/2) = ceil(6/2) = 3, with N including the Joker). Detective Bardia secretly accuses Babak as the Joker; the deduction is correct and Bardia earns the Golden Envelope (+1 bonus mistake allowance)! Since only 1 correct accusation occurred (below threshold 3), collective penalty is avoided. Bardia uses the bonus cushion to solve all 4 mysteries and win!",
             data: {
                 matchConfig: { roomId: "DG-5561", playerCount: 6, roundNumber: 2, roundDurationMinutes: 30, elapsedSec: 3200, language: "fa" },
                 players: [
@@ -6958,8 +6959,8 @@ en: {
                     targetEliminations: 4,
                     eligibleEliminationsCount: 1,
                     status: "LOST",
-                    notesFa: "جوکر دارای مصونیت دائمی بود و به ۱ حذف رسید. کارآگاه بردیا با شناسایی مخفی جوکر، پاکت زرین (+۱ خطای مجاز) دریافت کرد و هر ۴ معما را حل کرد.",
-                    notesEn: "Joker held permanent immunity and achieved 1 elimination. Detective Bardia secretly identified the Joker, received the Golden Envelope (+1 mistake allowance), and solved all 4 mysteries."
+                    notesFa: "جوکر دارای مصونیت دائمی بود و به ۱ حذف رسید. کارآگاه بردیا با شناسایی مخفی جوکر، پاکت زرین (+۱ خطای مجاز) دریافت کرد (آستانه مجازات جمعی ۳ شناسایی درست بود و فعال نشد) و هر ۴ معما را حل کرد.",
+                    notesEn: "Joker held permanent immunity and reached 1 elimination. Detective Bardia secretly identified the Joker, received the Golden Envelope (+1 mistake allowance), avoided triggering the collective threshold of 3 correct accusations, and solved all 4 mysteries."
                 },
                 heldPackage: {
                     packageId: "PKG-5",

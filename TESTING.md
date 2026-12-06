@@ -15,7 +15,7 @@
 10. `testJokerCompleteDatabaseDistribution`: Complete read-only dossier delivered privately to Joker only.
 11. `testPublicEvidencePackageReveal`: Eliminated ordinary detective's evidence package is made public to all players.
 12. `testSecretJokerIdentificationAndBonusMistakes`: Private Golden Envelope, bonus mistake allowance, first wrong forfeit, second wrong elimination.
-13. `testCollectiveJokerIdentificationPenalty`: Atomic elimination of all correct identifiers when threshold `(N+1)/2` is reached.
+13. `testCollectiveJokerIdentificationPenalty`: Atomic elimination of all players who submitted correct Joker accusations when collective threshold `ceil(N / 2)` is reached ($N$ explicitly includes the Joker; verified for $N=4$ threshold 2, and $N=6$ threshold 3).
 14. `testJokerVictoryByEliminationTarget`: Elimination target `ceil(2N/3)` achieved triggers Joker win.
 15. `testJokerVictoryByRound3Timeout`: Round 3 timeout without 4/4 solver triggers Joker win.
 16. `testWillSubmissionAndValidation`: 45-second Will opportunity upon detective elimination.

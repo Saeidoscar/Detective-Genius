@@ -26,12 +26,15 @@ This release completely aligns the gameplay rules, network engine, UI, and docum
 - The Joker loses if any regular detective solves all 4 mysteries or if unmasked.
 
 ### 3. Secret Joker Accusation & Golden Envelope (شناسایی مخفی جوکر و پاکت زرین)
-- Each living detective may make **exactly one secret accusation** against a suspect:
-  - **Correct:** The accuser earns the **Golden Envelope**, unlocking **+1 bonus mistake allowance** (raising mistake cap from 3 to 4) without revealing the Joker's identity to other players.
-  - **Incorrect:** The accuser is penalized with **1 recorded mistake**.
-  - **Collective Penalty Threshold:** If cumulative false accusations reach strict majority:
-    $$\text{Threshold} = \left\lceil \frac{N_{\text{initial}} + 1}{2} \right\rceil$$
-    **ALL living detectives are collectively eliminated** and the Joker wins instantly!
+- **Definition of $N$:** In all rules and formulas, $N$ is explicitly defined as the **total number of players, INCLUDING the Joker** ($N = N_{\text{total}}$).
+- **Secret Accusation Mechanics:**
+  - **Correct:** The accuser earns the **Golden Envelope**, unlocking bonus mistake allowance (`minOf(3, maxOf(1, (N + 7) / 8))`) without revealing the Joker's identity to other players.
+  - **First Incorrect:** Forfeits unused bonus mistake allowances; base 3 mistake allowances remain untouched.
+  - **Second Incorrect:** Detective is eliminated immediately (`SECOND_WRONG_JOKER_IDENTIFICATION`), revealing their package publicly.
+- **Collective Elimination Threshold $\lceil N / 2 \rceil$ (آستانه مجازات دسته‌جمعی):**
+  - The collective elimination threshold is $\lceil N / 2 \rceil$ (`ceil(N / 2)`).
+  - When the count of distinct ordinary detectives who submitted correct Joker accusations reaches this threshold, **all players who submitted correct accusations are eliminated collectively and atomically** (`COLLECTIVE_JOKER_IDENTIFICATION_PENALTY`), and their evidence packages are publicly revealed.
+  - **Example:** In a 6-player game ($N = 6$; 5 detectives + 1 Joker), the threshold is $\lceil 6 / 2 \rceil = 3$. Exactly 3 correct Joker accusations trigger the atomic elimination of all 3 players who submitted correct accusations! Each newly eliminated detective counts toward the Joker's elimination target $\lceil \frac{2N}{3} \rceil$.
 
 ### 4. Automatic Public Evidence Package Reveals (افشای عمومی مدارک کارآگاه حذف‌شده)
 - Whenever a detective is eliminated (by reaching their mistake cap or by round timeout), their **Held Evidence Package** is **immediately and automatically revealed publicly** to all living players, preventing information deadlocks.

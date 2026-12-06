@@ -226,7 +226,7 @@ def draw_figure_4():
     ax.text(78, 14, "(شکست جوکر)", fontsize=7, ha='center', va='center')
 
     # Transitions
-    ax.annotate('Eliminations >= T OR\nFalse Accusations >= ceil((N+1)/2)\n(تکمیل سقف حذفیات یا مجازات جمعی)', xy=(28, 28), xytext=(40, 44),
+    ax.annotate('Eliminations >= T OR\nCorrect Accusations >= ceil(N/2)\n(تکمیل سقف حذفیات یا مجازات جمعی)', xy=(28, 28), xytext=(40, 44),
                 arrowprops=dict(arrowstyle="->", color="black", lw=1.2), fontsize=6.8, ha='center')
 
     ax.annotate('Any Detective Solves 4 Mysteries\n(کشف کامل ۴ معما توسط کارآگاه)', xy=(72, 28), xytext=(60, 44),
@@ -301,7 +301,7 @@ def draw_figure_6():
         ("601: Dynamic Round Countdown Clock: T_round = N * 5 Minutes (شمارش معکوس دور = ۵ دقیقه به ازای هر بازیکن)", 80, 80),
         ("602: Cumulative Qualification: Round 1 (2/4), Round 2 (3/4), Round 3 (4/4) (حد نصاب‌های تجمیعی صعود)", 64, 80),
         ("603: Round Timeout Elimination of Non-Qualifiers + Immediate Public Package Reveal (حذف و افشای بسته)", 48, 80),
-        ("604: Secret Joker Accusation: Golden Envelope (+1 Allowance) OR Collective Penalty at ceil((N+1)/2)", 32, 80),
+        ("604: Secret Joker Accusation: Golden Envelope (+1 Allowance) OR Collective Penalty at ceil(N/2)", 32, 80),
         ("605: Advance to Next Round OR Deterministic Winner Resolution (صعود به دور بعد یا پیروزی قطعی پرونده)", 16, 80)
     ]
 

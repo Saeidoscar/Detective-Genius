@@ -17,7 +17,7 @@
 | **Permanent Joker Immunity** | Joker cannot be eliminated under any condition | **Fully Implemented** (Centrally guarded in `eliminateDetectiveAtomically`) | `testJokerPermanentImmunity` |
 | **Complete Joker Database** | Delivered privately to Joker upon distribution | **Fully Implemented** (`JokerCompleteDatabase`) | `testJokerCompleteDatabaseDistribution` |
 | **Secret Joker Identification** | Golden Envelope, bonus mistakes, 1st wrong forfeit, 2nd wrong elimination | **Fully Implemented** (`submitJokerIdentification`) | `testSecretJokerIdentificationAndBonusMistakes` |
-| **Collective Penalty** | `(N+1)/2` correct identifiers atomically eliminated | **Fully Implemented** | `testCollectiveJokerIdentificationPenalty` |
+| **Collective Penalty** | `ceil(N/2)` correct identifiers atomically eliminated ($N$ includes Joker; e.g. 3 in 6-player game) | **Fully Implemented** | `testCollectiveJokerIdentificationPenalty` |
 | **Public Evidence-Package Reveal**| All eliminated ordinary detectives' packages revealed | **Fully Implemented** (`PublicRevealedPackage`) | `testPublicEvidencePackageReveal` |
 | **Joker Victory Objective** | `ceil(2N/3)` eliminations or Round 3 timeout | **Fully Implemented** | `testJokerVictoryByEliminationTarget`, `testJokerVictoryByRound3Timeout` |
 | **Bilingual Support & UI** | 100% Persian & English localization, zero tap delay | **Fully Implemented** (`index.html`) | UI Verification |

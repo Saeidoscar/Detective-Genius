@@ -19,20 +19,23 @@
   - **Correct:** Private Golden Envelope feedback; grants bonus mistake allowance (`minOf(3, maxOf(1, (originalPlayerCount + 7) / 8))`).
   - **First Incorrect:** Forfeits unused bonus mistake allowance; base 3 allowances remain untouched.
   - **Second Incorrect:** Detective is eliminated immediately (`SECOND_WRONG_JOKER_IDENTIFICATION`); package revealed.
-  - **Collective Penalty Threshold:** When distinct correct identifiers reach `(originalPlayerCount + 1) / 2`, all correct identifiers are eliminated atomically (`COLLECTIVE_JOKER_IDENTIFICATION_PENALTY`) and their packages revealed publicly.
+  - **Definition of $N$:** $N$ is explicitly defined as the **total number of players, INCLUDING the Joker** ($N = N_{\text{total}}$).
+  - **Collective Elimination Threshold:** When distinct correct identifiers reach $\lceil \frac{N}{2} \rceil$ (`ceil(N / 2)`), all players who submitted correct accusations are eliminated atomically (`COLLECTIVE_JOKER_IDENTIFICATION_PENALTY`) and their packages revealed publicly. For example, in a 6-player game ($N = 6$), 3 correct Joker accusations trigger the collective elimination of all 3 players who submitted correct accusations.
 - **Joker Victory Objective:** `ceil(2N/3)` detective eliminations (`(2 * originalPlayerCount + 2) / 3`), or Round 3 timeout without detective victory.
 - **Immediate Detective Victory:** When any ordinary detective solves all 4 mysteries at any time in any round, immediate detective victory is declared.
 
-## 2. Joker Elimination Target
+## 2. Joker Elimination Target & Collective Elimination Thresholds
 
-| Original Players ($N$) | Joker Target $\lceil \frac{2N}{3} \rceil$ | Collective Threshold $\lfloor \frac{N+1}{2} \rfloor$ | Bonus Mistakes | Round Duration (Min) |
-|---:|---:|---:|---:|---:|
-| 4 | 3 | 2 | +1 | 20 min |
-| 6 | 4 | 3 | +1 | 30 min |
-| 8 | 6 | 4 | +1 | 40 min |
-| 10 | 7 | 5 | +2 | 50 min |
-| 12 | 8 | 6 | +2 | 60 min |
-| 14 | 10 | 7 | +2 | 70 min |
+> **Note on $N$:** $N$ is the total player count, **INCLUDING the Joker** ($N = N_{\text{detectives}} + 1$). The collective elimination threshold is $\lceil \frac{N}{2} \rceil$.
+
+| Original Players ($N$, incl. Joker) | Joker Target $\lceil \frac{2N}{3} \rceil$ | Collective Threshold $\lceil \frac{N}{2} \rceil$ | Effect of Reaching Threshold | Bonus Mistakes | Round Duration (Min) |
+|---:|---:|---:|---|---:|---:|
+| 4 | 3 | 2 | 2 correct accusations eliminate both accusers | +1 | 20 min |
+| 6 | 4 | 3 | 3 correct accusations eliminate all 3 accusers | +1 | 30 min |
+| 8 | 6 | 4 | 4 correct accusations eliminate all 4 accusers | +1 | 40 min |
+| 10 | 7 | 5 | 5 correct accusations eliminate all 5 accusers | +2 | 50 min |
+| 12 | 8 | 6 | 6 correct accusations eliminate all 6 accusers | +2 | 60 min |
+| 14 | 10 | 7 | 7 correct accusations eliminate all 7 accusers | +2 | 70 min |
 | 16 | 11 | 8 | +2 | 80 min |
 | 18 | 12 | 9 | +3 | 90 min |
 | 20 | 14 | 10 | +3 | 100 min |
