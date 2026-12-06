@@ -101,6 +101,19 @@ class DetectiveGameEngine(
     private val _correctJokerIdentifiers = mutableSetOf<String>()
     val correctJokerIdentifiers: Set<String> get() = synchronized(lock) { _correctJokerIdentifiers.toSet() }
 
+    /**
+     * Collective elimination threshold: ceil(N / 2) where N is the total number of players, INCLUDING the Joker.
+     * When the count of distinct ordinary detectives who submitted correct Joker accusations reaches this threshold,
+     * all players who submitted correct accusations are eliminated atomically.
+     * For example, in a 6-player game (N = 6; 5 detectives + 1 Joker), ceil(6 / 2) = 3 correct Joker accusations
+     * trigger the elimination of all players who submitted correct accusations.
+     */
+    val collectiveEliminationThreshold: Int
+        get() {
+            val count = if (originalPlayerCount > 0) originalPlayerCount else _players.size
+            return Math.ceil(count / 2.0).toInt()
+        }
+
     // Complete read-only database generated for the Joker
     private var _jokerCompleteDatabase: JokerCompleteDatabase? = null
     val jokerCompleteDatabase: JokerCompleteDatabase? get() = synchronized(lock) { _jokerCompleteDatabase }
@@ -581,8 +594,9 @@ class DetectiveGameEngine(
             )
             _playerProgress[playerId] = updated
 
-            // Check collective penalty threshold:
-            val collectiveThreshold = (originalPlayerCount + 1) / 2
+            // Check collective penalty threshold: ceil(N / 2) where N is total players INCLUDING the Joker.
+            // For example, in a 6-player game, 3 correct Joker accusations trigger the elimination of all players who submitted correct accusations.
+            val collectiveThreshold = collectiveEliminationThreshold
             if (_correctJokerIdentifiers.size >= collectiveThreshold) {
                 // Batch eliminate ALL correct identifiers atomically!
                 val identifiersToEliminate = _correctJokerIdentifiers.filter { id ->

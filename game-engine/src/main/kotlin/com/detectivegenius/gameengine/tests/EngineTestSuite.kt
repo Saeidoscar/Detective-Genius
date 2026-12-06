@@ -476,35 +476,85 @@ fun testSecretJokerIdentificationAndBonusMistakes() {
 }
 
 fun testCollectiveJokerIdentificationPenalty() {
-    val engine = DetectiveGameEngine(roomPin = "7777", hostPlayerId = "p1", random = Random(456))
-    val players = listOf("p1", "p2", "p3", "p4") // N = 4, collective threshold = (4+1)/2 = 2
-    players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
-    engine.assignJoker("p4")
-    engine.startGame("p1")
-    players.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
-    players.forEach {
-        val view = engine.createClientView(it)
-        engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
+    // 1. Test N = 4 (3 detectives + 1 Joker): collective threshold = ceil(4 / 2) = 2
+    val engine4 = DetectiveGameEngine(roomPin = "7777", hostPlayerId = "p1", random = Random(456))
+    val players4 = listOf("p1", "p2", "p3", "p4") // N = 4 total players INCLUDING Joker
+    players4.forEach { engine4.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+    engine4.assignJoker("p4")
+    engine4.startGame("p1")
+    assertEquals(2, engine4.collectiveEliminationThreshold, "Collective threshold for N=4 must be 2")
+    players4.forEach { engine4.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+    players4.forEach {
+        val view = engine4.createClientView(it)
+        engine4.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
     }
 
-    // p1 correctly identifies Joker (1/2)
-    val r1 = engine.submitJokerIdentification("p1", "p4")
+    // p1 correctly identifies Joker (1/2) -> threshold not reached
+    val r1 = engine4.submitJokerIdentification("p1", "p4")
     assert(r1 is JokerIdentificationResult.Correct)
-    assert(!engine.players["p1"]!!.isEliminated)
+    assert(!engine4.players["p1"]!!.isEliminated)
 
-    // p2 correctly identifies Joker (2/2) -> REACHES COLLECTIVE THRESHOLD!
-    val r2 = engine.submitJokerIdentification("p2", "p4")
+    // p2 correctly identifies Joker (2/2) -> REACHES COLLECTIVE THRESHOLD ceil(4/2) = 2!
+    val r2 = engine4.submitJokerIdentification("p2", "p4")
     assert(r2 is JokerIdentificationResult.Correct)
 
     // Both p1 and p2 must be atomically eliminated with COLLECTIVE_JOKER_IDENTIFICATION_PENALTY
-    assert(engine.players["p1"]!!.isEliminated, "p1 eliminated by collective penalty")
-    assertEquals(EliminationReason.COLLECTIVE_JOKER_IDENTIFICATION_PENALTY, engine.playerProgress["p1"]!!.eliminationReason)
-    assert(engine.players["p2"]!!.isEliminated, "p2 eliminated by collective penalty")
-    assertEquals(EliminationReason.COLLECTIVE_JOKER_IDENTIFICATION_PENALTY, engine.playerProgress["p2"]!!.eliminationReason)
+    assert(engine4.players["p1"]!!.isEliminated, "p1 eliminated by collective penalty")
+    assertEquals(EliminationReason.COLLECTIVE_JOKER_IDENTIFICATION_PENALTY, engine4.playerProgress["p1"]!!.eliminationReason)
+    assert(engine4.players["p2"]!!.isEliminated, "p2 eliminated by collective penalty")
+    assertEquals(EliminationReason.COLLECTIVE_JOKER_IDENTIFICATION_PENALTY, engine4.playerProgress["p2"]!!.eliminationReason)
+
+    // p3 (uninvolved detective) and p4 (Joker) must NOT be eliminated
+    assert(!engine4.players["p3"]!!.isEliminated, "p3 remains active")
+    assert(!engine4.players["p4"]!!.isEliminated, "p4 Joker has permanent immunity")
 
     // Packages for p1 and p2 are now publicly revealed
-    assert(engine.publiclyRevealedPackages.any { it.eliminatedPlayerId == "p1" })
-    assert(engine.publiclyRevealedPackages.any { it.eliminatedPlayerId == "p2" })
+    assert(engine4.publiclyRevealedPackages.any { it.eliminatedPlayerId == "p1" })
+    assert(engine4.publiclyRevealedPackages.any { it.eliminatedPlayerId == "p2" })
+
+    // 2. Test N = 6 (5 detectives + 1 Joker): collective threshold = ceil(6 / 2) = 3
+    // In a 6-player game, 3 correct Joker accusations trigger the elimination of all players who submitted correct accusations.
+    val engine6 = DetectiveGameEngine(roomPin = "6666", hostPlayerId = "p1", random = Random(123))
+    val players6 = (1..6).map { "p$it" } // N = 6 total players INCLUDING Joker
+    players6.forEach { engine6.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+    engine6.assignJoker("p6") // p6 is Joker
+    engine6.startGame("p1")
+    assertEquals(3, engine6.collectiveEliminationThreshold, "Collective threshold for N=6 must be ceil(6/2) = 3")
+    players6.forEach { engine6.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+    players6.forEach {
+        val view = engine6.createClientView(it)
+        engine6.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
+    }
+
+    // p1 correctly identifies Joker (1/3)
+    val r6_1 = engine6.submitJokerIdentification("p1", "p6")
+    assert(r6_1 is JokerIdentificationResult.Correct)
+    assert(!engine6.players["p1"]!!.isEliminated)
+
+    // p2 correctly identifies Joker (2/3)
+    val r6_2 = engine6.submitJokerIdentification("p2", "p6")
+    assert(r6_2 is JokerIdentificationResult.Correct)
+    assert(!engine6.players["p2"]!!.isEliminated)
+
+    // p3 correctly identifies Joker (3/3) -> REACHES COLLECTIVE THRESHOLD ceil(6/2) = 3!
+    val r6_3 = engine6.submitJokerIdentification("p3", "p6")
+    assert(r6_3 is JokerIdentificationResult.Correct)
+
+    // All 3 players who submitted correct accusations (p1, p2, p3) are eliminated atomically!
+    assert(engine6.players["p1"]!!.isEliminated, "p1 eliminated by collective penalty at threshold 3")
+    assertEquals(EliminationReason.COLLECTIVE_JOKER_IDENTIFICATION_PENALTY, engine6.playerProgress["p1"]!!.eliminationReason)
+    assert(engine6.players["p2"]!!.isEliminated, "p2 eliminated by collective penalty at threshold 3")
+    assertEquals(EliminationReason.COLLECTIVE_JOKER_IDENTIFICATION_PENALTY, engine6.playerProgress["p2"]!!.eliminationReason)
+    assert(engine6.players["p3"]!!.isEliminated, "p3 eliminated by collective penalty at threshold 3")
+    assertEquals(EliminationReason.COLLECTIVE_JOKER_IDENTIFICATION_PENALTY, engine6.playerProgress["p3"]!!.eliminationReason)
+
+    // Uninvolved detectives (p4, p5) and Joker (p6) remain active!
+    assert(!engine6.players["p4"]!!.isEliminated, "p4 did not accuse, remains active")
+    assert(!engine6.players["p5"]!!.isEliminated, "p5 did not accuse, remains active")
+    assert(!engine6.players["p6"]!!.isEliminated, "p6 Joker remains active with permanent immunity")
+
+    // Packages for p1, p2, p3 publicly revealed
+    assertEquals(3, engine6.publiclyRevealedPackages.size)
 }
 
 fun testJokerVictoryByEliminationTarget() {
