@@ -16,7 +16,7 @@ images = [
     ("patent_drawings/fig3_information_partition.png", "شکل ۳: مدل افراز اطلاعات و توزیع بسته‌ها (Information Partition)"),
     ("patent_drawings/fig4_joker_state_machine.png", "شکل ۴: ماشین وضعیت نقش نامتقارن جوکر (Joker State Machine)"),
     ("patent_drawings/fig5_strikeout_and_will.png", "شکل ۵: فلوچارت مکانیزم ۳ خطا و پروتکل وصیت‌نامه (Strikeout & Will)"),
-    ("patent_drawings/fig6_timeout_priority.png", "شکل ۶: درخت اولویت حل در انقضای زمان (Timeout Priority Matrix)")
+    ("patent_drawings/fig6_timeout_priority.png", "شکل ۶: موتور ۳ دور حذفی تجمیعی، افشای عمومی و شناسایی مخفی جوکر")
 ]
 
 pdf_path = "نقشه_فنی_اختراع.pdf"
