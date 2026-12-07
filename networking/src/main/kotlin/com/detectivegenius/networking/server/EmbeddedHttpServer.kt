@@ -24,6 +24,11 @@ import java.util.concurrent.atomic.AtomicReference
 class EmbeddedHttpServer(
     private val preferredPort: Int = 8080
 ) {
+    companion object {
+        const val MAX_PAYLOAD_BYTES = 1024 * 1024 // 1 MB payload protection
+        const val MAX_PENDING_QUEUE = 200
+    }
+
     private var serverSocket: ServerSocket? = null
     private var beaconSocket: DatagramSocket? = null
     private val isRunning = AtomicBoolean(false)
@@ -288,6 +293,16 @@ class EmbeddedHttpServer(
                 }
             }
 
+            // Enforce maximum payload protection (1 MB) to prevent OOM denial-of-service
+            if (contentLength > MAX_PAYLOAD_BYTES || contentLength < 0) {
+                val errBytes = "{\"status\":\"error\",\"code\":\"PAYLOAD_TOO_LARGE\",\"message\":\"Payload exceeds 1 MB limit.\"}".toByteArray(Charsets.UTF_8)
+                val header = "HTTP/1.1 413 Payload Too Large\r\nContent-Type: application/json\r\nContent-Length: ${errBytes.size}\r\nConnection: close\r\n\r\n"
+                output.write(header.toByteArray(Charsets.UTF_8))
+                output.write(errBytes)
+                output.flush()
+                return
+            }
+
             // Read payload body
             val body = if (contentLength > 0) {
                 val buf = CharArray(contentLength)
@@ -383,6 +398,9 @@ class EmbeddedHttpServer(
         val playerBlockRegex = Regex("\"player\"\\s*:\\s*(\\{[^}]+\\})")
         val playerBlock = playerBlockRegex.find(body)?.groupValues?.get(1) ?: body
 
+        if (pendingJoins.size >= MAX_PENDING_QUEUE) {
+            pendingJoins.poll()
+        }
         pendingJoins.add(playerBlock)
 
         val state = roomStateRef.get()
@@ -406,6 +424,9 @@ class EmbeddedHttpServer(
 
     private fun handleAction(body: String): HttpResponse {
         if (body.isNotEmpty()) {
+            if (pendingActions.size >= MAX_PENDING_QUEUE) {
+                pendingActions.poll()
+            }
             pendingActions.add(body)
         }
         val state = roomStateRef.get()

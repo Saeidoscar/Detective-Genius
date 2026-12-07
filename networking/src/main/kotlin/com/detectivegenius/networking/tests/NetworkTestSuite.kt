@@ -37,6 +37,18 @@ fun main() {
     testDuplicateMessageProtection()
     println("✓ testDuplicateMessageProtection passed")
 
+    testUnauthorizedSessionTokenRejection()
+    println("✓ testUnauthorizedSessionTokenRejection passed")
+
+    testReconnectionDuringInvestigation()
+    println("✓ testReconnectionDuringInvestigation passed")
+
+    testRateLimitingOnGuessesAndChat()
+    println("✓ testRateLimitingOnGuessesAndChat passed")
+
+    testAuthoritativeRoundTimeoutOnHost()
+    println("✓ testAuthoritativeRoundTimeoutOnHost passed")
+
     testJokerPrivacyAndWillBroadcastingOnWire()
     println("✓ testJokerPrivacyAndWillBroadcastingOnWire passed")
 
@@ -168,10 +180,11 @@ fun testDuplicateMessageProtection() {
     val client = DetectiveClient(playerId = "host", nickname = "Host", avatarId = "detective")
     client.connectDirectToHost(server, pin)
 
+    val validToken = client.currentSessionToken ?: ""
     val msgId = UUID.randomUUID().toString()
     val chatPacket = com.detectivegenius.core.protocol.ClientPacket.SendChat(
         messageId = msgId,
-        sessionId = "",
+        sessionId = validToken,
         playerId = "host",
         timestamp = System.currentTimeMillis(),
         recipientId = null,
@@ -192,6 +205,161 @@ fun testDuplicateMessageProtection() {
     })
     assert(duplicateResult == null, "Duplicate messageId should be ignored and dropped")
     assertEquals(1, server.chatHistory.size, "Chat history must not contain duplicate messages")
+}
+
+fun testUnauthorizedSessionTokenRejection() {
+    val pin = "6666"
+    val server = DetectiveHostServer(roomPin = pin, hostPlayerId = "host")
+    val client = DetectiveClient(playerId = "p1", nickname = "P1", avatarId = "detective")
+    client.connectDirectToHost(server, pin)
+
+    // Attempt to send a packet with a forged/invalid sessionId
+    val forgedPacket = com.detectivegenius.core.protocol.ClientPacket.SetReady(
+        messageId = UUID.randomUUID().toString(),
+        sessionId = "FORGED_SESSION_TOKEN_12345",
+        playerId = "p1",
+        timestamp = System.currentTimeMillis(),
+        isReady = true
+    )
+
+    val result = server.processPacket(forgedPacket, object : com.detectivegenius.networking.server.ClientConnectionChannel {
+        override fun send(packet: ServerPacket) {}
+        override fun close() {}
+    })
+
+    assert(result is ServerPacket.Error, "Forged session token must be rejected with Error packet")
+    val err = result as ServerPacket.Error
+    assertEquals("UNAUTHORIZED_SESSION", err.code, "Error code must be UNAUTHORIZED_SESSION")
+}
+
+fun testReconnectionDuringInvestigation() {
+    val pin = "3333"
+    val server = DetectiveHostServer(roomPin = pin, hostPlayerId = "p1")
+    val c1 = DetectiveClient(playerId = "p1", nickname = "P1", avatarId = "detective")
+    val c2 = DetectiveClient(playerId = "p2", nickname = "P2", avatarId = "owl")
+    val c3 = DetectiveClient(playerId = "p3", nickname = "P3", avatarId = "fox")
+    val c4 = DetectiveClient(playerId = "p4", nickname = "P4", avatarId = "cat")
+
+    c1.connectDirectToHost(server, pin)
+    c2.connectDirectToHost(server, pin)
+    c3.connectDirectToHost(server, pin)
+    c4.connectDirectToHost(server, pin)
+
+    c1.setReady(true)
+    c2.setReady(true)
+    c3.setReady(true)
+    c4.setReady(true)
+
+    server.engine.assignJoker("p4")
+    c1.startGame()
+
+    listOf("p1", "p2", "p3", "p4").forEach {
+        server.engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?"))
+    }
+    listOf("p1", "p2", "p3", "p4").forEach {
+        val view = server.engine.createClientView(it)
+        server.engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
+    }
+    server.broadcastStateUpdate()
+
+    assertEquals(GamePhase.INVESTIGATION, server.engine.phase)
+
+    // Simulate c2 dropping connection
+    server.unregisterChannel("p2")
+    assert(!server.engine.players["p2"]!!.isConnected, "p2 should be marked disconnected")
+
+    // c2 reconnects during INVESTIGATION phase
+    val reconnectedClient = DetectiveClient(playerId = "p2", nickname = "P2", avatarId = "owl")
+    reconnectedClient.connectDirectToHost(server, pin)
+
+    assert(reconnectedClient.connectionStatus.value is com.detectivegenius.networking.client.ConnectionStatus.Connected, "c2 must be connected")
+    assert(server.engine.players["p2"]!!.isConnected, "p2 must be marked reconnected")
+    assertEquals(GamePhase.INVESTIGATION, reconnectedClient.currentView.value?.phase, "Game phase must remain INVESTIGATION")
+    assertEquals(1, reconnectedClient.currentView.value?.receivedPackages?.size, "c2 must still have 1 package")
+}
+
+fun testRateLimitingOnGuessesAndChat() {
+    val pin = "4444"
+    val server = DetectiveHostServer(roomPin = pin, hostPlayerId = "p1")
+    val c1 = DetectiveClient(playerId = "p1", nickname = "P1", avatarId = "detective")
+    c1.connectDirectToHost(server, pin)
+
+    val validToken = c1.currentSessionToken ?: ""
+
+    val dummyChannel = object : com.detectivegenius.networking.server.ClientConnectionChannel {
+        override fun send(packet: ServerPacket) {}
+        override fun close() {}
+    }
+
+    // Send 10 messages (allowed burst window)
+    repeat(10) { i ->
+        val chat = com.detectivegenius.core.protocol.ClientPacket.SendChat(
+            messageId = UUID.randomUUID().toString(),
+            sessionId = validToken,
+            playerId = "p1",
+            timestamp = System.currentTimeMillis(),
+            recipientId = null,
+            text = "Msg $i"
+        )
+        val res = server.processPacket(chat, dummyChannel)
+        assert(res == null, "Message $i within limit should be accepted")
+    }
+
+    // The 11th rapid message exceeds rate limit
+    val excessChat = com.detectivegenius.core.protocol.ClientPacket.SendChat(
+        messageId = UUID.randomUUID().toString(),
+        sessionId = validToken,
+        playerId = "p1",
+        timestamp = System.currentTimeMillis(),
+        recipientId = null,
+        text = "Excess Msg"
+    )
+    val rapidChatResult = server.processPacket(excessChat, dummyChannel)
+    assert(rapidChatResult is ServerPacket.Error, "11th rapid chat must trigger rate limit error")
+    assertEquals("RATE_LIMITED", (rapidChatResult as ServerPacket.Error).code)
+}
+
+fun testAuthoritativeRoundTimeoutOnHost() {
+    val pin = "2222"
+    val server = DetectiveHostServer(roomPin = pin, hostPlayerId = "p1")
+    val c1 = DetectiveClient(playerId = "p1", nickname = "P1", avatarId = "detective")
+    val c2 = DetectiveClient(playerId = "p2", nickname = "P2", avatarId = "owl")
+    val c3 = DetectiveClient(playerId = "p3", nickname = "P3", avatarId = "fox")
+    val c4 = DetectiveClient(playerId = "p4", nickname = "P4", avatarId = "cat")
+
+    c1.connectDirectToHost(server, pin)
+    c2.connectDirectToHost(server, pin)
+    c3.connectDirectToHost(server, pin)
+    c4.connectDirectToHost(server, pin)
+
+    c1.setReady(true)
+    c2.setReady(true)
+    c3.setReady(true)
+    c4.setReady(true)
+
+    server.engine.assignJoker("p4")
+    c1.startGame()
+
+    listOf("p1", "p2", "p3", "p4").forEach {
+        server.engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?"))
+    }
+    listOf("p1", "p2", "p3", "p4").forEach {
+        val view = server.engine.createClientView(it)
+        server.engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
+    }
+    server.broadcastStateUpdate()
+
+    assertEquals(GameRound.ROUND_1, server.engine.currentRound)
+
+    // Simulate elapsed time past deadline
+    val deadline = server.engine.roundState!!.deadlineEpochMillis
+    val futureTime = deadline + 1000L
+
+    val eliminated = server.checkRoundTimeout(futureTime)
+    // Non-qualifiers eliminated (p1, p2, p3 have 0/2 solved) -> eliminated!
+    assertEquals(3, eliminated.size, "p1, p2, p3 should be eliminated for failing R1")
+    assertEquals(GamePhase.FINISHED, server.engine.phase, "Game should finish since all detectives eliminated")
+    assertEquals(com.detectivegenius.core.model.GameWinnerType.JOKER, server.engine.gameWinnerType, "Joker should win")
 }
 
 fun testJokerPrivacyAndWillBroadcastingOnWire() {

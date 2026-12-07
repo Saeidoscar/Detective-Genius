@@ -3993,14 +3993,16 @@ en: {
         document.getElementById('jokerRoleModal')?.classList.remove('active');
     }
 
-    function triggerJokerVictory(jId, elimCount, target) {
+    function triggerJokerVictory(jId, elimCount, target, reason) {
         const jokerPlayerP = realPlayers.find(p => p.id === jId) || realPlayers[0];
+        const isR3Timeout = (reason === "Round 3 timeout without detective victory");
         recordCompletedMatchInGallery({
             winnerType: "JOKER_VICTORY",
             winnerPlayerId: jId,
             winnerNickname: jokerPlayerP.nickname,
             eliminationsRecorded: elimCount,
-            targetRequired: target
+            targetRequired: target,
+            reason: reason || "Joker Victory"
         });
         playSfx('victory_fanfare');
         stopRoomClock();
@@ -4014,20 +4016,40 @@ en: {
         const sumEl = document.getElementById('victorySummaryDesc');
 
         if (currentLang === 'fa') {
-            titleEl.textContent = "🃏 پرونده به دست جوکر فتح شد!";
-            subEl.textContent = `پیروزی نامتقارن جوکر: حذف ${elimCount} کارآگاه (هدف: ${target})`;
+            titleEl.textContent = isR3Timeout
+                ? "🃏 انقضای دور ۳ و پیروزی قطعی جوکر!"
+                : "🃏 پرونده به دست جوکر فتح شد!";
+            subEl.textContent = isR3Timeout
+                ? `پایان مهلت دور سوم بدون کشف هر ۴ معما توسط کارآگاهان (پیروزی قانونی جوکر)`
+                : `پیروزی نامتقارن جوکر: حذف ${elimCount} کارآگاه (هدف: ${target})`;
             annEl.textContent = `جوکر این پرونده کارآگاه «${jokerPlayer.nickname}» بود و موفق شد با فریب سایرین به هدف خود برسد!`;
-            sumEl.innerHTML = `
+            sumEl.innerHTML = isR3Timeout ? `
+                <b>نتیجه بررسی نهایی پرونده:</b><br>
+                ✓ جوکر پرونده: <b>«${jokerPlayer.nickname}»</b><br>
+                ✓ وضعیت دور: <b>پایان مهلت قانونی دور ۳ (${originalPlayerCount * 5} دقیقه)</b><br>
+                ✓ حذف‌های واجد شرایط: <b>${elimCount} از ${target}</b><br>
+                • طبق قوانین بازی، با اتمام دور ۳ و عدم کشف تمام ۴ معما، جوکر پیروز قطعی پرونده اعلام گردید.
+            ` : `
                 <b>نتیجه بررسی نهایی پرونده:</b><br>
                 ✓ جوکر پرونده: <b>«${jokerPlayer.nickname}»</b><br>
                 ✓ حذف‌های واجد شرایط: <b>${elimCount} از ${target}</b><br>
                 • هیچ کارآگاهی موفق به حل پیش‌دستانه تمام ۴ معما پیش از تکمیل سقف جوکر نشد.
             `;
         } else {
-            titleEl.textContent = "🃏 The Joker Wins the Case!";
-            subEl.textContent = `Asymmetric Joker Victory: ${elimCount} eliminations (Target: ${target})`;
+            titleEl.textContent = isR3Timeout
+                ? "🃏 Round 3 Timeout: Joker Victory!"
+                : "🃏 The Joker Wins the Case!";
+            subEl.textContent = isR3Timeout
+                ? `Round 3 timer expired without detective solving all 4 mysteries (Official Joker Win)`
+                : `Asymmetric Joker Victory: ${elimCount} eliminations (Target: ${target})`;
             annEl.textContent = `Detective "${jokerPlayer.nickname}" was the Joker and achieved their secret objective!`;
-            sumEl.innerHTML = `
+            sumEl.innerHTML = isR3Timeout ? `
+                <b>Final Investigation Result:</b><br>
+                ✓ Case Joker: <b>"${jokerPlayer.nickname}"</b><br>
+                ✓ Match Status: <b>Round 3 Timeout (${originalPlayerCount * 5}m elapsed)</b><br>
+                ✓ Eligible Eliminations: <b>${elimCount} / ${target}</b><br>
+                • As mandated by official game rules, ordinary detectives failed to solve all 4 mysteries by Round 3 cutoff, declaring the Joker the definitive winner!
+            ` : `
                 <b>Final Investigation Result:</b><br>
                 ✓ Case Joker: <b>"${jokerPlayer.nickname}"</b><br>
                 ✓ Eligible Eliminations: <b>${elimCount} / ${target}</b><br>

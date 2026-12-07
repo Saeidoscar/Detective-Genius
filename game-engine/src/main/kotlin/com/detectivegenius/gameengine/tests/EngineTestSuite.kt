@@ -73,8 +73,20 @@ fun main() {
     testSnapshotAndRestoreWithNewRules()
     println("✓ testSnapshotAndRestoreWithNewRules passed")
 
+    testSnapshotAndRestoreInAnsweringPhaseWithRawAssignments()
+    println("✓ testSnapshotAndRestoreInAnsweringPhaseWithRawAssignments passed")
+
+    testStaleRoundTimeoutRejectionAndMonotonicClock()
+    println("✓ testStaleRoundTimeoutRejectionAndMonotonicClock passed")
+
+    testWillRejectionAfterMatchFinished()
+    println("✓ testWillRejectionAfterMatchFinished passed")
+
     testDataPrivacySanitization()
     println("✓ testDataPrivacySanitization passed")
+
+    testDeterministicMatchSimulatorAcrossAllPlayerCounts()
+    println("✓ testDeterministicMatchSimulatorAcrossAllPlayerCounts passed (500 full match simulations)")
 
     println("=== ALL ENGINE TESTS PASSED SUCCESSFULLY! ===")
 }
@@ -734,4 +746,294 @@ fun testDataPrivacySanitization() {
     assert(jView.isJoker)
     assertEquals(3, jView.jokerTarget)
     assert(jView.jokerCompleteDatabase != null)
+}
+
+fun testSnapshotAndRestoreInAnsweringPhaseWithRawAssignments() {
+    val engine = DetectiveGameEngine(roomPin = "1122", hostPlayerId = "p1", random = Random(42))
+    val players = listOf("p1", "p2", "p3", "p4")
+    players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+    engine.startGame("p1")
+
+    // Submit questions to enter ANSWERING phase
+    players.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+    assertEquals(GamePhase.ANSWERING, engine.phase)
+
+    // Capture snapshot during ANSWERING phase (cachedRawAssignments must be preserved)
+    val snapshot = engine.createSnapshot()
+    assert(snapshot.cachedRawAssignments != null, "cachedRawAssignments must not be null in ANSWERING snapshot")
+    assertEquals(4, snapshot.cachedRawAssignments!!.size)
+
+    // Restore into fresh engine
+    val restoredEngine = DetectiveGameEngine(roomPin = "0000", hostPlayerId = "other")
+    restoredEngine.restoreFromSnapshot(snapshot)
+    assertEquals(GamePhase.ANSWERING, restoredEngine.phase)
+
+    // Submit all answers on restored engine
+    players.forEach {
+        val view = restoredEngine.createClientView(it)
+        val ansMap = view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans for ${q.id}" }
+        val res = restoredEngine.submitAnswers(it, ansMap)
+        assert(res.isSuccess, "submitAnswers should succeed on restored engine: ${res.exceptionOrNull()?.message}")
+    }
+
+    // Must cleanly assemble packages and transition to INVESTIGATION
+    assertEquals(GamePhase.INVESTIGATION, restoredEngine.phase)
+    assertEquals(4, restoredEngine.packages.size)
+    players.forEach {
+        val view = restoredEngine.createClientView(it)
+        assertEquals(1, view.receivedPackages.size)
+    }
+}
+
+fun testStaleRoundTimeoutRejectionAndMonotonicClock() {
+    val engine = DetectiveGameEngine(roomPin = "3344", hostPlayerId = "p1", random = Random(99))
+    val players = listOf("p1", "p2", "p3", "p4")
+    players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+    engine.assignJoker("p4")
+    engine.startGame("p1")
+    players.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+    players.forEach {
+        val view = engine.createClientView(it)
+        engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
+    }
+
+    assertEquals(GameRound.ROUND_1, engine.currentRound)
+
+    // Detectives qualify early in Round 1 (each solves 2 mysteries)
+    val correctP1 = MysteryValidator().deriveCorrectAnswers("p1", engine.packages)
+    val correctP2 = MysteryValidator().deriveCorrectAnswers("p2", engine.packages)
+    val correctP3 = MysteryValidator().deriveCorrectAnswers("p3", engine.packages)
+
+    engine.submitGuess("p1", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, correctP1.q1AnswererOfMyQuestions, null)
+    engine.submitGuess("p1", ChallengeType.Q2_WHOSE_QUESTIONS_DID_I_ANSWER, correctP1.q2AuthorOfQuestionsIAnswered, null)
+    engine.submitGuess("p2", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, correctP2.q1AnswererOfMyQuestions, null)
+    engine.submitGuess("p2", ChallengeType.Q2_WHOSE_QUESTIONS_DID_I_ANSWER, correctP2.q2AuthorOfQuestionsIAnswered, null)
+    engine.submitGuess("p3", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, correctP3.q1AnswererOfMyQuestions, null)
+    engine.submitGuess("p3", ChallengeType.Q2_WHOSE_QUESTIONS_DID_I_ANSWER, correctP3.q2AuthorOfQuestionsIAnswered, null)
+
+    // Verify early advancement to Round 2
+    assertEquals(GameRound.ROUND_2, engine.currentRound)
+
+    // A stale timeout event from Round 1 arrives now:
+    val staleResult = engine.evaluateRoundTimeout(GameRound.ROUND_1)
+    assert(staleResult.isEmpty(), "Stale Round 1 timeout must be rejected when in Round 2")
+    assertEquals(GameRound.ROUND_2, engine.currentRound, "Round must remain Round 2")
+    assert(!engine.players["p1"]!!.isEliminated, "p1 must not be eliminated by stale timeout")
+    assert(!engine.players["p2"]!!.isEliminated, "p2 must not be eliminated by stale timeout")
+    assert(!engine.players["p3"]!!.isEliminated, "p3 must not be eliminated by stale timeout")
+
+    // Verify monotonic clock check
+    assert(!engine.isRoundTimedOut(System.currentTimeMillis() - 10000), "Round just started, should not be timed out")
+    val deadline = engine.roundState!!.deadlineEpochMillis
+    assert(engine.isRoundTimedOut(deadline + 5000), "Should report timed out after deadline")
+}
+
+fun testWillRejectionAfterMatchFinished() {
+    val engine = DetectiveGameEngine(roomPin = "5566", hostPlayerId = "p1", random = Random(77))
+    val players = listOf("p1", "p2", "p3", "p4")
+    players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+    engine.assignJoker("p4")
+    engine.startGame("p1")
+    players.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+    players.forEach {
+        val view = engine.createClientView(it)
+        engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
+    }
+
+    // p3 is eliminated with 3 mistakes -> Will status becomes PENDING
+    repeat(3) {
+        engine.submitGuess("p3", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "WRONG_GUESS", null)
+    }
+    assert(engine.players["p3"]!!.isEliminated, "p3 must be eliminated")
+    assertEquals(WillStatus.PENDING, engine.playerWillStatus["p3"])
+
+    // p1 now solves all 4 mysteries immediately -> Game finishes with detective victory!
+    val correctP1 = MysteryValidator().deriveCorrectAnswers("p1", engine.packages)
+    engine.submitGuess("p1", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, correctP1.q1AnswererOfMyQuestions, null)
+    engine.submitGuess("p1", ChallengeType.Q2_WHOSE_QUESTIONS_DID_I_ANSWER, correctP1.q2AuthorOfQuestionsIAnswered, null)
+    engine.submitGuess("p1", ChallengeType.Q3_WHOSE_QUESTIONS_AM_I_HOLDING, correctP1.q3AuthorOfPackageIHeld, null)
+    engine.submitGuess("p1", ChallengeType.Q4_WHOSE_ANSWERS_AM_I_HOLDING, correctP1.q4AnswererOfPackageIHeld, null)
+
+    assertEquals(GamePhase.FINISHED, engine.phase)
+    assertEquals(GameWinnerType.REGULAR, engine.gameWinnerType)
+
+    // p3 attempts to submit will AFTER match has ended:
+    val willRes = engine.submitWill(
+        playerId = "p3",
+        willType = WillType.ACCUSATION,
+        targetPlayerId = "p4",
+        payloadText = "I accuse p4 after game end"
+    )
+    assert(willRes.isFailure, "Will submission after match finish must be rejected")
+    assert(willRes.exceptionOrNull()?.message?.contains("ended") == true)
+
+    // Answering will question after match finish must also be rejected
+    val ansRes = engine.answerWillQuestion("p4", "will_id", "answer")
+    assert(ansRes.isFailure, "Will answer after match finish must be rejected")
+}
+
+fun testDeterministicMatchSimulatorAcrossAllPlayerCounts() {
+    val supportedPlayerCounts = listOf(4, 6, 8, 10, 12, 14, 16, 18, 20)
+    var matchCount = 0
+    var detectiveWins = 0
+    var jokerWins = 0
+
+    for (n in supportedPlayerCounts) {
+        // Run 50 complete simulated matches per player count (450 matches)
+        repeat(50) { matchIdx ->
+            val seed = n * 1000 + matchIdx + 42
+            val rand = Random(seed)
+            val playerIds = (1..n).map { "p$it" }
+            val hostId = "p1"
+            val engine = DetectiveGameEngine(roomPin = "SIM-$n-$matchIdx", hostPlayerId = hostId, random = rand)
+
+            playerIds.forEach { engine.joinPlayer(Player(id = it, nickname = "Det_$it", avatarId = "avatar_$it", isReady = true)) }
+            val jokerId = playerIds.random(rand)
+            engine.assignJoker(jokerId)
+            engine.startGame(hostId)
+
+            playerIds.forEach {
+                engine.submitQuestions(it, listOf("Q1 by $it?", "Q2 by $it?", "Q3 by $it?"))
+            }
+
+            playerIds.forEach {
+                val view = engine.createClientView(it)
+                val ans = view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans by $it" }
+                engine.submitAnswers(it, ans)
+            }
+
+            assertEquals(GamePhase.INVESTIGATION, engine.phase)
+
+            val validator = MysteryValidator()
+            var step = 0
+            while (engine.phase == GamePhase.INVESTIGATION && step < 150) {
+                step++
+                val activeDetectives = engine.players.values.filter { it.role == PlayerRole.DETECTIVE && !it.isEliminated }
+                if (activeDetectives.isEmpty()) break
+
+                val actor = activeDetectives.random(rand)
+                val roll = rand.nextInt(100)
+
+                when {
+                    roll < 45 -> {
+                        // Mystery deduction
+                        val prog = engine.playerProgress[actor.id]!!
+                        val unsolved = ChallengeType.entries.filter { !prog.solvedChallenges.contains(it) }
+                        if (unsolved.isNotEmpty()) {
+                            val challenge = unsolved.random(rand)
+                            val correctAnswers = validator.deriveCorrectAnswers(actor.id, engine.packages)
+                            val answer = when (challenge) {
+                                ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS -> correctAnswers.q1AnswererOfMyQuestions
+                                ChallengeType.Q2_WHOSE_QUESTIONS_DID_I_ANSWER -> correctAnswers.q2AuthorOfQuestionsIAnswered
+                                ChallengeType.Q3_WHOSE_QUESTIONS_AM_I_HOLDING -> correctAnswers.q3AuthorOfPackageIHeld
+                                ChallengeType.Q4_WHOSE_ANSWERS_AM_I_HOLDING -> correctAnswers.q4AnswererOfPackageIHeld
+                            }
+                            // 40% correct, 60% wrong
+                            val guessSuspect = if (rand.nextInt(100) < 40) answer else "WRONG_SUSPECT_${rand.nextInt(100)}"
+                            engine.submitGuess(actor.id, challenge, guessSuspect, null)
+                        }
+                    }
+                    roll < 65 -> {
+                        // Secret Joker Accusation
+                        val prog = engine.playerProgress[actor.id]!!
+                        if (!prog.hasCorrectlyIdentifiedJoker && prog.jokerIdentificationFailures < 2) {
+                            // 35% correct, 65% wrong
+                            val accused = if (rand.nextInt(100) < 35) jokerId else playerIds.filter { it != actor.id && it != jokerId }.random(rand)
+                            engine.submitJokerIdentification(actor.id, accused)
+                        }
+                    }
+                    roll < 80 -> {
+                        // Check early advancement
+                        engine.checkEarlyRoundAdvancement()
+                    }
+                    roll < 90 -> {
+                        // Pending will submission
+                        val pendingPlayer = engine.playerWillStatus.entries.find { it.value == WillStatus.PENDING }?.key
+                        if (pendingPlayer != null) {
+                            engine.submitWill(
+                                playerId = pendingPlayer,
+                                willType = WillType.REVELATION,
+                                payloadText = "Simulated clue testament from $pendingPlayer"
+                            )
+                        }
+                    }
+                    else -> {
+                        // Evaluate timeout for current round
+                        engine.evaluateRoundTimeout(engine.currentRound)
+                    }
+                }
+
+                // INVARIANT CHECK AT EVERY STEP:
+                assert(!engine.players[jokerId]!!.isEliminated, "CRITICAL: Joker must never be eliminated (seed=$seed, step=$step)")
+                assertEquals(jokerId, engine.jokerPlayerId)
+            }
+
+            // If match did not finish naturally, force round timeout to conclusion
+            while (engine.phase == GamePhase.INVESTIGATION) {
+                engine.evaluateRoundTimeout(engine.currentRound)
+            }
+
+            assertEquals(GamePhase.FINISHED, engine.phase, "Match must reach FINISHED (seed=$seed)")
+            assert(engine.gameWinnerType != GameWinnerType.NONE, "Match must have a resolved winner (seed=$seed)")
+
+            if (engine.gameWinnerType == GameWinnerType.REGULAR) {
+                detectiveWins++
+                val winnerProg = engine.playerProgress[engine.winnerPlayerId]!!
+                assert(winnerProg.isComplete, "Winning detective must have completed all 4 mysteries")
+            } else {
+                jokerWins++
+                assertEquals(jokerId, engine.winnerPlayerId, "Joker must be the winner when JOKER won")
+                assert(
+                    engine.eligibleEliminationCount >= engine.jokerTarget ||
+                            engine.gameEndReason?.contains("timeout") == true ||
+                            engine.gameEndReason?.contains("All detectives") == true,
+                    "Joker victory must satisfy target or timeout or all eliminated (reason=${engine.gameEndReason})"
+                )
+            }
+            matchCount++
+        }
+    }
+
+    // Additional 50 adversarial stress matches with aggressive accusations & timeouts
+    repeat(50) { stressIdx ->
+        val seed = 9999000 + stressIdx
+        val rand = Random(seed)
+        val n = listOf(4, 6, 8, 12, 16, 20).random(rand)
+        val playerIds = (1..n).map { "p$it" }
+        val hostId = "p1"
+        val engine = DetectiveGameEngine(roomPin = "STRESS-$stressIdx", hostPlayerId = hostId, random = rand)
+
+        playerIds.forEach { engine.joinPlayer(Player(id = it, nickname = "Det_$it", avatarId = "detective", isReady = true)) }
+        val jokerId = playerIds.random(rand)
+        engine.assignJoker(jokerId)
+        engine.startGame(hostId)
+
+        playerIds.forEach { engine.submitQuestions(it, listOf("Q1?", "Q2?", "Q3?")) }
+        playerIds.forEach {
+            val view = engine.createClientView(it)
+            engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
+        }
+
+        // Stress: every detective aggressively accuses Joker to test collective penalty
+        val activeDet = playerIds.filter { it != jokerId }
+        for (det in activeDet) {
+            if (engine.phase != GamePhase.INVESTIGATION) break
+            engine.submitJokerIdentification(det, jokerId)
+        }
+
+        // Check collective penalty invariant:
+        val threshold = engine.collectiveEliminationThreshold
+        if (engine.correctJokerIdentifiers.size >= threshold) {
+            // All correct accusers must be eliminated
+            for (id in engine.correctJokerIdentifiers) {
+                assert(engine.players[id]!!.isEliminated, "Accuser $id must be eliminated under collective penalty")
+            }
+        }
+
+        assert(!engine.players[jokerId]!!.isEliminated, "Joker must never be eliminated in stress test")
+        matchCount++
+    }
+
+    assertEquals(500, matchCount, "Total simulated matches must be exactly 500")
+    println("  [Simulation Summary: Total Matches: $matchCount | Detective Wins: $detectiveWins | Joker Wins: $jokerWins]")
 }

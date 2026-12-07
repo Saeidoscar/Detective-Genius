@@ -46,9 +46,9 @@ This release completely aligns the gameplay rules, network engine, UI, and docum
 
 | Artifact File | Size | Format / Build Type | Version | SHA-256 Checksum | Direct Download Link |
 |---|---|---|---|---|---|
-| **`DetectiveGenius-release.apk`** | 3.0 MB | Android Production Release (Signed v1+v2+v3) | **1.0.1** (code: 2) | `c1e5063546807f9157479b98a28df5a5635034d38f421e01dc068a6abf83a162` | [Download Release APK](https://github.com/Saeidoscar/Detective-Genius/raw/main/release/DetectiveGenius-release.apk) |
-| **`DetectiveGenius-Testing-1.0.1.apk`** | 3.0 MB | Android Release Test Artifact | **1.0.1** (code: 2) | `c1e5063546807f9157479b98a28df5a5635034d38f421e01dc068a6abf83a162` | [Download Test APK](https://github.com/Saeidoscar/Detective-Genius/raw/main/release/DetectiveGenius-Testing-1.0.1.apk) |
-| **`DetectiveGenius-debug.apk`** | 3.0 MB | Android Debug Build (Standard Debug Key) | **1.0.1** (code: 2) | `297c7e947afc039023fc51d3c53a000e4fabf3cbdee737a57ff4ed49cf7f560c` | [Download Debug APK](https://github.com/Saeidoscar/Detective-Genius/raw/main/release/DetectiveGenius-debug.apk) |
+| **`DetectiveGenius-release.apk`** | 3.0 MB | Android Production Release (Signed v1+v2+v3) | **1.0.1** (code: 2) | `e756dbc7d4b878fdd10d50535d2316f236fa8cc56e21697e42df5919aabb78c7` | [Download Release APK](https://github.com/Saeidoscar/Detective-Genius/raw/main/release/DetectiveGenius-release.apk) |
+| **`DetectiveGenius-Testing-1.0.1.apk`** | 3.0 MB | Android Release Test Artifact | **1.0.1** (code: 2) | `e756dbc7d4b878fdd10d50535d2316f236fa8cc56e21697e42df5919aabb78c7` | [Download Test APK](https://github.com/Saeidoscar/Detective-Genius/raw/main/release/DetectiveGenius-Testing-1.0.1.apk) |
+| **`DetectiveGenius-debug.apk`** | 3.0 MB | Android Debug Build (Standard Debug Key) | **1.0.1** (code: 2) | `9c1e5a8940c15649b4e5790f01cf264b7bd5740ffb4f528604e38f85b5517a05` | [Download Debug APK](https://github.com/Saeidoscar/Detective-Genius/raw/main/release/DetectiveGenius-debug.apk) |
 
 ---
 
