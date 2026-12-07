@@ -44,6 +44,7 @@ class DetectiveClient(
     val lastJokerIdentificationResult: StateFlow<JokerIdentificationResult?> get() = _lastJokerIdentificationResult
 
     private var sessionToken: String? = null
+    val currentSessionToken: String? get() = sessionToken
     private var hostServer: DetectiveHostServer? = null
 
     // Direct loopback channel (for local host device or in-memory simulation)

@@ -5,7 +5,7 @@ object ValidationRules {
     const val MAX_PLAYERS = 20
     const val QUESTIONS_PER_PACKAGE = 3
     const val ANSWERS_PER_PACKAGE = 3
-    const val PACKAGES_RECEIVED_PER_PLAYER = 2
+    const val PACKAGES_RECEIVED_PER_PLAYER = 1
     const val MAX_TOLERATED_MISTAKES = 2
     const val ELIMINATION_MISTAKES_THRESHOLD = 3
 

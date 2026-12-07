@@ -1,8 +1,10 @@
 package com.detectivegenius.gameengine.assignment
 
 import com.detectivegenius.core.model.QuestionPackage
+import kotlinx.serialization.Serializable
 import kotlin.random.Random
 
+@Serializable
 data class RawAssignment(
     val packageId: String,
     val authorId: String,

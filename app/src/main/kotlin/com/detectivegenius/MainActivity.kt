@@ -103,7 +103,16 @@ class MainActivity : Activity() {
                 webChromeClient = WebChromeClient()
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                        return false
+                        val uri = request?.url ?: return false
+                        val url = uri.toString()
+                        if (url.startsWith("file:///android_asset/")) {
+                            return false
+                        }
+                        try {
+                            val intent = Intent(Intent.ACTION_VIEW, uri)
+                            view?.context?.startActivity(intent)
+                        } catch (_: Throwable) {}
+                        return true
                     }
                 }
             }
@@ -436,6 +445,18 @@ class DetectiveNativeBridge(private val context: Context) {
         var conn: HttpURLConnection? = null
         return try {
             val url = URL(urlString)
+            val protocol = url.protocol.lowercase()
+            if (protocol != "http" && protocol != "https") {
+                return """{"status":"error","code":"SECURITY_ERROR","message":"Invalid protocol: only HTTP/HTTPS allowed."}"""
+            }
+            val host = url.host.lowercase()
+            val isLocal = host == "localhost" || host == "127.0.0.1" ||
+                    host.startsWith("192.168.") || host.startsWith("10.") ||
+                    (host.startsWith("172.") && isPrivateClassB(host))
+            if (!isLocal) {
+                return """{"status":"error","code":"SECURITY_ERROR","message":"Only local network destinations are permitted."}"""
+            }
+
             conn = url.openConnection() as HttpURLConnection
             conn.requestMethod = method.uppercase()
             conn.connectTimeout = 1500
@@ -573,5 +594,12 @@ class DetectiveNativeBridge(private val context: Context) {
                 ((i shr 8) and 0xFF) + "." +
                 ((i shr 16) and 0xFF) + "." +
                 ((i shr 24) and 0xFF))
+    }
+
+    private fun isPrivateClassB(host: String): Boolean {
+        val parts = host.split(".")
+        if (parts.size != 4) return false
+        val second = parts[1].toIntOrNull() ?: return false
+        return second in 16..31
     }
 }

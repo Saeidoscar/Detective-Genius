@@ -35,7 +35,8 @@ data class GameSessionSnapshot(
     val playerWillStatus: Map<String, WillStatus> = emptyMap(),
     val publishedWills: List<WillRecord> = emptyList(),
     val countedEliminations: Set<String> = emptySet(),
-    val jokerCompleteDatabase: JokerCompleteDatabase? = null
+    val jokerCompleteDatabase: JokerCompleteDatabase? = null,
+    val cachedRawAssignments: List<RawAssignment>? = null
 )
 
 class DetectiveGameEngine(
@@ -159,6 +160,12 @@ class DetectiveGameEngine(
                 _players[playerId] = it.copy(isConnected = false)
             }
         }
+    }
+
+    fun reconnectPlayer(playerId: String): Result<Unit> = synchronized(lock) {
+        val p = _players[playerId] ?: return Result.failure(IllegalArgumentException("Player $playerId not found in match"))
+        _players[playerId] = p.copy(isConnected = true)
+        Result.success(Unit)
     }
 
     fun setPlayerReady(playerId: String, isReady: Boolean): Result<Unit> = synchronized(lock) {
@@ -353,11 +360,14 @@ class DetectiveGameEngine(
         )
     }
 
+    private var roundStartNanoTime: Long = 0L
+
     /**
      * Starts a new round with duration: originalPlayerCount * 5 minutes.
      */
     private fun startRound(round: GameRound) {
         currentRound = round
+        roundStartNanoTime = System.nanoTime()
         val durationMinutes = originalPlayerCount * 5
         val durationMillis = durationMinutes * 60 * 1000L
         val now = System.currentTimeMillis()
@@ -370,6 +380,20 @@ class DetectiveGameEngine(
             deadlineEpochMillis = now + durationMillis,
             isResolved = false
         )
+    }
+
+    /**
+     * Monotonic and epoch clock check for round timeout.
+     */
+    fun isRoundTimedOut(currentEpochMillis: Long = System.currentTimeMillis()): Boolean = synchronized(lock) {
+        val rs = roundState ?: return false
+        if (phase != GamePhase.INVESTIGATION || rs.isResolved) return false
+        val monotonicElapsedMillis = if (roundStartNanoTime > 0L) {
+            (System.nanoTime() - roundStartNanoTime) / 1_000_000L
+        } else {
+            currentEpochMillis - rs.startedAtEpochMillis
+        }
+        return monotonicElapsedMillis >= rs.durationMillis || currentEpochMillis >= rs.deadlineEpochMillis
     }
 
     /**
@@ -660,12 +684,24 @@ class DetectiveGameEngine(
 
     /**
      * Evaluates round timeout when the round timer expires.
+     * Guarded by targetRound to reject stale timer callbacks from earlier rounds.
      * Round 1: active detectives with < 2 solved mysteries are eliminated.
      * Round 2: active detectives with < 3 solved mysteries are eliminated.
      * Round 3: if no detective solved 4, Joker wins!
      */
-    fun evaluateRoundTimeout(): List<String> = synchronized(lock) {
+    fun evaluateRoundTimeout(targetRound: GameRound? = null): List<String> = synchronized(lock) {
         if (phase != GamePhase.INVESTIGATION) return emptyList()
+
+        // Reject stale timeout from an earlier or mismatched round
+        if (targetRound != null && targetRound != currentRound) {
+            return emptyList()
+        }
+
+        val rs = roundState
+        if (rs != null && rs.isResolved) {
+            return emptyList()
+        }
+        roundState = rs?.copy(isResolved = true)
 
         val eliminatedIds = mutableListOf<String>()
         val target = currentRound.cumulativeMysteryThreshold
@@ -725,6 +761,10 @@ class DetectiveGameEngine(
         payloadText: String,
         isSelfInference: Boolean = false
     ): Result<WillRecord> = synchronized(lock) {
+        if (phase == GamePhase.FINISHED) {
+            return Result.failure(IllegalStateException("Match has already ended; will submission rejected"))
+        }
+
         val status = _playerWillStatus[playerId]
         if (status != WillStatus.PENDING) {
             return Result.failure(IllegalStateException("Will submission is not pending for player $playerId"))
@@ -762,6 +802,10 @@ class DetectiveGameEngine(
         willId: String,
         answerText: String
     ): Result<WillRecord> = synchronized(lock) {
+        if (phase == GamePhase.FINISHED) {
+            return Result.failure(IllegalStateException("Match has already ended; will answer rejected"))
+        }
+
         val idx = _publishedWills.indexOfFirst { it.id == willId }
         if (idx == -1) {
             return Result.failure(IllegalArgumentException("Will not found: $willId"))
@@ -938,7 +982,8 @@ class DetectiveGameEngine(
             playerWillStatus = _playerWillStatus.toMap(),
             publishedWills = _publishedWills.toList(),
             countedEliminations = _countedEliminations.toSet(),
-            jokerCompleteDatabase = _jokerCompleteDatabase
+            jokerCompleteDatabase = _jokerCompleteDatabase,
+            cachedRawAssignments = cachedRawAssignments
         )
     }
 
@@ -979,5 +1024,6 @@ class DetectiveGameEngine(
         _countedEliminations.clear()
         _countedEliminations.addAll(snapshot.countedEliminations)
         _jokerCompleteDatabase = snapshot.jokerCompleteDatabase
+        cachedRawAssignments = snapshot.cachedRawAssignments
     }
 }

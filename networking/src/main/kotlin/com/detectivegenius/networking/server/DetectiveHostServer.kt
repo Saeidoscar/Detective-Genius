@@ -21,7 +21,29 @@ class DetectiveHostServer(
 ) {
     private val sessions = ConcurrentHashMap<String, String>() // sessionToken -> playerId
     private val playerChannels = ConcurrentHashMap<String, ClientConnectionChannel>() // playerId -> channel
-    private val seenMessageIds = ConcurrentHashMap.newKeySet<String>()
+    private val seenMessageIds = ConcurrentHashMap<String, Long>() // messageId -> timestamp
+
+    private data class RateLimitTracker(var count: Int, var windowStartEpochMillis: Long)
+    private val guessRateLimits = ConcurrentHashMap<String, RateLimitTracker>()
+    private val chatRateLimits = ConcurrentHashMap<String, RateLimitTracker>()
+
+    private fun checkRateLimit(
+        trackerMap: ConcurrentHashMap<String, RateLimitTracker>,
+        playerId: String,
+        maxPerWindow: Int,
+        windowMillis: Long,
+        now: Long
+    ): Boolean {
+        val tracker = trackerMap.compute(playerId) { _, existing ->
+            if (existing == null || now - existing.windowStartEpochMillis >= windowMillis) {
+                RateLimitTracker(1, now)
+            } else {
+                existing.count++
+                existing
+            }
+        }
+        return tracker!!.count <= maxPerWindow
+    }
 
     private val _chatHistory = mutableListOf<ChatMessageDto>()
     val chatHistory: List<ChatMessageDto> get() = synchronized(_chatHistory) { _chatHistory.toList() }
@@ -37,6 +59,10 @@ class DetectiveHostServer(
         _isServerRunning.value = false
         playerChannels.values.forEach { it.close() }
         playerChannels.clear()
+        sessions.clear()
+        seenMessageIds.clear()
+        guessRateLimits.clear()
+        chatRateLimits.clear()
     }
 
     fun registerChannel(playerId: String, channel: ClientConnectionChannel) {
@@ -59,14 +85,42 @@ class DetectiveHostServer(
 
     /**
      * Authoritative packet processing with duplicate filtering,
-     * session validation, and strict privacy isolation.
+     * session validation, rate limiting, and strict privacy isolation.
      */
     fun processPacket(packet: ClientPacket, channel: ClientConnectionChannel): ServerPacket? {
         val now = System.currentTimeMillis()
 
-        // 1. Duplicate message protection
-        if (!seenMessageIds.add(packet.messageId)) {
+        // 1. Packet validation & duplicate protection
+        if (packet.messageId.isBlank()) {
+            return ServerPacket.Error(
+                messageId = UUID.randomUUID().toString(),
+                timestamp = now,
+                code = "MALFORMED_PACKET",
+                message = "Packet messageId cannot be blank."
+            )
+        }
+
+        if (seenMessageIds.putIfAbsent(packet.messageId, now) != null) {
             return null
+        }
+
+        // Periodic seenMessageIds pruning to avoid unbounded memory growth
+        if (seenMessageIds.size > 2000) {
+            val cutoff = now - 300_000L
+            seenMessageIds.entries.removeIf { it.value < cutoff }
+        }
+
+        // 2. Strict Session Authorization for all non-JoinRoom packets
+        if (packet !is ClientPacket.JoinRoom) {
+            val authorizedPlayerId = sessions[packet.sessionId]
+            if (authorizedPlayerId == null || authorizedPlayerId != packet.playerId) {
+                return ServerPacket.Error(
+                    messageId = UUID.randomUUID().toString(),
+                    timestamp = now,
+                    code = "UNAUTHORIZED_SESSION",
+                    message = "Invalid or expired session token for player ${packet.playerId}."
+                )
+            }
         }
 
         return when (packet) {
@@ -78,6 +132,26 @@ class DetectiveHostServer(
                         code = "INVALID_PIN",
                         message = "Invalid Room PIN entered."
                     )
+                }
+
+                // Check if this is an existing player reconnecting
+                if (engine.players.containsKey(packet.playerId)) {
+                    engine.reconnectPlayer(packet.playerId)
+                    val sessionToken = UUID.randomUUID().toString()
+                    sessions[sessionToken] = packet.playerId
+                    playerChannels[packet.playerId] = channel
+
+                    val view = engine.createClientView(packet.playerId)
+                    val response = ServerPacket.RoomJoined(
+                        messageId = UUID.randomUUID().toString(),
+                        timestamp = now,
+                        assignedPlayerId = packet.playerId,
+                        sessionToken = sessionToken,
+                        hostPlayerId = hostPlayerId,
+                        view = view
+                    )
+                    broadcastStateUpdate()
+                    return response
                 }
 
                 val player = Player(
@@ -176,6 +250,15 @@ class DetectiveHostServer(
             }
 
             is ClientPacket.SubmitGuess -> {
+                if (!checkRateLimit(guessRateLimits, packet.playerId, maxPerWindow = 5, windowMillis = 1000L, now = now)) {
+                    return ServerPacket.Error(
+                        messageId = UUID.randomUUID().toString(),
+                        timestamp = now,
+                        code = "RATE_LIMITED",
+                        message = "Please wait before submitting another deduction."
+                    )
+                }
+
                 val guessResult = engine.submitGuess(
                     playerId = packet.playerId,
                     challengeType = packet.challengeType,
@@ -258,6 +341,15 @@ class DetectiveHostServer(
             }
 
             is ClientPacket.SendChat -> {
+                if (!checkRateLimit(chatRateLimits, packet.playerId, maxPerWindow = 10, windowMillis = 1000L, now = now)) {
+                    return ServerPacket.Error(
+                        messageId = UUID.randomUUID().toString(),
+                        timestamp = now,
+                        code = "RATE_LIMITED",
+                        message = "Chat rate limit exceeded. Please slow down."
+                    )
+                }
+
                 val sender = engine.players[packet.playerId] ?: return null
                 val chatMsg = ChatMessageDto(
                     id = UUID.randomUUID().toString(),
@@ -390,12 +482,36 @@ class DetectiveHostServer(
             }
 
             is ClientPacket.Heartbeat -> {
+                checkRoundTimeout(now)
                 ServerPacket.HeartbeatAck(
                     messageId = UUID.randomUUID().toString(),
                     timestamp = now
                 )
             }
         }
+    }
+
+    /**
+     * Checks if the active investigation round has exceeded its authoritative deadline.
+     * Evaluates timeout atomics and broadcasts sanitized state sync if transition occurred.
+     */
+    fun checkRoundTimeout(currentEpochMillis: Long = System.currentTimeMillis()): List<String> {
+        val rs = engine.roundState ?: return emptyList()
+        if (engine.phase == com.detectivegenius.core.model.GamePhase.INVESTIGATION && !rs.isResolved && engine.isRoundTimedOut(currentEpochMillis)) {
+            val eliminated = engine.evaluateRoundTimeout(engine.currentRound)
+            broadcastStateUpdate()
+            return eliminated
+        }
+        return emptyList()
+    }
+
+    /**
+     * Authoritatively evaluates round timeout for an explicit round or current round.
+     */
+    fun evaluateRoundTimeout(targetRound: com.detectivegenius.core.model.GameRound? = null): List<String> {
+        val eliminated = engine.evaluateRoundTimeout(targetRound)
+        broadcastStateUpdate()
+        return eliminated
     }
 
     /**
