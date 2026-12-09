@@ -1,223 +1,421 @@
-# 🕵️ کارآگاه نابغه | Detective Genius
+# Detective Genius | کارآگاه نابغه
 
 <div align="center">
 
-![Detective Genius Logo](app/src/main/assets/www/images/logo.png)
+<img src="app/src/main/assets/www/images/logo.png" alt="Detective Genius Logo" width="220" />
 
-**بازی دورهمی، معمایی و استنتاج اجتماعی کاملاً آفلاین برای ۴ تا ۲۰ کارآگاه**  
-*Fun, Offline Social Deduction & Mystery Party Game for 4 to 20 Detectives*
+### *Every answer is a clue. Every player is a suspect.*
 
-[![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20Web-brightgreen.svg)](#)
-[![Network](https://img.shields.io/badge/Network-100%25%20Offline%20LAN%20%2F%20Hotspot-blue.svg)](#)
-[![Version](https://img.shields.io/badge/Version-1.0.1%20(Build%202)-orange.svg)](#)
-[![Language](https://img.shields.io/badge/Languages-Farsi%20(Primary)%20%7C%20English-purple.svg)](#)
-[![Signatures](https://img.shields.io/badge/Security-Dual%20v2%2Fv3%20APK%20Signed-success.svg)](#)
+**An offline social deduction party game where player-created questions become sealed evidence, conversations become interrogations, and one hidden Joker plays an asymmetric game of deception.**
+
+[![Platform: Android](https://img.shields.io/badge/Platform-Android%208.0%2B%20(API%2026--34)-3DDC84?logo=android&logoColor=white)](#download)
+[![Players: 4–20](https://img.shields.io/badge/Players-4--20%20(Even%20Groups)-orange)](#at-a-glance)
+[![Network: 100% Offline](https://img.shields.io/badge/Network-100%25%20Offline%20LAN%20%2F%20Hotspot-blue)](#offline)
+[![Languages: English & Persian](https://img.shields.io/badge/Languages-English%20%7C%20Persian%20(%D9%81%D8%A7%D8%B1%D8%B3%DB%8C)-purple)](#at-a-glance)
+[![Engine: Pure Kotlin](https://img.shields.io/badge/Engine-Pure%20Kotlin%20(0%20Platform%20Deps)-7F52FF?logo=kotlin&logoColor=white)](#architecture)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+[**Download Release APK**](#download) • [**How to Play**](#how-to-play) • [**Game Rules**](#rules) • [**Technical Architecture**](#architecture) • [**راهنمای فارسی (README in Persian)**](README.fa.md)
 
 </div>
 
 ---
 
-## 📖 فهرست مطالب | Table of Contents
-1. [معرفی بازی | Overview](#-معرفی-بازی--overview)
-2. [ویژگی‌های کلیدی و جدید | Key & New Features](#-ویژگیهای-کلیدی-و-جدید--key--new-features)
-3. [رادار خودکار جستجوی اتاق و ورود مستقیم | Network Search Radar & Direct Connect](#-رادار-خودکار-جستجوی-اتاق-و-ورود-مستقیم--network-search-radar--direct-connect)
-4. [بازی دورهمی دست‌به‌دست روی گوشی مشترک | Pass-The-Phone Offline Mode](#-بازی-دورهمی-دستبهدست-روی-گوشی-مشترک--pass-the-phone-offline-mode)
-5. [نقش فوق‌محرمانه جوکر | The Strictly Confidential Joker Role](#-نقش-فوقمحرمانه-جوکر--the-strictly-confidential-joker-role)
-6. [مراحل جریان بازی | Gameplay Loop](#-مراحل-جریان-بازی--gameplay-loop)
-7. [سیستم وصیت‌نامه کارآگاه حذف‌شده | The Final Will](#-سیستم-وصیتنامه-کارآگاه-حذفشده--the-final-will)
-8. [نشان کارآگاهی و بازیابی پرونده | Unique Badge & Reconnection](#-نشان-کارآگاهی-و-بازیابی-پرونده--unique-badge--reconnection)
-9. [سیستم ۳ دور پرونده، حد نصاب‌های صعود و زمان‌سنج دورها | 3-Rounds Cumulative Engine & Timers](#-سیستم-۳-دور-پرونده-حد-نصابهای-صعود-و-زمانسنج-دورها--3-rounds-cumulative-engine--timers)
-10. [راهنمای اتصال آفلاین و هات‌اسپات | Offline Hotspot Guide](#-راهنمای-اتصال-آفلاین-و-هاتاسپات--offline-hotspot-guide)
-11. [معماری فنی و امنیت شبکه | Architecture & Network Security](#-معماری-فنی-و-امنیت-شبکه--architecture--network-security)
-12. [راهنمای ساخت بسته APK | APK Build Pipeline](#-راهنمای-ساخت-بسته-apk--apk-build-pipeline)
+<a id="at-a-glance"></a>
+## 📋 At a Glance
+
+| Attribute | Verified Product Specification |
+|---|---|
+| **Genre** | Social deduction / mystery party game |
+| **Player Count** | **4 to 20 players** (even-numbered groups: 4, 6, 8, ..., 20) |
+| **Primary Platform** | **Android 8.0+** (API 26–34); Web preview server available for development |
+| **Connectivity** | **100% Offline** — Local Wi-Fi or Mobile Hotspot (zero internet or cloud required) |
+| **Play Styles** | **Multi-device wireless local network** or single-device **Pass-the-Phone** mode |
+| **Languages** | **Persian (فارسی)** with native RTL support & **English** with instant in-app toggle |
+| **Core Roles** | Ordinary Detectives vs. **One Hidden Joker** |
+| **Game Structure** | **3 cumulative rounds** ($T_{\text{round}} = 5 \times N_{\text{initial}}$ minutes per round) |
+| **Evidence Model** | **Exactly 1 sealed evidence package** ($Q_k, A_l$) per ordinary detective |
+| **License** | Open Source — [MIT License](LICENSE) |
 
 ---
 
-## 🔎 معرفی بازی | Overview
+## 🔍 The Experience
 
-**کارآگاه نابغه (Detective Genius)** یک بازی استنتاج اجتماعی و دورهمی مهیج است که بر پایه تعامل انسانی، شواهد دست‌نویس و گفتگوهای هوشمندانه طراحی شده است.
+In **Detective Genius**, your living room becomes an active crime investigation room. Unlike traditional social deduction games where players vote based on arbitrary suspicions, Detective Genius turns your friends' own thoughts, humor, and handwriting into the central mystery.
 
-* **تعداد بازیکنان:** ۴ تا ۲۰ نفر (تعداد حتماً باید زوج باشد: ۴، ۶، ۸، ...).
-* **پشتیبانی از هر دو حالت بازی:** هم به صورت شبکه محلی (چند گوشی متصل به هات‌اسپات/مودم) و هم به صورت دورهمی دست‌به‌دست (چند دوست روی یک گوشی مشترک میزبان).
-* **بدون ربات فرضی:** تمامی سوالات، پاسخ‌ها و تعاملات به دست خود بازیکنان انجام می‌شود.
-* **۱۰۰٪ آفلاین:** بدون نیاز به اینترنت، مصرف داده یا سرورهای ابری خارجی؛ تنها با اتصال به نقطه اتصال همراه (Hotspot) یا وای‌فای محلی.
-* **زبان:** زبان اصلی و پیش‌فرض برنامه **فارسی اصیل و خودمونی** با پشتیبانی کامل از چینش راست‌به‌چپ (RTL) و زبان انگلیسی.
+At the start of every match, each player secretly authors three creative inquiries and answers three anonymous questions from someone else. The game's assignment engine partitions these questions and answers into **sealed evidence packages**, distributing exactly one package to each ordinary detective.
+
+As conversations unfold across the room or over private local radio channels, you must deduce four interconnected relationships while keeping your own identity protected. But beware: hidden among the detectives is **The Joker** — a saboteur who holds the entire truth database, cannot be eliminated by mistakes or timeouts, and wins if the detectives run out of time or eliminate each other.
 
 ---
 
-## ✨ ویژگی‌های کلیدی و جدید | Key & New Features
+## ⚡ What Makes Detective Genius Different?
 
-* 📡 **رادار خودکار جستجوی پرونده (Live Radar Discovery):** پایش امواج برودکست و کشف لحظه‌ای اتاق‌های فعال روی شبکه بدون نیاز به تایپ IP.
-* ⚡ **کارت اتصال ۱-لمسی مستقیم (Quick Direct Connect):** اتصال سریع با پیش‌فرض گیت‌وی هات‌اسپات (`192.168.43.1`) یا مودم محلی.
-* 🔒 **ساخت آسان اتاق با رمز عبور دلخواه:** قابلیت نام‌گذاری دلخواه اتاق پرونده و تعیین رمز عبور اختیاری جهت جلوگیری از ورودهای ناخواسته.
-* 📱 **حالت دست‌به‌دست آفلاین (Pass-The-Phone):** ثبت آفلاین سوالات و جواب‌های دوستان دورهمی روی یک گوشی، با تب‌های تفکیک‌شده روی تخته معما.
-* 🃏 **محرمانگی مطلق و قطعی نقش جوکر (Strict Zero-Leak Privacy):** اعلام نقش فقط یک‌بار در ابتدای بازی منحصراً به خود جوکر با هشدار حفظ رازداری، و حذف کامل هرگونه کارت رهگیری از روی تخته معماها تا در گوشی مشترک هویت جوکر فاش نشود.
-* ⏱️ **موتور ۳ دور حذفی تجمیعی با زمان‌بندی پویا:** شمارش معکوس دور اول منحصراً زمانی شروع می‌شود که تمام سوالات و جواب‌ها ثبت و پاکت‌های محرمانه مدارک مهروموم و توزیع شده باشند (مدت هر دور = تعداد بازیکنان × ۵ دقیقه).
-* 🚀 **پاسخ‌دهی لمسی آنی (Zero Tap Delay):** حذف تاخیر لمسی ۳۰۰ میلی‌ثانیه‌ای در موبایل با `touch-action: manipulation` و بهینه‌سازی ترِد جاوااسکریپت.
+Why play Detective Genius instead of Mafia, Werewolf, or generic voting games?
 
----
-
-## 📡 رادار خودکار جستجوی اتاق و ورود مستقیم | Network Search Radar & Direct Connect
-
-صفحه **پیوستن به پرونده** مجهز به سیستم دیسکاوری ترکیبی پیشرفته است:
-
-1. **پایش بیکن‌های برودکست UDP (پورت ۸۸۸۹):**
-   - سرور داخلی میزبان بیکن‌های زنده حاوی شناسه اتاق، نام، میزبان و وضعیت رمز عبور را به صورت همزمان به:
-     - برودکست عمومی IPv4 (`255.255.255.255:8889`)
-     - برودکست اختصاصی هات‌اسپات (`192.168.43.255:8889`)
-     - آدرس‌های برودکست تمام کارت‌های شبکه فعال سیستم (`addr.broadcast`)
-     - آدرس گروه چندپخشی استاندارد (`239.255.255.250:8889`)
-     ارسال می‌کند.
-2. **قفل چندپخشی اندروید (Android MulticastLock):**
-   - در اندروید، فعال بودن `WifiManager.MulticastLock` مانع از نادیده گرفتن بسته‌های UDP توسط چیپست وای‌فای می‌شود.
-3. **پویش موازی گیت‌وی و جدول ARP کرنل:**
-   - متد بومی برنامه به صورت نامسدودکننده (Non-blocking) در پس‌زمینه، آدرس گیت‌وی DHCP (`dhcpInfo.gateway`) و دستگاه‌های موجود در جدول ARP لینوکس (`/proc/net/arp`) را پایش کرده و بدون فریز کردن رابط کاربری، اتاق‌ها را روی رادار نمایان می‌سازد.
-4. **کارت اتصال مستقیم ۱-لمسی (Quick Direct Connect):**
-   - برای راحتی حداکثری، یک کارت با ورودی IP و دکمه‌های آماده «📱 هات‌اسپات (192.168.43.1)» و «📶 وای‌فای مودم» تعبیه شده است تا تنها با یک لمس بتوان به اتاق میزبان پیوست.
+1. **Your Friends Create the Evidence**  
+   There are no static cards or pre-written murder scenarios. Every question and answer is created by the players in the room, making every match socially unique, hilarious, and unpredictable.
+2. **Individually Sealed Evidence Packages**  
+   Each ordinary detective receives exactly one confidential dossier containing questions authored by one detective and answered by another. Information is distributed asymmetrically from the very first minute.
+3. **The Joker Plays a Fundamentally Different Game**  
+   The Joker is not just another hidden role with a vote. The Joker receives the *complete* ground-truth database and works toward an elimination target while remaining in the shadows.
+4. **Real Mathematical Deduction Beyond Social Voting**  
+   Victory requires solving four concrete deduction challenges ($Q_1$ to $Q_4$). Players must cross-examine suspects and correlate handwriting, tone, and clues to connect the evidence.
+5. **Three-Round Escalating Pressure**  
+   A dynamic three-round cumulative qualification engine replaces static countdown clocks. Detectives must solve $\ge 2$ mysteries in Round 1, $\ge 3$ in Round 2, and all $4$ in Round 3 to survive.
+6. **Zero Cloud Dependencies & Zero Data Footprint**  
+   Matches run entirely over your phone's local hotspot or home Wi-Fi. No account registration, no remote servers, no data harvesting, and no latency.
 
 ---
 
-## 📱 بازی دورهمی دست‌به‌دست روی گوشی مشترک | Pass-The-Phone Offline Mode
+<a id="how-to-play"></a>
+## 🎮 How to Play
 
-اگر در دورهمی، همه دوستان گوشی متصل به شبکه نداشته باشند یا مایل به بازی روی یک گوشی باشند:
+```mermaid
+flowchart TD
+    A[1. Lobby & Room Setup] --> B[2. Craft 3 Inquiries]
+    B --> C[3. Answer Anonymously]
+    C --> D[4. Sealed Package Distribution]
+    D --> E[5. Investigation & Interrogation]
+    E --> F{6. Three Cumulative Rounds}
+    F -->|Detective Solves 4/4| G[🏆 Detective Victory]
+    F -->|Eliminations Reach Target OR Round 3 Timeout| H[🃏 Joker Victory]
+```
 
-1. **افزودن دوستان در لابی:** میزبان در لابی با دکمه «افزودن دوست دورهمی (روی همین گوشی)» نام دوستان خود را اضافه می‌کند (مثلاً علی، وحید، محمد).
-2. **طرح محرمانه سوالات (دست‌به‌دست):**
-   - ابتدا میزبان ۳ سوال محرمانه خود را ثبت و مهروموم می‌کند.
-   - صفحه به صورت خودکار پیام تحویل گوشی را نشان می‌دهد («🤫 گوشی را به کارآگاه [نام دوست] تحویل دهید»).
-   - هر رفیق ۳ سوال دستی خود را با پیشنهادات آماده یا تایپ آزاد ثبت و تایید می‌کند.
-3. **پاسخ‌دهی محرمانه به سوالات ناشناس:**
-   - پس از بستن حلقه سوالات، سوالات ناشناس اختصاص‌یافته به هر رفیق منحصراً در نوبت خصوصی او نمایش داده شده و او پاسخ‌هایش را می‌نویسد.
-4. **تخته معمای انفرادی با تب‌های تعویض بازیکن:**
-   - در بالای تخته معماها تب‌های نام بازیکنان محلی (`سعید 👑`، `علی`، `وحید`، `محمد`) قرار دارد.
-   - هر بازیکن در نوبت خود نامش را لمس می‌کند و پرونده، پاکت مدارک انحصاری، حدس‌ها و استنتاجات شخصی خود را بررسی می‌نماید.
+### 1. Gather Detectives
+The host creates a room via the automated **Network Search Radar** (port 8889) or launches **Pass-the-Phone** mode. Players join instantly via Wi-Fi or local mobile hotspot without typing external URLs.
 
----
+### 2. Craft Inquiries
+Each player secretly authors **3 custom questions** (e.g. personal quirks, hypothetical dilemmas, or tactical traps) or selects from tailored question prompts.
 
-## 🃏 نقش فوق‌محرمانه جوکر | The Strictly Confidential Joker Role
+### 3. Answer Anonymously
+Questions are distributed anonymously across the group. Each player receives 3 questions authored by another detective and secretly submits their answers.
 
-در بازی‌های دورهمی استنتاجی، رازداری کامل هویت جوکر حیاتی است:
+### 4. Receive Sealed Evidence
+The assignment engine partitions the inquiries and answers into confidential evidence dossiers. Each ordinary detective receives **exactly 1 sealed evidence package** containing questions from Detective A and answers from Detective B ($A \neq B \neq \text{Receiver}$).
 
-* **اعلام نقش فقط یک‌بار در همان ابتدا و تنها به خود جوکر:**
-  - در مرحله طرح سوال، وقتی نوبت اختصاصی بازیکن جوکر آغاز می‌شود، یک پنجره ویژه فوق‌محرمانه به او نمایش داده می‌شود:
-    > «⚠️ **هشدار بسیار مهم (حفظ رازداری):** این پیام فقط و فقط یک‌بار همین الان به شما نمایش داده می‌شود و در هیچ کجای دیگر بازی نشان داده نخواهد شد تا هویت شما لو نرود. لطفاً حتماً به خاطر بسپارید که شما جوکر این پرونده هستید!»
-  - سایر کارآگاهان هیچ پیام یا نشانه‌ای دریافت نمی‌کنند.
-* **حذف کامل کادر جوکر از تخته معماها:**
-  - روی تخته معماها هیچ کارتی مبنی بر جوکر بودن یا شمارنده حذف‌ها نمایش داده نمی‌شود تا هنگام دست‌به‌دست کردن گوشی مشترک یا مشاهده صفحه توسط دیگران، هویت جوکر به هیچ وجه لو نرود.
-* **رهگیری هوشمند در پس‌زمینه:**
-  - موتور بازی تعداد حذف‌ها را در پس‌زمینه ثبت می‌کند. در صورت رسیدن تعداد حذف‌ها به سقف تعیین‌شده ($\lceil \frac{2N}{3} \rceil$)، پیروزی جوکر اعلام شده و پرونده نهایی هویت جوکر را برای همگان فاش می‌کند.
+### 5. Investigate & Cross-Examine
+Players review their personal Mystery Board, cross-examine suspects in person or over encrypted local chat, and submit deductions. Each player has a base allowance of **3 incorrect guesses** before elimination.
 
----
+### 6. Survive Cumulative Rounds
+Detectives must hit cumulative qualification thresholds to survive round transitions. Solving all 4 mysteries triggers an **immediate detective victory**.
 
-## 🔄 مراحل جریان بازی | Gameplay Loop
-
-### ۱. ورود و تشکیل اتاق (Lobby)
-میزبان پرونده را با نام دلخواه و رمز اختیاری استارت می‌زند. سایر رفقا از طریق رادار یا IP متصل می‌شوند یا به عنوان دوست آفلاین در همان گوشی اضافه می‌شوند.
-
-### ۲. طرح ۳ سوال زیرکانه (Manual Question Crafting)
-هر کارآگاه ۳ سوال زیرکانه و شخصی را به صورت دستی می‌نویسد (یا از بانک سوالات پیشنهادی/پروفایل انتخاب می‌کند). سوالات به صورت ناشناس در شبکه توزیع می‌شوند.
-
-### ۳. بازجویی و پاسخ‌دهی دستی (Interrogation Answers)
-هر بازیکن ۳ سوال ناشناس دریافت کرده و پاسخ‌های خود را مهروموم می‌کند.
-
-### ۴. تحویل دقیقاً ۱ پاکت مدارک (Single Sealed Evidence Package)
-به هر کارآگاه **تنها ۱ پاکت مهروموم‌شده مدارک** تحویل داده می‌شود که شامل ۳ سوال و پاسخ‌های متناظر آنهاست که دو کارآگاه دیگر خطاب به یکدیگر نوشته‌اند.
-
-### ۵. تخته معما و کشف ۴ راز بزرگ (The Mystery Board)
-هر کارآگاه با بررسی پاکت و گفتگو در بی‌سیم باید این ۴ معمای انفرادی را حل کند:
-1. **معمای اول:** چه کسی به ۳ سوال طرح‌شده توسط من پاسخ داده است؟
-2. **معمای دوم:** من به ۳ سوال چه کسی پاسخ دادم؟
-3. **معمای سوم:** چه کسی نویسنده سوالات موجود در پاکت مدارک من است؟
-4. **معمای چهارم:** چه کسی به سوالات موجود در پاکت مدارک من پاسخ داده است؟
-
-> ⚠️ **قانون ۳ اشتباه:** هر کارآگاه تنها مجاز به ۳ حدس اشتباه است. با ثبت سومین اشتباه، کارآگاه حذف می‌شود.
+### 7. Find the Joker — or Fall into the Trap
+Detectives can secretly accuse a suspect of being the Joker. Guess correctly to earn a Golden Envelope bonus; guess wrong twice and you are eliminated immediately!
 
 ---
 
-## 📜 سیستم وصیت‌نامه کارآگاه حذف‌شده | The Final Will
+<a id="rules"></a>
+## 🧩 The Four Mysteries
 
-کارآگاه حذف‌شده پیش از انتقال به حالت تماشاگر فرصتی ۴۵ ثانیه‌ای برای ثبت یکی از ۳ وصیت‌نامه زیر دارد:
+Every ordinary detective is challenged to solve **four distinct deduction objectives**:
 
-1. **🎯 اتهام نهایی (Final Accusation):** متهم کردن یکی از کارآگاهان فعال با ذکر دلایل.
-2. **💡 افشای نهایی (Final Revelation):** رو کردن یک سرنخ کلیدی یا استنتاج شخصی.
-3. **❓ یک سوال آخر (One Last Question):** سوال‌پیچ کردن یک کارآگاه فعال در اتاق با امکان پاسخ‌دهی عمومی.
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                        THE FOUR MYSTERIES                              │
+├────────────────────────────────────────────────────────────────────────┤
+│  Q1: Who answered the questions I created?                            │
+│  Q2: Whose questions did I answer?                                     │
+│  Q3: Who authored the questions in my sealed evidence package?         │
+│  Q4: Who answered the questions in my sealed evidence package?         │
+└────────────────────────────────────────────────────────────────────────┘
+```
 
----
+```mermaid
+flowchart LR
+    Author[Detective A: Author] -->|Writes Questions| Package[Sealed Evidence Package]
+    Answerer[Detective B: Answerer] -->|Writes Answers| Package
+    Package -->|Assigned Privately| Holder[Detective C: Evidence Holder]
+    
+    style Author fill:#1e293b,stroke:#3b82f6,stroke-width:2px,color:#fff
+    style Answerer fill:#1e293b,stroke:#10b981,stroke-width:2px,color:#fff
+    style Holder fill:#1e293b,stroke:#f59e0b,stroke-width:2px,color:#fff
+    style Package fill:#0f172a,stroke:#ef4444,stroke-width:2px,color:#fff
+```
 
-## 🪪 نشان کارآگاهی و بازیابی پرونده | Unique Badge & Reconnection
-
-هر بازیکن یک **نشان کارآگاهی انحصاری (Unique Detective Badge ID)** مانند `DET-8492` دارد:
-
-* **ذخیره‌سازی پایدار:** این کد در حافظه محلی ذخیره می‌شود و قابلیت کپی سریع دارد.
-* **بازیابی کامل پرونده:** در صورت قطعی اتصال یا خروج ناگهانی، با وارد کردن نشان در صفحه ورود یا لمس کارت پرونده فعال در صفحه اصلی، ۱۰۰٪ سوالات، پاسخ‌ها، پاکت مدارک و حدس‌های ثبت‌شده بازیابی می‌شود.
-
----
-
-## ⏱️ سیستم ۳ دور پرونده، حد نصاب‌های صعود و زمان‌سنج دورها | 3-Rounds Cumulative Engine & Timers
-
-* **سیستم ۳ دور متوالی (Three Rounds Structure):** بازی پرونده در ۳ دور مستقل و مرحله‌ای برگزار می‌شود:
-  - **دور اول (Round 1):** حد نصاب صعود: حل حداقل ۲ معما از ۴ معما.
-  - **دور دوم (Round 2):** حد نصاب صعود: حل حداقل ۳ معما از ۴ معما در مجموع دورهای ۱ و ۲.
-  - **دور سوم (Round 3):** دور نهایی؛ کشف تمام ۴ معما برای پیروزی قطعی کارآگاهان.
-* **زمان‌سنج هر دور (Per-Round Timers):** مدت زمان هر دور دقیقاً **۵ دقیقه به ازای هر بازیکن اصلی** است (`مدت دور = تعداد بازیکنان اصلی × ۵ دقیقه`). ساعت قدیمی ۸ ساعته و وقت اضافه منسوخ و حذف گردیدند.
-* **پیروزی فوری کارآگاهان:** هر زمان هر کارآگاهی موفق به حل هر ۴ معما در هر دوری شود، بلافاصله پیروزی قطعی کارآگاهان اعلام می‌شود.
-* **صعود زودهنگام به دور بعد:** در صورت کسب حد نصاب توسط تمام کارآگاهان فعال، دور بلافاصله پایان یافته و دور بعدی با تایمر تازه آغاز می‌شود.
-* **حذف در پایان مهلت دور:** کارآگاهانی که تا پایان زمان دور به حد نصاب نرسند، بلافاصله حذف شده و پاکت مدارک آن‌ها به صورت عمومی فاش می‌گردد. در صورت پایان دور ۳ بدون حل ۴ معما، جوکر برنده اعلام می‌شود.
-* **مصونیت دائمی و مطلق جوکر (Permanent Joker Immunity):** جوکر هرگز و تحت هیچ شرایطی حذف نمی‌شود، معما حل نمی‌کند و پایگاه داده کامل را دریافت می‌کند.
-* **سیستم شناسایی مخفی جوکر و آستانه مجازات دسته‌جمعی (Secret Joker Identification & Collective Elimination Threshold):**
-  - **تعریف صریح $N$ (Definition of $N$):** در تمامی فرمول‌های بازی، متغیر $N$ دقیقاً برابر با **تعداد کل بازیکنان، با احتساب خود جوکر** است ($N = N_{\text{total}}$؛ مثلاً در یک بازی ۶ نفره با ۵ کارآگاه و ۱ جوکر، $N = 6$ است).
-  - **فرآیند اتهام مخفی:** هر کارآگاه عادی زنده می‌تواند مخفیانه یک مظنون را به عنوان جوکر متهم کند (جوکر حق اتهام ندارد و نتیجه اتهام فقط به خود کارآگاه اعلام می‌شود).
-    - **اتهام درست (Correct Accusation):** اعطای پاداش محرمانه پاکت زرین شامل سهمیه خطای مازاد (`minOf(3, maxOf(1, (N+7)/8))`) به کارآگاه، بدون فاش شدن هویت جوکر برای سایرین.
-    - **اولین اتهام نادرست (First Incorrect Accusation):** ابطال کلیه سهمیه‌های خطای جایزه استفاده‌نشده (ظرفیت پایه ۳ خطا دست‌نخورده باقی می‌ماند).
-    - **دومین اتهام نادرست (Second Incorrect Accusation):** حذف قطعی و فوری کارآگاه خطاکار (`SECOND_WRONG_JOKER_IDENTIFICATION`) و افشای عمومی بسته مدارک او.
-  - **آستانه مجازات دسته‌جمعی (Collective Elimination Threshold):**
-    - فرمول ریاضی آستانه برابر است با $\lceil N / 2 \rceil$ (`ceil(N / 2)`).
-    - **منطق مجازات:** به محض اینکه تعداد کارآگاهان متمایزی که جوکر را درست شناسایی کرده‌اند به حد آستانه $\lceil N / 2 \rceil$ برسد، **تمامی بازیکنانی که اتهام درست ثبت کرده بودند به صورت همزمان مشمول مجازات دسته‌جمعی حذف خواهند شد** (`COLLECTIVE_JOKER_IDENTIFICATION_PENALTY`) و بسته‌های مدارک آن‌ها فاش می‌گردد.
-    - **مثال ملموس:** در یک بازی ۶ نفره ($N = 6$؛ ۵ کارآگاه + ۱ جوکر)، آستانه مجازات برابر با $\lceil 6 / 2 \rceil = 3$ اتهام درست است. با ثبت سومین اتهام درست، هر ۳ کارآگاهی که اتهام درست زده بودند همزمان حذف می‌شوند!
-    - **جدول مرجع آستانه مجازات دسته‌جمعی و سقف حذفیات جوکر:**
-      | تعداد کل بازیکنان شامل جوکر ($N$) | سقف پیروزی جوکر $\lceil \frac{2N}{3} \rceil$ | آستانه مجازات دسته‌جمعی $\lceil \frac{N}{2} \rceil$ | اثر رسیدن به آستانه |
-      |:---:|:---:|:---:|---|
-      | **۴ نفر** ($3\text{ Det} + 1\text{ Joker}$) | ۳ حذف | **۲ اتهام درست** | حذف اتمیک هر ۲ کارآگاهی که اتهام درست ثبت کردند |
-      | **۶ نفر** ($5\text{ Det} + 1\text{ Joker}$) | ۴ حذف | **۳ اتهام درست** | حذف اتمیک هر ۳ کارآگاهی که اتهام درست ثبت کردند |
-      | **۸ نفر** ($7\text{ Det} + 1\text{ Joker}$) | ۶ حذف | **۴ اتهام درست** | حذف اتمیک هر ۴ کارآگاهی که اتهام درست ثبت کردند |
-      | **۱۰ نفر** ($9\text{ Det} + 1\text{ Joker}$) | ۷ حذف | **۵ اتهام درست** | حذف اتمیک هر ۵ کارآگاهی که اتهام درست ثبت کردند |
-* **افشای عمومی پاکت مدارک کارآگاهان حذف‌شده (Public Evidence-Package Reveal):** با حذف هر کارآگاه عادی (به هر علتی: ۳ خطا، پایان زمان دور، اتهام نادرست دوم یا مجازات دسته‌جمعی)، پاکت مدارک او برای همیشه و برای تمام بازیکنان علنی و فاش می‌گردد.
+### Derangement Invariants
+The core engine guarantees that no player receives their own questions, their own answers, or their own evidence package ($A \neq B$, $C \neq A$, and $C \neq B$). Every ordinary detective starts with partial information, creating a closed network of mutual dependency where players must cross-reference evidence to deduce the full chain.
 
 ---
 
-## 📶 راهنمای اتصال آفلاین و هات‌اسپات | Offline Hotspot Guide
+## 🃏 The Secret Joker Role
 
-1. **گام ۱:** میزبان «نقطه اتصال همراه (Hotspot)» گوشی خود را روشن می‌کند (نیازی به اینترنت یا دیتا نیست).
-2. **گام ۲:** سایر دوستان وای‌فای گوشی خود را روشن کرده و به هات‌اسپات میزبان متصل می‌شوند.
-3. **گام ۳:** میزبان در برنامه «ساخت پرونده» را می‌زند.
-4. **گام ۴:** سایر دوستان وارد «پیوستن به پرونده» می‌شوند؛ اتاق به صورت خودکار روی رادار نمایان می‌شود. در صورت تمایل می‌توانند دکمه «📱 ورود مستقیم با IP» را لمس کنند.
+The **Joker** is an asymmetric saboteur secretly assigned at the start of the match.
+
+<div align="center">
+
+| Joker Trait | Game Mechanism |
+|---|---|
+| **Secret Identity** | Disclosed privately to the Joker only once at the start of the game. |
+| **Complete Truth Dossier** | The Joker privately receives the **entire database** of all questions, answers, and assignments. |
+| **Permanent Immunity** | The Joker **cannot be eliminated** by incorrect guesses or round timeouts. |
+| **Exempt from Mysteries** | The Joker does not solve the 4 mysteries and does not undergo round qualification. |
+| **Primary Victory Condition** | Achieved when detective eliminations reach $T = \left\lceil \frac{2 \times N}{3} \right\rceil$ (where $N$ is total player count). |
+| **Timeout Victory Condition** | If Round 3 expires without any detective solving all 4 mysteries, **the Joker wins immediately**. |
+
+</div>
+
+### Secret Joker Accusation & Collective Penalty
+Ordinary detectives can secretly accuse a suspect of being the Joker:
+* **Correct Accusation:** The detective receives private confirmation and a **Golden Envelope** bonus mistake allowance. The Joker's identity is *not* revealed to others.
+* **First Incorrect Accusation:** Forfeits any unused bonus allowance; base 3 mistake allowances remain intact.
+* **Second Incorrect Accusation:** The detective is **eliminated immediately** and their evidence package is made public.
+* **Collective Penalty Threshold:** When the count of detectives who correctly identify the Joker reaches $T_{\text{collective}} = \left\lceil \frac{N}{2} \right\rceil$ (where $N$ includes the Joker), **all correct accusers are eliminated atomically!** This critical balance mechanic prevents group coalitions from easily cornering the Joker.
 
 ---
 
-## 🛠️ معماری فنی و امنیت شبکه | Architecture & Network Security
+## ⏱️ Three-Round Progression
 
-* **پیکربندی امنیت شبکه اندروید ۹+ (`network_security_config.xml`):** پشتیبانی کامل از ترافیک محلی HTTP روی ساب‌نت‌های هات‌اسپات و روتر بدون انسداد Cleartext.
-* **سرور تعبیه‌شده بدون وابستگی خارجی (`EmbeddedHttpServer.kt`):** سرور چندنخی کاتلین مبتنی بر سوکت استاندارد جاوا با مدیریت نشست‌ها، احراز هویت رمز عبور، پایش ضربان قلب و هماهنگ‌سازی بلادرنگ وضعیت بازی.
-* **ارتباط بومی بدون محدودیت CORS (`DetectiveNativeBridge`):** اجرای درخواست‌های شبکه در اندروید از طریق پل بومی جاوا `HttpURLConnection` برای دور زدن محدودیت‌های امنیتی WebKit.
+Matches progress through three distinct cumulative rounds:
+
+| Round | Cumulative Qualification Target | Max Duration Formula | 8-Player Example |
+|:---:|---|:---:|:---:|
+| **Round 1** | Solve at least **2 of 4** mysteries | $N_{\text{initial}} \times 5\text{ min}$ | **40 minutes** |
+| **Round 2** | Solve at least **3 of 4** mysteries in total | $N_{\text{initial}} \times 5\text{ min}$ | **40 minutes** |
+| **Round 3** | Solve **all 4 of 4** mysteries to win | $N_{\text{initial}} \times 5\text{ min}$ | **40 minutes** |
+
+* **Fixed Duration:** Each round duration is calculated using the initial starting player count $N_{\text{initial}}$ and does not shrink when players are eliminated.
+* **Early Advancement:** If all non-eliminated detectives qualify early, the round advances immediately.
+* **Timeout Elimination:** Detectives who fail to meet the cumulative threshold when a round ends are eliminated.
+* **Definitive Round 3 Endgame:** If Round 3 expires without a detective victory, the Joker wins. There is no overtime, draw, or tie-breaker.
 
 ---
 
-## 📦 راهنمای ساخت بسته APK | APK Build Pipeline
+<a id="offline"></a>
+## 📶 Play Together, 100% Offline
 
-پروژه دارای پایپ‌لاین ساخت خودکفا و کامپایل رسمی `./build-apk.sh` است:
+Detective Genius supports two distinct local play modes:
+
+### 1. Multi-Device Wireless Local Network
+* **Host Setup:** One player creates the room. The phone's local IP and port are broadcasted automatically.
+* **Search Radar:** Player devices scan UDP port `8889` and discover active rooms instantly.
+* **1-Tap Direct Connect:** Connect directly to the host's mobile hotspot gateway (`192.168.43.1`) or local Wi-Fi router IP.
+* **Encrypted Radio:** Send private direct messages or public transmissions over local TCP sockets without touching external networks.
+
+### 2. Pass-the-Phone Mode (Single Device)
+* If only one device is available, multiple friends can play on the host phone.
+* Players take turns crafting questions, submitting answers, and inspecting their personal Mystery Board tabs.
+* Confidential transition screens protect private player views and the Joker's identity during handoffs.
+
+---
+
+## 📜 Elimination & The Will Protocol
+
+Elimination is not the end of a detective's contribution to the case:
+
+1. **Public Evidence Reveal:**  
+   The moment an ordinary detective is eliminated (via 3 mistakes, round timeout, or second wrong accusation), their sealed evidence package is **permanently revealed to all players**, unlocking crucial ground truth for surviving detectives.
+2. **The 45-Second Final Will:**  
+   The eliminated detective has a strictly timed 45-second window to submit one final testament to the wire:
+   * **Accusation:** Publicly accuse a suspect with supporting rationale.
+   * **Revelation:** Disclose a key clue or deduction.
+   * **Question:** Formally interrogate an active player.
+3. **Spectator Mode:**  
+   Eliminated detectives remain in the game room as spectators to watch the dramatic conclusion.
+
+---
+
+## 📸 Media & Visual Assets
+
+### Official Product Identity
+The high-resolution Detective Genius identity and UI design tokens are packaged directly in the application:
+
+<div align="center">
+
+| App Icon & Identity | System Architecture (Fig. 1) | Single-Package Partition Model (Fig. 3) |
+|:---:|:---:|:---:|
+| <img src="app/src/main/assets/www/images/logo.png" width="160" alt="Detective Genius Logo" /> | <img src="patent_drawings/fig1_system_architecture.png" width="220" alt="System Architecture Diagram" /> | <img src="patent_drawings/fig3_information_partition.png" width="220" alt="Partition Model" /> |
+
+</div>
+
+### In-App Screenshot Capture Checklist
+For reviewers and physical device testers, the application features 10 distinct portrait views:
+- [x] **Home / Case File:** Main menu with quick radar connect, host room, and language selector.
+- [x] **Network Radar:** Live discovery view displaying active rooms, player counts, and ping.
+- [x] **Case Lobby:** Ready room with custom avatar picker and host launch controls.
+- [x] **Question Crafting:** Interactive inquiry composer with custom input and prompt chips.
+- [x] **Anonymous Answering:** Confidential interrogation card with anonymous question display.
+- [x] **Dossier Distribution:** Envelope unsealing animation and package delivery.
+- [x] **Mystery Board:** Deduction dashboard featuring Q1–Q4 challenges, strikeout counter, and guess pickers.
+- [x] **Package Viewer:** Private inspection card showing held questions and answers.
+- [x] **Encrypted Radio:** Local walkie-talkie chat with direct detective-to-detective channels.
+- [x] **Case Closed:** End-game victory screen presenting full case summary and Joker reveal.
+
+---
+
+<a id="download"></a>
+## 📦 Download & Installation
+
+The production Android package is self-contained, offline-first, and verified with Google APK signing standards.
+
+### Release Artifacts
+
+| Package | Format | Version | Architecture | SHA-256 Checksum |
+|---|---|---|---|---|
+| **[DetectiveGenius-release.apk](release/DetectiveGenius-release.apk)** | Signed Release APK | **1.0.1** (code: 2) | Universal (arm64, armv7, x86_64) | `e756dbc7d4b878fdd10d50535d2316f236fa8cc56e21697e42df5919aabb78c7` |
+| **[DetectiveGenius-debug.apk](release/DetectiveGenius-debug.apk)** | Debug APK | **1.0.1** (code: 2) | Universal | `9c1e5a8940c15649b4e5790f01cf264b7bd5740ffb4f528604e38f85b5517a05` |
+
+### Device Requirements
+* **Minimum OS:** Android 8.0 Oreo (API level 26)
+* **Target OS:** Android 14 (API level 34)
+* **Screen Orientation:** Enforced Portrait
+* **Permissions:** Local Network Access (`ACCESS_WIFI_STATE`, `CHANGE_WIFI_MULTICAST_STATE`, `INTERNET` for localhost sockets)
+
+### Installation Steps
+1. Download **`DetectiveGenius-release.apk`** from the table above or the [Releases page](https://github.com/Saeidoscar/Detective-Genius/releases).
+2. On your Android device, open the downloaded APK file.
+3. If prompted, allow installation from your browser or file manager ("Install unknown apps").
+4. Launch **کارآگاه نابغه (Detective Genius)** and create or join a case room!
+
+---
+
+<a id="architecture"></a>
+## 🛠️ Technical Architecture
+
+Detective Genius is engineered with clean separation of concerns, ensuring core game mechanics remain independent of platform runtimes:
+
+```mermaid
+flowchart TD
+    subgraph Engine["Pure Kotlin Game Engine (game-engine)"]
+        FSM[Deterministic State Machine]
+        Solver[Assignment Solver & Invariants]
+        Validator[Mystery Challenge Evaluator]
+        Rounds[3-Round Cumulative Timer]
+    end
+
+    subgraph Server["Local Networking Server (networking)"]
+        HostServer[DetectiveHostServer]
+        SessionAuth[Session Token Authentication]
+        RateLimiter[Sliding-Window Rate Limiter]
+        Discovery[UDP Search Radar Port 8889]
+    end
+
+    subgraph Client["Android Native & Web UI (app)"]
+        Activity[MainActivity & WebAppInterface]
+        NativeBridge[LAN-Restricted HTTP Bridge]
+        WebView[Portrait UI: HTML5 / CSS3 / JS]
+    end
+
+    HostServer --> FSM
+    HostServer --> SessionAuth
+    HostServer --> RateLimiter
+    Client <-->|Local Wi-Fi / Hotspot| HostServer
+```
+
+### Key Engineering Standards
+* **Pure Kotlin Engine:** Zero dependencies on `android.*` or third-party web frameworks inside `game-engine/`. 100% testable on pure JVM.
+* **Host Authority:** The host device validates all intents, administers timers, checks rate limits, and broadcasts sanitized state snapshots.
+* **Privacy by Design:** `createClientView(playerId)` filters all sensitive information. Non-Joker detectives never receive Joker targets, database dumps, or other detectives' unrevealed packages.
+* **Network Hardening:**
+  * Strict session token validation (`sessionId == playerId`) on all WebSocket packets.
+  * Sliding-window burst rate limiters (max 5 guesses/sec, 10 chats/sec).
+  * Payload size limits (1 MB max) and bounded pending queues (200 items).
+  * Android WebView navigation locked strictly to local assets (`file:///android_asset/`).
+  * Native HTTP bridge restricted to HTTP/HTTPS schemes and private LAN IP ranges (`192.168.*`, `10.*`, `172.16-31.*`, `127.0.0.1`).
+
+---
+
+## 💻 Developer Setup & Build Instructions
+
+### Prerequisites
+* **JDK:** OpenJDK 17 or higher (JDK 21 or 25 recommended)
+* **Android SDK:** API Level 34 build-tools
+* **Node.js:** v18+ (only for `web-preview` local web server)
+
+### Clone & Build Production APK
+The repository provides an autonomous, standalone build pipeline (`./build-apk.sh`) that compiles resources with AAPT2, transpiles Kotlin with `kotlinc`, desugars with Google D8, applies 4-byte zip alignment, and cryptographically signs with Google ApkSigner:
 
 ```bash
+git clone https://github.com/Saeidoscar/Detective-Genius.git
+cd Detective-Genius
+
+# Compile, assemble, align, and sign release APK
 chmod +x ./build-apk.sh
 ./build-apk.sh
 ```
 
-### مشخصات فایل نصبی رسمی (Release APK):
-* **مسیر فایل:** `release/DetectiveGenius-release.apk`
-* **نسخه:** `1.0.1` (کد بیلد: `2`)
-* **حجم:** ۲.۹ مگابایت (۲,۹۹۶,۷۱۴ بایت)
-* **هش SHA-256:**
-  ```
-  81cd613de6c6daf4f3d5f2c50ac5fcc8e945ff1833e083de9955927bbedacddf
-  ```
-* **هم‌ترازی و امضا:** ۴-بایتی **ZipAlign** با امضای دوگانه معتبر **Google v2/v3**.
-* **سازگاری:** اندروید ۸.۰ (API 26) به بالا با Target SDK 34 (اندروید ۱۴).
+### Running the Test Suites
+The project features comprehensive unit, property, and deterministic simulation test suites:
+
+```bash
+# Run Engine Test Suite (21 test suites, 9,000 derangement tests, 500 match simulations)
+kotlinc -classpath "tools/android-34/android.jar" \
+  core/src/main/kotlin/kotlinx/serialization/*.kt \
+  core/src/main/kotlin/kotlinx/coroutines/flow/*.kt \
+  core/src/main/kotlin/com/detectivegenius/core/model/*.kt \
+  core/src/main/kotlin/com/detectivegenius/core/protocol/*.kt \
+  game-engine/src/main/kotlin/com/detectivegenius/gameengine/assignment/*.kt \
+  game-engine/src/main/kotlin/com/detectivegenius/gameengine/rules/*.kt \
+  game-engine/src/main/kotlin/com/detectivegenius/gameengine/state/*.kt \
+  game-engine/src/main/kotlin/com/detectivegenius/gameengine/tests/*.kt \
+  -d /tmp/test-classes && java -cp "/tmp/test-classes:tools/android-34/android.jar" com.detectivegenius.gameengine.tests.EngineTestSuiteKt
+
+# Run Network Test Suite (10 integration suites)
+kotlinc -classpath "tools/android-34/android.jar" \
+  core/src/main/kotlin/kotlinx/serialization/*.kt \
+  core/src/main/kotlin/kotlinx/coroutines/flow/*.kt \
+  core/src/main/kotlin/com/detectivegenius/core/model/*.kt \
+  core/src/main/kotlin/com/detectivegenius/core/protocol/*.kt \
+  game-engine/src/main/kotlin/com/detectivegenius/gameengine/assignment/*.kt \
+  game-engine/src/main/kotlin/com/detectivegenius/gameengine/rules/*.kt \
+  game-engine/src/main/kotlin/com/detectivegenius/gameengine/state/*.kt \
+  networking/src/main/kotlin/com/detectivegenius/networking/discovery/*.kt \
+  networking/src/main/kotlin/com/detectivegenius/networking/server/*.kt \
+  networking/src/main/kotlin/com/detectivegenius/networking/client/*.kt \
+  networking/src/main/kotlin/com/detectivegenius/networking/tests/*.kt \
+  -d /tmp/net-test-classes && java -cp "/tmp/net-test-classes:tools/android-34/android.jar" com.detectivegenius.networking.tests.NetworkTestSuiteKt
+```
+
+---
+
+## 🗺️ Project Maturity & Roadmap
+
+### Implemented & Verified in v1.0.1
+- [x] Pure Kotlin game engine supporting 4–20 players with even-count validation.
+- [x] Derangement assignment solver fulfilling all 13 structural evidence invariants.
+- [x] Three-round cumulative qualification engine with dynamic $5N$-minute timers.
+- [x] Asymmetric Joker mechanics, complete read-only database, and permanent immunity.
+- [x] Round 3 timeout Joker victory and immediate detective 4/4 victory resolution.
+- [x] Secret Joker identification, Golden Envelope bonuses, and collective penalty at $\lceil N/2 \rceil$.
+- [x] Eliminated detective package public disclosure and 45-second Will submission protocol.
+- [x] Automated UDP search radar discovery (port 8889) and direct IP hotspot connection.
+- [x] Pass-the-Phone single-device shared offline multiplayer mode.
+- [x] 100% bilingual Persian (Farsi RTL) and English UI localization.
+- [x] Standalone Android APK build pipeline with 4-byte ZipAlign and Google v2/v3 signatures.
+- [x] 9,000 derangement solver simulations and 500 deterministic end-to-end match simulations.
+
+### In Progress
+- [ ] Bluetooth Low Energy (BLE) fallback discovery for devices blocking UDP broadcast.
+- [ ] Automated end-to-end UI tests on physical device matrices.
+
+### Planned Future Iterations
+- [ ] iOS target via Kotlin Multiplatform (KMP).
+- [ ] Sound design, voice cues, and haptic feedback profiles.
+- [ ] Expanded thematic question banks (historical mysteries, sci-fi noir).
+
+---
+
+## 📚 Technical Documentation
+
+| Document | Description |
+|---|---|
+| **[`AGENTS.md`](AGENTS.md)** | Engineering and coding standards adopting the ECC framework |
+| **[`docs/ENGINEERING_AUDIT.md`](docs/ENGINEERING_AUDIT.md)** | Comprehensive engineering audit, findings matrix, and test evidence |
+| **[`RELEASE_NOTES.md`](RELEASE_NOTES.md)** | Production release notes and package verification checksums |
+| **[`TESTING.md`](TESTING.md)** | Test execution protocols and simulation methodology |
+| **[`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md)** | Detailed feature-by-feature implementation and compliance report |
+| **[`JOKER_AND_WILL_IMPLEMENTATION.md`](JOKER_AND_WILL_IMPLEMENTATION.md)** | Mathematical specification of Joker mechanics and will protocols |
+| **[`DEVELOPMENT_ROADMAP.md`](DEVELOPMENT_ROADMAP.md)** | Architecture roadmap and technical milestones |
+| **[`LICENSE`](LICENSE)** | Full text of the MIT Open Source License |
+
+---
+
+## 👥 Project & Attribution
+
+* **Creator & Lead Developer:** [Saeid Rajabzadeh (Saeidoscar)](https://github.com/Saeidoscar)
+* **Repository:** [https://github.com/Saeidoscar/Detective-Genius](https://github.com/Saeidoscar/Detective-Genius)
+* **License:** [MIT License](LICENSE) — Open source for players, educators, and independent developers.
+
+<div align="center">
+<sub>Built with precision for unforgettable game nights. کارآگاه نابغه — تجربه استنتاج بدون مرز.</sub>
+</div>
