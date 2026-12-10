@@ -865,6 +865,161 @@
             color: var(--accent);
             font-weight: 700;
         }
+
+        /* === V2 PRODUCT SHELL & NAVIGATION === */
+        .v2-bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            max-width: 480px;
+            margin: 0 auto;
+            height: 60px;
+            background: rgba(19, 27, 51, 0.96);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-top: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-around;
+            z-index: 1000;
+            box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.4);
+            padding: 0 8px;
+        }
+
+        .v2-nav-item {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            color: var(--text-muted);
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 6px 0;
+            border-radius: 12px;
+            border: none;
+            background: transparent;
+        }
+
+        .v2-nav-item:hover {
+            color: var(--text-secondary);
+        }
+
+        .v2-nav-item.active {
+            color: var(--accent);
+            background: rgba(6, 182, 212, 0.12);
+        }
+
+        .v2-nav-icon {
+            font-size: 20px;
+            line-height: 1;
+        }
+
+        /* === V2 THREE MODE CARDS === */
+        .v2-mode-card {
+            background: var(--surface-elevated);
+            border: 1.5px solid var(--border);
+            border-radius: 18px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            cursor: pointer;
+            transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+            position: relative;
+            overflow: hidden;
+            text-align: right;
+        }
+
+        html[dir="ltr"] .v2-mode-card, body:not(.rtl-mode) .v2-mode-card {
+            text-align: left;
+        }
+
+        .v2-mode-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--accent);
+            box-shadow: 0 8px 24px rgba(6, 182, 212, 0.2);
+        }
+
+        .v2-mode-card-campaign {
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.18) 0%, var(--surface-elevated) 100%);
+            border-color: rgba(139, 92, 246, 0.45);
+        }
+
+        .v2-mode-card-multiplayer {
+            background: linear-gradient(135deg, rgba(6, 182, 212, 0.18) 0%, var(--surface-elevated) 100%);
+            border-color: rgba(6, 182, 212, 0.45);
+        }
+
+        .v2-mode-card-local {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.18) 0%, var(--surface-elevated) 100%);
+            border-color: rgba(16, 185, 129, 0.45);
+        }
+
+        /* === V2 PROFILE HERO & HUBS === */
+        .v2-profile-hero {
+            background: linear-gradient(135deg, var(--surface-elevated) 0%, var(--surface-highlight) 100%);
+            border: 1.5px solid var(--border);
+            border-radius: 20px;
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        }
+
+        .v2-hub-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .v2-hub-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 12px 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            text-align: right;
+        }
+
+        html[dir="ltr"] .v2-hub-card, body:not(.rtl-mode) .v2-hub-card {
+            text-align: left;
+        }
+
+        .v2-hub-card:hover {
+            border-color: var(--accent);
+            background: var(--surface-elevated);
+        }
+
+        /* === V2 STORE GRID === */
+        .v2-store-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .v2-store-item {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 14px 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 8px;
+            position: relative;
+        }
     </style>
 </head>
 <body class="rtl-mode">
@@ -876,31 +1031,30 @@
     <div class="app-header">
         <div style="display: flex; align-items: center; gap: 8px;">
             <img src="images/logo_thumb.png" alt="Detective Genius Logo" style="width: 28px; height: 28px; object-fit: contain; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.4);">
-            <span style="font-weight: 800; font-size: 14px;" data-i18n="app_brand">کارآگاه نابغه</span>
-            <span class="tag-pill" id="headerTimerBadge" style="display: none; background: rgba(6, 182, 212, 0.2); color: var(--accent); font-family: monospace;">⏱️ ۰۸:۰۰:۰۰</span>
-            <span class="tag-pill">v1.0.1</span>
+            <span style="font-weight: 800; font-size: 14px;" data-i18n="app_brand">کارآگاه نابغه ۲.۰</span>
+            <span class="tag-pill" id="headerTimerBadge" style="display: none; background: rgba(6, 182, 212, 0.2); color: var(--accent); font-family: monospace;">⏱️ ۰۰:۰۰</span>
+            <span class="tag-pill" style="background: rgba(255, 215, 0, 0.2); color: var(--gold); cursor: pointer;" onclick="goToScreen('store')">🪙 <span id="headerCoinBalance">350</span></span>
         </div>
         <div style="display: flex; align-items: center; gap: 6px;">
             <button class="btn btn-secondary btn-sm" onclick="toggleLanguage()" id="topLangToggle" style="padding: 4px 8px; font-size: 11px;">
                 🌐 EN / FA
             </button>
-            <button class="btn btn-secondary btn-sm" onclick="goToScreen('profile')" style="padding: 4px 8px; font-size: 11px;" title="Profile">
-                👤 <span data-i18n="nav_profile">پروفایل</span>
+            <button class="btn btn-secondary btn-sm" onclick="goToScreen('settings')" style="padding: 4px 8px; font-size: 11px;" title="Settings">
+                ⚙️
             </button>
         </div>
     </div>
 
-    <!-- SCREEN 1: HOME -->
-    <div id="screen-home" class="screen active">
+    <!-- SCREEN 1: HOME (V2 3-PILLAR EXPERIENCE) -->
+    <div id="screen-home" class="screen active" style="padding-bottom: 70px;">
         <div style="text-align: center; margin-top: 2px; display: flex; flex-direction: column; align-items: center; gap: 6px;">
-            <img src="images/logo.png" alt="Detective Genius Official Logo" style="width: 145px; height: 145px; object-fit: contain; filter: drop-shadow(0 6px 20px rgba(6, 182, 212, 0.45)); border-radius: 20px;">
-            <h1 style="font-size: 24px; font-weight: 800;" data-i18n="home_title">کارآگاه نابغه</h1>
-            <p style="color: var(--accent); font-size: 13px; font-weight: 600;" data-i18n="home_subtitle">بازی معمایی و استنتاج اجتماعی آفلاین</p>
-            <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(6, 182, 212, 0.12); border: 1px solid rgba(6, 182, 212, 0.3); border-radius: 20px; padding: 4px 12px; cursor: pointer; margin-top: 2px;" onclick="copyBadgeIdToClipboard()">
-                <span style="font-size: 14px;">🛡️</span>
-                <span style="font-size: 11.5px; color: var(--text-secondary);" data-i18n="profile_badge_label">نشان کارآگاهی تو:</span>
-                <b style="font-family: monospace; color: var(--accent); font-size: 12px; letter-spacing: 0.5px;" id="homeBadgeIdDisplay">DET-8492</b>
-                <span style="font-size: 10px; color: var(--text-muted);">(کپی)</span>
+            <img src="images/logo.png" alt="Detective Genius Official Logo" style="width: 130px; height: 130px; object-fit: contain; filter: drop-shadow(0 6px 20px rgba(6, 182, 212, 0.45)); border-radius: 20px;">
+            <h1 style="font-size: 22px; font-weight: 900;" data-i18n="home_title">کارآگاه نابغه ۲.۰</h1>
+            <p style="color: var(--accent); font-size: 12.5px; font-weight: 600;" data-i18n="home_subtitle">پلتفرم جامع معمایی و استنتاج اجتماعی آنلاین و آفلاین</p>
+            <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(6, 182, 212, 0.12); border: 1px solid rgba(6, 182, 212, 0.3); border-radius: 20px; padding: 4px 12px; cursor: pointer;" onclick="copyBadgeIdToClipboard()">
+                <span style="font-size: 13px;">🛡️</span>
+                <span style="font-size: 11px; color: var(--text-secondary);" data-i18n="profile_badge_label">نشان کارآگاهی:</span>
+                <b style="font-family: monospace; color: var(--accent); font-size: 12px;" id="homeBadgeIdDisplay">DET-8492</b>
             </div>
         </div>
 
@@ -926,83 +1080,209 @@
             </div>
         </div>
 
-        <!-- Detective Identity Card (With strictly contained avatars!) -->
-        <div class="card card-elevated" style="text-align: center; align-items: center; cursor: pointer; padding: 14px;" onclick="goToScreen('profile')">
-            <div id="homeCurrentAvatar" style="width: 76px; height: 76px; border-radius: 50%; background: var(--surface-highlight); border: 3px solid var(--accent); display: flex; align-items: center; justify-content: center; font-size: 38px; box-shadow: 0 4px 14px rgba(0,0,0,0.4);">🕵️</div>
-            <div>
-                <h3 id="homeCurrentNickname" style="font-size: 17px; font-weight: 700;">کارآگاه</h3>
-                <p style="font-size: 12px; color: var(--accent);" data-i18n="home_edit_profile_hint">لمس برای ویرایش پرونده و سوالات ذخیره‌شده ✏️</p>
+        <!-- V2 MODE CARD 1: CAMPAIGN -->
+        <div class="v2-mode-card v2-mode-card-campaign" onclick="openCampaignModal()">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span class="tag-pill" style="background: rgba(139, 92, 246, 0.25); color: #C4B5FD;">🤖 آفلاین / تک‌نفره</span>
+                <span style="font-size: 24px;">🗺️</span>
             </div>
-            <!-- Beautifully enclosed Avatar Selector Tray -->
-            <div class="avatar-selector-tray" onclick="event.stopPropagation()">
-                <div class="avatar-selector-header">
-                    <span data-i18n="avatar_tray_label">انتخاب نشان کارآگاهی:</span>
-                    <span class="tag-pill" style="font-size: 10px; padding: 2px 6px;">۱۲ نمایه</span>
-                </div>
-                <div class="avatar-carousel" id="homeAvatarCarousel">
-                    <!-- Populated dynamically -->
-                </div>
+            <div>
+                <h3 style="font-size: 16px; font-weight: 800; color: #EDE9FE;" data-i18n="mode_campaign_title">حالت داستانی و هوش مصنوعی (Campaign)</h3>
+                <p style="font-size: 11.5px; color: var(--text-secondary); margin-top: 4px; line-height: 1.5;" data-i18n="mode_campaign_desc">
+                    حل پرونده‌های جنایی مرحله‌ای در برابر ماموران هوش مصنوعی با درجات هوشیاری متنوع (از مبتدی تا نابغه) به همراه کسب سکه‌های سرنخ.
+                </p>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
+                <span style="font-size: 11px; color: var(--gold);">🏆 فصل اول: معماهای خیابان شرلوک</span>
+                <span style="font-size: 12px; font-weight: 800; color: var(--primary);">ورود به نقشه ◀️</span>
             </div>
         </div>
 
-        <button class="btn" onclick="openCreateRoomModal()">
-            ➕ <span data-i18n="home_create_room">ایجاد اتاق پرونده (میزبانی)</span>
-        </button>
-        <button class="btn btn-secondary" onclick="goToScreen('join-room')">
-            🔗 <span data-i18n="home_join_room">ورود به اتاق دوستان</span>
-        </button>
-        <div style="display: flex; gap: 10px;">
-            <button class="btn btn-secondary" style="flex: 1;" onclick="goToScreen('profile')">
-                📂 <span data-i18n="home_profile">پروفایل و سوالات</span>
-            </button>
-            <button class="btn btn-secondary" style="flex: 1;" onclick="goToScreen('onboarding')">
-                ❓ <span data-i18n="home_how_to_play">راهنمای بازی</span>
-            </button>
+        <!-- V2 MODE CARD 2: MULTIPLAYER -->
+        <div class="v2-mode-card v2-mode-card-multiplayer" onclick="openMultiplayerModal()">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span class="tag-pill" style="background: rgba(6, 182, 212, 0.25); color: #67E8F9;">🌐 سرورهای سراسری</span>
+                <span style="font-size: 24px;">👥</span>
+            </div>
+            <div>
+                <h3 style="font-size: 16px; font-weight: 800; color: #CFFAFE;" data-i18n="mode_multiplayer_title">بازی آنلاین چندنفره (Online Multiplayer)</h3>
+                <p style="font-size: 11.5px; color: var(--text-secondary); margin-top: 4px; line-height: 1.5;" data-i18n="mode_multiplayer_desc">
+                    لابی‌های خصوصی با کد دعوت، همگام‌سازی سروری بی‌نقص، لیست دوستان و کلوپ‌ها، قابلیت اتصال مجدد خودکار پس از قطعی اینترنت.
+                </p>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
+                <span style="font-size: 11px; color: var(--accent);">⚡ لابی اختصاصی یا جستجوی اتاق</span>
+                <span style="font-size: 12px; font-weight: 800; color: var(--accent);">پیوستن / ساخت ◀️</span>
+            </div>
         </div>
-        <div style="display: flex; gap: 10px;">
-            <button class="btn btn-secondary" style="flex: 1;" onclick="openNetworkFaqModal()">
-                📶 <span data-i18n="btn_network_faq">راهنمای هات‌اسپات و شبکه</span>
-            </button>
-            <button class="btn btn-secondary" style="flex: 1;" onclick="goToScreen('settings')">
-                ⚙️ <span data-i18n="home_settings">تنظیمات</span>
-            </button>
+
+        <!-- V2 MODE CARD 3: LOCAL PLAY -->
+        <div class="v2-mode-card v2-mode-card-local" onclick="openLocalPlayModal()">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span class="tag-pill" style="background: rgba(16, 185, 129, 0.25); color: #6EE7B7;">📶 ۱۰۰٪ آفلاین و رایگان</span>
+                <span style="font-size: 24px;">📱</span>
+            </div>
+            <div>
+                <h3 style="font-size: 16px; font-weight: 800; color: #D1FAE5;" data-i18n="mode_local_title">بازی محلی و دورهمی (Local Play)</h3>
+                <p style="font-size: 11.5px; color: var(--text-secondary); margin-top: 4px; line-height: 1.5;" data-i18n="mode_local_desc">
+                    کاملاً بدون نیاز به اینترنت و بدون نیاز به سکه؛ رادار جستجوی وای‌فای/هات‌اسپات (UDP 8889) یا حالت دست‌به‌دست روی یک گوشی مشترک.
+                </p>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
+                <span style="font-size: 11px; color: var(--success);">🔒 بدون نیاز به حساب یا لاگین</span>
+                <span style="font-size: 12px; font-weight: 800; color: var(--success);">شروع دورهمی ◀️</span>
+            </div>
         </div>
     </div>
 
-    <!-- SCREEN 2: PROFILE & STORED QUESTIONS (NEW!) -->
-    <div id="screen-profile" class="screen">
+    <!-- SCREEN 1.5: V2 COSMETIC STORE (CLUE COINS) -->
+    <div id="screen-store" class="screen" style="padding-bottom: 70px;">
         <div style="display: flex; justify-content: space-between; align-items: center;">
-            <h2 data-i18n="profile_title" style="font-size: 18px;">پرونده و پروفایل کارآگاه</h2>
-            <button class="btn btn-secondary btn-sm" onclick="goToScreen('home')" data-i18n="btn_back">بازگشت</button>
-        </div>
-
-        <div class="card">
-            <div class="input-group">
-                <label class="input-label" data-i18n="profile_nickname">نام کارآگاهی شما</label>
-                <input class="input-field" id="profileNicknameInput" value="کارآگاه" onchange="saveProfileNickname()" />
+            <div>
+                <h2 style="font-size: 18px; font-weight: 800;" data-i18n="store_title">فروشگاه سرنخ (Store)</h2>
+                <p style="font-size: 11.5px; color: var(--text-secondary);" data-i18n="store_subtitle">شخصی‌سازی ظاهری کارآگاه با سکه سرنخ (Clue Coins)</p>
             </div>
-            <div class="avatar-selector-tray">
-                <div class="avatar-selector-header">
-                    <span data-i18n="profile_avatar_label">تصویر نمایه کارآگاه:</span>
-                    <span class="tag-pill" style="font-size: 10px; padding: 2px 6px;">۱۲ نمایه</span>
-                </div>
-                <div class="avatar-carousel" id="profileAvatarCarousel">
-                    <!-- Populated dynamically -->
-                </div>
+            <div style="display: flex; align-items: center; gap: 6px; background: rgba(255, 215, 0, 0.15); border: 1px solid var(--gold); border-radius: 20px; padding: 4px 10px;">
+                <span style="font-size: 16px;">🪙</span>
+                <b style="color: var(--gold); font-size: 13px;" id="storeBalanceDisplay">350</b>
             </div>
         </div>
 
-        <!-- Unique Detective Badge Card for Zero-Loss Reconnection -->
-        <div class="card card-elevated" style="border: 1.5px solid var(--accent); background: linear-gradient(135deg, rgba(6, 182, 212, 0.15), rgba(15, 23, 42, 0.85));">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <span style="font-size: 28px;">🛡️</span>
+        <!-- Ethical No Pay to Win Guarantee Card -->
+        <div class="card card-elevated" style="border: 1px solid rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.08); padding: 10px 12px; gap: 4px;">
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <span style="font-size: 16px;">🛡️</span>
+                <b style="font-size: 12px; color: var(--success);" data-i18n="store_ethical_title">تضمین رقابت عادلانه (No Pay-to-Win)</b>
+            </div>
+            <p style="font-size: 10.5px; color: var(--text-secondary); line-height: 1.4;" data-i18n="store_ethical_desc">
+                در کارآگاه نابغه هیچ آیتم برتری‌بخشی، سرنخ پولی، یا شانس پیروزی فروخته نمی‌شود. تمامی خریدها صرفاً تزیینات ظاهری، قاب نمایه و لقب هستند.
+            </p>
+        </div>
+
+        <!-- Category Filter Pills -->
+        <div style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;">
+            <button class="btn btn-sm" style="flex-shrink: 0; padding: 5px 10px; font-size: 11px;" onclick="filterStoreCategory('all')">همه</button>
+            <button class="btn btn-secondary btn-sm" style="flex-shrink: 0; padding: 5px 10px; font-size: 11px;" onclick="filterStoreCategory('frames')">قاب‌های نمایه</button>
+            <button class="btn btn-secondary btn-sm" style="flex-shrink: 0; padding: 5px 10px; font-size: 11px;" onclick="filterStoreCategory('badges')">نشان و لقب‌ها</button>
+            <button class="btn btn-secondary btn-sm" style="flex-shrink: 0; padding: 5px 10px; font-size: 11px;" onclick="filterStoreCategory('themes')">تم پرونده</button>
+        </div>
+
+        <!-- Store Grid -->
+        <div class="v2-store-grid" id="v2StoreCatalogGrid">
+            <!-- Populated dynamically via JS -->
+        </div>
+    </div>
+
+    <!-- SCREEN 2: V2 PROFILE HERO & 8 HUBS -->
+    <div id="screen-profile" class="screen" style="padding-bottom: 70px;">
+        <!-- Profile Hero Card -->
+        <div class="v2-profile-hero">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <div id="v2ProfileAvatarContainer" style="width: 68px; height: 68px; border-radius: 50%; background: var(--surface-highlight); border: 3px solid var(--accent); display: flex; align-items: center; justify-content: center; font-size: 34px; box-shadow: 0 4px 14px rgba(0,0,0,0.5); position: relative;">
+                        🕵️
+                    </div>
                     <div>
-                        <span style="font-size: 11px; color: var(--accent); font-weight: 800;" data-i18n="profile_badge_label">نشان کارآگاهی انحصاری شما:</span>
-                        <h3 style="font-size: 18px; font-weight: 900; font-family: monospace; color: #FFF; letter-spacing: 1px;" id="profileBadgeIdDisplay">DET-8492</h3>
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <h3 id="v2ProfileNickname" style="font-size: 17px; font-weight: 800;">کارآگاه</h3>
+                            <span class="tag-pill" style="font-size: 9px; background: rgba(6, 182, 212, 0.2); color: var(--accent);">سطح ۵</span>
+                        </div>
+                        <p style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">نشان: <b style="font-family: monospace; color: var(--accent);" id="v2ProfileBadgeId">DET-8492</b></p>
                     </div>
                 </div>
-                <button class="btn btn-secondary btn-sm" onclick="copyBadgeIdToClipboard()" style="font-size: 11px; padding: 6px 12px;" data-i18n="btn_copy_badge">
+                <button class="btn btn-secondary btn-sm" style="padding: 6px 10px; font-size: 12px;" onclick="openIdentityEditorModal()" title="Edit Identity">
+                    ✏️ ویرایش
+                </button>
+            </div>
+
+            <!-- Stats Bar -->
+            <div style="display: flex; justify-content: space-around; background: rgba(0, 0, 0, 0.25); border-radius: 12px; padding: 8px 6px;">
+                <div style="text-align: center;">
+                    <span style="font-size: 10px; color: var(--text-muted);">بازی‌ها</span>
+                    <h4 style="font-size: 14px; font-weight: 800;" id="v2ProfileMatchesCount">12</h4>
+                </div>
+                <div style="text-align: center; border-right: 1px solid var(--border); border-left: 1px solid var(--border); padding: 0 12px;">
+                    <span style="font-size: 10px; color: var(--text-muted);">پیروزی‌ها</span>
+                    <h4 style="font-size: 14px; font-weight: 800; color: var(--success);" id="v2ProfileWinsCount">8</h4>
+                </div>
+                <div style="text-align: center;">
+                    <span style="font-size: 10px; color: var(--text-muted);">نرخ برد</span>
+                    <h4 style="font-size: 14px; font-weight: 800; color: var(--gold);" id="v2ProfileWinRate">67%</h4>
+                </div>
+            </div>
+
+            <!-- 3 Showcase Badges -->
+            <div>
+                <span style="font-size: 10.5px; color: var(--text-muted); font-weight: 700;">نشان‌های منتخب روی پرونده (Showcase Badges):</span>
+                <div style="display: flex; gap: 6px; margin-top: 6px;" id="v2ShowcaseBadgesTray">
+                    <span class="tag-pill" style="flex: 1; text-align: center; padding: 4px 6px; font-size: 11px; background: rgba(255, 215, 0, 0.15); color: var(--gold); border: 1px solid rgba(255, 215, 0, 0.3);">🥇 پرونده‌باز ماهر</span>
+                    <span class="tag-pill" style="flex: 1; text-align: center; padding: 4px 6px; font-size: 11px; background: rgba(139, 92, 246, 0.15); color: #C4B5FD; border: 1px solid rgba(139, 92, 246, 0.3);">🃏 شکارچی جوکر</span>
+                    <span class="tag-pill" style="flex: 1; text-align: center; padding: 4px 6px; font-size: 11px; background: rgba(6, 182, 212, 0.15); color: var(--accent); border: 1px solid rgba(6, 182, 212, 0.3);">🔍 نابغه استنتاج</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 8 Profile Hub Destinations -->
+        <h4 style="font-size: 13px; font-weight: 800; margin-top: 10px; color: var(--text-secondary);">بخش‌های کاربری و پرونده:</h4>
+        <div class="v2-hub-grid">
+            <div class="v2-hub-card" onclick="openBackupAccountModal()">
+                <span style="font-size: 20px;">☁️</span>
+                <div>
+                    <h5 style="font-size: 12px; font-weight: 700;">پشتیبان‌گیری</h5>
+                    <p style="font-size: 10px; color: var(--text-muted);">اتصال ابری و کدهای ریکاوری</p>
+                </div>
+            </div>
+            <div class="v2-hub-card" onclick="openLearnRulesModal()">
+                <span style="font-size: 20px;">📖</span>
+                <div>
+                    <h5 style="font-size: 12px; font-weight: 700;">آموزش و قوانین</h5>
+                    <p style="font-size: 10px; color: var(--text-muted);">قوانین ۳ دور و فرمول حدس</p>
+                </div>
+            </div>
+            <div class="v2-hub-card" onclick="openStatsModal()">
+                <span style="font-size: 20px;">📊</span>
+                <div>
+                    <h5 style="font-size: 12px; font-weight: 700;">آمار تفصیلی</h5>
+                    <p style="font-size: 10px; color: var(--text-muted);">دقت فرضیه‌ها و تفکیک نقش</p>
+                </div>
+            </div>
+            <div class="v2-hub-card" onclick="openCompletedGalleryModal()">
+                <span style="font-size: 20px;">📜</span>
+                <div>
+                    <h5 style="font-size: 12px; font-weight: 700;">تاریخچه بازی‌ها</h5>
+                    <p style="font-size: 10px; color: var(--text-muted);">پرونده‌های مختومه گذشته</p>
+                </div>
+            </div>
+            <div class="v2-hub-card" onclick="openTrophyCabinetModal()">
+                <span style="font-size: 20px;">🏆</span>
+                <div>
+                    <h5 style="font-size: 12px; font-weight: 700;">ویترین جام‌ها</h5>
+                    <p style="font-size: 10px; color: var(--text-muted);">کاپ‌ها و مدال‌های افتخاری</p>
+                </div>
+            </div>
+            <div class="v2-hub-card" onclick="openAchievementsModal()">
+                <span style="font-size: 20px;">🎖️</span>
+                <div>
+                    <h5 style="font-size: 12px; font-weight: 700;">دستاوردها</h5>
+                    <p style="font-size: 10px; color: var(--text-muted);">جوایز و سکه‌های رایگان</p>
+                </div>
+            </div>
+            <div class="v2-hub-card" onclick="openFriendsModal()">
+                <span style="font-size: 20px;">👥</span>
+                <div>
+                    <h5 style="font-size: 12px; font-weight: 700;">دوستان و وضعیت</h5>
+                    <p style="font-size: 10px; color: var(--text-muted);">دعوت دوستان و نمایش حضور</p>
+                </div>
+            </div>
+            <div class="v2-hub-card" onclick="openClubsModal()">
+                <span style="font-size: 20px;">🏛️</span>
+                <div>
+                    <h5 style="font-size: 12px; font-weight: 700;">کلوپ‌های کارآگاهی</h5>
+                    <p style="font-size: 10px; color: var(--text-muted);">اتاق‌های تیمی و تورنمنت</p>
+                </div>
+            </div>
+        </div>
+    </div>
                     📋 کپی نشان
                 </button>
             </div>
@@ -1890,9 +2170,395 @@
                 جهت آزمایش آسان موتور ۳ دور، نقش محرمانه جوکر با مصونیت کامل، شناسایی مخفی، پاکت زرین و وصیت‌نامه.
             </p>
         </div>
-        <span style="font-size: 11px; color: var(--text-muted); text-align: center;">Detective Genius v1.0.1 — موتور آفلاین اندروید</span>
+        <span style="font-size: 11px; color: var(--text-muted); text-align: center;">Detective Genius v2.0.0 — پلتفرم آنلاین و آفلاین</span>
     </div>
 
+    <!-- V2 PERSISTENT BOTTOM NAVIGATION BAR -->
+    <nav class="v2-bottom-nav" id="v2BottomNav">
+        <button class="v2-nav-item active" id="v2NavHome" onclick="goToScreen('home')">
+            <span class="v2-nav-icon">🏠</span>
+            <span data-i18n="nav_home">خانه</span>
+        </button>
+        <button class="v2-nav-item" id="v2NavStore" onclick="goToScreen('store')">
+            <span class="v2-nav-icon">🛒</span>
+            <span data-i18n="nav_store">فروشگاه</span>
+        </button>
+        <button class="v2-nav-item" id="v2NavProfile" onclick="goToScreen('profile')">
+            <span class="v2-nav-icon">👤</span>
+            <span data-i18n="nav_profile">پروفایل</span>
+        </button>
+    </nav>
+</div>
+
+<!-- ==================== V2 MASTER MODALS ==================== -->
+
+<!-- V2 MODAL 1: CAMPAIGN SCENARIOS -->
+<div class="modal-overlay" id="v2CampaignModal">
+    <div class="modal-sheet" style="max-height: 85vh;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 22px;">🗺️</span>
+                <h3 style="font-size: 16px; font-weight: 800; color: #C4B5FD;">نقشه داستانی و پرونده‌های هوش مصنوعی</h3>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="closeV2Modal('v2CampaignModal')" style="padding: 2px 8px;">✕</button>
+        </div>
+        <p style="font-size: 11.5px; color: var(--text-secondary); margin-top: 6px;">
+            مراحل داستانی را یک‌به‌یک حل کنید و با حریفان هوش مصنوعی به رقابت بپردازید.
+        </p>
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 8px;">
+            <div class="card card-elevated" style="border: 1.5px solid var(--gold); padding: 12px; gap: 6px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <b style="font-size: 13px; color: var(--gold);">پرونده ۱: قتل در مهمان‌خانه بیکر</b>
+                    <span class="tag-pill" style="background: rgba(16, 185, 129, 0.2); color: var(--success);">آماده بازی</span>
+                </div>
+                <p style="font-size: 11px; color: var(--text-secondary);">سطح: نوآموز | حریفان: ۳ کارآگاه رباتیک مبتدی | جایزه: ۵۰ سکه سرنخ + نشان پرونده‌باز</p>
+                <button class="btn btn-sm" style="background: var(--gold); color: #000; font-weight: 800; margin-top: 4px;" onclick="startCampaignScenario(1)">
+                    ▶️ آغاز پرونده ۱
+                </button>
+            </div>
+
+            <div class="card" style="padding: 12px; gap: 6px; opacity: 0.85;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <b style="font-size: 13px;">پرونده ۲: سرقت در قطار شبانه</b>
+                    <span class="tag-pill">سطح ۲</span>
+                </div>
+                <p style="font-size: 11px; color: var(--text-secondary);">سطح: متوسط | حریفان: ۵ کارآگاه با هوش تحلیلی | جایزه: ۱۰۰ سکه سرنخ</p>
+                <button class="btn btn-secondary btn-sm" style="margin-top: 4px;" onclick="startCampaignScenario(2)">
+                    ▶️ آغاز پرونده ۲
+                </button>
+            </div>
+
+            <div class="card" style="padding: 12px; gap: 6px; opacity: 0.85;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <b style="font-size: 13px;">پرونده ۳: نفوذ جوکر در عمارت بلک‌وود</b>
+                    <span class="tag-pill">سطح ۳</span>
+                </div>
+                <p style="font-size: 11px; color: var(--text-secondary);">سطح: حرفه‌ای | حریف: جوکر فریبکار با استراتژی بلوف | جایزه: ۱۵۰ سکه + قاب نئون</p>
+                <button class="btn btn-secondary btn-sm" style="margin-top: 4px;" onclick="startCampaignScenario(3)">
+                    ▶️ آغاز پرونده ۳
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- V2 MODAL 2: MULTIPLAYER HUB -->
+<div class="modal-overlay" id="v2MultiplayerModal">
+    <div class="modal-sheet" style="max-height: 85vh;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 22px;">🌐</span>
+                <h3 style="font-size: 16px; font-weight: 800; color: var(--accent);">مرکز بازی آنلاین چندنفره</h3>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="closeV2Modal('v2MultiplayerModal')" style="padding: 2px 8px;">✕</button>
+        </div>
+        <p style="font-size: 11.5px; color: var(--text-secondary); margin-top: 6px;">
+            با دوستان خود در هر کجای دنیا به صورت آنلاین بازی کنید.
+        </p>
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 10px;">
+            <button class="btn" style="padding: 12px;" onclick="closeV2Modal('v2MultiplayerModal'); openCreateRoomModal();">
+                ➕ ایجاد لابی آنلاین خصوصی (میزبانی)
+            </button>
+            <button class="btn btn-secondary" style="padding: 12px;" onclick="closeV2Modal('v2MultiplayerModal'); goToScreen('join-room');">
+                🔗 ورود به لابی آنلاین با کد اتاق
+            </button>
+            <div class="card" style="padding: 12px; gap: 6px;">
+                <span style="font-size: 11.5px; font-weight: 700; color: var(--accent);">⚡ لابی‌های پیشنهادی عمومی:</span>
+                <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.25); padding: 8px 10px; border-radius: 8px;">
+                    <div>
+                        <b style="font-size: 12px;">اتاق کارآگاهان شب</b>
+                        <span style="font-size: 10px; color: var(--text-muted); display: block;">ظرفیت: ۴ از ۸ نفر | بدون رمز</span>
+                    </div>
+                    <button class="btn btn-sm" style="padding: 4px 10px; font-size: 11px;" onclick="quickJoinPublicLobby('DG-PUBLIC-1')">پیوستن</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- V2 MODAL 3: LOCAL PLAY HUB -->
+<div class="modal-overlay" id="v2LocalPlayModal">
+    <div class="modal-sheet" style="max-height: 85vh;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 22px;">📱</span>
+                <h3 style="font-size: 16px; font-weight: 800; color: var(--success);">بازی محلی ۱۰۰٪ آفلاین</h3>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="closeV2Modal('v2LocalPlayModal')" style="padding: 2px 8px;">✕</button>
+        </div>
+        <p style="font-size: 11.5px; color: var(--text-secondary); margin-top: 6px;">
+            بدون نیاز به اتصال اینترنت؛ از طریق وای‌فای محلی، هات‌اسپات، یا یک گوشی مشترک بازی کنید.
+        </p>
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 10px;">
+            <button class="btn" style="background: var(--success); color: #000; font-weight: 800; padding: 12px;" onclick="closeV2Modal('v2LocalPlayModal'); goToScreen('join-room');">
+                📡 جستجوی خودکار رادار هات‌اسپات (پورت ۸۸۸۹)
+            </button>
+            <button class="btn btn-secondary" style="padding: 12px;" onclick="closeV2Modal('v2LocalPlayModal'); openCreateRoomModal();">
+                ➕ ساخت اتاق محلی و روشن کردن هات‌اسپات
+            </button>
+            <button class="btn btn-secondary" style="padding: 12px;" onclick="closeV2Modal('v2LocalPlayModal'); startPassThePhoneMode();">
+                🔄 بازی دورهمی دست‌به‌دست روی همین گوشی
+            </button>
+            <button class="btn btn-secondary btn-sm" onclick="openNetworkFaqModal()" style="font-size: 11px;">
+                📶 راهنمای گام‌به‌گام اتصال آفلاین
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- V2 MODAL 4: IDENTITY EDITOR -->
+<div class="modal-overlay" id="v2IdentityEditorModal">
+    <div class="modal-sheet" style="max-height: 85vh;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 22px;">✏️</span>
+                <h3 style="font-size: 16px; font-weight: 800;">ویرایش هویت کارآگاه</h3>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="closeV2Modal('v2IdentityEditorModal')" style="padding: 2px 8px;">✕</button>
+        </div>
+        <div class="input-group" style="margin-top: 10px;">
+            <label class="input-label">نام کارآگاهی شما:</label>
+            <input class="input-field" id="v2EditNicknameInput" value="کارآگاه" />
+        </div>
+        <div class="avatar-selector-tray">
+            <div class="avatar-selector-header">
+                <span>انتخاب تصویر نمایه:</span>
+                <span class="tag-pill">۱۲ نمایه</span>
+            </div>
+            <div class="avatar-carousel" id="v2EditAvatarCarousel"></div>
+        </div>
+        <div style="display: flex; gap: 8px; margin-top: 10px;">
+            <button class="btn" style="flex: 1;" onclick="saveV2Identity()">ذخیره تغییرات</button>
+            <button class="btn btn-secondary" style="flex: 1;" onclick="closeV2Modal('v2IdentityEditorModal')">انصراف</button>
+        </div>
+    </div>
+</div>
+
+<!-- V2 MODAL 5: BACKUP ACCOUNT -->
+<div class="modal-overlay" id="v2BackupAccountModal">
+    <div class="modal-sheet" style="max-height: 85vh;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 22px;">☁️</span>
+                <h3 style="font-size: 16px; font-weight: 800; color: #38BDF8;">پشتیبان‌گیری از حساب کاربری</h3>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="closeV2Modal('v2BackupAccountModal')" style="padding: 2px 8px;">✕</button>
+        </div>
+        <p style="font-size: 11.5px; color: var(--text-secondary); margin-top: 8px; line-height: 1.5;">
+            با اتصال حساب مهمان خود به سرویس‌های ابری، سکه‌های سرنخ، تزیینات خریداری‌شده و سوابق پرونده‌ها در تعویض گوشی برای همیشه محفوظ می‌مانند.
+        </p>
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 12px;">
+            <button class="btn btn-secondary" style="display: flex; align-items: center; justify-content: center; gap: 8px;" onclick="linkAccountProvider('Google')">
+                <span>🔵</span> اتصال با حساب گوگل (Google Sign-In)
+            </button>
+            <button class="btn btn-secondary" style="display: flex; align-items: center; justify-content: center; gap: 8px;" onclick="linkAccountProvider('Apple')">
+                <span>🍏</span> اتصال با حساب اپل (Apple ID)
+            </button>
+            <div class="card" style="padding: 10px; gap: 6px;">
+                <b style="font-size: 11.5px;">کلید بازیابی رمزنگاری‌شده (Recovery Code):</b>
+                <p style="font-size: 10.5px; font-family: monospace; color: var(--accent); background: rgba(0,0,0,0.3); padding: 6px; border-radius: 6px;">
+                    DG-REC-8921-X992-B771-K442
+                </p>
+                <button class="btn btn-secondary btn-sm" style="font-size: 10.5px;" onclick="copyRecoveryKey()">📋 کپی کلید بازیابی</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- V2 MODAL 6: LEARN & CANONICAL RULES -->
+<div class="modal-overlay" id="v2LearnRulesModal">
+    <div class="modal-sheet" style="max-height: 85vh;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 22px;">📖</span>
+                <h3 style="font-size: 16px; font-weight: 800; color: var(--gold);">دانشنامه قوانین رسمی کارآگاه نابغه ۲.۰</h3>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="closeV2Modal('v2LearnRulesModal')" style="padding: 2px 8px;">✕</button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 10px; font-size: 11.5px; line-height: 1.6; color: var(--text-secondary);">
+            <div class="card card-elevated" style="padding: 10px; gap: 4px;">
+                <b style="color: var(--accent); font-size: 12px;">۱. ساختار ۳ دور حذفی تجمیعی:</b>
+                <p>بازی دقیقاً در ۳ دور برگزار می‌شود. زمان هر دور = تعداد بازیکنان اولیه × ۵ دقیقه. حد نصاب صعود: دور ۱ (حداقل ۲ از ۴)، دور ۲ (حداقل ۳ از ۴)، دور ۳ (کشف هر ۴ معما برای پیروزی).</p>
+            </div>
+            <div class="card card-elevated" style="padding: 10px; gap: 4px;">
+                <b style="color: var(--gold); font-size: 12px;">۲. فرمول حدس‌های اشتباه نسخه ۲:</b>
+                <p>تعداد خطاهای مجاز: G = ceil(0.25 * N). کارآگاه با ثبت (G + 1)امین اشتباه حذف می‌شود. مثلاً در بازی ۴ نفره ۱ خطا مجاز و با خطای دوم حذف می‌گردد؛ در ۶ و ۸ نفره با خطای سوم حذف می‌شود.</p>
+            </div>
+            <div class="card card-elevated" style="padding: 10px; gap: 4px;">
+                <b style="color: #C4B5FD; font-size: 12px;">۳. مصونیت دائمی و پیروزی جوکر:</b>
+                <p>جوکر هرگز حذف نمی‌شود و معما حل نمی‌کند. جوکر با رسیدن حذفیات به ceil(2N/3) یا با اتمام زمان دور ۳ بدون حل ۴ معما، برنده مطلق بازی است.</p>
+            </div>
+            <div class="card card-elevated" style="padding: 10px; gap: 4px;">
+                <b style="color: var(--error); font-size: 12px;">۴. مجازات دسته‌جمعی شناسایی جوکر:</b>
+                <p>اگر تعداد کارآگاهانی که جوکر را درست شناسایی کنند به آستانه ceil(N/2) برسد، تمامی شناسایی‌کنندگان به صورت دسته‌جمعی و همزمان حذف خواهند شد!</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- V2 MODAL 7: STATS -->
+<div class="modal-overlay" id="v2StatsModal">
+    <div class="modal-sheet" style="max-height: 85vh;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 22px;">📊</span>
+                <h3 style="font-size: 16px; font-weight: 800; color: var(--accent);">آمار و کارنامه تفصیلی کارآگاه</h3>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="closeV2Modal('v2StatsModal')" style="padding: 2px 8px;">✕</button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px;">
+            <div style="display: flex; justify-content: space-between; padding: 8px; background: var(--surface); border-radius: 8px;">
+                <span>مجموع بازی‌های انجام‌شده:</span>
+                <b id="statsTotalMatches">۱۲ بازی</b>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding: 8px; background: var(--surface); border-radius: 8px;">
+                <span>پیروزی در نقش کارآگاه:</span>
+                <b style="color: var(--success);" id="statsDetectiveWins">۶ بار</b>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding: 8px; background: var(--surface); border-radius: 8px;">
+                <span>پیروزی در نقش جوکر:</span>
+                <b style="color: #C4B5FD;" id="statsJokerWins">۲ بار</b>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding: 8px; background: var(--surface); border-radius: 8px;">
+                <span>درصد فرضیه‌های درست:</span>
+                <b style="color: var(--gold);" id="statsAccuracyRate">۷۴٪</b>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding: 8px; background: var(--surface); border-radius: 8px;">
+                <span>شناسایی‌های مخفی موفق جوکر:</span>
+                <b style="color: var(--accent);" id="statsJokerCatches">۳ بار</b>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- V2 MODAL 8: ACHIEVEMENTS -->
+<div class="modal-overlay" id="v2AchievementsModal">
+    <div class="modal-sheet" style="max-height: 85vh;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 22px;">🎖️</span>
+                <h3 style="font-size: 16px; font-weight: 800; color: var(--gold);">دستاوردها و افتخارات</h3>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="closeV2Modal('v2AchievementsModal')" style="padding: 2px 8px;">✕</button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px;">
+            <div class="card" style="padding: 10px; gap: 4px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <b style="font-size: 12.5px; color: var(--gold);">اولین سرنخ (First Clue)</b>
+                    <span class="tag-pill" style="background: rgba(16, 185, 129, 0.2); color: var(--success);">دریافت شده (+۲۵ 🪙)</span>
+                </div>
+                <p style="font-size: 11px; color: var(--text-secondary);">حل موفق اولین معما در تخته پرونده</p>
+            </div>
+            <div class="card" style="padding: 10px; gap: 4px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <b style="font-size: 12.5px; color: var(--gold);">شکارچی جوکر (Joker Hunter)</b>
+                    <span class="tag-pill" style="background: rgba(16, 185, 129, 0.2); color: var(--success);">دریافت شده (+۵۰ 🪙)</span>
+                </div>
+                <p style="font-size: 11px; color: var(--text-secondary);">شناسایی مخفی موفق جوکر با دریافت پاکت زرین</p>
+            </div>
+            <div class="card" style="padding: 10px; gap: 4px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <b style="font-size: 12.5px;">پیروزی برق‌آسا (Blitz Victory)</b>
+                    <span class="tag-pill">پیشرفت: ۲ / ۴</span>
+                </div>
+                <p style="font-size: 11px; color: var(--text-secondary);">حل هر ۴ معما در دور اول مسابقه (+۱۰۰ 🪙)</p>
+            </div>
+            <div class="card" style="padding: 10px; gap: 4px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <b style="font-size: 12.5px;">جوکر مهارنشدنی (Unstoppable Joker)</b>
+                    <span class="tag-pill">قفل</span>
+                </div>
+                <p style="font-size: 11px; color: var(--text-secondary);">پیروزی در نقش جوکر با حذف تمام کارآگاهان (+۱۵۰ 🪙)</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- V2 MODAL 9: FRIENDS -->
+<div class="modal-overlay" id="v2FriendsModal">
+    <div class="modal-sheet" style="max-height: 85vh;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 22px;">👥</span>
+                <h3 style="font-size: 16px; font-weight: 800; color: var(--accent);">لیست دوستان و وضعیت حضور</h3>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="closeV2Modal('v2FriendsModal')" style="padding: 2px 8px;">✕</button>
+        </div>
+        <div style="display: flex; gap: 8px; margin-top: 10px;">
+            <input class="input-field" placeholder="نشان کارآگاهی دوست (DET-XXXX)..." id="v2AddFriendInput" style="flex: 1;" />
+            <button class="btn btn-sm" onclick="addFriendByBadge()">افزودن دوست</button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: var(--surface); border-radius: 10px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span style="font-size: 20px;">🕵️</span>
+                    <div>
+                        <b style="font-size: 12.5px;">علی رادمنش</b>
+                        <span style="font-size: 10.5px; color: var(--success); display: block;">🟢 آنلاین در لابی</span>
+                    </div>
+                </div>
+                <button class="btn btn-secondary btn-sm" style="font-size: 11px;" onclick="inviteFriendToMatch('DET-1102')">دعوت به بازی</button>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: var(--surface); border-radius: 10px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span style="font-size: 20px;">🤖</span>
+                    <div>
+                        <b style="font-size: 12.5px;">وحید شجاع</b>
+                        <span style="font-size: 10.5px; color: var(--text-muted); display: block;">⚪ آفلاین (۳ ساعت پیش)</span>
+                    </div>
+                </div>
+                <button class="btn btn-secondary btn-sm" style="font-size: 11px;" disabled>دعوت</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- V2 MODAL 10: CLUBS -->
+<div class="modal-overlay" id="v2ClubsModal">
+    <div class="modal-sheet" style="max-height: 85vh;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 22px;">🏛️</span>
+                <h3 style="font-size: 16px; font-weight: 800; color: #F59E0B;">کلوپ‌های کارآگاهی</h3>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="closeV2Modal('v2ClubsModal')" style="padding: 2px 8px;">✕</button>
+        </div>
+        <div class="card card-elevated" style="margin-top: 10px; padding: 12px; gap: 6px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <b style="font-size: 13px; color: var(--gold);">کلوپ شرلوک‌های پایتخت</b>
+                <span class="tag-pill" style="background: rgba(245, 158, 11, 0.2); color: var(--gold);">عضو فعال</span>
+            </div>
+            <p style="font-size: 11px; color: var(--text-secondary);">تعداد اعضا: ۲۴ کارآگاه | مسابقات هفتگی | رتبه کلوپ: #۴</p>
+            <button class="btn btn-sm" style="margin-top: 4px;" onclick="showToast('اتاق اختصاصی کلوپ آماده شد', 'success')">
+                🚪 ورود به لابی اختصاصی کلوپ
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- V2 MODAL 11: TROPHY CABINET -->
+<div class="modal-overlay" id="v2TrophyCabinetModal">
+    <div class="modal-sheet" style="max-height: 85vh;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 22px;">🏆</span>
+                <h3 style="font-size: 16px; font-weight: 800; color: var(--gold);">ویترین جام‌ها و مدال‌ها</h3>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="closeV2Modal('v2TrophyCabinetModal')" style="padding: 2px 8px;">✕</button>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; text-align: center;">
+            <div class="card" style="padding: 12px; align-items: center;">
+                <span style="font-size: 32px;">🥇</span>
+                <b style="font-size: 11.5px; color: var(--gold); margin-top: 4px;">جام فصل اول</b>
+                <span style="font-size: 10px; color: var(--text-muted);">پیروزی در ۱۰ پرونده</span>
+            </div>
+            <div class="card" style="padding: 12px; align-items: center;">
+                <span style="font-size: 32px;">🎖️</span>
+                <b style="font-size: 11.5px; color: var(--accent); margin-top: 4px;">مدال ذهن برتر</b>
+                <span style="font-size: 10px; color: var(--text-muted);">دقت بالای ۸۰٪</span>
+            </div>
+        </div>
+    </div>
 </div>
 
 
@@ -4373,11 +5039,194 @@ en: {
         if (screenName === 'home') {
             updateHomeActiveCaseCard();
         }
+        if (screenName === 'store') {
+            renderV2StoreCatalog();
+        }
+        if (screenName === 'profile') {
+            refreshV2ProfileStats();
+        }
         if (screenName === 'join-room') {
             startRadarLoop();
         } else {
             stopRadarLoop();
         }
+
+        // V2 Bottom Nav Bar State
+        const bottomNav = document.getElementById('v2BottomNav');
+        if (bottomNav) {
+            if (screenName === 'home' || screenName === 'store' || screenName === 'profile') {
+                bottomNav.style.display = 'flex';
+                document.querySelectorAll('.v2-nav-item').forEach(el => el.classList.remove('active'));
+                const tabId = screenName === 'home' ? 'v2NavHome' : (screenName === 'store' ? 'v2NavStore' : 'v2NavProfile');
+                const activeTab = document.getElementById(tabId);
+                if (activeTab) activeTab.classList.add('active');
+            } else {
+                bottomNav.style.display = 'none';
+            }
+        }
+    }
+
+    // --- V2 STORE, MODAL & PROFILE LOGIC ---
+    let userClueCoins = parseInt(localStorage.getItem('dg_user_coins') || '350', 10);
+    let ownedStoreItems = JSON.parse(localStorage.getItem('dg_owned_cosmetics') || '["frame_default", "badge_sherlock"]');
+    let equippedFrame = localStorage.getItem('dg_equipped_frame') || 'frame_default';
+
+    const v2StoreCatalog = [
+        { id: 'frame_victorian', category: 'frames', nameFa: 'قاب زرین سلطنتی', nameEn: 'Victorian Gold Frame', price: 250, icon: '👑', descFa: 'حاشیه طلایی اشرافی دور نمایه' },
+        { id: 'frame_neon', category: 'frames', nameFa: 'قاب نئون سایبر', nameEn: 'Cyber Sleuth Frame', price: 200, icon: '⚡', descFa: 'حاشیه نئونی درخشان کارآگاه آینده' },
+        { id: 'frame_confidential', category: 'frames', nameFa: 'قاب مهر محرمانه', nameEn: 'Confidential Stamp Frame', price: 150, icon: '🔴', descFa: 'نشان مهر فوق‌محرمانه قرمز' },
+        { id: 'badge_joker_hunter', category: 'badges', nameFa: 'نشان شکارچی جوکر', nameEn: 'Joker Hunter Badge', price: 150, icon: '🃏', descFa: 'نشان افتخار کشف هویت جوکر' },
+        { id: 'badge_sherlock', category: 'badges', nameFa: 'لقب نابغه استنتاج', nameEn: 'Deduction Master Title', price: 200, icon: '🔍', descFa: 'لقب رسمی استاد حل معما' },
+        { id: 'theme_baker', category: 'themes', nameFa: 'تم خیابان بیکر نیمه‌شب', nameEn: 'Baker Street Noir Theme', price: 300, icon: '🌙', descFa: 'پس‌زمینه بارانی و نوآر لندن' }
+    ];
+
+    function updateCoinDisplays() {
+        localStorage.setItem('dg_user_coins', String(userClueCoins));
+        const headCoins = document.getElementById('headerCoinBalance');
+        if (headCoins) headCoins.textContent = String(userClueCoins);
+        const storeCoins = document.getElementById('storeBalanceDisplay');
+        if (storeCoins) storeCoins.textContent = String(userClueCoins);
+    }
+
+    function renderV2StoreCatalog(filterCat = 'all') {
+        updateCoinDisplays();
+        const grid = document.getElementById('v2StoreCatalogGrid');
+        if (!grid) return;
+        grid.innerHTML = '';
+
+        const items = filterCat === 'all' ? v2StoreCatalog : v2StoreCatalog.filter(i => i.category === filterCat);
+        items.forEach(item => {
+            const isOwned = ownedStoreItems.includes(item.id);
+            const isEquipped = equippedFrame === item.id;
+            const el = document.createElement('div');
+            el.className = 'v2-store-item';
+            el.innerHTML = `
+                <div style="font-size: 32px; filter: drop-shadow(0 2px 8px rgba(0,0,0,0.4));">${item.icon}</div>
+                <b style="font-size: 12.5px; color: #FFF;">${currentLang === 'fa' ? item.nameFa : item.nameEn}</b>
+                <p style="font-size: 10.5px; color: var(--text-muted);">${currentLang === 'fa' ? item.descFa : item.nameEn}</p>
+                <div style="margin-top: auto; width: 100%;">
+                    ${isOwned ? `
+                        <button class="btn btn-sm" style="width: 100%; font-size: 11px; background: ${isEquipped ? 'var(--success)' : 'var(--surface-highlight)'}; color: #FFF;" onclick="toggleEquipCosmetic('${item.id}')">
+                            ${isEquipped ? '✓ فعال است' : 'فعال‌سازی'}
+                        </button>
+                    ` : `
+                        <button class="btn btn-sm" style="width: 100%; font-size: 11px; background: var(--gold); color: #000; font-weight: 800;" onclick="buyStoreItem('${item.id}', ${item.price})">
+                            🪙 ${item.price} سکه
+                        </button>
+                    `}
+                </div>
+            `;
+            grid.appendChild(el);
+        });
+    }
+
+    function filterStoreCategory(cat) {
+        renderV2StoreCatalog(cat);
+    }
+
+    function buyStoreItem(itemId, price) {
+        if (userClueCoins < price) {
+            showToast(currentLang === 'fa' ? 'سکه سرنخ کافی ندارید!' : 'Insufficient Clue Coins!', 'warning');
+            return;
+        }
+        userClueCoins -= price;
+        ownedStoreItems.push(itemId);
+        localStorage.setItem('dg_owned_cosmetics', JSON.stringify(ownedStoreItems));
+        updateCoinDisplays();
+        renderV2StoreCatalog();
+        showToast(currentLang === 'fa' ? 'آیتم با موفقیت خریداری شد!' : 'Item purchased successfully!', 'success');
+    }
+
+    function toggleEquipCosmetic(itemId) {
+        equippedFrame = itemId;
+        localStorage.setItem('dg_equipped_frame', equippedFrame);
+        renderV2StoreCatalog();
+        showToast(currentLang === 'fa' ? 'آیتم با موفقیت فعال شد' : 'Item equipped', 'success');
+    }
+
+    function refreshV2ProfileStats() {
+        const nick = localStorage.getItem('dg_profile_nickname') || 'کارآگاه';
+        const pNick = document.getElementById('v2ProfileNickname');
+        if (pNick) pNick.textContent = nick;
+        const pBadge = document.getElementById('v2ProfileBadgeId');
+        if (pBadge) pBadge.textContent = myBadgeId || 'DET-8492';
+    }
+
+    function openV2Modal(modalId) {
+        playSfx('click');
+        const modal = document.getElementById(modalId);
+        if (modal) modal.classList.add('active');
+    }
+
+    function closeV2Modal(modalId) {
+        playSfx('click');
+        const modal = document.getElementById(modalId);
+        if (modal) modal.classList.remove('active');
+    }
+
+    function openCampaignModal() { openV2Modal('v2CampaignModal'); }
+    function openMultiplayerModal() { openV2Modal('v2MultiplayerModal'); }
+    function openLocalPlayModal() { openV2Modal('v2LocalPlayModal'); }
+    function openIdentityEditorModal() {
+        const nickInput = document.getElementById('v2EditNicknameInput');
+        if (nickInput) nickInput.value = localStorage.getItem('dg_profile_nickname') || 'کارآگاه';
+        openV2Modal('v2IdentityEditorModal');
+    }
+    function saveV2Identity() {
+        const nickInput = document.getElementById('v2EditNicknameInput');
+        if (nickInput && nickInput.value.trim()) {
+            localStorage.setItem('dg_profile_nickname', nickInput.value.trim());
+            refreshV2ProfileStats();
+        }
+        closeV2Modal('v2IdentityEditorModal');
+        showToast(currentLang === 'fa' ? 'هویت ذخیره شد' : 'Identity saved', 'success');
+    }
+    function openBackupAccountModal() { openV2Modal('v2BackupAccountModal'); }
+    function openLearnRulesModal() { openV2Modal('v2LearnRulesModal'); }
+    function openStatsModal() { openV2Modal('v2StatsModal'); }
+    function openAchievementsModal() { openV2Modal('v2AchievementsModal'); }
+    function openFriendsModal() { openV2Modal('v2FriendsModal'); }
+    function openClubsModal() { openV2Modal('v2ClubsModal'); }
+    function openTrophyCabinetModal() { openV2Modal('v2TrophyCabinetModal'); }
+
+    function startCampaignScenario(scenarioId) {
+        closeV2Modal('v2CampaignModal');
+        showToast(currentLang === 'fa' ? `آغاز پرونده شماره ${scenarioId}...` : `Starting scenario ${scenarioId}...`, 'info');
+        openScenarioSimulation(scenarioId);
+    }
+
+    function startPassThePhoneMode() {
+        closeV2Modal('v2LocalPlayModal');
+        openCreateRoomModal();
+        showToast(currentLang === 'fa' ? 'حالت دست‌به‌دست روی یک گوشی فعال شد' : 'Pass-the-phone mode active', 'info');
+    }
+
+    function linkAccountProvider(provider) {
+        showToast(currentLang === 'fa' ? `حساب شما با موفقیت به ${provider} متصل شد` : `Account linked with ${provider}`, 'success');
+        closeV2Modal('v2BackupAccountModal');
+    }
+
+    function copyRecoveryKey() {
+        copyToClipboard('DG-REC-8921-X992-B771-K442');
+        showToast(currentLang === 'fa' ? 'کلید بازیابی کپی شد' : 'Recovery key copied', 'success');
+    }
+
+    function addFriendByBadge() {
+        const input = document.getElementById('v2AddFriendInput');
+        if (!input || !input.value.trim()) return;
+        showToast(currentLang === 'fa' ? `درخواست دوستی برای ${input.value.trim()} ارسال شد` : `Friend request sent to ${input.value.trim()}`, 'success');
+        input.value = '';
+    }
+
+    function inviteFriendToMatch(badgeId) {
+        showToast(currentLang === 'fa' ? `دعوت‌نامه برای ${badgeId} ارسال شد` : `Invite sent to ${badgeId}`, 'success');
+    }
+
+    function quickJoinPublicLobby(roomCode) {
+        closeV2Modal('v2MultiplayerModal');
+        const pinInput = document.getElementById('joinPinInput');
+        if (pinInput) pinInput.value = roomCode;
+        goToScreen('join-room');
     }
 
     // --- 7. LANGUAGE & LOCALIZATION ---

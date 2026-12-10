@@ -1,5 +1,10 @@
 package com.detectivegenius.gameengine.rules
 
+enum class RuleSetVersion {
+    V1_CLASSIC,
+    V2_PROPORTIONAL
+}
+
 object ValidationRules {
     const val MIN_PLAYERS = 4
     const val MAX_PLAYERS = 20
@@ -12,6 +17,25 @@ object ValidationRules {
     const val MIN_QUESTION_LENGTH = 5
     const val MAX_QUESTION_LENGTH = 300
     const val MAX_ANSWER_LENGTH = 500
+
+    /**
+     * Calculates the base maximum allowed incorrect guesses (G).
+     * In V2: G = ceil(N * 0.25) = (N + 3) / 4
+     * In V1: Fixed at 2 (eliminated on 3rd).
+     */
+    fun calculateBaseAllowedWrongGuesses(playerCount: Int, version: RuleSetVersion = RuleSetVersion.V2_PROPORTIONAL): Int {
+        return when (version) {
+            RuleSetVersion.V1_CLASSIC -> 2
+            RuleSetVersion.V2_PROPORTIONAL -> (playerCount + 3) / 4
+        }
+    }
+
+    /**
+     * Calculates the threshold of counted mistakes that triggers player elimination (G + 1).
+     */
+    fun calculateEliminationMistakeThreshold(playerCount: Int, version: RuleSetVersion = RuleSetVersion.V2_PROPORTIONAL): Int {
+        return calculateBaseAllowedWrongGuesses(playerCount, version) + 1
+    }
 
     sealed class QuestionValidationResult {
         data object Valid : QuestionValidationResult()
