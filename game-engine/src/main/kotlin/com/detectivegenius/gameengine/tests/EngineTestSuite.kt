@@ -88,6 +88,9 @@ fun main() {
     testDeterministicMatchSimulatorAcrossAllPlayerCounts()
     println("✓ testDeterministicMatchSimulatorAcrossAllPlayerCounts passed (500 full match simulations)")
 
+    testV2ProportionalWrongGuessAllowanceAcrossAllPlayerCounts()
+    println("✓ testV2ProportionalWrongGuessAllowanceAcrossAllPlayerCounts passed (V2 Master Brief §7.5 formula)")
+
     println("=== ALL ENGINE TESTS PASSED SUCCESSFULLY! ===")
 }
 
@@ -1036,4 +1039,86 @@ fun testDeterministicMatchSimulatorAcrossAllPlayerCounts() {
 
     assertEquals(500, matchCount, "Total simulated matches must be exactly 500")
     println("  [Simulation Summary: Total Matches: $matchCount | Detective Wins: $detectiveWins | Joker Wins: $jokerWins]")
+}
+
+fun testV2ProportionalWrongGuessAllowanceAcrossAllPlayerCounts() {
+    val table = listOf(
+        4 to 1,
+        6 to 2,
+        8 to 2,
+        10 to 3,
+        12 to 3,
+        14 to 4,
+        16 to 4,
+        18 to 5,
+        20 to 5
+    )
+
+    for ((n, expectedG) in table) {
+        // 1. Verify formula output
+        val calculatedG = ValidationRules.calculateBaseAllowedWrongGuesses(n, com.detectivegenius.gameengine.rules.RuleSetVersion.V2_PROPORTIONAL)
+        assertEquals(expectedG, calculatedG, "Base allowed wrong guesses G for N=$n must be $expectedG")
+        val expectedThreshold = expectedG + 1
+        val calculatedThreshold = ValidationRules.calculateEliminationMistakeThreshold(n, com.detectivegenius.gameengine.rules.RuleSetVersion.V2_PROPORTIONAL)
+        assertEquals(expectedThreshold, calculatedThreshold, "Elimination threshold for N=$n must be $expectedThreshold")
+
+        // 2. Verify state engine execution
+        val engine = DetectiveGameEngine(
+            roomPin = "V2-$n",
+            hostPlayerId = "p1",
+            ruleSetVersion = com.detectivegenius.gameengine.rules.RuleSetVersion.V2_PROPORTIONAL,
+            random = Random(12345 + n)
+        )
+
+        val playerIds = (1..n).map { "p$it" }
+        playerIds.forEach { engine.joinPlayer(Player(id = it, nickname = "Det_$it", avatarId = "detective", isReady = true)) }
+
+        val jokerId = "p$n"
+        engine.assignJoker(jokerId)
+        val startRes = engine.startGame("p1")
+        assert(startRes.isSuccess, "Game should start: ${startRes.exceptionOrNull()?.message}")
+
+        // Check initialized allowance
+        playerIds.forEach { pId ->
+            val prog = engine.playerProgress[pId]!!
+            assertEquals(expectedThreshold, prog.ordinaryMistakeAllowance, "Initial mistake allowance for $pId in N=$n must be $expectedThreshold")
+        }
+
+        // Complete question crafting and answering
+        playerIds.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+        playerIds.forEach {
+            val view = engine.createClientView(it)
+            engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
+        }
+
+        assertEquals(GamePhase.INVESTIGATION, engine.phase)
+
+        // Test boundary guesses on p1
+        val testPlayerId = "p1"
+        assert(testPlayerId != jokerId)
+
+        // Submit exactly G wrong guesses
+        repeat(expectedG) { mistakeIdx ->
+            val res = engine.submitGuess(testPlayerId, ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "WRONG_$mistakeIdx", null)
+            assert(res is GuessValidationResult.Incorrect, "Must be Incorrect")
+            val inc = res as GuessValidationResult.Incorrect
+            assertEquals(mistakeIdx + 1, inc.currentMistakes)
+            assert(!inc.isEliminated, "Player must NOT be eliminated at mistake ${mistakeIdx + 1} (G=$expectedG)")
+            assert(!engine.players[testPlayerId]!!.isEliminated)
+        }
+
+        // Boundary state: M == G (Active)
+        assertEquals(expectedG, engine.playerProgress[testPlayerId]!!.ordinaryMistakesUsed)
+        assert(!engine.players[testPlayerId]!!.isEliminated, "Player must still be active when mistakes == G ($expectedG)")
+
+        // The (G + 1)-th wrong guess must trigger elimination
+        val fatalRes = engine.submitGuess(testPlayerId, ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "WRONG_FATAL", null)
+        assert(fatalRes is GuessValidationResult.Incorrect)
+        val fatalInc = fatalRes as GuessValidationResult.Incorrect
+        assertEquals(expectedThreshold, fatalInc.currentMistakes)
+        assert(fatalInc.isEliminated, "Player MUST be eliminated on $(expectedG + 1)-th mistake for N=$n")
+        assert(engine.players[testPlayerId]!!.isEliminated, "Player entity must be eliminated")
+        assertEquals(EliminationReason.ORDINARY_MISTAKES, engine.playerProgress[testPlayerId]!!.eliminationReason)
+        assert(engine.publiclyRevealedPackages.any { it.eliminatedPlayerId == testPlayerId }, "Eliminated player package must be revealed")
+    }
 }

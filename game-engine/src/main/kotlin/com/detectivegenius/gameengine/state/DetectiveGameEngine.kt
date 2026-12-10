@@ -42,6 +42,7 @@ data class GameSessionSnapshot(
 class DetectiveGameEngine(
     var roomPin: String,
     var hostPlayerId: String,
+    val ruleSetVersion: com.detectivegenius.gameengine.rules.RuleSetVersion = com.detectivegenius.gameengine.rules.RuleSetVersion.V1_CLASSIC,
     private val random: Random = Random.Default,
     private val assignmentSolver: AssignmentSolver = AssignmentSolver(),
     private val mysteryValidator: MysteryValidator = MysteryValidator()
@@ -193,6 +194,16 @@ class DetectiveGameEngine(
         }
 
         originalPlayerCount = _players.size
+
+        val baseG = ValidationRules.calculateBaseAllowedWrongGuesses(originalPlayerCount, ruleSetVersion)
+        val eliminationThreshold = baseG + 1
+
+        _players.keys.forEach { pId ->
+            val existing = _playerProgress[pId]
+            if (existing != null) {
+                _playerProgress[pId] = existing.copy(ordinaryMistakeAllowance = eliminationThreshold)
+            }
+        }
 
         // Randomly select exactly one Joker from the original players if not already set
         if (jokerPlayerId == null && _players.isNotEmpty()) {
