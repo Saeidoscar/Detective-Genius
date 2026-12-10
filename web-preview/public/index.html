@@ -3236,7 +3236,7 @@ fa: {
             "onboarding_rule_3_title": "۳. جواب دادن کاملاً دستی و زیرکانه",
             "onboarding_rule_4_desc": "به هر کارآگاه دقیقاً ۱ پاکت مدارک می‌رسه که توش ۳ تا سوال و جواب‌های متناظرشونه که دو نفر دیگه برای هم نوشتن!",
             "onboarding_rule_4_title": "۴. رسیدن تنها ۱ پاکت مهروموم مدارک",
-            "onboarding_rule_5_desc": "توی بی‌سیم یا دورهمی با بچه‌ها کل‌کل کن و این ۴ معما رو کشف کن: کی به سوالاتم جواب داد؟ من به سوالات کی جواب دادم؟ سوالات پاکتم مال کیه؟ و کی جوابشون رو داده؟ فقط حواست باشه، ۳ بار اشتباه حدس بزنی می‌سوزی!",
+            "onboarding_rule_5_desc": "توی بی‌سیم یا دورهمی با بچه‌ها کل‌کل کن و این ۴ معما رو کشف کن: کی به سوالاتم جواب داد؟ من به سوالات کی جواب دادم؟ سوالات پاکتم مال کیه؟ و کی جوابشون رو داده؟ فقط حواست باشه، سقف خطاهای مجاز رو رد کنی حذف می‌شی!",
             "onboarding_rule_5_title": "۵. کشف ۴ راز پرونده با گفتگو و بی‌سیم",
             "onboarding_rule_6_desc": "تو هر دست، یه نفر مخفیانه جوکر میشه! جوکر نیازی به حل معماها نداره و مصونیت کامل داره؛ هدفش اینه که حداقل دو سوم بازیکنان رو با فریب و اشتباه حذف کنه!",
             "onboarding_rule_6_title": "۶. نقش مخفی و مرموز جوکر با مصونیت کامل 🃏",
@@ -3415,7 +3415,7 @@ en: {
             "onboarding_rule_3_title": "3. Answer Inquiries by Hand",
             "onboarding_rule_4_desc": "Each player holds exactly 1 sealed package containing 3 questions and answers exchanged between two other players.",
             "onboarding_rule_4_title": "4. Receive Exactly 1 Sealed Package",
-            "onboarding_rule_5_desc": "Chat, cross-examine, and deduce: Who answered your questions? Whose did you answer? Who authored your package? Who answered your package? 3 mistakes and you're out!",
+            "onboarding_rule_5_desc": "Chat, cross-examine, and deduce: Who answered your questions? Whose did you answer? Who authored your package? Who answered your package? Exceed your allowed mistakes and you're eliminated!",
             "onboarding_rule_5_title": "5. Crack 4 Case Mysteries",
             "onboarding_rule_6_desc": "In each round, one player is secretly the Joker! The Joker has permanent immunity, sees the full case dossier, and wins by driving 2/3 of detectives to eliminate!",
             "onboarding_rule_6_title": "6. Secret Joker Role & Permanent Immunity 🃏",
@@ -3642,11 +3642,20 @@ en: {
 
     // 3-Rounds Authoritative Engine (5 min per original player per round)
     let currentRound = 1; // 1, 2, or 3
+    function calculateBaseAllowedWrongGuesses(playerCount) {
+        // V2 Canonical formula (§7.5): G = ceil(N * 0.25) = floor((N + 3) / 4)
+        return Math.ceil((playerCount || 4) * 0.25);
+    }
+
+    function calculateEliminationMistakeThreshold(playerCount) {
+        return calculateBaseAllowedWrongGuesses(playerCount) + 1;
+    }
+
     let originalPlayerCount = 4;
     let roundDurationSec = 20 * 60; // 5 min per original player
     let roomStartTime = null;
     let roomTimerInterval = null;
-    let currentMaxMistakes = 3; // 3 base mistakes + bonus mistakes
+    let currentMaxMistakes = calculateEliminationMistakeThreshold(originalPlayerCount); // G + 1 elimination threshold
 
     // Secret Joker Identification & Bonus Allowance
     let bonusMistakeAllowance = 0;
@@ -4450,7 +4459,11 @@ en: {
         const scoreVal = document.getElementById('mbScoreValue');
         const mistakeVal = document.getElementById('mbMistakeStatValue');
         if (scoreVal) scoreVal.textContent = `${solvedMysteries.size} / ۴`;
-        if (mistakeVal) mistakeVal.textContent = mistakes;
+        if (mistakeVal) {
+            const curDisplay = currentLang === 'fa' ? String(mistakes).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]) : mistakes;
+            const maxDisplay = currentLang === 'fa' ? String(currentMaxMistakes).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]) : currentMaxMistakes;
+            mistakeVal.textContent = `${curDisplay} / ${maxDisplay}`;
+        }
     }
 
     // --- PERSISTENCE & OFFLINE RECONNECTION SYSTEM ---
@@ -6044,6 +6057,10 @@ en: {
     // --- 10. QUESTION CREATION (MANUAL ONLY + SUGGESTIONS + SAVED QUESTIONS) ---
     function beginQuestionPhase() {
         playSfx('card_deal');
+        originalPlayerCount = realPlayers.length || 4;
+        bonusMistakeAllowance = 0;
+        currentMaxMistakes = calculateEliminationMistakeThreshold(originalPlayerCount);
+        updateMistakesDisplay();
         initJokerRole();
         // Round clock must NOT start here: per rules, it starts ONLY when all questions/answers and sealed documents are distributed!
 
@@ -7051,7 +7068,7 @@ en: {
             // Bonus formula: minOf(3, maxOf(1, (N+7)/8))
             const bonus = Math.min(3, Math.max(1, Math.floor((originalPlayerCount + 7) / 8)));
             bonusMistakeAllowance += bonus;
-            currentMaxMistakes = 3 + bonusMistakeAllowance;
+            currentMaxMistakes = calculateEliminationMistakeThreshold(originalPlayerCount) + bonusMistakeAllowance;
             updateMistakesDisplay();
 
             const bonusSpan = document.getElementById('goldenEnvelopeBonusText');
@@ -7085,7 +7102,7 @@ en: {
             if (jokerIdentificationFailures === 1) {
                 // First wrong accusation: forfeit unused bonus mistakes
                 bonusMistakeAllowance = 0;
-                currentMaxMistakes = 3;
+                currentMaxMistakes = calculateEliminationMistakeThreshold(originalPlayerCount);
                 updateMistakesDisplay();
                 document.getElementById('jokerWarningModal')?.classList.add('active');
             } else {
@@ -7444,7 +7461,8 @@ en: {
         playSfx('click');
         stopRoomClock();
         mistakes = 0;
-        currentMaxMistakes = 3;
+        bonusMistakeAllowance = 0;
+        currentMaxMistakes = calculateEliminationMistakeThreshold(originalPlayerCount || 4);
         overtimeCount = 0;
         solvedMysteries.clear();
         jokerPlayerId = null;
