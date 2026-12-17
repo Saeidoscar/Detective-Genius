@@ -1,0 +1,524 @@
+/* =====================================================================
+   DETECTIVE GENIUS — SEALED ENVELOPE SCENE (presentation)
+   ---------------------------------------------------------------------
+   Layered CSS 3D. The physicality comes from three things, in order of
+   importance:
+     1. correct fold geometry (pocket triangles + hinged flap);
+     2. a consistent light source (top-left) expressed as gradients;
+     3. shadow contact where paper meets paper.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   Overlay & stage
+   --------------------------------------------------------------------- */
+
+.dg-env-root {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--dg-s5);
+    padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
+    background: #05060A;
+    overflow: hidden;
+}
+
+/* Ambient light: one warm pool over the envelope, falling to black.
+   This is what makes the object feel lit rather than pasted. */
+.dg-env-backdrop {
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(60% 42% at 50% 44%, rgba(194, 162, 90, 0.16), transparent 70%),
+        radial-gradient(90% 60% at 50% 120%, rgba(110, 34, 43, 0.14), transparent 70%),
+        linear-gradient(180deg, #07080C, #05060A 60%, #030408);
+    animation: dgEnvBreathe 9s ease-in-out infinite alternate;
+}
+
+@keyframes dgEnvBreathe {
+    from { filter: brightness(0.94); }
+    to   { filter: brightness(1.06); }
+}
+
+/* Joker scenes invert the temperature: colder light, burgundy floor. */
+.dg-env-root--joker .dg-env-backdrop {
+    background:
+        radial-gradient(58% 40% at 50% 44%, rgba(163, 58, 69, 0.18), transparent 70%),
+        radial-gradient(90% 60% at 50% 120%, rgba(58, 14, 20, 0.35), transparent 72%),
+        linear-gradient(180deg, #08060A, #050407 60%, #020103);
+}
+
+.dg-env-stage {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    flex: 1;
+    perspective: 1100px;
+    perspective-origin: 50% 44%;
+}
+
+/* ---------------------------------------------------------------------
+   The envelope
+   --------------------------------------------------------------------- */
+
+.dg-env {
+    --env-w: clamp(292px, 82vw, 372px);
+    --env-h: calc(var(--env-w) * 0.645);
+
+    position: relative;
+    width: var(--env-w);
+    height: var(--env-h);
+    transform-style: preserve-3d;
+    transform: rotateX(6deg);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    will-change: transform, opacity;
+}
+
+.dg-env--busy { cursor: default; }
+
+/* Back panel — the inside of the envelope, visible once the flap lifts */
+.dg-env::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 3px;
+    background:
+        linear-gradient(160deg, #C9BEA4 0%, #BDB29A 45%, #A79D86 100%);
+    box-shadow:
+        0 18px 48px rgba(0, 0, 0, 0.62),
+        0 4px 10px rgba(0, 0, 0, 0.45),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+        inset 0 24px 40px rgba(60, 48, 32, 0.28);
+    z-index: 0;
+}
+
+/* Front pocket — the kraft face of the envelope */
+.dg-env__pocket {
+    position: absolute;
+    inset: 0;
+    border-radius: 3px;
+    z-index: 3;
+    background:
+        linear-gradient(158deg, #E4DAC2 0%, #D8CCB0 38%, #C3B698 100%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.55),
+        inset 0 -18px 30px rgba(96, 80, 56, 0.18);
+    overflow: hidden;
+    /* Paper fibre */
+    background-image:
+        linear-gradient(158deg, #E4DAC2 0%, #D8CCB0 38%, #C3B698 100%),
+        url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2'/></filter><rect width='140' height='140' filter='url(%23f)' opacity='0.05'/></svg>");
+    background-blend-mode: multiply, normal;
+}
+
+/* Fold lines of the pocket, drawn as light/shadow pairs */
+.dg-env__pocket-fold {
+    position: absolute;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(96, 80, 56, 0.16));
+    pointer-events: none;
+}
+
+.dg-env__pocket-fold--l {
+    left: 0; top: 0; bottom: 0;
+    width: 52%;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+    background: linear-gradient(115deg, rgba(255, 255, 255, 0.30), rgba(120, 100, 70, 0.10));
+}
+
+.dg-env__pocket-fold--r {
+    right: 0; top: 0; bottom: 0;
+    width: 52%;
+    clip-path: polygon(100% 0, 0 50%, 100% 100%);
+    background: linear-gradient(245deg, rgba(255, 255, 255, 0.26), rgba(120, 100, 70, 0.12));
+}
+
+.dg-env__pocket-fold--b {
+    left: 0; right: 0; bottom: 0;
+    height: 46%;
+    clip-path: polygon(0 100%, 50% 0, 100% 100%);
+    background: linear-gradient(0deg, rgba(255, 255, 255, 0.22), rgba(120, 100, 70, 0.14));
+}
+
+/* Top flap — hinged at the top edge, folds up and back */
+.dg-env__flap {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 56%;
+    z-index: 4;
+    transform-origin: 50% 0%;
+    transform-style: preserve-3d;
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+    background: linear-gradient(178deg, #EDE4CE 0%, #DED3B7 46%, #C7BA9C 100%);
+    box-shadow: 0 -2px 6px rgba(255, 255, 255, 0.25);
+    will-change: transform;
+}
+
+/* The crease across the hinge — catches light when the flap lifts */
+.dg-env__flap::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: linear-gradient(90deg, rgba(0,0,0,0.06), rgba(255,255,255,0.55), rgba(0,0,0,0.06));
+}
+
+.dg-env__flap.is-open { z-index: 1; }
+
+/* Shadow the flap casts onto the pocket once open */
+.dg-env__flap.is-open::after {
+    height: 100%;
+    background: linear-gradient(180deg, rgba(60, 48, 32, 0.22), transparent 55%);
+}
+
+/* ---------------------------------------------------------------------
+   Wax seal
+   --------------------------------------------------------------------- */
+
+.dg-env__seal {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 74px;
+    height: 74px;
+    margin: -37px 0 0 -37px;
+    z-index: 5;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+        radial-gradient(circle at 34% 28%, #B4525C 0%, #8E2A34 34%, #6E222B 62%, #4A161D 100%);
+    box-shadow:
+        0 6px 14px rgba(0, 0, 0, 0.55),
+        0 2px 4px rgba(0, 0, 0, 0.4),
+        inset 0 2px 4px rgba(255, 255, 255, 0.28),
+        inset 0 -3px 6px rgba(0, 0, 0, 0.45);
+    color: rgba(255, 240, 235, 0.85);
+    font-family: var(--dg-font-mono);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    /* Irregular wax edge */
+    clip-path: polygon(50% 0%, 66% 5%, 82% 3%, 92% 17%, 100% 32%, 96% 50%, 99% 66%, 88% 79%, 76% 96%, 60% 94%, 44% 100%, 29% 92%, 13% 95%, 5% 79%, 1% 62%, 4% 45%, 0% 30%, 11% 16%, 26% 8%);
+}
+
+.dg-env-root--joker .dg-env__seal {
+    background:
+        radial-gradient(circle at 34% 28%, #6E222B 0%, #4A161D 40%, #2A070C 72%, #150306 100%);
+    color: rgba(224, 190, 150, 0.9);
+    box-shadow:
+        0 6px 16px rgba(0, 0, 0, 0.7),
+        inset 0 2px 4px rgba(200, 120, 120, 0.22),
+        inset 0 -3px 6px rgba(0, 0, 0, 0.6);
+}
+
+.dg-env__seal-print {
+    transform: translateY(-1px);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+    font-size: 13px;
+}
+
+/* Broken halves (created at runtime by makeSealPieces) */
+.dg-env__seal-half {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: inherit;
+    box-shadow: inherit;
+}
+
+.dg-env__seal-half--l { clip-path: polygon(0 0, 48% 0, 44% 50%, 52% 100%, 0 100%); }
+.dg-env__seal-half--r { clip-path: polygon(100% 0, 52% 0, 48% 50%, 56% 100%, 100% 100%); }
+
+/* ---------------------------------------------------------------------
+   The document inside
+   --------------------------------------------------------------------- */
+
+.dg-env__document {
+    position: absolute;
+    left: 6%;
+    width: 88%;
+    bottom: 8%;
+    z-index: 2;
+    padding: 18px 16px 16px;
+    border-radius: 2px;
+    background-color: var(--dg-parchment);
+    background-image:
+        radial-gradient(120% 80% at 20% 0%, rgba(255, 255, 255, 0.62), transparent 55%),
+        url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='d'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='2'/></filter><rect width='120' height='120' filter='url(%23d)' opacity='0.05'/></svg>");
+    color: var(--dg-paper-ink);
+    box-shadow:
+        0 1px 2px rgba(8, 6, 4, 0.35),
+        0 8px 20px rgba(8, 6, 4, 0.35);
+    text-align: center;
+    will-change: transform, opacity;
+    transform-style: preserve-3d;
+    overflow: hidden;
+}
+
+/* Joker dossier: black stock, crimson ink — unmistakably a different object */
+.dg-env__document--joker {
+    background-color: #14100F;
+    background-image:
+        radial-gradient(120% 80% at 20% 0%, rgba(163, 58, 69, 0.22), transparent 58%),
+        url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='j'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='2'/></filter><rect width='120' height='120' filter='url(%23j)' opacity='0.07'/></svg>");
+    color: #E6D7C4;
+    box-shadow:
+        0 0 0 1px rgba(163, 58, 69, 0.4),
+        0 8px 24px rgba(0, 0, 0, 0.6);
+}
+
+/* Once out of the envelope it sits above the pocket. */
+.dg-env__document.is-out { z-index: 6; }
+
+.dg-env__doc-crest {
+    width: 46px;
+    height: 46px;
+    margin: 0 auto 8px;
+    opacity: 0;
+    transform: scale(0.86);
+    transition: opacity var(--dg-t-doc) var(--dg-ease-out), transform var(--dg-t-doc) var(--dg-ease-out);
+}
+
+.dg-env__doc-crest svg { width: 100%; height: 100%; display: block; }
+
+.dg-env__document.is-revealed .dg-env__doc-crest {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.dg-env__doc-eyebrow {
+    font-size: 8.5px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    opacity: 0.6;
+}
+
+.dg-env__doc-role {
+    font-size: 17px;
+    font-weight: 800;
+    line-height: 1.4;
+    margin-top: 4px;
+    letter-spacing: -0.01em;
+}
+
+.dg-env__document--joker .dg-env__doc-role {
+    color: #E7CE92;
+    text-shadow: 0 0 18px rgba(163, 58, 69, 0.55);
+}
+
+.dg-env__doc-rule {
+    height: 1px;
+    margin: 9px auto;
+    width: 72%;
+    background: linear-gradient(90deg, transparent, currentColor, transparent);
+    opacity: 0.35;
+}
+
+.dg-env__doc-body {
+    font-size: 11.5px;
+    line-height: 1.85;
+    opacity: 0.92;
+    text-align: start;
+}
+
+.dg-env__document--joker .dg-env__doc-body { opacity: 0.86; }
+
+.dg-env__doc-sign {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px dashed rgba(74, 65, 54, 0.35);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    opacity: 0.75;
+}
+
+.dg-env__document--joker .dg-env__doc-sign { border-top-color: rgba(163, 58, 69, 0.45); }
+
+.dg-env__doc-name {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0;
+    text-transform: none;
+    opacity: 1;
+}
+
+/* Joker-only warning — present, but never structural to the reveal */
+.dg-env__doc-warn {
+    margin-top: 8px;
+    padding: 6px 8px;
+    border: 1px solid rgba(163, 58, 69, 0.5);
+    border-radius: 2px;
+    font-size: 9.5px;
+    line-height: 1.6;
+    color: #D98A8A;
+    background: rgba(163, 58, 69, 0.10);
+}
+
+/* Light rake during the reveal */
+.dg-env__sweep {
+    position: absolute;
+    top: -20%;
+    bottom: -20%;
+    left: 0;
+    width: 60%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+    pointer-events: none;
+    mix-blend-mode: overlay;
+}
+
+/* ---------------------------------------------------------------------
+   Printed text on the envelope face
+   --------------------------------------------------------------------- */
+
+.dg-env__meta {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    z-index: 6;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.dg-env__case {
+    font-size: 9px;
+    letter-spacing: 0.16em;
+    color: rgba(36, 31, 25, 0.72);
+    text-transform: uppercase;
+}
+
+.dg-env__classify {
+    font-size: 8.5px;
+    padding: 3px 7px;
+    color: rgba(110, 34, 43, 0.9);
+    border-color: rgba(110, 34, 43, 0.8);
+    mix-blend-mode: multiply;
+}
+
+.dg-env__nameplate {
+    position: absolute;
+    bottom: 10px;
+    left: 12px;
+    right: 12px;
+    z-index: 6;
+    text-align: center;
+    opacity: 0;
+    pointer-events: none;
+    color: rgba(36, 31, 25, 0.9);
+}
+
+.dg-env__nameplate .dg-eyebrow {
+    font-size: 8px;
+    letter-spacing: 0.2em;
+    color: rgba(74, 65, 54, 0.7);
+}
+
+.dg-env__nameplate strong {
+    display: block;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    margin-top: 1px;
+}
+
+.dg-env__hint {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -46px;
+    z-index: 7;
+    text-align: center;
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    color: var(--dg-gold-bright);
+    opacity: 0;
+    transition: opacity var(--dg-t-card) var(--dg-ease-out);
+    pointer-events: none;
+}
+
+.dg-env__hint.is-visible {
+    opacity: 1;
+    animation: dgHintPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes dgHintPulse {
+    0%, 100% { opacity: 0.55; }
+    50%      { opacity: 1; }
+}
+
+/* ---------------------------------------------------------------------
+   Chrome: skip + actions
+   --------------------------------------------------------------------- */
+
+.dg-env-chrome {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--dg-s3);
+    align-items: stretch;
+}
+
+.dg-env-skip {
+    align-self: flex-end;
+    min-height: var(--dg-touch);
+    padding: 8px 16px;
+    background: transparent;
+    border: 1px solid rgba(194, 162, 90, 0.32);
+    border-radius: var(--dg-r-pill);
+    color: var(--dg-text-2);
+    font-family: var(--dg-font-body);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+}
+
+.dg-env-skip:active { background: rgba(194, 162, 90, 0.12); }
+
+.dg-env-actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dg-s2);
+}
+
+.dg-env-actions .btn { width: 100%; }
+
+/* Static / reduced-motion presentation: no hover affordances, no hint */
+.dg-env--static { cursor: default; }
+.dg-env--static .dg-env__hint { display: none; }
+.dg-env--static .dg-env__document { transform: translate3d(0, -96px, 40px) scale(1.035); z-index: 6; }
+.dg-env--static .dg-env__flap { transform: rotateX(-168deg); z-index: 1; }
+.dg-env--static .dg-env__nameplate,
+.dg-env--static .dg-env__meta { opacity: 1; }
+
+/* ---------------------------------------------------------------------
+   Landscape safety: a very short viewport must still show the envelope
+   and the confirm action without overlap.
+   --------------------------------------------------------------------- */
+@media (max-height: 620px) {
+    .dg-env { --env-w: clamp(240px, 62vw, 300px); }
+    .dg-env__doc-body { font-size: 10.5px; line-height: 1.7; }
+    .dg-env__doc-crest { width: 34px; height: 34px; margin-bottom: 4px; }
+    .dg-env__hint { bottom: -34px; font-size: 10.5px; }
+}

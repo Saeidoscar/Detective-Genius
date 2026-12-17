@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Detective Genius — کارآگاه نابغه</title>
     <link rel="icon" type="image/png" href="images/logo_thumb.png">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
             --bg-color: #070B18;
@@ -1021,6 +1020,17 @@
             position: relative;
         }
     </style>
+
+    <!-- ============================================================
+         DETECTIVE GENIUS — DESIGN SYSTEM & EXPERIENCE LAYER
+         Loaded after the legacy stylesheet so it takes precedence.
+         Typefaces are bundled in ./fonts — no network requests.
+         ============================================================ -->
+    <link rel="stylesheet" href="dg/tokens.css">
+    <link rel="stylesheet" href="dg/noir.css">
+    <link rel="stylesheet" href="dg/envelope.css">
+    <link rel="stylesheet" href="dg/dossier.css">
+    <link rel="stylesheet" href="dg/experience.css">
 </head>
 <body class="rtl-mode">
     <!-- Animated Notification Center for all in-game messages -->
@@ -1815,29 +1825,67 @@
     </div>
 
     <!-- SCREEN 8: DISTRIBUTION (EXACTLY 1 SEALED PACKAGE!) -->
-    <div id="screen-distribution" class="screen" style="justify-content: space-between; text-align: center;">
-        <div>
-            <h2 data-i18n="dist_title" style="font-size: 20px;">تحویل بسته مدارک محرمانه</h2>
-            <p style="font-size: 13px; color: var(--text-secondary); margin-top: 6px;" data-i18n="dist_subtitle">
-                مدارک بررسی شده و پاکت مهروموم به کیف پرونده شما منتقل شد...
-            </p>
+    <!-- SCREEN 8: CASE BRIEFING (assignment hand-off)
+         The sealed envelope scene (dg/envelope.js) covers this screen on
+         entry. What remains underneath is the written briefing, so the
+         information survives skipping, re-reading and reduced motion. -->
+    <div id="screen-distribution" class="screen">
+        <div class="dg-briefing">
+
+            <div class="dg-briefing__head">
+                <span class="dg-eyebrow dg-mono" id="dgBriefCaseNo">CASE —</span>
+                <span class="dg-stamp dg-stamp--gold" data-i18n="lbl_confidential">محرمانه</span>
+            </div>
+
+            <div class="dg-briefing__title">
+                <h2 data-i18n="dist_title">تحویل بسته مدارک محرمانه</h2>
+                <p data-i18n="dist_subtitle" class="dg-briefing__subtitle">
+                    مدارک بررسی شده و پاکت مهروموم به کیف پرونده شما منتقل شد...
+                </p>
+            </div>
+
+            <div class="dg-briefing__file">
+                <div class="dg-briefing__tab"></div>
+                <div class="dg-briefing__emblem" aria-hidden="true">
+                    <svg viewBox="0 0 48 48">
+                        <defs>
+                            <linearGradient id="dgBriefGold" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0" stop-color="#E7CE92"/>
+                                <stop offset="0.55" stop-color="#C2A25A"/>
+                                <stop offset="1" stop-color="#8A6F35"/>
+                            </linearGradient>
+                        </defs>
+                        <path d="M24 3l5 4.8 6.8-1 1 6.8L41.6 18 38 23.7l2 6.6-6.4 2.6-2.6 6.4L24.4 37l-5 4.8-6.6-1.8-2.6-6.4L3.4 31 6 25.5 4 19l6.4-2.6 1-6.8 6.8 1z"
+                              fill="url(#dgBriefGold)" opacity="0.22"/>
+                        <circle cx="24" cy="22" r="10" fill="none" stroke="url(#dgBriefGold)" stroke-width="1.6"/>
+                        <path d="M19 20.5c0-1.6 1.3-2.9 2.9-2.9s2.9 1.3 2.9 2.9-1.3 2.9-2.9 2.9S19 22.1 19 20.5z" fill="none" stroke="#E7CE92" stroke-width="1.3"/>
+                        <path d="M23.2 20.5c0-1.6 1.3-2.9 2.9-2.9s2.9 1.3 2.9 2.9-1.3 2.9-2.9 2.9-2.9-1.3-2.9-2.9z" fill="none" stroke="#E7CE92" stroke-width="1.3"/>
+                        <path d="M24 24v4.5" stroke="#E7CE92" stroke-width="1.3" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <h3 data-i18n="dist_received_notice" class="dg-briefing__notice">
+                    شما دقیقاً ۱ پاکت مهروموم‌شده مدارک دریافت کردید!
+                </h3>
+                <p data-i18n="dist_package_desc" class="dg-briefing__desc">
+                    این پاکت شامل <b>یک مجموعه از ۳ سوال و پاسخ‌های متناظر</b> است که دو کارآگاه دیگر خطاب به یکدیگر نوشته‌اند.
+                </p>
+                <div class="dg-briefing__meta">
+                    <span class="dg-mono" id="dgBriefRound">ROUND 01</span>
+                    <span class="dg-mono" id="dgBriefRole">—</span>
+                </div>
+            </div>
+
+            <div class="dg-briefing__actions">
+                <button class="btn" onclick="openEvidenceBriefcase()" data-i18n="dist_open_packages">
+                    گشودن پاکت مدارک و شروع استنتاج
+                </button>
+                <button class="btn btn-secondary" id="dgReplayEnvelopeBtn"
+                        onclick="DG.experience.replayEnvelope()" data-i18n="dist_replay_assignment">
+                    بازخوانی حکم مأموریت
+                </button>
+            </div>
+
         </div>
-
-        <div style="font-size: 80px; margin: 16px 0;">💼</div>
-
-        <div class="card card-elevated" style="border-color: var(--accent); padding: 18px; text-align: center;">
-            <div style="font-size: 28px; margin-bottom: 4px;">✉️</div>
-            <h3 style="color: var(--accent); font-size: 17px; font-weight: 800;" data-i18n="dist_received_notice">
-                شما دقیقاً ۱ پاکت مهروموم‌شده مدارک دریافت کردید!
-            </h3>
-            <p style="font-size: 13px; color: var(--text-secondary); margin-top: 8px; line-height: 1.5;" data-i18n="dist_package_desc">
-                این پاکت شامل <b>یک مجموعه از ۳ سوال و پاسخ‌های متناظر</b> است که دو کارآگاه دیگر خطاب به یکدیگر نوشته‌اند.
-            </p>
-        </div>
-
-        <button class="btn" onclick="openEvidenceBriefcase()" data-i18n="dist_open_packages">
-            گشودن پاکت مدارک و شروع استنتاج
-        </button>
     </div>
 
     <!-- SCREEN 9: MYSTERY BOARD (4 MYSTERIES FOR 1 PACKAGE) -->
@@ -3170,6 +3218,8 @@ fa: {
             "chat_public_tab": "بی‌سیم عمومی",
             "chat_title": "بی‌سیم دورهمی",
             "dist_open_packages": "گشودن پاکت مدارک و ورود به تخته معما 🔍",
+            "dist_replay_assignment": "بازخوانی حکم مأموریت",
+            "lbl_confidential": "محرمانه",
             "dist_package_desc": "توی این پاکت ۳ تا سوال و جواب‌های متناظرشونه که دو نفر دیگه از رفقا برای هم نوشتن.",
             "dist_received_notice": "شما دقیقاً ۱ پاکت مهروموم مدارک دریافت کردید!",
             "dist_subtitle": "پاکت مهروموم به دستت رسید... آماده استنتاج باش!",
@@ -3349,6 +3399,8 @@ en: {
             "chat_public_tab": "Public Wire",
             "chat_title": "Comms Wire",
             "dist_open_packages": "Open Package & Enter Mystery Board 🔍",
+            "dist_replay_assignment": "Re-read your assignment",
+            "lbl_confidential": "CONFIDENTIAL",
             "dist_package_desc": "This package contains 3 questions and answers exchanged between two other players.",
             "dist_received_notice": "You received exactly 1 sealed evidence package!",
             "dist_subtitle": "Your evidence package has arrived... get ready to deduce!",
@@ -5305,9 +5357,13 @@ en: {
         } else {
             myNickname = currentLang === 'fa' ? "کارآگاه" : "Detective";
         }
-        document.getElementById('profileNicknameInput').value = myNickname;
-        document.getElementById('homeCurrentNickname').textContent = myNickname;
-        realPlayers[0].nickname = myNickname;
+        // These two legacy ids no longer exist in the markup (superseded by
+        // v2ProfileNickname). Guarded so a missing node cannot abort onload.
+        const profileNicknameInput = document.getElementById('profileNicknameInput');
+        if (profileNicknameInput) profileNicknameInput.value = myNickname;
+        const homeCurrentNickname = document.getElementById('homeCurrentNickname');
+        if (homeCurrentNickname) homeCurrentNickname.textContent = myNickname;
+        if (realPlayers && realPlayers[0]) realPlayers[0].nickname = myNickname;
 
         // Load saved avatar
         const savedAv = localStorage.getItem('detective_avatar');
@@ -8720,11 +8776,78 @@ en: {
 
     // --- 15. INITIALIZATION ON LOAD ---
     window.onload = () => {
-        initProfileData();
-        detectHostIp();
-        setLanguage('fa'); // Main language is Farsi!
-        updateHomeActiveCaseCard();
+        // Each startup step is isolated: a failure in one must not skip the
+        // others (this exact class of bug hid the host-IP detection and the
+        // initial language pass behind an unrelated null reference).
+        const runStep = (label, fn) => {
+            try { fn(); } catch (err) { console.warn('[startup] ' + label + ' failed:', err); }
+        };
+        runStep('initProfileData', initProfileData);
+        runStep('detectHostIp', detectHostIp);
+        runStep('setLanguage', () => setLanguage('fa')); // Main language is Farsi!
+        runStep('updateHomeActiveCaseCard', updateHomeActiveCaseCard);
+    };
+
+    /* =================================================================
+       DG EXPERIENCE BRIDGE — read-only accessor
+       -----------------------------------------------------------------
+       The visual layer lives in separate files and therefore cannot see
+       this script's variables. Rather than duplicating game state (which
+       would drift), it reads a narrow snapshot through this function.
+
+       Guarantees:
+         * read-only — returns plain copies, cannot mutate game state;
+         * local-only — exposes the caller's OWN assignment (already on
+           their screen) plus public roster/case data;
+         * the Joker's mission target is only included for the player who
+           actually holds the Joker role, never for everyone.
+       ================================================================= */
+    window.DG_GAME_INFO = function () {
+        try {
+            const me = (typeof getLocalPlayer === 'function' ? getLocalPlayer() : null) || {};
+            const amJoker = !!jokerPlayerId && myPlayerId === jokerPlayerId;
+            const pkg = mySinglePackage || {};
+            return {
+                lang: currentLang,
+                playerId: myPlayerId,
+                playerName: me.nickname || myNickname || '',
+                playerBadge: me.badgeId || '',
+                isJoker: amJoker,
+                jokerTarget: amJoker ? (jokerTarget || 0) : null,
+                round: currentRound || 1,
+                caseNumber: (typeof currentRoomId !== 'undefined' && currentRoomId) ? String(currentRoomId) : '',
+                viewingPlayerId: (typeof activeLocalViewingPlayerId !== 'undefined' && activeLocalViewingPlayerId)
+                    ? activeLocalViewingPlayerId : myPlayerId,
+                package: {
+                    authorId: pkg.authorId || '',
+                    answererId: pkg.answererId || '',
+                    q1: pkg.q1 || '', a1: pkg.a1 || '',
+                    q2: pkg.q2 || '', a2: pkg.a2 || '',
+                    q3: pkg.q3 || '', a3: pkg.a3 || ''
+                },
+                players: (realPlayers || []).map(p => ({
+                    id: p.id,
+                    nickname: p.nickname,
+                    isEliminated: !!p.isEliminated
+                }))
+            };
+        } catch (err) {
+            return null;
+        }
     };
 </script>
+
+<!-- ================================================================
+     DETECTIVE GENIUS — EXPERIENCE LAYER
+     Classic scripts (not ES modules): WebView loads this page from
+     file:///android_asset, where module imports are blocked by origin
+     rules. Plain scripts and linked CSS work there without a build step.
+     Load order: primitives -> scenes -> wiring.
+     ================================================================ -->
+<script src="dg/motion.js"></script>
+<script src="dg/audio.js"></script>
+<script src="dg/envelope.js"></script>
+<script src="dg/dossier.js"></script>
+<script src="dg/experience.js"></script>
 </body>
 </html>

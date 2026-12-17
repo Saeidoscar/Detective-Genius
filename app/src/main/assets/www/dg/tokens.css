@@ -1,0 +1,300 @@
+/* =====================================================================
+   DETECTIVE GENIUS — DESIGN TOKENS
+   ---------------------------------------------------------------------
+   The single source of truth for colour, type, spacing, elevation and
+   motion. Loaded AFTER the legacy inline <style> so these values win.
+
+   Load order in index.html:
+     1. legacy inline <style>   (structure only)
+     2. dg/tokens.css           (this file — variables + @font-face)
+     3. dg/noir.css             (component skin)
+
+   Nothing in this file changes game logic. It only redefines variables
+   the existing markup already consumes, which is why the whole app
+   adopts the new identity without touching a single screen's HTML.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   TYPE — bundled locally (OFL). No network requests, ever.
+   Under file:///android_asset fonts resolve from the same origin; the
+   stacks below still degrade to system faces if a face fails to load.
+   --------------------------------------------------------------------- */
+
+/* Persian body — Vazirmatn (same family the app already used remotely) */
+@font-face {
+    font-family: 'DG Vazirmatn';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('../fonts/vazirmatn-arabic-400-normal.woff2') format('woff2');
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+    font-family: 'DG Vazirmatn';
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url('../fonts/vazirmatn-arabic-500-normal.woff2') format('woff2');
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+    font-family: 'DG Vazirmatn';
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url('../fonts/vazirmatn-arabic-700-normal.woff2') format('woff2');
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+    font-family: 'DG Vazirmatn';
+    font-style: normal;
+    font-weight: 800;
+    font-display: swap;
+    src: url('../fonts/vazirmatn-arabic-800-normal.woff2') format('woff2');
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+    font-family: 'DG Vazirmatn';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('../fonts/vazirmatn-latin-400-normal.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191-2193, U+2212, U+2215;
+}
+@font-face {
+    font-family: 'DG Vazirmatn';
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url('../fonts/vazirmatn-latin-500-normal.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191-2193, U+2212, U+2215;
+}
+@font-face {
+    font-family: 'DG Vazirmatn';
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url('../fonts/vazirmatn-latin-700-normal.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191-2193, U+2212, U+2215;
+}
+@font-face {
+    font-family: 'DG Vazirmatn';
+    font-style: normal;
+    font-weight: 800;
+    font-display: swap;
+    src: url('../fonts/vazirmatn-latin-800-normal.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191-2193, U+2212, U+2215;
+}
+
+/* Cinematic display serif — Cormorant Garamond. Latin only, so Persian
+   headings fall through to Vazirmatn automatically. */
+@font-face {
+    font-family: 'DG Display';
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url('../fonts/cormorant-garamond-latin-500-normal.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+2000-206F, U+2122;
+}
+@font-face {
+    font-family: 'DG Display';
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url('../fonts/cormorant-garamond-latin-600-normal.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+2000-206F, U+2122;
+}
+@font-face {
+    font-family: 'DG Display';
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url('../fonts/cormorant-garamond-latin-700-normal.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+2000-206F, U+2122;
+}
+
+/* Classified metadata — JetBrains Mono for case numbers, timestamps. */
+@font-face {
+    font-family: 'DG Mono';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('../fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+2000-206F;
+}
+@font-face {
+    font-family: 'DG Mono';
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url('../fonts/jetbrains-mono-latin-700-normal.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+2000-206F;
+}
+
+/* ---------------------------------------------------------------------
+   PALETTE
+   Deep archive charcoal, antique gold, oxblood, aged parchment.
+   Every legacy variable the app already uses is remapped, so screens
+   inherit the identity without being rewritten.
+   --------------------------------------------------------------------- */
+
+:root {
+    /* --- Core surfaces (noir) --- */
+    --dg-ink:            #0B0D12;   /* primary background — midnight charcoal */
+    --dg-ink-raised:     #11141B;   /* secondary background — graphite */
+    --dg-ink-panel:      #171B24;   /* panels, sheets */
+    --dg-ink-panel-2:    #1E232E;   /* raised panel / hover */
+    --dg-ink-line:       #2B323F;   /* hairlines */
+    --dg-ink-line-warm:  #3A342C;   /* hairline on paper-adjacent surfaces */
+
+    /* --- Metals & inks (accents) --- */
+    --dg-gold:           #C2A25A;   /* antique gold — primary accent */
+    --dg-gold-bright:    #E0C888;   /* gold highlight */
+    --dg-gold-deep:      #8A6F35;   /* gold shadow / emboss lowlight */
+    --dg-oxblood:        #6E222B;   /* burgundy primary action */
+    --dg-oxblood-deep:   #4A161D;
+    --dg-crimson:        #A33A45;   /* muted crimson — evidence accent */
+    --dg-emerald:        #4C7A61;   /* muted emerald — success */
+    --dg-amber:          #C08A3E;   /* amber — warning */
+    --dg-danger:         #9B2B33;   /* deep red — danger */
+
+    /* --- Paper (documents) --- */
+    --dg-parchment:      #E9DFC7;   /* aged ivory */
+    --dg-parchment-2:    #DED2B4;   /* deeper parchment */
+    --dg-parchment-3:    #F2EADA;   /* highlight paper */
+    --dg-paper-ink:      #241F19;   /* ink on paper */
+    --dg-paper-ink-2:    #4A4136;   /* secondary ink on paper */
+    --dg-paper-line:     rgba(74, 65, 54, 0.28);
+    --dg-paper-shadow:   rgba(8, 6, 4, 0.55);
+
+    /* --- Text on dark --- */
+    --dg-text:           #EDE8DC;   /* off-white, warm */
+    --dg-text-2:         #B6AE9D;   /* warm gray */
+    --dg-text-muted:     #847C6D;
+    --dg-text-on-gold:   #17130B;   /* ink for text on gold */
+
+    /* --- Type roles --- */
+    --dg-font-body:      'DG Vazirmatn', 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, system-ui, sans-serif;
+    --dg-font-display:   'DG Display', 'DG Vazirmatn', 'Vazirmatn', Georgia, 'Times New Roman', serif;
+    --dg-font-doc:       'DG Vazirmatn', 'Vazirmatn', Georgia, serif;
+    --dg-font-hand:      'DG Vazirmatn', 'Vazirmatn', 'Segoe Script', cursive;
+    --dg-font-mono:      'DG Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+    /* --- Spacing scale (4pt) --- */
+    --dg-s1: 4px;
+    --dg-s2: 8px;
+    --dg-s3: 12px;
+    --dg-s4: 16px;
+    --dg-s5: 20px;
+    --dg-s6: 24px;
+    --dg-s8: 32px;
+    --dg-s10: 40px;
+
+    /* --- Radii --- */
+    --dg-r-sm: 4px;
+    --dg-r-md: 8px;
+    --dg-r-lg: 12px;
+    --dg-r-pill: 999px;
+
+    /* --- Elevation: layered, low-spread, physically plausible --- */
+    --dg-e1: 0 1px 2px rgba(0,0,0,0.5);
+    --dg-e2: 0 2px 6px rgba(0,0,0,0.45), 0 1px 2px rgba(0,0,0,0.4);
+    --dg-e3: 0 8px 24px rgba(0,0,0,0.5), 0 2px 6px rgba(0,0,0,0.4);
+    --dg-e4: 0 18px 48px rgba(0,0,0,0.6), 0 6px 14px rgba(0,0,0,0.45);
+    --dg-e-paper: 0 2px 4px rgba(8,6,4,0.3), 0 10px 24px rgba(8,6,4,0.45), 0 24px 60px rgba(8,6,4,0.35);
+
+    /* --- Motion (design targets from the spec) --- */
+    --dg-t-tap:   140ms;
+    --dg-t-card:  280ms;
+    --dg-t-modal: 340ms;
+    --dg-t-doc:   520ms;
+    --dg-t-env:   900ms;
+    --dg-t-role:  1100ms;
+    --dg-t-win:   1600ms;
+
+    --dg-ease-out:   cubic-bezier(0.16, 1, 0.30, 1);      /* natural settle */
+    --dg-ease-inout: cubic-bezier(0.65, 0, 0.35, 1);
+    --dg-ease-paper: cubic-bezier(0.22, 0.61, 0.36, 1);   /* paper physics */
+
+    /* --- Touch target floor (a11y) --- */
+    --dg-touch: 44px;
+}
+
+/* =====================================================================
+   LEGACY VARIABLE REMAP
+   The existing markup/styles reference these names throughout. Pointing
+   them at the new palette is what gives the entire app one identity.
+   ===================================================================== */
+
+:root {
+    --bg-color:            var(--dg-ink);
+    --phone-frame-bg:      var(--dg-ink);
+    --surface:             var(--dg-ink-panel);
+    --surface-elevated:    var(--dg-ink-panel-2);
+    --surface-highlight:   #2A3140;
+
+    --primary:             var(--dg-gold);
+    --primary-hover:       var(--dg-gold-bright);
+    --accent:              var(--dg-gold);
+
+    --text-primary:        var(--dg-text);
+    --text-secondary:      var(--dg-text-2);
+    --text-muted:          var(--dg-text-muted);
+
+    --success:             var(--dg-emerald);
+    --warning:             var(--dg-amber);
+    --error:               var(--dg-danger);
+    --border:              var(--dg-ink-line);
+    --gold:                var(--dg-gold);
+
+    --font-family:         var(--dg-font-body);
+}
+
+/* The legacy "light theme" is retired. Trying to run a noir document
+   interface in a bright flat palette breaks every contrast assumption
+   in the dossier layer, so both themes now resolve to the same
+   authoritative dark archive palette. */
+body.light-theme {
+    --bg-color:            var(--dg-ink);
+    --phone-frame-bg:      var(--dg-ink);
+    --surface:             var(--dg-ink-panel);
+    --surface-elevated:    var(--dg-ink-panel-2);
+    --surface-highlight:   #2A3140;
+    --primary:             var(--dg-gold);
+    --primary-hover:       var(--dg-gold-bright);
+    --accent:              var(--dg-gold);
+    --text-primary:        var(--dg-text);
+    --text-secondary:      var(--dg-text-2);
+    --text-muted:          var(--dg-text-muted);
+    --border:              var(--dg-ink-line);
+}
+
+/* Direction-aware typography. Both scripts get the face they need;
+   numerals stay Latin/positional for the mono metadata role. */
+html[dir="rtl"],
+body.rtl-mode {
+    --font-family: var(--dg-font-body);
+}
+
+html[dir="ltr"],
+body:not(.rtl-mode) {
+    --font-family: var(--dg-font-body);
+}
+
+/* =====================================================================
+   GLOBAL REDUCED-MOTION CONTRACT
+   Every animation in the DG layer checks this. The !important block at
+   the end of noir.css is the belt-and-braces fallback for legacy
+   animations that predate the motion system.
+   ===================================================================== */
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --dg-t-tap:   1ms;
+        --dg-t-card:  1ms;
+        --dg-t-modal: 1ms;
+        --dg-t-doc:   1ms;
+        --dg-t-env:   1ms;
+        --dg-t-role:  1ms;
+        --dg-t-win:   1ms;
+    }
+}
