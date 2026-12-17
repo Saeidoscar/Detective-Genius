@@ -1,72 +1,34 @@
-# Detective Genius v1.0.1 — Canonical Gameplay Engine & 3-Round System Release
+# Release notes
 
-Welcome to the updated production release of **Detective Genius (کارآگاه نابغه - v1.0.1)**!
+## Repository snapshot — 2026-12-17
 
-This release completely aligns the gameplay rules, network engine, UI, and documentation with the official canonical specification:
+The latest merged source change is **PR #36**, titled “Detective Genius: noir visual transformation, sealed envelope & evidence dossier” (`5181d70`). It updates the visual experience and its supporting assets. The checked-in APK contains the same bundled `assets/www/index.html` as the Android source tree.
 
----
+### Highlights
 
-## 🎯 Canonical Gameplay Engine & System Overhaul
+- Refreshed the game interface with a noir-inspired visual system.
+- Added sealed-envelope and evidence-dossier presentation, along with supporting motion and audio assets.
+- Kept the existing Android package identity and release version: **1.0.1, versionCode 2**.
+- Retained the local multiplayer game engine, host/client networking, bilingual English/Persian interface, and test entry points.
 
-### 1. Three-Round Cumulative Qualification Engine (موتور ۳ دور حذفی تجمیعی)
-- The obsolete 8-hour marathon clock and overtime periods have been replaced by a dynamic 3-round qualification system.
-- **Per-Round Timer:** $T_{\text{round}} = N_{\text{initial}} \times 5$ minutes per round.
-- **Cumulative Thresholds:**
-  - **Round 1:** Minimum **2 / 4** solved mysteries to qualify.
-  - **Round 2:** Minimum **3 / 4** solved mysteries to qualify.
-  - **Round 3:** All **4 / 4** mysteries must be solved for complete victory!
-- **Round Timeout Elimination:** Any detective who fails to reach the cumulative threshold when a round ends is eliminated. If all qualifying detectives advance early, the round advances immediately.
+### Scope clarification
 
-### 2. Permanent Joker Immunity & Complete Truth Dossier (مصونیت کامل و پایگاه داده جوکر)
-- The Joker has **permanent immunity**: the Joker can NEVER be eliminated by 3 wrong guesses or round timeouts.
-- The Joker holds a complete, read-only dossier of all ground truth answers (Q1 to Q4 for every player) to effectively deceive, bluff, and steer detectives into errors.
-- **Victory Condition:** Joker wins if eligible detective eliminations reach the ceiling:
-  $$T = \left\lceil \frac{2 \times N}{3} \right\rceil$$
-  or if living detectives trigger the Collective Penalty threshold.
-- The Joker loses if any regular detective solves all 4 mysteries or if unmasked.
+This repository does not provide a hosted global multiplayer backend, production matchmaking, a campaign AI service, payment processing, or a live Clue Coin economy. Campaign, online, and store concepts visible in the UI are prototypes/planned product scope. Local network play is the implemented multiplayer path.
 
-### 3. Secret Joker Accusation & Golden Envelope (شناسایی مخفی جوکر و پاکت زرین)
-- **Definition of $N$:** In all rules and formulas, $N$ is explicitly defined as the **total number of players, INCLUDING the Joker** ($N = N_{\text{total}}$).
-- **Secret Accusation Mechanics:**
-  - **Correct:** The accuser earns the **Golden Envelope**, unlocking bonus mistake allowance (`minOf(3, maxOf(1, (N + 7) / 8))`) without revealing the Joker's identity to other players.
-  - **First Incorrect:** Forfeits unused bonus mistake allowances; base 3 mistake allowances remain untouched.
-  - **Second Incorrect:** Detective is eliminated immediately (`SECOND_WRONG_JOKER_IDENTIFICATION`), revealing their package publicly.
-- **Collective Elimination Threshold $\lceil N / 2 \rceil$ (آستانه مجازات دسته‌جمعی):**
-  - The collective elimination threshold is $\lceil N / 2 \rceil$ (`ceil(N / 2)`).
-  - When the count of distinct ordinary detectives who submitted correct Joker accusations reaches this threshold, **all players who submitted correct accusations are eliminated collectively and atomically** (`COLLECTIVE_JOKER_IDENTIFICATION_PENALTY`), and their evidence packages are publicly revealed.
-  - **Example:** In a 6-player game ($N = 6$; 5 detectives + 1 Joker), the threshold is $\lceil 6 / 2 \rceil = 3$. Exactly 3 correct Joker accusations trigger the atomic elimination of all 3 players who submitted correct accusations! Each newly eliminated detective counts toward the Joker's elimination target $\lceil \frac{2N}{3} \rceil$.
+### Existing APK artifacts
 
-### 4. Automatic Public Evidence Package Reveals (افشای عمومی مدارک کارآگاه حذف‌شده)
-- Whenever a detective is eliminated (by reaching their mistake cap or by round timeout), their **Held Evidence Package** is **immediately and automatically revealed publicly** to all living players, preventing information deadlocks.
-- The eliminated detective is also given 45 seconds to submit a parting **Sealed Testament (Will)** (Accusation, Clue Revelation, or Interrogation Question).
+No new Android release version is created by this repository snapshot. These are the checked-in 1.0.1 artifacts:
+
+| File | Type | SHA-256 |
+|---|---|---|
+| [`release/DetectiveGenius-release.apk`](release/DetectiveGenius-release.apk) | Release APK | `43eac3f001c1dd445c1104a369c7e161013b06ba83ebff19138d740c5c4d0519` |
+| [`release/DetectiveGenius-Testing-1.0.1.apk`](release/DetectiveGenius-Testing-1.0.1.apk) | Byte-identical copy of release APK | `43eac3f001c1dd445c1104a369c7e161013b06ba83ebff19138d740c5c4d0519` |
+| [`release/DetectiveGenius-debug.apk`](release/DetectiveGenius-debug.apk) | Debug-signed APK; not for distribution | `23775fba22c0b7eee3b73992bdd6873c86f5941990ae083e6dd47a3ed5ef49cf` |
+
+**Security:** The repository includes the release keystore and credentials. Consider the signing identity compromised. Do not use it for future production builds; rotate it and use protected signing (or Play App Signing). Changing the signing key can prevent existing installations from accepting an APK as an in-place update.
 
 ---
 
-## 📦 Direct Downloads & Verified Release Packages
+## v1.0.1 — 2026-11-23
 
-| Artifact File | Size | Format / Build Type | Version | SHA-256 Checksum | Direct Download Link |
-|---|---|---|---|---|---|
-| **`DetectiveGenius-release.apk`** | 3.0 MB | Android Production Release (Signed v1+v2+v3) | **1.0.1** (code: 2) | `e756dbc7d4b878fdd10d50535d2316f236fa8cc56e21697e42df5919aabb78c7` | [Download Release APK](https://github.com/Saeidoscar/Detective-Genius/raw/main/release/DetectiveGenius-release.apk) |
-| **`DetectiveGenius-Testing-1.0.1.apk`** | 3.0 MB | Android Release Test Artifact | **1.0.1** (code: 2) | `e756dbc7d4b878fdd10d50535d2316f236fa8cc56e21697e42df5919aabb78c7` | [Download Test APK](https://github.com/Saeidoscar/Detective-Genius/raw/main/release/DetectiveGenius-Testing-1.0.1.apk) |
-| **`DetectiveGenius-debug.apk`** | 3.0 MB | Android Debug Build (Standard Debug Key) | **1.0.1** (code: 2) | `9c1e5a8940c15649b4e5790f01cf264b7bd5740ffb4f528604e38f85b5517a05` | [Download Debug APK](https://github.com/Saeidoscar/Detective-Genius/raw/main/release/DetectiveGenius-debug.apk) |
-
----
-
-## 🛡️ Package Compliance & Technical Verification
-
-- **Package ID:** `com.detectivegenius`
-- **Version Code:** `2` | **Version Name:** `1.0.1`
-- **Minimum SDK:** API 26 (Android 8.0 Oreo) | **Target SDK:** API 34 (Android 14)
-- **App Launcher Icons:** Official Detective Genius artwork packaged across all densities (`res/mipmap-*/ic_launcher.png`, `ic_launcher_round.png`)
-- **Screen Orientation:** Enforced portrait (`portrait`)
-- **4-Byte ZipAlignment:** `resources.arsc` at 4-byte aligned offset (PASS)
-- **Signature Schemes:** v1 (JAR Scheme: `true`), v2 (Full APK Scheme: `true`), v3 (Key Rotation Scheme: `true`)
-- **Runtime Dependencies:** 100% offline, zero internet or cloud access required to install or play.
-
----
-
-## 📲 Installation on Xiaomi Poco M5s & Android Devices
-
-1. Tap **[Download Release APK](https://github.com/Saeidoscar/Detective-Genius/raw/main/release/DetectiveGenius-release.apk)**.
-2. Tap the APK file in your Downloads or File Manager and confirm **Install**.
-3. Open **کارآگاه نابغه (Detective Genius)** — enjoy seamless multiplayer with contained avatars, host IP display, 3-round cumulative qualification engine, and instant session restore!
+The previous release updated the package version to 1.0.1 (`versionCode` 2), added bundled audio and sticker assets, and improved defensive handling in the Android activity. See [`CHANGELOG.md`](CHANGELOG.md) for the recorded source history and [`README.md`](README.md) for current setup and feature scope.
