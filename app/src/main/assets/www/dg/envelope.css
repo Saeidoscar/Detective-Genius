@@ -58,9 +58,13 @@
     align-items: center;
     justify-content: center;
     width: 100%;
-    flex: 1;
+    /* Not flex:1 — the scene is one composed object (envelope + actions),
+       so it is centred as a group instead of being pinned to the top of
+       the viewport with the buttons stranded at the bottom. */
+    flex: 0 1 auto;
     perspective: 1100px;
     perspective-origin: 50% 44%;
+    padding-top: 8px;
 }
 
 /* ---------------------------------------------------------------------
@@ -74,7 +78,11 @@
     position: relative;
     width: var(--env-w);
     height: var(--env-h);
-    transform-style: preserve-3d;
+    /* Deliberately FLAT: with preserve-3d, paint order is resolved in 3D
+       space and the pocket ended up drawn over the extracted document.
+       Flat lets each layer's z-index decide, and the flap still reads as
+       3D because the perspective comes from .dg-env-stage. */
+    transform-style: flat;
     transform: rotateX(6deg);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -160,6 +168,12 @@
     background: linear-gradient(178deg, #EDE4CE 0%, #DED3B7 46%, #C7BA9C 100%);
     box-shadow: 0 -2px 6px rgba(255, 255, 255, 0.25);
     will-change: transform;
+    /* Once the flap folds past 90° we are looking at its backface. Hiding
+       it is both physically right (you see the envelope's interior) and
+       the cleanest way to stop it painting across the extracted
+       document. */
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
 }
 
 /* The crease across the hinge — catches light when the flap lifts */
@@ -247,7 +261,7 @@
     position: absolute;
     left: 6%;
     width: 88%;
-    bottom: 8%;
+    bottom: 6%;
     z-index: 2;
     padding: 18px 16px 16px;
     border-radius: 2px;
@@ -279,6 +293,14 @@
 
 /* Once out of the envelope it sits above the pocket. */
 .dg-env__document.is-out { z-index: 6; }
+
+/* The open envelope no longer shows its face printed text: the document
+   itself is the authority on who this was issued to. */
+.dg-env--open .dg-env__nameplate,
+.dg-env--open .dg-env__meta {
+    opacity: 0;
+    transition: opacity var(--dg-t-card) var(--dg-ease-out);
+}
 
 .dg-env__doc-crest {
     width: 46px;
@@ -325,8 +347,8 @@
 }
 
 .dg-env__doc-body {
-    font-size: 11.5px;
-    line-height: 1.85;
+    font-size: 12px;
+    line-height: 1.8;
     opacity: 0.92;
     text-align: start;
 }
@@ -507,7 +529,7 @@
 /* Static / reduced-motion presentation: no hover affordances, no hint */
 .dg-env--static { cursor: default; }
 .dg-env--static .dg-env__hint { display: none; }
-.dg-env--static .dg-env__document { transform: translate3d(0, -96px, 40px) scale(1.035); z-index: 6; }
+.dg-env--static .dg-env__document { transform: translate3d(0, -132px, 40px) scale(1.035); z-index: 6; }
 .dg-env--static .dg-env__flap { transform: rotateX(-168deg); z-index: 1; }
 .dg-env--static .dg-env__nameplate,
 .dg-env--static .dg-env__meta { opacity: 1; }
@@ -521,4 +543,68 @@
     .dg-env__doc-body { font-size: 10.5px; line-height: 1.7; }
     .dg-env__doc-crest { width: 34px; height: 34px; margin-bottom: 4px; }
     .dg-env__hint { bottom: -34px; font-size: 10.5px; }
+}
+
+/* =====================================================================
+   JOKER VARIANT — the object, not just the text
+   A Joker assignment must be recognisable from across the table without
+   revealing itself to anyone: black stock, oxblood folds, crimson seal.
+   ===================================================================== */
+
+.dg-env-root--joker .dg-env::before {
+    background: linear-gradient(160deg, #241619 0%, #1A1114 45%, #0D0809 100%);
+    box-shadow:
+        0 18px 48px rgba(0, 0, 0, 0.75),
+        0 0 0 1px rgba(163, 58, 69, 0.22),
+        inset 0 24px 40px rgba(0, 0, 0, 0.55);
+}
+
+.dg-env-root--joker .dg-env__pocket {
+    background-color: #1E1417;
+    background-image:
+        linear-gradient(158deg, #2A1A1E 0%, #20151A 42%, #140D10 100%),
+        url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='jf'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2'/></filter><rect width='140' height='140' filter='url(%23jf)' opacity='0.06'/></svg>");
+    box-shadow:
+        inset 0 1px 0 rgba(200, 120, 130, 0.14),
+        inset 0 -18px 30px rgba(0, 0, 0, 0.5);
+}
+
+.dg-env-root--joker .dg-env__pocket-fold--l {
+    background: linear-gradient(115deg, rgba(163, 58, 69, 0.22), rgba(0, 0, 0, 0.25));
+}
+.dg-env-root--joker .dg-env__pocket-fold--r {
+    background: linear-gradient(245deg, rgba(163, 58, 69, 0.18), rgba(0, 0, 0, 0.25));
+}
+.dg-env-root--joker .dg-env__pocket-fold--b {
+    background: linear-gradient(0deg, rgba(163, 58, 69, 0.14), rgba(0, 0, 0, 0.3));
+}
+
+.dg-env-root--joker .dg-env__flap {
+    background: linear-gradient(178deg, #3A2227 0%, #291A1E 46%, #180F12 100%);
+    box-shadow: 0 -2px 6px rgba(163, 58, 69, 0.2);
+}
+
+/* Printed text flips to a light ink on dark stock. */
+.dg-env-root--joker .dg-env__case {
+    color: rgba(224, 200, 170, 0.72);
+}
+
+.dg-env-root--joker .dg-env__nameplate {
+    color: rgba(230, 215, 196, 0.92);
+}
+
+.dg-env-root--joker .dg-env__nameplate .dg-eyebrow {
+    color: rgba(163, 58, 69, 0.9);
+}
+
+.dg-env-root--joker .dg-env__classify {
+    color: rgba(217, 138, 138, 0.95);
+    border-color: rgba(163, 58, 69, 0.8);
+    mix-blend-mode: normal;
+}
+
+/* The reveal light for the Joker is crimson, not gold. */
+.dg-env-root--joker .dg-env__sweep {
+    background: linear-gradient(90deg, transparent, rgba(163, 58, 69, 0.5), transparent);
+    mix-blend-mode: screen;
 }

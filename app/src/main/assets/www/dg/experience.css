@@ -369,3 +369,26 @@ body:not(.dg-ready) .screen-viewport {
 
 .dg-briefing--joker .dg-briefing__notice { color: #E7CE92; }
 .dg-briefing--joker .dg-briefing__meta #dgBriefRole { color: var(--dg-crimson); }
+
+/* A Joker victory must not be dressed as a detective success: the
+   emerald "qualified" card reads as case-closed-by-detectives. */
+#screen-victory.dg-victory--joker .card.card-elevated {
+    border-color: rgba(163, 58, 69, 0.55) !important;
+    background: linear-gradient(180deg, rgba(110, 34, 43, 0.22), rgba(23, 27, 36, 0.9)) !important;
+}
+
+#screen-victory.dg-victory--joker #victorySubheading {
+    color: #D98A8A !important;
+}
+
+#screen-victory.dg-victory--joker .dg-victory-mark .dg-stamp {
+    transform: rotate(-2deg);
+    font-size: 10px;
+}
+
+/* Emoji substitutes used when a device font lacks the glyph have no
+   bearing on layout; keep the star/joker block from stretching. */
+#victoryAvatarEmoji {
+    line-height: 1.1;
+    font-size: 64px;
+}

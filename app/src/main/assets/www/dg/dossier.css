@@ -96,6 +96,10 @@
     position: absolute;
     top: 10px;
     inset-inline-end: 12px;
+    white-space: nowrap;
+    max-width: 84px;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 8px;
     letter-spacing: 0.16em;
     text-transform: uppercase;
@@ -107,7 +111,10 @@
 }
 
 .dg-sheet .dg-doc-head {
-    padding-inline-end: 64px;
+    /* Clear the absolutely-positioned exhibit tab: in LTR the tab sits at
+       the inline-end of the header and used to collide with "SHEET n/3". */
+    padding-inline-end: 92px;
+    column-gap: var(--dg-s2);
 }
 
 .dg-sheet__label {
@@ -217,7 +224,7 @@
 /* Keep parchment legible if the player has large system text */
 @media (max-width: 360px) {
     .dg-sheet { padding: 11px 11px 9px; }
-    .dg-sheet .dg-doc-head { padding-inline-end: 56px; }
+    .dg-sheet .dg-doc-head { padding-inline-end: 76px; }
     .dg-inspector__q { font-size: 15px; }
     .dg-inspector__a { font-size: 14px; }
 }

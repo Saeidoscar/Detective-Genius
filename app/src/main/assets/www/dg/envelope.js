@@ -157,7 +157,9 @@
         pocket.appendChild(h.el('span', 'dg-env__pocket-fold dg-env__pocket-fold--b'));
 
         var seal = h.el('div', 'dg-env__seal');
-        seal.innerHTML = '<span class="dg-env__seal-print">' + (isJoker ? '🃏' : 'DG') + '</span>';
+        /* Monogram, not an emoji: emoji glyph availability varies by device
+           font, and a missing glyph in the seal would read as a defect. */
+        seal.innerHTML = '<span class="dg-env__seal-print">' + (isJoker ? 'J' : 'DG') + '</span>';
         seal.setAttribute('aria-hidden', 'true');
 
         var nameplate = h.el('div', 'dg-env__nameplate');
@@ -340,14 +342,20 @@
                 stage = 6;
                 return m.animate(parts.doc, [
                     { transform: 'translate3d(0, 0, 0) scale(0.97)', opacity: 0.98 },
-                    { transform: 'translate3d(0, -34px, 18px) scale(1.01)', opacity: 1, offset: 0.55 },
-                    { transform: 'translate3d(0, -96px, 40px) scale(1.035)', opacity: 1 }
-                ], { duration: m.dur('doc'), easing: m.EASINGS.paper, signal: signal });
+                    { transform: 'translate3d(0, -52px, 18px) scale(1.01)', opacity: 1, offset: 0.55 },
+                    { transform: 'translate3d(0, -132px, 40px) scale(1.035)', opacity: 1 }
+                ], { duration: m.dur('doc'), easing: m.EASINGS.paper, signal: signal, settle: true });
             })
             .then(function () {
                 if (aborted()) return null;
                 parts.doc.classList.add('is-out');
                 parts.envelope.classList.add('dg-env--open');
+                /* The envelope's printed face (case number + stamp) belongs to
+                   the closed object; once the document is out it only collides
+                   with the text. Hidden inline because the entrance animation
+                   would otherwise keep it visible. */
+                hide(parts.meta);
+                hide(parts.nameplate);
                 /* -- 7. Role revelation -- */
                 stage = 7;
                 DG.audio.play(scene.role === 'joker' ? 'mistake_buzz' : 'clue_solve');
@@ -422,8 +430,10 @@
         parts.hint.style.display = 'none';
         parts.flap.classList.add('is-open');
         parts.flap.style.transform = 'rotateX(-168deg)';
+        hide(parts.meta);
+        hide(parts.nameplate);
         parts.doc.classList.add('is-out', 'is-revealed', 'is-revealing');
-        parts.doc.style.transform = 'translate3d(0,-96px,40px) scale(1.035)';
+        parts.doc.style.transform = 'translate3d(0,-132px,40px) scale(1.035)';
         parts.doc.style.opacity = '1';
         parts.evidenceBtn.style.display = '';
         parts.confirmBtn.style.display = '';
@@ -431,6 +441,16 @@
         stage = 9;
         announce(t(scene.role === 'joker' ? 'jokerTitle' : 'detTitle'));
         focus(parts.confirmBtn);
+    }
+
+    /* Fade a layer out and take it out of the paint order entirely. */
+    function hide(el) {
+        if (!el) return;
+        try {
+            el.style.transition = 'opacity ' + DG.motion.dur('card') + 'ms ' + DG.motion.EASINGS.out;
+            el.style.opacity = '0';
+            el.style.pointerEvents = 'none';
+        } catch (_) {}
     }
 
     function focus(el) {

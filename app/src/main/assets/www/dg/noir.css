@@ -54,8 +54,12 @@ body::after {
     background-size: 160px 160px;
 }
 
-/* Keep real content above the atmosphere layers. */
-.screen-viewport { position: relative; z-index: 1; }
+/* Keep real content above the atmosphere layers.
+   NOTE: only z-index is set here. Overriding `position` on
+   .screen-viewport removes `position: fixed`, which drops the fixed
+   app frame and dumps every screen into body flow (they then render
+   off-screen). The frame's positioning is the app's, not ours. */
+.screen-viewport { z-index: 1; }
 
 /* Typographic roles. Critical gameplay text never uses the display face. */
 h1, h2, h3, h4 {
@@ -130,9 +134,11 @@ html[dir="ltr"] h2, body:not(.rtl-mode) h2 {
     transform: rotate(-4deg);
     opacity: 0.85;
     color: var(--dg-crimson);
-    mix-blend-mode: screen;
-    -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='40'><filter id='r'><feTurbulence type='fractalNoise' baseFrequency='0.5' numOctaves='2'/><feColorMatrix type='matrix' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.6 1.3'/></filter><rect width='120' height='40' fill='white'/><rect width='120' height='40' filter='url(%23r)' opacity='0.5'/></svg>");
-    -webkit-mask-size: 120px 40px;
+    /* Letterpress, not a mask: an earlier turbulence mask rendered as a
+       patchy block and made the stamp's own word unreadable. */
+    text-shadow: 0 0 0.4px currentColor;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='90' height='30'><filter id='s'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/></filter><rect width='90' height='30' filter='url(%23s)' opacity='0.16'/></svg>");
+    background-blend-mode: overlay;
 }
 .dg-stamp--gold { color: var(--dg-gold); }
 .dg-stamp--closed { color: var(--dg-text-2); }
@@ -618,4 +624,108 @@ body.dg-locked { overflow: hidden; }
 
 .v2-nav-item.active {
     color: var(--dg-gold) !important;
+}
+
+/* =====================================================================
+   10. SCRIPT-AWARE TYPOGRAPHY
+   Persian/Arabic is a connected script: any positive letter-spacing
+   breaks the joins and makes words unreadable. The tracking that suits
+   a Latin mono caption must be switched off for Persian text.
+   ===================================================================== */
+
+html[dir="rtl"] .dg-stamp,
+body.rtl-mode .dg-stamp,
+html[dir="rtl"] .dg-eyebrow,
+body.rtl-mode .dg-eyebrow,
+html[dir="rtl"] .dg-mono,
+body.rtl-mode .dg-mono,
+html[dir="rtl"] .input-label,
+body.rtl-mode .input-label,
+html[dir="rtl"] .tag-pill,
+body.rtl-mode .tag-pill {
+    letter-spacing: 0;
+    word-spacing: 0.04em;
+}
+
+/* Uppercase has no meaning in Persian and can force odd shaping. */
+html[dir="rtl"] .dg-stamp,
+body.rtl-mode .dg-stamp,
+html[dir="rtl"] .dg-eyebrow,
+body.rtl-mode .dg-eyebrow {
+    text-transform: none;
+}
+
+/* Persian numerals are already distinctive — the mono face only applies
+   to Latin digits so the readout doesn't fall back to a foreign style. */
+html[dir="rtl"] .dg-mono,
+body.rtl-mode .dg-mono {
+    font-variant-numeric: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    /* decoration is removed, information is kept */
+    .dg-env-backdrop { animation: none; }
+    .dg-env__hint.is-visible { animation: none; opacity: 1; }
+    .dg-timer--urgent #mbTimerValue { animation: none; }
+}
+
+/* Extended script-safe reset: every DG element that can contain Persian
+   text drops letter-spacing. Latin-only metadata (case numbers, exhibit
+   ids, timestamps — .dg-mono) deliberately keeps its tracking.
+   Positive tracking on a connected script breaks the letter joins and
+   makes the word unreadable. */
+html[dir="rtl"] .dg-doc-head,
+html[dir="rtl"] .dg-env__doc-sign,
+html[dir="rtl"] .dg-env__doc-warn,
+html[dir="rtl"] .dg-env__hint,
+html[dir="rtl"] .dg-env-skip,
+html[dir="rtl"] .dg-sheet__label,
+html[dir="rtl"] .dg-sheet__access,
+html[dir="rtl"] .dg-doc-answer__label,
+html[dir="rtl"] .dg-inspector__foot,
+html[dir="rtl"] .dg-dossier__hint,
+html[dir="rtl"] .dg-briefing__meta span,
+html[dir="rtl"] .dg-briefing__head .dg-stamp,
+html[dir="rtl"] .dg-dossier__head .dg-stamp,
+html[dir="rtl"] .dg-sheet__id,
+html[dir="rtl"] .dg-elim-stamp__mark,
+html[dir="rtl"] .dg-victory-mark .dg-stamp,
+body.rtl-mode .dg-doc-head,
+body.rtl-mode .dg-env__doc-sign,
+body.rtl-mode .dg-env__doc-warn,
+body.rtl-mode .dg-env__hint,
+body.rtl-mode .dg-env-skip,
+body.rtl-mode .dg-sheet__label,
+body.rtl-mode .dg-sheet__access,
+body.rtl-mode .dg-doc-answer__label,
+body.rtl-mode .dg-inspector__foot,
+body.rtl-mode .dg-dossier__hint,
+body.rtl-mode .dg-briefing__meta span,
+body.rtl-mode .dg-briefing__head .dg-stamp,
+body.rtl-mode .dg-dossier__head .dg-stamp,
+body.rtl-mode .dg-sheet__id,
+body.rtl-mode .dg-elim-stamp__mark,
+body.rtl-mode .dg-victory-mark .dg-stamp {
+    letter-spacing: normal;
+    word-spacing: 0.02em;
+}
+
+/* The legacy logo carried a cyan glow that fought the palette. */
+#screen-home img[src*="logo"] {
+    filter: drop-shadow(0 6px 20px rgba(194, 162, 90, 0.32)) saturate(0.92) !important;
+}
+
+/* Mode cards: the three identities now come from the archive palette
+   (oxblood / gold / emerald) instead of violet / cyan / neon green. */
+.v2-mode-card-campaign {
+    background: linear-gradient(135deg, rgba(110, 34, 43, 0.55), rgba(23, 27, 36, 0.9)) !important;
+    border-color: rgba(163, 58, 69, 0.45) !important;
+}
+.v2-mode-card-multiplayer {
+    background: linear-gradient(135deg, rgba(194, 162, 90, 0.32), rgba(23, 27, 36, 0.9)) !important;
+    border-color: rgba(194, 162, 90, 0.45) !important;
+}
+.v2-mode-card-local {
+    background: linear-gradient(135deg, rgba(76, 122, 97, 0.32), rgba(23, 27, 36, 0.9)) !important;
+    border-color: rgba(76, 122, 97, 0.45) !important;
 }

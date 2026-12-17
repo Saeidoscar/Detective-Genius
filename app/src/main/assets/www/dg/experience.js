@@ -563,6 +563,11 @@
        game already renders.
        ================================================================= */
     function decorateHome() {
+        /* Retired: the eyebrow collided with the legacy sticky app header
+           and clipped against the safe area. Kept as a documented no-op
+           rather than silently deleting the intent. */
+        return;
+        /* eslint-disable no-unreachable */
         var home = document.getElementById('screen-home');
         if (!home || home.querySelector('.dg-home-head')) return;
 
@@ -599,7 +604,6 @@
         wrapRoster();
         wrapTimer();
 
-        decorateHome();
         mountSoundSettings();
 
         /* The game may build the settings screen later; retry once the

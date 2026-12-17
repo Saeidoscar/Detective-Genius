@@ -148,16 +148,26 @@
             function finish() {
                 if (done) return;
                 done = true;
-                if (opts.leaveEnd && typeof anim.commitStyles !== 'function') {
-                    /* nothing: fill mode already holds the end state */
+                /* `settle` bakes the end state into inline styles and then
+                   cancels the animation. Without this, a finished animation
+                   with fill:both keeps overriding the stylesheet — which is
+                   why a later rule like `opacity: 0` silently did nothing. */
+                if (opts.settle) {
+                    applyStaticEnd(el, keyframes);
+                    try { anim.cancel(); } catch (_) {}
                 }
                 resolve(anim);
             }
             anim.addEventListener('finish', finish);
             anim.addEventListener('cancel', finish);
-            if (opts.signal) {
-                if (opts.signal.aborted) { try { anim.cancel(); } catch (_) {} finish(); }
-                else opts.signal.addEventListener('abort', function () {
+            /* Callers pass either an AbortSignal or the scope object from
+               DG.motion.scope() (an AbortController). An AbortController has
+               no addEventListener, so normalise — passing one straight
+               through threw and silently killed the whole scene. */
+            var signalRef = opts.signal && opts.signal.signal ? opts.signal.signal : opts.signal;
+            if (signalRef && typeof signalRef.addEventListener === 'function') {
+                if (signalRef.aborted) { try { anim.cancel(); } catch (_) {} finish(); }
+                else signalRef.addEventListener('abort', function () {
                     try { anim.cancel(); } catch (_) {}
                     finish();
                 });
@@ -195,8 +205,14 @@
             duration: opts.duration,
             delay: opts.delay || 0,
             easing: opts.easing || EASINGS.out,
-            signal: opts.signal
-        }).then(function () { el.style.willChange = ''; });
+            signal: opts.signal,
+            settle: opts.settle !== false
+        }).then(function () {
+            el.style.willChange = '';
+            /* Entrance animations always settle: they are decoration, and
+               they must never outrank later declarative state. */
+            el.style.opacity = el.style.opacity || '1';
+        });
     }
 
     function exit(el, opts) {
