@@ -4,7 +4,16 @@ const path = require('path');
 const os = require('os');
 
 const PORT = 3000;
-const PUBLIC_DIR = path.join(__dirname, 'public');
+
+// The preview must serve the SAME game the APK ships, not a copy of it.
+// Drift between public/ and the packaged assets is how visual regressions
+// hide, so the WebView asset tree is the primary root and public/ is only
+// a fallback for static marketing/patent pages.
+const APP_WWW_DIR = path.join(__dirname, '..', 'app', 'src', 'main', 'assets', 'www');
+const PUBLIC_DIR = fs.existsSync(path.join(APP_WWW_DIR, 'index.html'))
+    ? APP_WWW_DIR
+    : path.join(__dirname, 'public');
+const FALLBACK_DIR = path.join(__dirname, 'public');
 
 // In-memory room store for LAN peer synchronization
 const rooms = new Map();
@@ -317,12 +326,21 @@ const server = http.createServer((req, res) => {
         decodedPath = decodeURIComponent(pathname);
     } catch (e) {}
 
-    let filePath = path.join(PUBLIC_DIR, decodedPath === '/' ? 'index.html' : decodedPath);
+    const requestPath = decodedPath === '/' ? 'index.html' : decodedPath;
+    let filePath = path.join(PUBLIC_DIR, requestPath);
     if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
         filePath = path.join(filePath, 'index.html');
     }
+
+    // Fall back to the public/ tree (patent + marketing pages) and, if the
+    // request is unrelated to either, to the game itself.
     if (!fs.existsSync(filePath)) {
-        filePath = path.join(PUBLIC_DIR, 'index.html');
+        const fallbackPath = path.join(FALLBACK_DIR, requestPath);
+        if (fs.existsSync(fallbackPath)) {
+            filePath = fallbackPath;
+        } else {
+            filePath = path.join(PUBLIC_DIR, 'index.html');
+        }
     }
 
     const ext = path.extname(filePath);

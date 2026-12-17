@@ -1,0 +1,230 @@
+/* =====================================================================
+   DETECTIVE GENIUS — EVIDENCE DOSSIER (presentation)
+   ===================================================================== */
+
+.dg-dossier {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dg-s3);
+    width: 100%;
+}
+
+.dg-dossier__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--dg-s3);
+    flex-wrap: wrap;
+}
+
+.dg-dossier__title {
+    display: block;
+    font-size: 16px;
+    font-weight: 800;
+    margin-top: 2px;
+    color: var(--dg-text);
+}
+
+.dg-dossier__head .dg-stamp {
+    font-size: 8.5px;
+    padding: 4px 8px;
+    mix-blend-mode: normal;
+    transform: rotate(-2deg);
+    opacity: 0.9;
+}
+
+.dg-dossier__hint {
+    font-size: 11px;
+    color: var(--dg-text-muted);
+    text-align: center;
+    letter-spacing: 0.03em;
+}
+
+.dg-dossier__empty {
+    font-size: 12.5px;
+    color: var(--dg-text-2);
+    text-align: center;
+    padding: var(--dg-s5) 0;
+}
+
+.dg-dossier__stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 2px 2px 6px;
+}
+
+/* ---------------------------------------------------------------------
+   A single evidence sheet — paper in a stack
+   --------------------------------------------------------------------- */
+
+.dg-sheet {
+    --dg-sheet-rot: -0.5deg;
+    padding: 13px 14px 11px;
+    transform: rotate(var(--dg-sheet-rot));
+    transition: transform var(--dg-t-card) var(--dg-ease-out),
+                box-shadow var(--dg-t-card) var(--dg-ease-out);
+    cursor: pointer;
+    position: relative;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Stacked-paper illusion: a hint of the sheet beneath. */
+.dg-sheet::after {
+    content: '';
+    position: absolute;
+    inset: 3px 4px -3px 4px;
+    border-radius: 2px;
+    background: rgba(233, 223, 199, 0.16);
+    z-index: -1;
+    transform: rotate(calc(var(--dg-sheet-rot) * -2.2));
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.dg-sheet:active {
+    transform: rotate(0deg) scale(0.994);
+    box-shadow: var(--dg-e-paper);
+}
+
+.dg-sheet:focus-visible {
+    outline: 2px solid var(--dg-gold-bright);
+    outline-offset: 3px;
+}
+
+/* Exhibit id printed in the corner, like a file reference */
+.dg-sheet__id {
+    position: absolute;
+    top: 10px;
+    inset-inline-end: 12px;
+    white-space: nowrap;
+    max-width: 84px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 8px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: rgba(110, 34, 43, 0.75);
+    border: 1px solid rgba(110, 34, 43, 0.35);
+    border-radius: 2px;
+    padding: 2px 5px;
+    background: rgba(255, 255, 255, 0.35);
+}
+
+.dg-sheet .dg-doc-head {
+    /* Clear the absolutely-positioned exhibit tab: in LTR the tab sits at
+       the inline-end of the header and used to collide with "SHEET n/3". */
+    padding-inline-end: 92px;
+    column-gap: var(--dg-s2);
+}
+
+.dg-sheet__label {
+    display: block;
+    font-size: 8.5px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--dg-crimson);
+    margin-bottom: 3px;
+}
+
+.dg-sheet__q .dg-doc-title {
+    padding-inline-start: 2px;
+}
+
+.dg-sheet__foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--dg-s2);
+    margin-top: 10px;
+    padding-top: 7px;
+    border-top: 1px dashed rgba(74, 65, 54, 0.3);
+}
+
+.dg-sheet__foot .dg-hand {
+    font-size: 11px;
+    opacity: 0.8;
+}
+
+.dg-sheet__access {
+    font-size: 7.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(74, 65, 54, 0.72);
+    text-align: end;
+    max-width: 46%;
+    line-height: 1.4;
+}
+
+/* ---------------------------------------------------------------------
+   Inspector — full-page reading
+   --------------------------------------------------------------------- */
+
+.dg-inspector {
+    position: fixed;
+    inset: 0;
+    z-index: 1250;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--dg-s4);
+    padding: calc(env(safe-area-inset-top, 0px) + 18px) 18px calc(env(safe-area-inset-bottom, 0px) + 18px);
+    background: rgba(4, 5, 8, 0.82);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    overflow-y: auto;
+}
+
+.dg-inspector__page {
+    width: 100%;
+    max-width: 440px;
+    padding: 20px 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--dg-s3);
+}
+
+.dg-inspector__q {
+    font-family: var(--dg-font-body);
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.65;
+    color: var(--dg-paper-ink);
+}
+
+.dg-inspector__a {
+    font-family: var(--dg-font-doc);
+    font-size: 15px;
+    line-height: 1.9;
+    color: var(--dg-paper-ink);
+    white-space: pre-wrap;
+}
+
+.dg-inspector__foot {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--dg-paper-line);
+    font-size: 8.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(74, 65, 54, 0.7);
+}
+
+.dg-inspector__close {
+    width: 100%;
+    max-width: 440px;
+}
+
+.dg-inspector .dg-rule {
+    background: linear-gradient(90deg, transparent, rgba(74, 65, 54, 0.4), transparent);
+    opacity: 1;
+    margin: 2px 0;
+}
+
+/* Keep parchment legible if the player has large system text */
+@media (max-width: 360px) {
+    .dg-sheet { padding: 11px 11px 9px; }
+    .dg-sheet .dg-doc-head { padding-inline-end: 76px; }
+    .dg-inspector__q { font-size: 15px; }
+    .dg-inspector__a { font-size: 14px; }
+}

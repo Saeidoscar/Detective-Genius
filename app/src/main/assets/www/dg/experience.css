@@ -1,0 +1,394 @@
+/* =====================================================================
+   DETECTIVE GENIUS — EXPERIENCE CHROME
+   Elimination stamps, round markers, victory closure, settings controls,
+   home briefing header.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   Elimination: the case file is stamped CLOSED
+   Pointer-events are off — this must never intercept a gameplay tap.
+   --------------------------------------------------------------------- */
+
+.dg-elim-stamp {
+    position: fixed;
+    inset: 0;
+    z-index: 1180;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    background: radial-gradient(60% 40% at 50% 50%, rgba(0, 0, 0, 0.55), transparent 72%);
+}
+
+.dg-elim-stamp__doc {
+    width: min(74vw, 280px);
+    padding: 18px 16px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+}
+
+.dg-elim-stamp__name {
+    font-family: var(--dg-font-body);
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--dg-paper-ink);
+}
+
+.dg-elim-stamp__mark {
+    font-size: 13px;
+    padding: 6px 14px;
+    color: var(--dg-crimson);
+    border-color: var(--dg-crimson);
+    mix-blend-mode: multiply;
+}
+
+/* ---------------------------------------------------------------------
+   Round transition marker
+   --------------------------------------------------------------------- */
+
+.dg-round-marker {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    margin-bottom: 4px;
+    border: 1px solid var(--dg-ink-line);
+    border-inline-start: 3px solid var(--dg-gold);
+    border-radius: var(--dg-r-sm);
+    background: linear-gradient(180deg, rgba(194, 162, 90, 0.10), rgba(194, 162, 90, 0.03));
+}
+
+.dg-round-marker__num {
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--dg-gold-bright);
+    letter-spacing: 0.06em;
+}
+
+/* ---------------------------------------------------------------------
+   Victory closure
+   --------------------------------------------------------------------- */
+
+.dg-victory-mark {
+    display: flex;
+    justify-content: center;
+    padding: 2px 0 4px;
+}
+
+.dg-victory-mark .dg-stamp {
+    font-size: 10.5px;
+    padding: 6px 14px;
+    mix-blend-mode: normal;
+}
+
+/* Joker victory: colder light, oxblood cast, no gold celebration */
+#screen-victory.dg-victory--joker {
+    background:
+        radial-gradient(70% 45% at 50% 22%, rgba(163, 58, 69, 0.20), transparent 70%),
+        radial-gradient(80% 50% at 50% 120%, rgba(58, 14, 20, 0.30), transparent 72%);
+}
+
+#screen-victory.dg-victory--joker #victoryTitleHeading {
+    color: #E7CE92;
+    text-shadow: 0 0 24px rgba(163, 58, 69, 0.5);
+}
+
+/* ---------------------------------------------------------------------
+   Home briefing header
+   --------------------------------------------------------------------- */
+
+.dg-home-head {
+    padding-top: 2px;
+}
+
+.dg-home-head__brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.dg-home-head__rule {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--dg-gold-deep), transparent);
+    opacity: 0.65;
+}
+
+/* ---------------------------------------------------------------------
+   Settings: sound panel
+   --------------------------------------------------------------------- */
+
+.dg-sound-panel {
+    gap: 12px;
+}
+
+.dg-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.dg-switch input {
+    position: absolute;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+}
+
+.dg-switch__track {
+    width: 46px;
+    height: 26px;
+    border-radius: var(--dg-r-pill);
+    background: var(--dg-ink-raised);
+    border: 1px solid var(--dg-ink-line);
+    display: block;
+    position: relative;
+    transition: background var(--dg-t-tap) var(--dg-ease-out),
+                border-color var(--dg-t-tap) var(--dg-ease-out);
+}
+
+.dg-switch__thumb {
+    position: absolute;
+    top: 2px;
+    inset-inline-start: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--dg-text-2);
+    box-shadow: var(--dg-e1);
+    transition: transform var(--dg-t-tap) var(--dg-ease-out),
+                background var(--dg-t-tap) var(--dg-ease-out);
+}
+
+.dg-switch input:checked + .dg-switch__track {
+    background: linear-gradient(180deg, var(--dg-gold), var(--dg-gold-deep));
+    border-color: var(--dg-gold-deep);
+}
+
+.dg-switch input:checked + .dg-switch__track .dg-switch__thumb {
+    transform: translateX(20px);
+    background: var(--dg-text-on-gold);
+}
+
+body.rtl-mode .dg-switch input:checked + .dg-switch__track .dg-switch__thumb {
+    transform: translateX(-20px);
+}
+
+.dg-switch input:focus-visible + .dg-switch__track {
+    outline: 2px solid var(--dg-gold-bright);
+    outline-offset: 2px;
+}
+
+.dg-volume {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--dg-text-2);
+}
+
+.dg-volume input[type="range"] {
+    flex: 1;
+    height: 26px;
+    -webkit-appearance: none;
+    background: transparent;
+}
+
+.dg-volume input[type="range"]::-webkit-slider-runnable-track {
+    height: 3px;
+    border-radius: 2px;
+    background: var(--dg-ink-line);
+}
+
+.dg-volume input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    margin-top: -8px;
+    border-radius: 50%;
+    background: linear-gradient(180deg, var(--dg-gold-bright), var(--dg-gold-deep));
+    border: 1px solid var(--dg-gold-deep);
+    box-shadow: var(--dg-e1);
+}
+
+/* ---------------------------------------------------------------------
+   Boot: keep the very first paint calm, then reveal.
+   Prevents a flash of unstyled legacy purple before the skin applies.
+   --------------------------------------------------------------------- */
+
+body:not(.dg-ready) .screen-viewport {
+    opacity: 0.001;
+}
+
+body.dg-ready .screen-viewport {
+    opacity: 1;
+    transition: opacity 240ms var(--dg-ease-out);
+}
+
+/* If the DG layer never boots (script error, old WebView), make sure the
+   game is still visible rather than stuck invisible. */
+body:not(.dg-ready) .screen-viewport {
+    animation: dgSafetyReveal 0s linear 1600ms forwards;
+}
+
+@keyframes dgSafetyReveal {
+    to { opacity: 1; }
+}
+
+/* ---------------------------------------------------------------------
+   Case briefing (the screen underneath the envelope scene)
+   --------------------------------------------------------------------- */
+
+.dg-briefing {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dg-s4);
+    flex: 1;
+    justify-content: space-between;
+    min-height: 100%;
+}
+
+.dg-briefing__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--dg-s3);
+    padding-bottom: var(--dg-s3);
+    border-bottom: 1px solid var(--dg-ink-line);
+}
+
+.dg-briefing__head .dg-stamp {
+    font-size: 8.5px;
+    padding: 3px 9px;
+    mix-blend-mode: normal;
+    transform: rotate(-2deg);
+}
+
+.dg-briefing__title h2 {
+    font-size: 21px;
+    line-height: 1.35;
+    margin-bottom: 6px;
+}
+
+.dg-briefing__subtitle {
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: var(--dg-text-2);
+}
+
+/* The folder itself */
+.dg-briefing__file {
+    position: relative;
+    background: linear-gradient(180deg, var(--dg-ink-panel-2), var(--dg-ink-panel));
+    border: 1px solid var(--dg-ink-line);
+    border-radius: var(--dg-r-md);
+    padding: var(--dg-s4) var(--dg-s4) var(--dg-s3);
+    box-shadow: var(--dg-e3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--dg-s2);
+    overflow: hidden;
+}
+
+/* Folder tab on the top edge */
+.dg-briefing__tab {
+    position: absolute;
+    top: -1px;
+    inset-inline-start: var(--dg-s4);
+    width: 76px;
+    height: 4px;
+    border-radius: 0 0 3px 3px;
+    background: linear-gradient(90deg, var(--dg-gold), var(--dg-gold-deep));
+    opacity: 0.85;
+}
+
+.dg-briefing__emblem {
+    width: 52px;
+    height: 52px;
+    align-self: center;
+    opacity: 0.95;
+}
+.dg-briefing__emblem svg { width: 100%; height: 100%; display: block; }
+
+.dg-briefing__notice {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--dg-gold-bright);
+    text-align: center;
+    line-height: 1.6;
+}
+
+.dg-briefing__desc {
+    font-size: 12px;
+    line-height: 1.75;
+    color: var(--dg-text-2);
+    text-align: center;
+}
+
+.dg-briefing__meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--dg-s2);
+    margin-top: var(--dg-s2);
+    padding-top: var(--dg-s2);
+    border-top: 1px dashed var(--dg-ink-line);
+    font-size: 9px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--dg-text-muted);
+}
+
+.dg-briefing__meta #dgBriefRole { color: var(--dg-gold); }
+
+.dg-briefing__actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dg-s2);
+    padding-bottom: var(--dg-s2);
+}
+
+/* Joker briefing: the file itself looks different, without a word said */
+.dg-briefing--joker .dg-briefing__file {
+    border-color: rgba(163, 58, 69, 0.5);
+    background: linear-gradient(180deg, #1B1112, var(--dg-ink-panel));
+    box-shadow: 0 0 0 1px rgba(163, 58, 69, 0.2), var(--dg-e3);
+}
+
+.dg-briefing--joker .dg-briefing__tab {
+    background: linear-gradient(90deg, var(--dg-crimson), #3A0E14);
+}
+
+.dg-briefing--joker .dg-briefing__notice { color: #E7CE92; }
+.dg-briefing--joker .dg-briefing__meta #dgBriefRole { color: var(--dg-crimson); }
+
+/* A Joker victory must not be dressed as a detective success: the
+   emerald "qualified" card reads as case-closed-by-detectives. */
+#screen-victory.dg-victory--joker .card.card-elevated {
+    border-color: rgba(163, 58, 69, 0.55) !important;
+    background: linear-gradient(180deg, rgba(110, 34, 43, 0.22), rgba(23, 27, 36, 0.9)) !important;
+}
+
+#screen-victory.dg-victory--joker #victorySubheading {
+    color: #D98A8A !important;
+}
+
+#screen-victory.dg-victory--joker .dg-victory-mark .dg-stamp {
+    transform: rotate(-2deg);
+    font-size: 10px;
+}
+
+/* Emoji substitutes used when a device font lacks the glyph have no
+   bearing on layout; keep the star/joker block from stretching. */
+#victoryAvatarEmoji {
+    line-height: 1.1;
+    font-size: 64px;
+}

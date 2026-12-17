@@ -5,41 +5,40 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Detective Genius — کارآگاه نابغه</title>
     <link rel="icon" type="image/png" href="images/logo_thumb.png">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg-color: #070B18;
-            --phone-frame-bg: #070B18;
-            --surface: #131B33;
-            --surface-elevated: #1A2342;
-            --surface-highlight: #233058;
-            --primary: #8B5CF6;
-            --primary-hover: #7C3AED;
-            --accent: #06B6D4;
-            --text-primary: #F8FAFC;
-            --text-secondary: #CBD5E1;
-            --text-muted: #64748B;
-            --success: #10B981;
-            --warning: #F59E0B;
-            --error: #EF4444;
-            --border: #2A375E;
-            --gold: #FFD700;
+            --bg-color: #0B0D12;
+            --phone-frame-bg: #0B0D12;
+            --surface: #171B24;
+            --surface-elevated: #1E232E;
+            --surface-highlight: #2A3140;
+            --primary: #C2A25A;
+            --primary-hover: #8A6F35;
+            --accent: #C2A25A;
+            --text-primary: #EDE8DC;
+            --text-secondary: #B6AE9D;
+            --text-muted: #847C6D;
+            --success: #4C7A61;
+            --warning: #C08A3E;
+            --error: #9B2B33;
+            --border: #2B323F;
+            --gold: #C2A25A;
             --font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, system-ui, sans-serif;
         }
 
         body.light-theme {
-            --bg-color: #F1F5F9;
-            --phone-frame-bg: #F1F5F9;
+            --bg-color: #EDE8DC;
+            --phone-frame-bg: #EDE8DC;
             --surface: #FFFFFF;
-            --surface-elevated: #F8FAFC;
-            --surface-highlight: #E2E8F0;
-            --primary: #7C3AED;
-            --primary-hover: #6D28D9;
-            --accent: #0891B2;
-            --text-primary: #0F172A;
-            --text-secondary: #475569;
-            --text-muted: #94A3B8;
-            --border: #CBD5E1;
+            --surface-elevated: #EDE8DC;
+            --surface-highlight: #EDE8DC;
+            --primary: #8A6F35;
+            --primary-hover: #4A161D;
+            --accent: #8A6F35;
+            --text-primary: #0B0D12;
+            --text-secondary: #847C6D;
+            --text-muted: #B6AE9D;
+            --border: #B6AE9D;
         }
 
         html[dir="rtl"], body.rtl-mode {
@@ -187,12 +186,12 @@
             border-radius: 10px;
         }
         .btn-danger {
-            background: rgba(239, 68, 68, 0.2);
+            background: rgba(155, 43, 51, 0.2);
             color: var(--error);
             border: 1px solid var(--error);
         }
         .btn-danger:hover {
-            background: rgba(239, 68, 68, 0.35);
+            background: rgba(155, 43, 51, 0.35);
         }
         .btn:disabled {
             background: var(--border);
@@ -246,8 +245,8 @@
         .avatar-selector-tray {
             width: 100%;
             max-width: 100%;
-            background: rgba(15, 23, 42, 0.65);
-            border: 1px solid rgba(148, 163, 184, 0.18);
+            background: rgba(11, 13, 18, 0.65);
+            border: 1px solid rgba(182, 174, 157, 0.18);
             border-radius: 14px;
             padding: 8px 10px;
             box-sizing: border-box;
@@ -298,20 +297,20 @@
             transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
         }
         .avatar-item:hover {
-            border-color: rgba(6, 182, 212, 0.6);
-            background: rgba(6, 182, 212, 0.08);
+            border-color: rgba(194, 162, 90, 0.6);
+            background: rgba(194, 162, 90, 0.08);
         }
         .avatar-item.selected {
             border-color: var(--accent);
-            background: rgba(6, 182, 212, 0.2);
+            background: rgba(194, 162, 90, 0.2);
             transform: scale(1.06);
-            box-shadow: 0 0 10px rgba(6, 182, 212, 0.45);
+            box-shadow: 0 0 10px rgba(194, 162, 90, 0.45);
         }
 
         /* Clock & Network Info Components */
         .network-card {
-            background: rgba(6, 182, 212, 0.08);
-            border: 1px solid rgba(6, 182, 212, 0.35);
+            background: rgba(194, 162, 90, 0.08);
+            border: 1px solid rgba(194, 162, 90, 0.35);
             border-radius: 14px;
             padding: 12px;
             display: flex;
@@ -328,8 +327,8 @@
             padding: 8px 10px;
         }
         .clock-display-card {
-            background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.85));
-            border: 1.5px solid rgba(6, 182, 212, 0.4);
+            background: linear-gradient(135deg, rgba(11, 13, 18, 0.95), rgba(23, 27, 36, 0.85));
+            border: 1.5px solid rgba(194, 162, 90, 0.4);
             border-radius: 14px;
             padding: 12px 14px;
             display: flex;
@@ -361,12 +360,12 @@
             text-transform: uppercase;
         }
         .badge-solved {
-            background: rgba(16, 185, 129, 0.2);
+            background: rgba(76, 122, 97, 0.2);
             color: var(--success);
             border: 1px solid var(--success);
         }
         .badge-unsolved {
-            background: rgba(239, 68, 68, 0.15);
+            background: rgba(155, 43, 51, 0.15);
             color: var(--error);
             border: 1px solid var(--border);
         }
@@ -387,7 +386,7 @@
         .mistake-dot.consumed {
             background: var(--error);
             border-color: var(--error);
-            box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);
+            box-shadow: 0 0 8px rgba(155, 43, 51, 0.6);
         }
 
         /* Radar Scanner Display */
@@ -397,9 +396,9 @@
             height: 140px;
             margin: 0 auto;
             border-radius: 50%;
-            background: radial-gradient(circle, rgba(6, 182, 212, 0.18) 0%, rgba(10, 15, 30, 0.95) 75%);
-            border: 2px solid rgba(6, 182, 212, 0.55);
-            box-shadow: 0 0 24px rgba(6, 182, 212, 0.3), inset 0 0 16px rgba(6, 182, 212, 0.2);
+            background: radial-gradient(circle, rgba(194, 162, 90, 0.18) 0%, rgba(10, 15, 30, 0.95) 75%);
+            border: 2px solid rgba(194, 162, 90, 0.55);
+            box-shadow: 0 0 24px rgba(194, 162, 90, 0.3), inset 0 0 16px rgba(194, 162, 90, 0.2);
             overflow: hidden;
         }
         .radar-circle {
@@ -408,7 +407,7 @@
             left: 50%;
             transform: translate(-50%, -50%);
             border-radius: 50%;
-            border: 1px dashed rgba(6, 182, 212, 0.35);
+            border: 1px dashed rgba(194, 162, 90, 0.35);
             pointer-events: none;
         }
         .radar-circle-1 { width: 44px; height: 44px; }
@@ -420,7 +419,7 @@
             left: 0;
             right: 0;
             height: 1px;
-            background: rgba(6, 182, 212, 0.3);
+            background: rgba(194, 162, 90, 0.3);
         }
         .radar-crosshair-v {
             position: absolute;
@@ -428,7 +427,7 @@
             top: 0;
             bottom: 0;
             width: 1px;
-            background: rgba(6, 182, 212, 0.3);
+            background: rgba(194, 162, 90, 0.3);
         }
         .radar-center-dot {
             position: absolute;
@@ -448,7 +447,7 @@
             width: 70px;
             height: 70px;
             transform-origin: 0 0;
-            background: conic-gradient(from 0deg, rgba(6, 182, 212, 0.55) 0deg, transparent 60deg);
+            background: conic-gradient(from 0deg, rgba(194, 162, 90, 0.55) 0deg, transparent 60deg);
             animation: radarSweep 2.4s linear infinite;
             pointer-events: none;
         }
@@ -511,7 +510,7 @@
         .suspect-card.selected {
             border-color: var(--accent);
             background: var(--surface-highlight);
-            box-shadow: 0 0 10px rgba(6, 182, 212, 0.35);
+            box-shadow: 0 0 10px rgba(194, 162, 90, 0.35);
         }
 
         /* Chat Bubbles */
@@ -585,10 +584,10 @@
         }
         .scenario-card-interactive:hover {
             transform: translateY(-4px) scale(1.015);
-            box-shadow: 0 12px 30px rgba(0,0,0,0.7), 0 0 20px rgba(6, 182, 212, 0.45);
+            box-shadow: 0 12px 30px rgba(0,0,0,0.7), 0 0 20px rgba(194, 162, 90, 0.45);
         }
         .scenario-play-banner {
-            background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(59, 130, 246, 0.25));
+            background: linear-gradient(135deg, rgba(194, 162, 90, 0.25), rgba(59, 130, 246, 0.25));
             border: 1px dashed var(--accent);
             border-radius: 10px;
             padding: 8px 12px;
@@ -601,7 +600,7 @@
             color: #FFF;
         }
         .scenario-play-banner:hover {
-            background: linear-gradient(135deg, rgba(6, 182, 212, 0.45), rgba(59, 130, 246, 0.45));
+            background: linear-gradient(135deg, rgba(194, 162, 90, 0.45), rgba(59, 130, 246, 0.45));
             border-color: #FFF;
         }
 
@@ -630,10 +629,10 @@
 
         .cinema-screen-box {
             flex: 1;
-            background: linear-gradient(180deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.95));
+            background: linear-gradient(180deg, rgba(11, 13, 18, 0.95), rgba(23, 27, 36, 0.95));
             border: 2px solid var(--accent);
             border-radius: 20px;
-            box-shadow: 0 15px 40px rgba(0,0,0,0.8), 0 0 30px rgba(6, 182, 212, 0.3);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.8), 0 0 30px rgba(194, 162, 90, 0.3);
             display: flex;
             flex-direction: column;
             overflow: hidden;
@@ -657,8 +656,8 @@
             animation: cinemaPulse 1.8s infinite alternate;
         }
         @keyframes cinemaPulse {
-            from { transform: scale(1); filter: drop-shadow(0 0 6px rgba(6, 182, 212, 0.4)); }
-            to { transform: scale(1.05); filter: drop-shadow(0 0 16px rgba(6, 182, 212, 0.8)); }
+            from { transform: scale(1); filter: drop-shadow(0 0 6px rgba(194, 162, 90, 0.4)); }
+            to { transform: scale(1.05); filter: drop-shadow(0 0 16px rgba(194, 162, 90, 0.8)); }
         }
 
         .cinema-wax-seal {
@@ -697,12 +696,12 @@
         .game-toast {
             pointer-events: auto;
             width: 100%;
-            background: rgba(15, 23, 42, 0.96);
+            background: rgba(11, 13, 18, 0.96);
             backdrop-filter: blur(12px);
             border: 1.5px solid var(--accent);
             border-radius: 16px;
             padding: 12px 14px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 16px rgba(6, 182, 212, 0.25);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 16px rgba(194, 162, 90, 0.25);
             display: flex;
             align-items: center;
             gap: 12px;
@@ -714,25 +713,25 @@
         }
         .game-toast.toast-error {
             border-color: var(--error);
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 20px rgba(239, 68, 68, 0.35);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 20px rgba(155, 43, 51, 0.35);
             animation: toastEnter 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards, toastShake 0.4s ease 0.35s;
         }
         .game-toast.toast-success {
             border-color: var(--success);
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 20px rgba(16, 185, 129, 0.35);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 20px rgba(76, 122, 97, 0.35);
         }
         .game-toast.toast-warning {
             border-color: var(--warning);
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 20px rgba(245, 158, 11, 0.35);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 20px rgba(192, 138, 62, 0.35);
         }
         .game-toast.toast-joker {
-            border-color: #C084FC;
-            background: linear-gradient(135deg, rgba(88, 28, 135, 0.95), rgba(15, 23, 42, 0.98));
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 25px rgba(168, 85, 247, 0.45);
+            border-color: #D98A8A;
+            background: linear-gradient(135deg, rgba(88, 28, 135, 0.95), rgba(11, 13, 18, 0.98));
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 25px rgba(163, 58, 69, 0.45);
         }
         .game-toast.toast-will {
             border-color: var(--gold);
-            background: linear-gradient(135deg, rgba(161, 98, 7, 0.9), rgba(15, 23, 42, 0.98));
+            background: linear-gradient(135deg, rgba(161, 98, 7, 0.9), rgba(11, 13, 18, 0.98));
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 25px rgba(234, 179, 8, 0.45);
         }
 
@@ -767,17 +766,17 @@
         
         /* Authoritative 3-Rounds & Joker Gameplay Overhaul Styles */
         .golden-envelope-modal {
-            background: linear-gradient(135deg, rgba(234, 179, 8, 0.22), rgba(15, 23, 42, 0.98)) !important;
+            background: linear-gradient(135deg, rgba(234, 179, 8, 0.22), rgba(11, 13, 18, 0.98)) !important;
             border: 2px solid var(--gold) !important;
             box-shadow: 0 0 30px rgba(234, 179, 8, 0.4) !important;
         }
         .joker-dossier-modal {
-            background: linear-gradient(135deg, rgba(88, 28, 135, 0.35), rgba(15, 23, 42, 0.98)) !important;
-            border: 2px solid #A855F7 !important;
-            box-shadow: 0 0 30px rgba(168, 85, 247, 0.35) !important;
+            background: linear-gradient(135deg, rgba(88, 28, 135, 0.35), rgba(11, 13, 18, 0.98)) !important;
+            border: 2px solid #A33A45 !important;
+            box-shadow: 0 0 30px rgba(163, 58, 69, 0.35) !important;
         }
         .revealed-package-card {
-            background: rgba(15, 23, 42, 0.9);
+            background: rgba(11, 13, 18, 0.9);
             border: 1.5px solid var(--accent);
             border-radius: 14px;
             padding: 12px;
@@ -793,8 +792,8 @@
 
         /* Joker & Will System Styles */
         .joker-gradient-card {
-            background: linear-gradient(135deg, rgba(88, 28, 135, 0.45), rgba(15, 23, 42, 0.85));
-            border: 1.5px solid #A855F7;
+            background: linear-gradient(135deg, rgba(88, 28, 135, 0.45), rgba(11, 13, 18, 0.85));
+            border: 1.5px solid #A33A45;
             border-radius: 14px;
             padding: 12px 14px;
         }
@@ -825,7 +824,7 @@
             box-shadow: 0 2px 8px rgba(0,0,0,0.3);
         }
         .will-card {
-            background: rgba(30, 41, 59, 0.7);
+            background: rgba(23, 27, 36, 0.7);
             border: 1px solid rgba(234, 179, 8, 0.35);
             border-radius: 12px;
             padding: 10px 12px;
@@ -912,7 +911,7 @@
 
         .v2-nav-item.active {
             color: var(--accent);
-            background: rgba(6, 182, 212, 0.12);
+            background: rgba(194, 162, 90, 0.12);
         }
 
         .v2-nav-icon {
@@ -943,22 +942,22 @@
         .v2-mode-card:hover {
             transform: translateY(-2px);
             border-color: var(--accent);
-            box-shadow: 0 8px 24px rgba(6, 182, 212, 0.2);
+            box-shadow: 0 8px 24px rgba(194, 162, 90, 0.2);
         }
 
         .v2-mode-card-campaign {
-            background: linear-gradient(135deg, rgba(139, 92, 246, 0.18) 0%, var(--surface-elevated) 100%);
-            border-color: rgba(139, 92, 246, 0.45);
+            background: linear-gradient(135deg, rgba(194, 162, 90, 0.18) 0%, var(--surface-elevated) 100%);
+            border-color: rgba(194, 162, 90, 0.45);
         }
 
         .v2-mode-card-multiplayer {
-            background: linear-gradient(135deg, rgba(6, 182, 212, 0.18) 0%, var(--surface-elevated) 100%);
-            border-color: rgba(6, 182, 212, 0.45);
+            background: linear-gradient(135deg, rgba(194, 162, 90, 0.18) 0%, var(--surface-elevated) 100%);
+            border-color: rgba(194, 162, 90, 0.45);
         }
 
         .v2-mode-card-local {
-            background: linear-gradient(135deg, rgba(16, 185, 129, 0.18) 0%, var(--surface-elevated) 100%);
-            border-color: rgba(16, 185, 129, 0.45);
+            background: linear-gradient(135deg, rgba(76, 122, 97, 0.18) 0%, var(--surface-elevated) 100%);
+            border-color: rgba(76, 122, 97, 0.45);
         }
 
         /* === V2 PROFILE HERO & HUBS === */
@@ -1021,6 +1020,17 @@
             position: relative;
         }
     </style>
+
+    <!-- ============================================================
+         DETECTIVE GENIUS — DESIGN SYSTEM & EXPERIENCE LAYER
+         Loaded after the legacy stylesheet so it takes precedence.
+         Typefaces are bundled in ./fonts — no network requests.
+         ============================================================ -->
+    <link rel="stylesheet" href="dg/tokens.css">
+    <link rel="stylesheet" href="dg/noir.css">
+    <link rel="stylesheet" href="dg/envelope.css">
+    <link rel="stylesheet" href="dg/dossier.css">
+    <link rel="stylesheet" href="dg/experience.css">
 </head>
 <body class="rtl-mode">
     <!-- Animated Notification Center for all in-game messages -->
@@ -1032,7 +1042,7 @@
         <div style="display: flex; align-items: center; gap: 8px;">
             <img src="images/logo_thumb.png" alt="Detective Genius Logo" style="width: 28px; height: 28px; object-fit: contain; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.4);">
             <span style="font-weight: 800; font-size: 14px;" data-i18n="app_brand">کارآگاه نابغه ۲.۰</span>
-            <span class="tag-pill" id="headerTimerBadge" style="display: none; background: rgba(6, 182, 212, 0.2); color: var(--accent); font-family: monospace;">⏱️ ۰۰:۰۰</span>
+            <span class="tag-pill" id="headerTimerBadge" style="display: none; background: rgba(194, 162, 90, 0.2); color: var(--accent); font-family: monospace;">⏱️ ۰۰:۰۰</span>
             <span class="tag-pill" style="background: rgba(255, 215, 0, 0.2); color: var(--gold); cursor: pointer;" onclick="goToScreen('store')">🪙 <span id="headerCoinBalance">350</span></span>
         </div>
         <div style="display: flex; align-items: center; gap: 6px;">
@@ -1048,10 +1058,10 @@
     <!-- SCREEN 1: HOME (V2 3-PILLAR EXPERIENCE) -->
     <div id="screen-home" class="screen active" style="padding-bottom: 70px;">
         <div style="text-align: center; margin-top: 2px; display: flex; flex-direction: column; align-items: center; gap: 6px;">
-            <img src="images/logo.png" alt="Detective Genius Official Logo" style="width: 130px; height: 130px; object-fit: contain; filter: drop-shadow(0 6px 20px rgba(6, 182, 212, 0.45)); border-radius: 20px;">
+            <img src="images/logo.png" alt="Detective Genius Official Logo" style="width: 130px; height: 130px; object-fit: contain; filter: drop-shadow(0 6px 20px rgba(194, 162, 90, 0.45)); border-radius: 20px;">
             <h1 style="font-size: 22px; font-weight: 900;" data-i18n="home_title">کارآگاه نابغه ۲.۰</h1>
             <p style="color: var(--accent); font-size: 12.5px; font-weight: 600;" data-i18n="home_subtitle">پلتفرم جامع معمایی و استنتاج اجتماعی آنلاین و آفلاین</p>
-            <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(6, 182, 212, 0.12); border: 1px solid rgba(6, 182, 212, 0.3); border-radius: 20px; padding: 4px 12px; cursor: pointer;" onclick="copyBadgeIdToClipboard()">
+            <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(194, 162, 90, 0.12); border: 1px solid rgba(194, 162, 90, 0.3); border-radius: 20px; padding: 4px 12px; cursor: pointer;" onclick="copyBadgeIdToClipboard()">
                 <span style="font-size: 13px;">🛡️</span>
                 <span style="font-size: 11px; color: var(--text-secondary);" data-i18n="profile_badge_label">نشان کارآگاهی:</span>
                 <b style="font-family: monospace; color: var(--accent); font-size: 12px;" id="homeBadgeIdDisplay">DET-8492</b>
@@ -1059,7 +1069,7 @@
         </div>
 
         <!-- Active Case Card (If player disconnected Wi-Fi / left app) -->
-        <div id="homeActiveCaseCard" class="card card-elevated" style="display: none; border: 1.5px solid var(--success); background: rgba(16, 185, 129, 0.1); padding: 12px 14px; gap: 8px;">
+        <div id="homeActiveCaseCard" class="card card-elevated" style="display: none; border: 1.5px solid var(--success); background: rgba(76, 122, 97, 0.1); padding: 12px 14px; gap: 8px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <div style="display: flex; align-items: center; gap: 8px;">
                     <span style="font-size: 22px;">💼</span>
@@ -1068,7 +1078,7 @@
                         <span style="font-size: 11px; color: var(--text-secondary);" id="homeResumeCaseInfo">اتاق: DG-4829</span>
                     </div>
                 </div>
-                <span class="tag-pill" id="homeResumeCaseTimer" style="background: rgba(16, 185, 129, 0.2); color: var(--success); font-family: monospace;">⏱️ ۰۷:۵۹:۰۰</span>
+                <span class="tag-pill" id="homeResumeCaseTimer" style="background: rgba(76, 122, 97, 0.2); color: var(--success); font-family: monospace;">⏱️ ۰۷:۵۹:۰۰</span>
             </div>
             <div style="display: flex; gap: 8px;">
                 <button class="btn btn-sm" style="flex: 2; background: var(--success); color: #000; font-weight: 800;" onclick="resumeActiveCase()">
@@ -1083,7 +1093,7 @@
         <!-- V2 MODE CARD 1: CAMPAIGN -->
         <div class="v2-mode-card v2-mode-card-campaign" onclick="openCampaignModal()">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span class="tag-pill" style="background: rgba(139, 92, 246, 0.25); color: #C4B5FD;">🤖 آفلاین / تک‌نفره</span>
+                <span class="tag-pill" style="background: rgba(194, 162, 90, 0.25); color: #E7CE92;">🤖 آفلاین / تک‌نفره</span>
                 <span style="font-size: 24px;">🗺️</span>
             </div>
             <div>
@@ -1101,7 +1111,7 @@
         <!-- V2 MODE CARD 2: MULTIPLAYER -->
         <div class="v2-mode-card v2-mode-card-multiplayer" onclick="openMultiplayerModal()">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span class="tag-pill" style="background: rgba(6, 182, 212, 0.25); color: #67E8F9;">🌐 سرورهای سراسری</span>
+                <span class="tag-pill" style="background: rgba(194, 162, 90, 0.25); color: #67E8F9;">🌐 سرورهای سراسری</span>
                 <span style="font-size: 24px;">👥</span>
             </div>
             <div>
@@ -1119,7 +1129,7 @@
         <!-- V2 MODE CARD 3: LOCAL PLAY -->
         <div class="v2-mode-card v2-mode-card-local" onclick="openLocalPlayModal()">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span class="tag-pill" style="background: rgba(16, 185, 129, 0.25); color: #6EE7B7;">📶 ۱۰۰٪ آفلاین و رایگان</span>
+                <span class="tag-pill" style="background: rgba(76, 122, 97, 0.25); color: #6EE7B7;">📶 ۱۰۰٪ آفلاین و رایگان</span>
                 <span style="font-size: 24px;">📱</span>
             </div>
             <div>
@@ -1149,7 +1159,7 @@
         </div>
 
         <!-- Ethical No Pay to Win Guarantee Card -->
-        <div class="card card-elevated" style="border: 1px solid rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.08); padding: 10px 12px; gap: 4px;">
+        <div class="card card-elevated" style="border: 1px solid rgba(76, 122, 97, 0.4); background: rgba(76, 122, 97, 0.08); padding: 10px 12px; gap: 4px;">
             <div style="display: flex; align-items: center; gap: 6px;">
                 <span style="font-size: 16px;">🛡️</span>
                 <b style="font-size: 12px; color: var(--success);" data-i18n="store_ethical_title">تضمین رقابت عادلانه (No Pay-to-Win)</b>
@@ -1185,7 +1195,7 @@
                     <div>
                         <div style="display: flex; align-items: center; gap: 6px;">
                             <h3 id="v2ProfileNickname" style="font-size: 17px; font-weight: 800;">کارآگاه</h3>
-                            <span class="tag-pill" style="font-size: 9px; background: rgba(6, 182, 212, 0.2); color: var(--accent);">سطح ۵</span>
+                            <span class="tag-pill" style="font-size: 9px; background: rgba(194, 162, 90, 0.2); color: var(--accent);">سطح ۵</span>
                         </div>
                         <p style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">نشان: <b style="font-family: monospace; color: var(--accent);" id="v2ProfileBadgeId">DET-8492</b></p>
                     </div>
@@ -1216,8 +1226,8 @@
                 <span style="font-size: 10.5px; color: var(--text-muted); font-weight: 700;">نشان‌های منتخب روی پرونده (Showcase Badges):</span>
                 <div style="display: flex; gap: 6px; margin-top: 6px;" id="v2ShowcaseBadgesTray">
                     <span class="tag-pill" style="flex: 1; text-align: center; padding: 4px 6px; font-size: 11px; background: rgba(255, 215, 0, 0.15); color: var(--gold); border: 1px solid rgba(255, 215, 0, 0.3);">🥇 پرونده‌باز ماهر</span>
-                    <span class="tag-pill" style="flex: 1; text-align: center; padding: 4px 6px; font-size: 11px; background: rgba(139, 92, 246, 0.15); color: #C4B5FD; border: 1px solid rgba(139, 92, 246, 0.3);">🃏 شکارچی جوکر</span>
-                    <span class="tag-pill" style="flex: 1; text-align: center; padding: 4px 6px; font-size: 11px; background: rgba(6, 182, 212, 0.15); color: var(--accent); border: 1px solid rgba(6, 182, 212, 0.3);">🔍 نابغه استنتاج</span>
+                    <span class="tag-pill" style="flex: 1; text-align: center; padding: 4px 6px; font-size: 11px; background: rgba(194, 162, 90, 0.15); color: #E7CE92; border: 1px solid rgba(194, 162, 90, 0.3);">🃏 شکارچی جوکر</span>
+                    <span class="tag-pill" style="flex: 1; text-align: center; padding: 4px 6px; font-size: 11px; background: rgba(194, 162, 90, 0.15); color: var(--accent); border: 1px solid rgba(194, 162, 90, 0.3);">🔍 نابغه استنتاج</span>
                 </div>
             </div>
         </div>
@@ -1282,10 +1292,18 @@
                 </div>
             </div>
         </div>
-    </div>
-                    📋 کپی نشان
-                </button>
-            </div>
+
+    <!-- Badge card (structural repair: the opening <button> and its
+         wrapper were lost in an earlier redesign, leaving stray closing
+         tags that closed .screen-viewport early and pushed every later
+         screen outside the app frame). -->
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+            <span class="dg-mono" style="font-size: 10px; letter-spacing: 0.12em; color: var(--text-secondary);" data-i18n="profile_badge_label">نشان کارآگاهی انحصاری تو:</span>
+            <button class="btn btn-secondary btn-sm" onclick="copyBadgeIdToClipboard()">
+                📋 کپی نشان
+            </button>
+        </div>
             <p style="font-size: 11px; color: var(--text-secondary); margin: 6px 0 0; line-height: 1.5;" data-i18n="profile_badge_desc">
                 این نشان مثل اثر انگشت کارآگاهی توئه! اگه وسط بازی برق رفت، گوشیت خاموش شد یا به هر دلیلی از بازی دراومدی، کافیه با همین نشان برگردی تا ۱۰۰٪ سوالات، جواب‌ها، پاکت مدارک و حدس‌هات بدون اینکه یه سرنخ بپره لود بشن!
             </p>
@@ -1349,8 +1367,8 @@
             <h3 style="color: var(--accent); font-size: 15px;" data-i18n="onboarding_rule_5_title">۵. کشف ۴ راز پرونده با گفتگو و بی‌سیم</h3>
             <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5;" data-i18n="onboarding_rule_5_desc">توی بی‌سیم یا دورهمی با بچه‌ها کل‌کل کن و این ۴ معما رو کشف کن: کی به سوالاتم جواب داد؟ من به سوالات کی جواب دادم؟ سوالات پاکتم مال کیه؟ و کی جوابشون رو داده؟ فقط حواست باشه، ۳ بار اشتباه حدس بزنی می‌سوزی!</p>
         </div>
-        <div class="card" style="border-color: #A855F7;">
-            <h3 style="color: #C084FC; font-size: 15px;" data-i18n="onboarding_rule_6_title">۶. نقش مخفی و مرموز جوکر با مصونیت کامل 🃏</h3>
+        <div class="card" style="border-color: #A33A45;">
+            <h3 style="color: #D98A8A; font-size: 15px;" data-i18n="onboarding_rule_6_title">۶. نقش مخفی و مرموز جوکر با مصونیت کامل 🃏</h3>
             <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5;" data-i18n="onboarding_rule_6_desc">تو هر دست، یه نفر مخفیانه جوکر میشه! جوکر نیازی به حل معماها نداره و مصونیت کامل از خطاها و پایان دورها داره و پرونده کامل رو می‌بینه؛ هدفش فریب سایر کارآگاهان و رساندن حذفیات به سقف دو سوم است!</p>
         </div>
         <div class="card" style="border-color: var(--gold);">
@@ -1387,7 +1405,7 @@
         </div>
 
         <!-- SEARCH RADAR CARD -->
-        <div class="card card-elevated" style="text-align: center; padding: 16px 12px; position: relative; overflow: hidden; background: linear-gradient(180deg, rgba(6, 182, 212, 0.08) 0%, rgba(15, 23, 42, 0.95) 100%); border: 1.5px solid rgba(6, 182, 212, 0.45); gap: 10px;">
+        <div class="card card-elevated" style="text-align: center; padding: 16px 12px; position: relative; overflow: hidden; background: linear-gradient(180deg, rgba(194, 162, 90, 0.08) 0%, rgba(11, 13, 18, 0.95) 100%); border: 1.5px solid rgba(194, 162, 90, 0.45); gap: 10px;">
             <div class="radar-viewport">
                 <div class="radar-circle radar-circle-3"></div>
                 <div class="radar-circle radar-circle-2"></div>
@@ -1430,13 +1448,13 @@
         </div>
 
         <!-- ALWAYS VISIBLE DIRECT QUICK CONNECT BY IP -->
-        <div class="card card-elevated" style="padding: 12px; gap: 8px; border: 1.5px solid var(--accent); background: linear-gradient(135deg, rgba(6, 182, 212, 0.1), rgba(15, 23, 42, 0.95)); margin-top: 4px;">
+        <div class="card card-elevated" style="padding: 12px; gap: 8px; border: 1.5px solid var(--accent); background: linear-gradient(135deg, rgba(194, 162, 90, 0.1), rgba(11, 13, 18, 0.95)); margin-top: 4px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <div style="display: flex; align-items: center; gap: 6px;">
                     <span style="font-size: 20px;">⚡</span>
                     <h4 style="font-size: 13.5px; font-weight: 800; color: #FFF; margin: 0;">یا ورود مستقیم با IP میزبان</h4>
                 </div>
-                <span class="tag-pill" style="font-size: 10px; background: rgba(6, 182, 212, 0.15); color: var(--accent);">اتصال ۱-لمسی</span>
+                <span class="tag-pill" style="font-size: 10px; background: rgba(194, 162, 90, 0.15); color: var(--accent);">اتصال ۱-لمسی</span>
             </div>
             <p style="font-size: 11px; color: var(--text-secondary); margin: 0; line-height: 1.4;">
                 آدرس IP نمایش داده شده روی گوشی میزبان را وارد کرده و دکمه را لمس کنید:
@@ -1511,7 +1529,7 @@
                 <h2 data-i18n="lobby_title" style="font-size: 18px;">اتاق انتظار کارآگاهان</h2>
                 <div style="display: flex; gap: 8px; align-items: center; margin-top: 2px;">
                     <span style="font-size: 12px; color: var(--accent); font-weight: 700;" id="lobbyPinDisplay">شناسه اتاق: DG-4829</span>
-                    <span class="tag-pill" style="cursor: pointer; font-family: monospace; font-size: 10.5px; background: rgba(6, 182, 212, 0.15); color: var(--accent); border: 1px solid rgba(6, 182, 212, 0.35);" onclick="copyBadgeIdToClipboard()" title="کپی نشان">
+                    <span class="tag-pill" style="cursor: pointer; font-family: monospace; font-size: 10.5px; background: rgba(194, 162, 90, 0.15); color: var(--accent); border: 1px solid rgba(194, 162, 90, 0.35);" onclick="copyBadgeIdToClipboard()" title="کپی نشان">
                         🛡️ <span id="lobbyBadgeDisplay">DET-8492</span>
                     </span>
                 </div>
@@ -1520,7 +1538,7 @@
         </div>
 
         <!-- Room Name & Password Status Pill -->
-        <div class="card card-elevated" style="padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, rgba(6, 182, 212, 0.15), rgba(15, 23, 42, 0.85)); border: 1px solid var(--accent);">
+        <div class="card card-elevated" style="padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, rgba(194, 162, 90, 0.15), rgba(11, 13, 18, 0.85)); border: 1px solid var(--accent);">
             <div style="display: flex; align-items: center; gap: 8px;">
                 <span style="font-size: 22px;">🏠</span>
                 <div>
@@ -1528,7 +1546,7 @@
                     <h3 style="font-size: 14px; font-weight: 800; color: #FFF; margin: 0;" id="lobbyRoomNameDisplay">اتاق کارآگاهان</h3>
                 </div>
             </div>
-            <span class="tag-pill" id="lobbyPasswordStatusBadge" style="font-size: 11px; padding: 4px 8px; background: rgba(16, 185, 129, 0.2); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.4);">
+            <span class="tag-pill" id="lobbyPasswordStatusBadge" style="font-size: 11px; padding: 4px 8px; background: rgba(76, 122, 97, 0.2); color: var(--success); border: 1px solid rgba(76, 122, 97, 0.4);">
                 🔓 بدون رمز (عمومی)
             </span>
         </div>
@@ -1575,7 +1593,7 @@
             </p>
         </div>
 
-        <div id="lobbyWarningBanner" style="background: rgba(245, 158, 11, 0.15); border: 1px solid var(--warning); padding: 10px 12px; border-radius: 12px; font-size: 12px; color: var(--warning); line-height: 1.4;">
+        <div id="lobbyWarningBanner" style="background: rgba(192, 138, 62, 0.15); border: 1px solid var(--warning); padding: 10px 12px; border-radius: 12px; font-size: 12px; color: var(--warning); line-height: 1.4;">
             ⚠️ برای شروع، حداقل ۴ کارآگاه با تعداد زوج (۴، ۶، ۸، ...) الزامی است. با دکمه زیر دوستان خود را اضافه کنید.
         </div>
 
@@ -1622,7 +1640,7 @@
 
         <!-- HOST QUESTION CREATION SECTION -->
         <div id="qcHostSection" style="display: flex; flex-direction: column; gap: 10px;">
-            <div class="card card-elevated" style="padding: 10px 14px; background: rgba(6, 182, 212, 0.1); border-color: var(--accent);">
+            <div class="card card-elevated" style="padding: 10px 14px; background: rgba(194, 162, 90, 0.1); border-color: var(--accent);">
                 <p style="font-size: 12px; color: var(--text-primary); line-height: 1.5;" data-i18n="qc_instruction_banner">
                     ✍️ <b>توجه:</b> سوالات باید کاملاً دستی نوشته شوند. می‌توانید از پیشنهادات زیر ایده بگیرید یا سوالات ذخیره‌شده در پروفایل را بارگذاری کنید.
                 </p>
@@ -1678,7 +1696,7 @@
 
         <!-- PASS-THE-PHONE LOCAL FRIENDS QUESTION SECTION -->
         <div id="localFriendsQcSection" style="display: none; flex-direction: column; gap: 10px;">
-            <div class="card card-elevated" style="background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(15, 23, 42, 0.9)); border: 1.5px solid var(--warning); padding: 12px; gap: 8px;">
+            <div class="card card-elevated" style="background: linear-gradient(135deg, rgba(192, 138, 62, 0.2), rgba(11, 13, 18, 0.9)); border: 1.5px solid var(--warning); padding: 12px; gap: 8px;">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <span style="font-size: 28px;" id="localFriendQcAvatar">👤</span>
@@ -1687,7 +1705,7 @@
                             <h3 style="font-size: 15px; font-weight: 800; color: #FFF; margin: 0;">نوبت: <span id="localFriendQcName" style="color: var(--accent);">سارا</span></h3>
                         </div>
                     </div>
-                    <span class="tag-pill" id="localFriendQcStep" style="background: rgba(245, 158, 11, 0.25); color: var(--warning); font-size: 11px;">رفیق ۱ از ۱</span>
+                    <span class="tag-pill" id="localFriendQcStep" style="background: rgba(192, 138, 62, 0.25); color: var(--warning); font-size: 11px;">رفیق ۱ از ۱</span>
                 </div>
                 <p style="font-size: 12px; color: var(--text-secondary); line-height: 1.4; margin: 0;">
                     🤫 گوشی را به کارآگاه <b id="localFriendQcNameBold" style="color: #FFF;">دوست‌تان</b> تحویل دهید تا ۳ سوال محرمانه خود را بنویسد!
@@ -1732,7 +1750,7 @@
 
         <!-- HOST ANSWERING SECTION -->
         <div id="ansHostSection" style="display: flex; flex-direction: column; gap: 10px;">
-            <div class="card card-elevated" style="padding: 10px 14px; background: rgba(139, 92, 246, 0.1); border-color: var(--primary);">
+            <div class="card card-elevated" style="padding: 10px 14px; background: rgba(194, 162, 90, 0.1); border-color: var(--primary);">
                 <p style="font-size: 12px; color: var(--text-primary); line-height: 1.5;" data-i18n="ans_instruction_banner">
                     ✍️ <b>توجه:</b> شما ۳ سوال ناشناس از یک کارآگاه دیگر دریافت کرده‌اید. پاسخ‌ها باید <b>کاملاً دستی</b> و توسط خودتان تایپ شوند.
                 </p>
@@ -1766,16 +1784,16 @@
 
         <!-- PASS-THE-PHONE LOCAL FRIENDS ANSWERING SECTION -->
         <div id="localFriendsAnsSection" style="display: none; flex-direction: column; gap: 10px;">
-            <div class="card card-elevated" style="background: linear-gradient(135deg, rgba(168, 85, 247, 0.2), rgba(15, 23, 42, 0.9)); border: 1.5px solid #A855F7; padding: 12px; gap: 8px;">
+            <div class="card card-elevated" style="background: linear-gradient(135deg, rgba(163, 58, 69, 0.2), rgba(11, 13, 18, 0.9)); border: 1.5px solid #A33A45; padding: 12px; gap: 8px;">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <span style="font-size: 28px;" id="localFriendAnsAvatar">👤</span>
                         <div>
-                            <span style="font-size: 11px; color: #D8B4FE; font-weight: 800;">📱 پاسخ به سوالات دورهمی (گوشی مشترک)</span>
+                            <span style="font-size: 11px; color: #E0C888; font-weight: 800;">📱 پاسخ به سوالات دورهمی (گوشی مشترک)</span>
                             <h3 style="font-size: 15px; font-weight: 800; color: #FFF; margin: 0;">نوبت: <span id="localFriendAnsName" style="color: var(--accent);">سارا</span></h3>
                         </div>
                     </div>
-                    <span class="tag-pill" id="localFriendAnsStep" style="background: rgba(168, 85, 247, 0.25); color: #D8B4FE; font-size: 11px;">رفیق ۱ از ۱</span>
+                    <span class="tag-pill" id="localFriendAnsStep" style="background: rgba(163, 58, 69, 0.25); color: #E0C888; font-size: 11px;">رفیق ۱ از ۱</span>
                 </div>
                 <p style="font-size: 12px; color: var(--text-secondary); line-height: 1.4; margin: 0;">
                     🤫 گوشی را به کارآگاه <b id="localFriendAnsNameBold" style="color: #FFF;">دوست‌تان</b> تحویل دهید تا به ۳ سوال ناشناس پاسخ دهد!
@@ -1815,29 +1833,67 @@
     </div>
 
     <!-- SCREEN 8: DISTRIBUTION (EXACTLY 1 SEALED PACKAGE!) -->
-    <div id="screen-distribution" class="screen" style="justify-content: space-between; text-align: center;">
-        <div>
-            <h2 data-i18n="dist_title" style="font-size: 20px;">تحویل بسته مدارک محرمانه</h2>
-            <p style="font-size: 13px; color: var(--text-secondary); margin-top: 6px;" data-i18n="dist_subtitle">
-                مدارک بررسی شده و پاکت مهروموم به کیف پرونده شما منتقل شد...
-            </p>
+    <!-- SCREEN 8: CASE BRIEFING (assignment hand-off)
+         The sealed envelope scene (dg/envelope.js) covers this screen on
+         entry. What remains underneath is the written briefing, so the
+         information survives skipping, re-reading and reduced motion. -->
+    <div id="screen-distribution" class="screen">
+        <div class="dg-briefing">
+
+            <div class="dg-briefing__head">
+                <span class="dg-eyebrow dg-mono" id="dgBriefCaseNo">CASE —</span>
+                <span class="dg-stamp dg-stamp--gold" data-i18n="lbl_confidential">محرمانه</span>
+            </div>
+
+            <div class="dg-briefing__title">
+                <h2 data-i18n="dist_title">تحویل بسته مدارک محرمانه</h2>
+                <p data-i18n="dist_subtitle" class="dg-briefing__subtitle">
+                    مدارک بررسی شده و پاکت مهروموم به کیف پرونده شما منتقل شد...
+                </p>
+            </div>
+
+            <div class="dg-briefing__file">
+                <div class="dg-briefing__tab"></div>
+                <div class="dg-briefing__emblem" aria-hidden="true">
+                    <svg viewBox="0 0 48 48">
+                        <defs>
+                            <linearGradient id="dgBriefGold" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0" stop-color="#E7CE92"/>
+                                <stop offset="0.55" stop-color="#C2A25A"/>
+                                <stop offset="1" stop-color="#8A6F35"/>
+                            </linearGradient>
+                        </defs>
+                        <path d="M24 3l5 4.8 6.8-1 1 6.8L41.6 18 38 23.7l2 6.6-6.4 2.6-2.6 6.4L24.4 37l-5 4.8-6.6-1.8-2.6-6.4L3.4 31 6 25.5 4 19l6.4-2.6 1-6.8 6.8 1z"
+                              fill="url(#dgBriefGold)" opacity="0.22"/>
+                        <circle cx="24" cy="22" r="10" fill="none" stroke="url(#dgBriefGold)" stroke-width="1.6"/>
+                        <path d="M19 20.5c0-1.6 1.3-2.9 2.9-2.9s2.9 1.3 2.9 2.9-1.3 2.9-2.9 2.9S19 22.1 19 20.5z" fill="none" stroke="#E7CE92" stroke-width="1.3"/>
+                        <path d="M23.2 20.5c0-1.6 1.3-2.9 2.9-2.9s2.9 1.3 2.9 2.9-1.3 2.9-2.9 2.9-2.9-1.3-2.9-2.9z" fill="none" stroke="#E7CE92" stroke-width="1.3"/>
+                        <path d="M24 24v4.5" stroke="#E7CE92" stroke-width="1.3" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <h3 data-i18n="dist_received_notice" class="dg-briefing__notice">
+                    شما دقیقاً ۱ پاکت مهروموم‌شده مدارک دریافت کردید!
+                </h3>
+                <p data-i18n="dist_package_desc" class="dg-briefing__desc">
+                    این پاکت شامل <b>یک مجموعه از ۳ سوال و پاسخ‌های متناظر</b> است که دو کارآگاه دیگر خطاب به یکدیگر نوشته‌اند.
+                </p>
+                <div class="dg-briefing__meta">
+                    <span class="dg-mono" id="dgBriefRound">ROUND 01</span>
+                    <span class="dg-mono" id="dgBriefRole">—</span>
+                </div>
+            </div>
+
+            <div class="dg-briefing__actions">
+                <button class="btn" onclick="openEvidenceBriefcase()" data-i18n="dist_open_packages">
+                    گشودن پاکت مدارک و شروع استنتاج
+                </button>
+                <button class="btn btn-secondary" id="dgReplayEnvelopeBtn"
+                        onclick="DG.experience.replayEnvelope()" data-i18n="dist_replay_assignment">
+                    بازخوانی حکم مأموریت
+                </button>
+            </div>
+
         </div>
-
-        <div style="font-size: 80px; margin: 16px 0;">💼</div>
-
-        <div class="card card-elevated" style="border-color: var(--accent); padding: 18px; text-align: center;">
-            <div style="font-size: 28px; margin-bottom: 4px;">✉️</div>
-            <h3 style="color: var(--accent); font-size: 17px; font-weight: 800;" data-i18n="dist_received_notice">
-                شما دقیقاً ۱ پاکت مهروموم‌شده مدارک دریافت کردید!
-            </h3>
-            <p style="font-size: 13px; color: var(--text-secondary); margin-top: 8px; line-height: 1.5;" data-i18n="dist_package_desc">
-                این پاکت شامل <b>یک مجموعه از ۳ سوال و پاسخ‌های متناظر</b> است که دو کارآگاه دیگر خطاب به یکدیگر نوشته‌اند.
-            </p>
-        </div>
-
-        <button class="btn" onclick="openEvidenceBriefcase()" data-i18n="dist_open_packages">
-            گشودن پاکت مدارک و شروع استنتاج
-        </button>
     </div>
 
     <!-- SCREEN 9: MYSTERY BOARD (4 MYSTERIES FOR 1 PACKAGE) -->
@@ -1847,7 +1903,7 @@
                 <h2 data-i18n="mb_title" style="font-size: 18px;">تخته کارآگاهی و معماها</h2>
                 <div style="display: flex; gap: 6px; align-items: center; margin-top: 2px;">
                     <span style="font-size: 11px; color: var(--text-secondary);" id="mbMistakeText">اشتباهات: ۰ / ۳</span>
-                    <span class="tag-pill" style="cursor: pointer; font-family: monospace; font-size: 10px; background: rgba(6, 182, 212, 0.15); color: var(--accent); border: 1px solid rgba(6, 182, 212, 0.35);" onclick="copyBadgeIdToClipboard()" title="کپی نشان">
+                    <span class="tag-pill" style="cursor: pointer; font-family: monospace; font-size: 10px; background: rgba(194, 162, 90, 0.15); color: var(--accent); border: 1px solid rgba(194, 162, 90, 0.35);" onclick="copyBadgeIdToClipboard()" title="کپی نشان">
                         🛡️ <span id="mbBadgeDisplay">DET-8492</span>
                     </span>
                 </div>
@@ -1858,10 +1914,10 @@
         </div>
 
         <!-- Shared Device / Pass-the-Phone Player Selector (Visible if local friends present) -->
-        <div id="localFriendsMysterySwitcher" class="card" style="padding: 8px 10px; display: none; background: rgba(6, 182, 212, 0.12); border: 1.5px solid var(--accent); margin-bottom: 8px;">
+        <div id="localFriendsMysterySwitcher" class="card" style="padding: 8px 10px; display: none; background: rgba(194, 162, 90, 0.12); border: 1.5px solid var(--accent); margin-bottom: 8px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                 <span style="font-size: 11px; font-weight: 700; color: var(--accent);">📱 پرونده فعال در این گوشی (گوشی مشترک):</span>
-                <span class="tag-pill" style="font-size: 10px; background: rgba(6, 182, 212, 0.2); color: var(--accent);">دست‌به‌دست</span>
+                <span class="tag-pill" style="font-size: 10px; background: rgba(194, 162, 90, 0.2); color: var(--accent);">دست‌به‌دست</span>
             </div>
             <div id="localMysteryPlayerTabs" style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px;">
                 <!-- Filled with buttons for Host and local friends -->
@@ -1872,7 +1928,7 @@
         <div class="clock-display-card" id="roundTimerCard">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <div style="display: flex; align-items: center; gap: 6px;">
-                    <span class="tag-pill" id="mbRoundPill" style="background: rgba(6, 182, 212, 0.25); color: var(--accent); font-weight: 800; font-size: 11px;">
+                    <span class="tag-pill" id="mbRoundPill" style="background: rgba(194, 162, 90, 0.25); color: var(--accent); font-weight: 800; font-size: 11px;">
                         🎯 <span id="mbRoundNumberText">دور ۱ از ۳</span>
                     </span>
                     <span style="font-size: 11px; font-weight: 700; color: var(--text-secondary);" id="mbRoundTimerLabel">زمان باقی‌مانده دور:</span>
@@ -1901,7 +1957,7 @@
                 </div>
             </div>
 
-            <p style="font-size: 10.5px; color: var(--text-muted); line-height: 1.4; margin: 0; border-top: 1px solid rgba(148, 163, 184, 0.15); padding-top: 6px;" id="mbRoundRuleNote">
+            <p style="font-size: 10.5px; color: var(--text-muted); line-height: 1.4; margin: 0; border-top: 1px solid rgba(182, 174, 157, 0.15); padding-top: 6px;" id="mbRoundRuleNote">
                 ⚖️ <b>قانون ۳ دور پرونده:</b> مدت هر دور ۵ دقیقه به ازای هر بازیکن است (دور ۱: حداقل ۲ معما، دور ۲: حداقل ۳ معما در مجموع، دور ۳: حل هر ۴ معما برای پیروزی قطعی). حل ۴ معما در هر زمان منجر به پیروزی فوری است.
             </p>
         </div>
@@ -1922,7 +1978,7 @@
         </div>
 
         <!-- Secret Joker Identification Action Banner (Active for ordinary detectives) -->
-        <div id="secretJokerAccuseBanner" class="card" style="padding: 10px 12px; border: 1.5px solid #F59E0B; background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(15, 23, 42, 0.7)); margin-bottom: 8px;">
+        <div id="secretJokerAccuseBanner" class="card" style="padding: 10px 12px; border: 1.5px solid #C08A3E; background: linear-gradient(135deg, rgba(192, 138, 62, 0.12), rgba(11, 13, 18, 0.7)); margin-bottom: 8px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <div>
                     <h4 style="font-size: 13px; font-weight: 800; color: #FBBF24;">🎯 شناسایی مخفی جوکر پرونده</h4>
@@ -1930,22 +1986,22 @@
                         حدس درست = سهمیه خطای جایزه ✉️ | اشتباه اول = ابطال سهمیه | اشتباه دوم = حذف فوری!
                     </p>
                 </div>
-                <button class="btn btn-sm" style="background: #D97706; color: #FFF; font-weight: 800; font-size: 11px; padding: 6px 12px;" onclick="openJokerAccusationModal()">
+                <button class="btn btn-sm" style="background: #8A6F35; color: #FFF; font-weight: 800; font-size: 11px; padding: 6px 12px;" onclick="openJokerAccusationModal()">
                     اتهام به جوکر
                 </button>
             </div>
         </div>
 
         <!-- Joker Dossier Banner (Visible ONLY for the Joker!) -->
-        <div id="jokerDossierBanner" class="card" style="display: none; padding: 10px 12px; border: 1.5px solid #A855F7; background: linear-gradient(135deg, rgba(168, 85, 247, 0.15), rgba(15, 23, 42, 0.7)); margin-bottom: 8px;">
+        <div id="jokerDossierBanner" class="card" style="display: none; padding: 10px 12px; border: 1.5px solid #A33A45; background: linear-gradient(135deg, rgba(163, 58, 69, 0.15), rgba(11, 13, 18, 0.7)); margin-bottom: 8px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <div>
-                    <h4 style="font-size: 13px; font-weight: 800; color: #C084FC;">📂 پایگاه داده جامع پرونده (فوق‌محرمانه)</h4>
-                    <p style="font-size: 10px; color: #E9D5FF; margin: 2px 0 0 0;">
+                    <h4 style="font-size: 13px; font-weight: 800; color: #D98A8A;">📂 پایگاه داده جامع پرونده (فوق‌محرمانه)</h4>
+                    <p style="font-size: 10px; color: #EDE8DC; margin: 2px 0 0 0;">
                         دسترسی انحصاری جوکر: مشاهده تمام سوالات، پاسخ‌ها و تخصیص بسته‌ها.
                     </p>
                 </div>
-                <button class="btn btn-sm" style="background: #9333EA; color: #FFF; font-weight: 800; font-size: 11px; padding: 6px 12px;" onclick="openJokerDatabaseModal()">
+                <button class="btn btn-sm" style="background: #6E222B; color: #FFF; font-weight: 800; font-size: 11px; padding: 6px 12px;" onclick="openJokerDatabaseModal()">
                     مشاهده اسناد
                 </button>
             </div>
@@ -2059,7 +2115,7 @@
     <!-- SCREEN 12: VICTORY -->
     <div id="screen-victory" class="screen" style="text-align: center; justify-content: space-between;">
         <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
-            <img src="images/logo.png" alt="Detective Genius Logo" style="width: 110px; height: 110px; object-fit: contain; filter: drop-shadow(0 6px 18px rgba(16, 185, 129, 0.5)); border-radius: 18px;">
+            <img src="images/logo.png" alt="Detective Genius Logo" style="width: 110px; height: 110px; object-fit: contain; filter: drop-shadow(0 6px 18px rgba(76, 122, 97, 0.5)); border-radius: 18px;">
             <h1 style="color: var(--accent); font-size: 24px; font-weight: 800;" id="victoryTitleHeading" data-i18n="victory_title">پرونده مختومه شد!</h1>
             <p style="font-size: 14px; margin-top: 2px;" id="victoryAnnouncement">کارآگاه نابغه هر ۴ معما را حل کرد!</p>
         </div>
@@ -2080,13 +2136,13 @@
                 <div style="display: flex; align-items: center; gap: 8px;">
                     <span style="font-size: 26px;">🃏</span>
                     <div>
-                        <span style="font-size: 11px; color: #D8B4FE; font-weight: 700;" data-i18n="joker_reveal_label">افشای هویت جوکر این پرونده:</span>
+                        <span style="font-size: 11px; color: #E0C888; font-weight: 700;" data-i18n="joker_reveal_label">افشای هویت جوکر این پرونده:</span>
                         <h4 style="font-size: 15px; font-weight: 800; color: #FFF;" id="jokerRevealName">کارآگاه ...</h4>
                     </div>
                 </div>
-                <span class="tag-pill" id="jokerOutcomeBadge" style="background: rgba(147, 51, 234, 0.4); color: #E9D5FF; border: 1px solid #C084FC;">پیروز</span>
+                <span class="tag-pill" id="jokerOutcomeBadge" style="background: rgba(110, 34, 43, 0.4); color: #EDE8DC; border: 1px solid #D98A8A;">پیروز</span>
             </div>
-            <div style="font-size: 11.5px; color: #E2E8F0; margin-top: 6px; line-height: 1.5;" id="jokerRevealStats">
+            <div style="font-size: 11.5px; color: #EDE8DC; margin-top: 6px; line-height: 1.5;" id="jokerRevealStats">
                 هدف جوکر: ۳ حذف | حذف‌های واجد شرایط: ۲
             </div>
         </div>
@@ -2144,7 +2200,7 @@
         <div class="card" style="border-color: var(--accent);">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <span style="font-size: 13px; font-weight: 700; color: var(--accent);" data-i18n="test_tools_heading">🧪 ابزار آزمایش و سناریوهای پرونده:</span>
-                <span class="tag-pill" style="font-size: 10px; background: rgba(6, 182, 212, 0.2); color: var(--accent);">v1.0.1</span>
+                <span class="tag-pill" style="font-size: 10px; background: rgba(194, 162, 90, 0.2); color: var(--accent);">v1.0.1</span>
             </div>
             <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 4px;">
                 <button class="btn btn-secondary btn-sm" style="font-size: 11px;" onclick="fastForwardClockTo5Seconds()" data-i18n="btn_test_fast_forward">
@@ -2198,7 +2254,7 @@
         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
             <div style="display: flex; align-items: center; gap: 8px;">
                 <span style="font-size: 22px;">🗺️</span>
-                <h3 style="font-size: 16px; font-weight: 800; color: #C4B5FD;">نقشه داستانی و پرونده‌های هوش مصنوعی</h3>
+                <h3 style="font-size: 16px; font-weight: 800; color: #E7CE92;">نقشه داستانی و پرونده‌های هوش مصنوعی</h3>
             </div>
             <button class="btn btn-secondary btn-sm" onclick="closeV2Modal('v2CampaignModal')" style="padding: 2px 8px;">✕</button>
         </div>
@@ -2209,7 +2265,7 @@
             <div class="card card-elevated" style="border: 1.5px solid var(--gold); padding: 12px; gap: 6px;">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <b style="font-size: 13px; color: var(--gold);">پرونده ۱: قتل در مهمان‌خانه بیکر</b>
-                    <span class="tag-pill" style="background: rgba(16, 185, 129, 0.2); color: var(--success);">آماده بازی</span>
+                    <span class="tag-pill" style="background: rgba(76, 122, 97, 0.2); color: var(--success);">آماده بازی</span>
                 </div>
                 <p style="font-size: 11px; color: var(--text-secondary);">سطح: نوآموز | حریفان: ۳ کارآگاه رباتیک مبتدی | جایزه: ۵۰ سکه سرنخ + نشان پرونده‌باز</p>
                 <button class="btn btn-sm" style="background: var(--gold); color: #000; font-weight: 800; margin-top: 4px;" onclick="startCampaignScenario(1)">
@@ -2385,7 +2441,7 @@
                 <p>تعداد خطاهای مجاز: G = ceil(0.25 * N). کارآگاه با ثبت (G + 1)امین اشتباه حذف می‌شود. مثلاً در بازی ۴ نفره ۱ خطا مجاز و با خطای دوم حذف می‌گردد؛ در ۶ و ۸ نفره با خطای سوم حذف می‌شود.</p>
             </div>
             <div class="card card-elevated" style="padding: 10px; gap: 4px;">
-                <b style="color: #C4B5FD; font-size: 12px;">۳. مصونیت دائمی و پیروزی جوکر:</b>
+                <b style="color: #E7CE92; font-size: 12px;">۳. مصونیت دائمی و پیروزی جوکر:</b>
                 <p>جوکر هرگز حذف نمی‌شود و معما حل نمی‌کند. جوکر با رسیدن حذفیات به ceil(2N/3) یا با اتمام زمان دور ۳ بدون حل ۴ معما، برنده مطلق بازی است.</p>
             </div>
             <div class="card card-elevated" style="padding: 10px; gap: 4px;">
@@ -2417,7 +2473,7 @@
             </div>
             <div style="display: flex; justify-content: space-between; padding: 8px; background: var(--surface); border-radius: 8px;">
                 <span>پیروزی در نقش جوکر:</span>
-                <b style="color: #C4B5FD;" id="statsJokerWins">۲ بار</b>
+                <b style="color: #E7CE92;" id="statsJokerWins">۲ بار</b>
             </div>
             <div style="display: flex; justify-content: space-between; padding: 8px; background: var(--surface); border-radius: 8px;">
                 <span>درصد فرضیه‌های درست:</span>
@@ -2445,14 +2501,14 @@
             <div class="card" style="padding: 10px; gap: 4px;">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <b style="font-size: 12.5px; color: var(--gold);">اولین سرنخ (First Clue)</b>
-                    <span class="tag-pill" style="background: rgba(16, 185, 129, 0.2); color: var(--success);">دریافت شده (+۲۵ 🪙)</span>
+                    <span class="tag-pill" style="background: rgba(76, 122, 97, 0.2); color: var(--success);">دریافت شده (+۲۵ 🪙)</span>
                 </div>
                 <p style="font-size: 11px; color: var(--text-secondary);">حل موفق اولین معما در تخته پرونده</p>
             </div>
             <div class="card" style="padding: 10px; gap: 4px;">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <b style="font-size: 12.5px; color: var(--gold);">شکارچی جوکر (Joker Hunter)</b>
-                    <span class="tag-pill" style="background: rgba(16, 185, 129, 0.2); color: var(--success);">دریافت شده (+۵۰ 🪙)</span>
+                    <span class="tag-pill" style="background: rgba(76, 122, 97, 0.2); color: var(--success);">دریافت شده (+۵۰ 🪙)</span>
                 </div>
                 <p style="font-size: 11px; color: var(--text-secondary);">شناسایی مخفی موفق جوکر با دریافت پاکت زرین</p>
             </div>
@@ -2519,14 +2575,14 @@
         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
             <div style="display: flex; align-items: center; gap: 8px;">
                 <span style="font-size: 22px;">🏛️</span>
-                <h3 style="font-size: 16px; font-weight: 800; color: #F59E0B;">کلوپ‌های کارآگاهی</h3>
+                <h3 style="font-size: 16px; font-weight: 800; color: #C08A3E;">کلوپ‌های کارآگاهی</h3>
             </div>
             <button class="btn btn-secondary btn-sm" onclick="closeV2Modal('v2ClubsModal')" style="padding: 2px 8px;">✕</button>
         </div>
         <div class="card card-elevated" style="margin-top: 10px; padding: 12px; gap: 6px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <b style="font-size: 13px; color: var(--gold);">کلوپ شرلوک‌های پایتخت</b>
-                <span class="tag-pill" style="background: rgba(245, 158, 11, 0.2); color: var(--gold);">عضو فعال</span>
+                <span class="tag-pill" style="background: rgba(192, 138, 62, 0.2); color: var(--gold);">عضو فعال</span>
             </div>
             <p style="font-size: 11px; color: var(--text-secondary);">تعداد اعضا: ۲۴ کارآگاه | مسابقات هفتگی | رتبه کلوپ: #۴</p>
             <button class="btn btn-sm" style="margin-top: 4px;" onclick="showToast('اتاق اختصاصی کلوپ آماده شد', 'success')">
@@ -2684,19 +2740,19 @@
 
 <!-- Confidential Joker Role Modal (Exclusively shown to the assigned Joker once at the beginning) -->
 <div class="modal-overlay" id="jokerRoleModal">
-    <div class="modal-sheet" style="text-align: center; border: 2px solid #A855F7; background: linear-gradient(180deg, rgba(88, 28, 135, 0.95), rgba(15, 23, 42, 0.98));">
+    <div class="modal-sheet" style="text-align: center; border: 2px solid #A33A45; background: linear-gradient(180deg, rgba(88, 28, 135, 0.95), rgba(11, 13, 18, 0.98));">
         <div style="font-size: 56px; margin-bottom: 2px;">🃏</div>
-        <span class="tag-pill" style="background: rgba(168, 85, 247, 0.35); color: #E9D5FF; border: 1px solid #C084FC; font-size: 11px; margin-bottom: 6px;">
+        <span class="tag-pill" style="background: rgba(163, 58, 69, 0.35); color: #EDE8DC; border: 1px solid #D98A8A; font-size: 11px; margin-bottom: 6px;">
             نقش فوق‌محرمانه
         </span>
-        <h3 style="font-size: 20px; font-weight: 800; color: #E9D5FF;" data-i18n="joker_modal_title">شما جوکر این پرونده هستید!</h3>
+        <h3 style="font-size: 20px; font-weight: 800; color: #EDE8DC;" data-i18n="joker_modal_title">شما جوکر این پرونده هستید!</h3>
         
-        <div class="card card-elevated" style="border: 1px solid rgba(168, 85, 247, 0.5); background: rgba(0, 0, 0, 0.45); padding: 12px; margin-top: 10px; text-align: right; font-size: 12px; line-height: 1.6;">
-            <p style="color: #F1F5F9; margin-bottom: 8px;">
+        <div class="card card-elevated" style="border: 1px solid rgba(163, 58, 69, 0.5); background: rgba(0, 0, 0, 0.45); padding: 12px; margin-top: 10px; text-align: right; font-size: 12px; line-height: 1.6;">
+            <p style="color: #EDE8DC; margin-bottom: 8px;">
                 ⚠️ <b>هشدار بسیار مهم (حفظ رازداری):</b><br>
                 این پیام <b>فقط و فقط یک‌بار همین الان</b> به شما نمایش داده می‌شود و در هیچ کجای دیگر بازی نشان داده نخواهد شد تا هویت شما لو نرود. لطفاً <b>حتماً به خاطر بسپارید</b> که شما جوکر این پرونده هستید!
             </p>
-            <p style="color: #D8B4FE; margin-bottom: 6px;">
+            <p style="color: #E0C888; margin-bottom: 6px;">
                 🎯 <b>هدف اختصاصی شما:</b> اگر حداقل <b id="jokerTargetSpan" style="color: #F43F5E;">۳</b> نفر از مجموع کارآگاهان حذف شوند (با ۳ اشتباه)، شما برنده پرونده می‌شوید!
             </p>
             <span style="font-size: 11px; color: var(--text-muted);">
@@ -2705,7 +2761,7 @@
             </span>
         </div>
 
-        <button class="btn" style="margin-top: 12px; width: 100%; background: #9333EA; font-weight: 800;" onclick="closeJokerRoleModal()" data-i18n="btn_accept_joker_mission">
+        <button class="btn" style="margin-top: 12px; width: 100%; background: #6E222B; font-weight: 800;" onclick="closeJokerRoleModal()" data-i18n="btn_accept_joker_mission">
             🔒 فهمیدم و به خاطر سپردم (محرمانه)
         </button>
     </div>
@@ -2719,7 +2775,7 @@
                 <span style="font-size: 22px;">📜</span>
                 <h3 style="font-size: 16px; font-weight: 800; color: var(--gold);" data-i18n="will_modal_title">وصیت‌نامه نهایی کارآگاه</h3>
             </div>
-            <span class="tag-pill" id="willTimerBadge" style="background: rgba(239, 68, 68, 0.2); color: var(--error); font-family: monospace;">⏱️ 45s</span>
+            <span class="tag-pill" id="willTimerBadge" style="background: rgba(155, 43, 51, 0.2); color: var(--error); font-family: monospace;">⏱️ 45s</span>
         </div>
 
         <p style="font-size: 12px; color: var(--text-secondary); margin: 0; line-height: 1.4;" data-i18n="will_modal_intro">
@@ -2822,7 +2878,7 @@
             </div>
 
             <!-- Troubleshooting Guide -->
-            <div style="background: rgba(245, 158, 11, 0.1); padding: 12px; border-radius: 12px; border: 1px solid var(--warning);">
+            <div style="background: rgba(192, 138, 62, 0.1); padding: 12px; border-radius: 12px; border: 1px solid var(--warning);">
                 <h4 style="color: var(--warning); font-size: 13.5px; font-weight: 700; margin-bottom: 6px;">
                     ⚠️ راهنمای رفع مشکلات و خطاهای متداول
                 </h4>
@@ -2880,7 +2936,7 @@
         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
             <div style="display: flex; align-items: center; gap: 6px;">
                 <span style="font-size: 22px;">🎯</span>
-                <h3 style="font-size: 16px; font-weight: 800; color: #F59E0B;">شناسایی مخفی جوکر</h3>
+                <h3 style="font-size: 16px; font-weight: 800; color: #C08A3E;">شناسایی مخفی جوکر</h3>
             </div>
             <button class="btn btn-secondary btn-sm" onclick="closeJokerAccusationModal()" style="padding: 2px 8px;">✕</button>
         </div>
@@ -2894,7 +2950,7 @@
         </div>
         <div id="jokerAccuseFeedback" style="display: none; font-size: 12px; font-weight: 700; color: var(--error); margin-top: 4px;"></div>
         <div style="display: flex; gap: 8px; margin-top: 8px;">
-            <button class="btn" style="flex: 1.5; background: #D97706; color: #FFF; font-weight: 800;" onclick="confirmJokerAccusation()">
+            <button class="btn" style="flex: 1.5; background: #8A6F35; color: #FFF; font-weight: 800;" onclick="confirmJokerAccusation()">
                 ثبت اتهام محرمانه
             </button>
             <button class="btn btn-secondary" style="flex: 1;" onclick="closeJokerAccusationModal()" data-i18n="btn_cancel">
@@ -2918,7 +2974,7 @@
             <p style="color: #FEF08A; font-weight: 700; margin-bottom: 6px;">
                 🎉 تبریک کارآگاه! شما با تیزهوشی هویت واقعی جوکر را کشف کردید.
             </p>
-            <p style="color: #E2E8F0; margin-bottom: 6px;" id="goldenEnvelopeBonusText">
+            <p style="color: #EDE8DC; margin-bottom: 6px;" id="goldenEnvelopeBonusText">
                 سهمیه خطاهای شما به تعداد <b>+۱ خطا</b> افزایش یافت.
             </p>
             <div style="border-top: 1px solid rgba(234, 179, 8, 0.3); padding-top: 6px; font-size: 11px; color: #FCD34D;">
@@ -2933,13 +2989,13 @@
 
 <!-- Incorrect Joker Accusation Warning Modal -->
 <div class="modal-overlay" id="jokerWarningModal">
-    <div class="modal-sheet" style="text-align: center; border: 2px solid #EF4444; background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(15, 23, 42, 0.98));">
+    <div class="modal-sheet" style="text-align: center; border: 2px solid #9B2B33; background: linear-gradient(135deg, rgba(155, 43, 51, 0.2), rgba(11, 13, 18, 0.98));">
         <div style="font-size: 52px; margin-bottom: 4px;">⚠️</div>
         <h3 style="font-size: 18px; font-weight: 800; color: #FCA5A5;">اتهام اشتباه جوکر!</h3>
-        <p style="font-size: 12.5px; color: #E2E8F0; line-height: 1.5; margin-top: 6px;" id="jokerWarningModalDesc">
+        <p style="font-size: 12.5px; color: #EDE8DC; line-height: 1.5; margin-top: 6px;" id="jokerWarningModalDesc">
             کارآگاه مظنون، جوکر پرونده نیست! سهمیه خطاهای جایزه شما سوزانده شد.
         </p>
-        <div class="card" style="border: 1px solid rgba(239, 68, 68, 0.4); background: rgba(0,0,0,0.4); padding: 10px; margin-top: 6px; text-align: right; font-size: 11.5px; color: #FCA5A5;">
+        <div class="card" style="border: 1px solid rgba(155, 43, 51, 0.4); background: rgba(0,0,0,0.4); padding: 10px; margin-top: 6px; text-align: right; font-size: 11.5px; color: #FCA5A5;">
             🚨 <b>اخطار نهایی:</b> شما یک بار مرتکب اتهام اشتباه جوکر شدید. در صورت تکرار دومین اتهام اشتباه، بلافاصله از پرونده حذف قطعی خواهید شد!
         </div>
         <button class="btn btn-secondary" style="margin-top: 12px; width: 100%;" onclick="closeJokerWarningModal()" data-i18n="btn_close">
@@ -2950,13 +3006,13 @@
 
 <!-- Collective Penalty Modal -->
 <div class="modal-overlay" id="collectivePenaltyModal">
-    <div class="modal-sheet" style="text-align: center; border: 2px solid #DC2626; background: linear-gradient(135deg, rgba(220, 38, 38, 0.3), rgba(15, 23, 42, 0.98));">
+    <div class="modal-sheet" style="text-align: center; border: 2px solid #8E1F2A; background: linear-gradient(135deg, rgba(220, 38, 38, 0.3), rgba(11, 13, 18, 0.98));">
         <div style="font-size: 54px; margin-bottom: 4px;">⚖️</div>
         <h3 style="font-size: 18px; font-weight: 800; color: #FCA5A5;">مجازات دسته‌جمعی شناسایی جوکر!</h3>
-        <p style="font-size: 12.5px; color: #E2E8F0; line-height: 1.5; margin-top: 6px;">
+        <p style="font-size: 12.5px; color: #EDE8DC; line-height: 1.5; margin-top: 6px;">
             تعداد کارآگاهانی که جوکر را درست شناسایی کردند به سقف قانونی ceil(N / 2) (نصف کل بازیکنان شامل جوکر؛ مثلاً ۳ نفر در بازی ۶ نفره) رسید. طبق قوانین، تمامی بازیکنانی که اتهام درست ثبت کردند همزمان حذف و مدارک آن‌ها فاش گردید!
         </p>
-        <button class="btn" style="margin-top: 10px; width: 100%; background: #DC2626; color: #FFF; font-weight: 800;" onclick="closeCollectivePenaltyModal()">
+        <button class="btn" style="margin-top: 10px; width: 100%; background: #8E1F2A; color: #FFF; font-weight: 800;" onclick="closeCollectivePenaltyModal()">
             مشاهده وضعیت پرونده
         </button>
     </div>
@@ -2987,14 +3043,14 @@
 <!-- Complete Joker Dossier Modal (Exclusive to Authenticated Joker) -->
 <div class="modal-overlay" id="jokerDatabaseModal">
     <div class="modal-sheet joker-dossier-modal" style="max-height: 88vh;">
-        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(168, 85, 247, 0.4); padding-bottom: 8px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(163, 58, 69, 0.4); padding-bottom: 8px;">
             <div style="display: flex; align-items: center; gap: 6px;">
                 <span style="font-size: 22px;">📂</span>
-                <h3 style="font-size: 16px; font-weight: 800; color: #E9D5FF;">پایگاه داده جامع پرونده (محرمانه جوکر)</h3>
+                <h3 style="font-size: 16px; font-weight: 800; color: #EDE8DC;">پایگاه داده جامع پرونده (محرمانه جوکر)</h3>
             </div>
             <button class="btn btn-secondary btn-sm" onclick="closeJokerDatabaseModal()" style="padding: 2px 8px;">✕</button>
         </div>
-        <p style="font-size: 11px; color: #D8B4FE; margin: 6px 0 6px 0;">
+        <p style="font-size: 11px; color: #E0C888; margin: 6px 0 6px 0;">
             اطلاعات کامل کلیه سوالات، پاسخ‌ها و تخصیص پاکت‌های مدارک در این مسابقه:
         </p>
         <div id="jokerDatabaseContainer" style="display: flex; flex-direction: column; gap: 8px; max-height: 62vh; overflow-y: auto;">
@@ -3170,6 +3226,8 @@ fa: {
             "chat_public_tab": "بی‌سیم عمومی",
             "chat_title": "بی‌سیم دورهمی",
             "dist_open_packages": "گشودن پاکت مدارک و ورود به تخته معما 🔍",
+            "dist_replay_assignment": "بازخوانی حکم مأموریت",
+            "lbl_confidential": "محرمانه",
             "dist_package_desc": "توی این پاکت ۳ تا سوال و جواب‌های متناظرشونه که دو نفر دیگه از رفقا برای هم نوشتن.",
             "dist_received_notice": "شما دقیقاً ۱ پاکت مهروموم مدارک دریافت کردید!",
             "dist_subtitle": "پاکت مهروموم به دستت رسید... آماده استنتاج باش!",
@@ -3349,6 +3407,8 @@ en: {
             "chat_public_tab": "Public Wire",
             "chat_title": "Comms Wire",
             "dist_open_packages": "Open Package & Enter Mystery Board 🔍",
+            "dist_replay_assignment": "Re-read your assignment",
+            "lbl_confidential": "CONFIDENTIAL",
             "dist_package_desc": "This package contains 3 questions and answers exchanged between two other players.",
             "dist_received_notice": "You received exactly 1 sealed evidence package!",
             "dist_subtitle": "Your evidence package has arrived... get ready to deduce!",
@@ -3569,7 +3629,7 @@ en: {
             <div style="font-size: 26px; flex-shrink: 0;">${icon}</div>
             <div style="flex: 1; display: flex; flex-direction: column; gap: 2px;">
                 ${title ? `<div style="font-size: 13px; font-weight: 800; color: #FFF;">${escapeHtml(title)}</div>` : ''}
-                <div style="font-size: 12px; color: #E2E8F0; line-height: 1.4; font-weight: 600;">${escapeHtml(msg)}</div>
+                <div style="font-size: 12px; color: #EDE8DC; line-height: 1.4; font-weight: 600;">${escapeHtml(msg)}</div>
             </div>
             <button style="background: none; border: none; color: var(--text-muted); font-size: 14px; cursor: pointer; padding: 4px;" onclick="this.parentElement.remove()">✕</button>
         `;
@@ -4280,7 +4340,7 @@ en: {
         if (headerTimer) {
             headerTimer.style.display = 'inline-flex';
             headerTimer.textContent = displayStr;
-            headerTimer.style.background = remainingSec < 60 ? 'rgba(239, 68, 68, 0.25)' : 'rgba(6, 182, 212, 0.2)';
+            headerTimer.style.background = remainingSec < 60 ? 'rgba(155, 43, 51, 0.25)' : 'rgba(194, 162, 90, 0.2)';
             headerTimer.style.color = remainingSec < 60 ? 'var(--error)' : 'var(--accent)';
         }
 
@@ -4755,7 +4815,7 @@ en: {
             badgeEl.textContent = jokerWon
                 ? (currentLang === 'fa' ? "پیروز ✓" : "WON ✓")
                 : (currentLang === 'fa' ? "ناکام ✕" : "DEFEATED ✕");
-            badgeEl.style.background = jokerWon ? "rgba(16, 185, 129, 0.3)" : "rgba(239, 68, 68, 0.3)";
+            badgeEl.style.background = jokerWon ? "rgba(76, 122, 97, 0.3)" : "rgba(155, 43, 51, 0.3)";
             badgeEl.style.color = jokerWon ? "var(--success)" : "var(--error)";
         }
         if (statsEl) {
@@ -5305,9 +5365,13 @@ en: {
         } else {
             myNickname = currentLang === 'fa' ? "کارآگاه" : "Detective";
         }
-        document.getElementById('profileNicknameInput').value = myNickname;
-        document.getElementById('homeCurrentNickname').textContent = myNickname;
-        realPlayers[0].nickname = myNickname;
+        // These two legacy ids no longer exist in the markup (superseded by
+        // v2ProfileNickname). Guarded so a missing node cannot abort onload.
+        const profileNicknameInput = document.getElementById('profileNicknameInput');
+        if (profileNicknameInput) profileNicknameInput.value = myNickname;
+        const homeCurrentNickname = document.getElementById('homeCurrentNickname');
+        if (homeCurrentNickname) homeCurrentNickname.textContent = myNickname;
+        if (realPlayers && realPlayers[0]) realPlayers[0].nickname = myNickname;
 
         // Load saved avatar
         const savedAv = localStorage.getItem('detective_avatar');
@@ -5669,10 +5733,10 @@ en: {
             const rId = escapeHtml(room.roomId || 'DG-4829');
 
             return `
-                <div class="card card-elevated" style="border: 1.5px solid var(--accent); padding: 12px; gap: 8px; background: linear-gradient(135deg, rgba(6, 182, 212, 0.12), rgba(15, 23, 42, 0.9));">
+                <div class="card card-elevated" style="border: 1.5px solid var(--accent); padding: 12px; gap: 8px; background: linear-gradient(135deg, rgba(194, 162, 90, 0.12), rgba(11, 13, 18, 0.9));">
                     <div style="display: flex; justify-content: space-between; align-items: flex-start;">
                         <div style="display: flex; align-items: center; gap: 10px;">
-                            <div style="width: 42px; height: 42px; border-radius: 12px; background: rgba(6, 182, 212, 0.2); border: 1.5px solid var(--accent); display: flex; align-items: center; justify-content: center; font-size: 22px;">
+                            <div style="width: 42px; height: 42px; border-radius: 12px; background: rgba(194, 162, 90, 0.2); border: 1.5px solid var(--accent); display: flex; align-items: center; justify-content: center; font-size: 22px;">
                                 🏠
                             </div>
                             <div>
@@ -5683,12 +5747,12 @@ en: {
                                 </div>
                             </div>
                         </div>
-                        <span class="tag-pill" style="font-size: 10.5px; background: ${hasPw ? 'rgba(239, 68, 68, 0.2)' : 'rgba(16, 185, 129, 0.2)'}; color: ${hasPw ? 'var(--error)' : 'var(--success)'}; border: 1px solid ${hasPw ? 'rgba(239, 68, 68, 0.4)' : 'rgba(16, 185, 129, 0.4)'};">
+                        <span class="tag-pill" style="font-size: 10.5px; background: ${hasPw ? 'rgba(155, 43, 51, 0.2)' : 'rgba(76, 122, 97, 0.2)'}; color: ${hasPw ? 'var(--error)' : 'var(--success)'}; border: 1px solid ${hasPw ? 'rgba(155, 43, 51, 0.4)' : 'rgba(76, 122, 97, 0.4)'};">
                             ${hasPw ? '🔒 دارای رمز' : '🔓 بدون رمز'}
                         </span>
                     </div>
 
-                    <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(148, 163, 184, 0.15); padding-top: 8px; margin-top: 4px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(182, 174, 157, 0.15); padding-top: 8px; margin-top: 4px;">
                         <div style="font-size: 11px; color: var(--text-secondary); display: flex; align-items: center; gap: 4px;">
                             <span>👥 کارآگاهان: <b>${pCount}</b> / ۲۰</span>
                         </div>
@@ -5801,13 +5865,13 @@ en: {
             if (currentRoomPassword && currentRoomPassword.length > 0) {
                 passBadge.textContent = '🔒 دارای رمز عبور';
                 passBadge.style.color = 'var(--error)';
-                passBadge.style.background = 'rgba(239, 68, 68, 0.2)';
-                passBadge.style.borderColor = 'rgba(239, 68, 68, 0.4)';
+                passBadge.style.background = 'rgba(155, 43, 51, 0.2)';
+                passBadge.style.borderColor = 'rgba(155, 43, 51, 0.4)';
             } else {
                 passBadge.textContent = '🔓 بدون رمز (عمومی)';
                 passBadge.style.color = 'var(--success)';
-                passBadge.style.background = 'rgba(16, 185, 129, 0.2)';
-                passBadge.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+                passBadge.style.background = 'rgba(76, 122, 97, 0.2)';
+                passBadge.style.borderColor = 'rgba(76, 122, 97, 0.4)';
             }
         }
     }
@@ -5993,7 +6057,7 @@ en: {
                     <div>
                         <span style="font-weight: 700; font-size: 14px;">${escapeHtml(p.nickname)} ${isMe ? `<span style="font-size: 11px; color: var(--accent);">(${currentLang==='fa'?'شما':'You'})</span>` : ''}</span>
                         ${p.isHost ? `<span class="tag-pill" style="margin-${currentLang==='fa'?'right':'left'}: 6px;">[${currentLang==='fa'?'میزبان':'Host'}]</span>` : ''}
-                        ${p.isLocalFriend ? `<span class="tag-pill" style="margin-${currentLang==='fa'?'right':'left'}: 4px; background: rgba(245, 158, 11, 0.2); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.4); font-size: 10px;">📱 گوشی مشترک</span>` : ''}
+                        ${p.isLocalFriend ? `<span class="tag-pill" style="margin-${currentLang==='fa'?'right':'left'}: 4px; background: rgba(192, 138, 62, 0.2); color: var(--warning); border: 1px solid rgba(192, 138, 62, 0.4); font-size: 10px;">📱 گوشی مشترک</span>` : ''}
                     </div>
                 </div>
                 <div style="display: flex; align-items: center; gap: 8px;">
@@ -6968,11 +7032,11 @@ en: {
         } else {
             container.innerHTML = publiclyRevealedPackages.map(pkg => `
                 <div class="revealed-package-card">
-                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(6, 182, 212, 0.25); padding-bottom: 6px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(194, 162, 90, 0.25); padding-bottom: 6px;">
                         <span style="font-weight: 800; color: var(--accent); font-size: 13px;">
                             🔍 مدارک کارآگاه «${escapeHtml(pkg.eliminatedPlayerNickname)}»
                         </span>
-                        <span class="tag-pill" style="background: rgba(239, 68, 68, 0.2); color: var(--error);">فاش‌شده (عمومی)</span>
+                        <span class="tag-pill" style="background: rgba(155, 43, 51, 0.2); color: var(--error);">فاش‌شده (عمومی)</span>
                     </div>
                     <div class="revealed-qa-box">
                         <div style="font-weight: 700; font-size: 12px;">❓ ۱: ${escapeHtml(pkg.q1)}</div>
@@ -7141,10 +7205,10 @@ en: {
 
         const qList = realPlayers.map((p, idx) => `
             <div style="background: rgba(0,0,0,0.4); border-radius: 8px; padding: 8px; margin-bottom: 6px;">
-                <span style="font-weight: 800; color: #C084FC;">نویسنده: ${escapeHtml(p.nickname)}</span>
-                <div style="font-size: 11px; color: #E2E8F0; margin-top: 2px;">• سوال ۱: ${escapeHtml(p.nickname)} راز من چیست؟</div>
-                <div style="font-size: 11px; color: #E2E8F0;">• سوال ۲: در پرونده چه نقشی داری؟</div>
-                <div style="font-size: 11px; color: #E2E8F0;">• سوال ۳: به چه کسی شک داری؟</div>
+                <span style="font-weight: 800; color: #D98A8A;">نویسنده: ${escapeHtml(p.nickname)}</span>
+                <div style="font-size: 11px; color: #EDE8DC; margin-top: 2px;">• سوال ۱: ${escapeHtml(p.nickname)} راز من چیست؟</div>
+                <div style="font-size: 11px; color: #EDE8DC;">• سوال ۲: در پرونده چه نقشی داری؟</div>
+                <div style="font-size: 11px; color: #EDE8DC;">• سوال ۳: به چه کسی شک داری؟</div>
             </div>
         `).join('');
 
@@ -7923,10 +7987,10 @@ en: {
             const card = document.createElement('div');
             card.className = 'card card-elevated scenario-card-interactive';
             const isJoker = sc.data.outcome.winnerType === 'JOKER_VICTORY';
-            card.style.borderColor = isJoker ? '#A855F7' : 'var(--accent)';
+            card.style.borderColor = isJoker ? '#A33A45' : 'var(--accent)';
             card.style.background = isJoker 
-                ? 'linear-gradient(135deg, rgba(88, 28, 135, 0.28), rgba(15, 23, 42, 0.9))' 
-                : 'linear-gradient(135deg, rgba(6, 182, 212, 0.16), rgba(15, 23, 42, 0.9))';
+                ? 'linear-gradient(135deg, rgba(88, 28, 135, 0.28), rgba(11, 13, 18, 0.9))' 
+                : 'linear-gradient(135deg, rgba(194, 162, 90, 0.16), rgba(11, 13, 18, 0.9))';
 
             const title = isFa ? sc.titleFa : sc.titleEn;
             const desc = isFa ? sc.descFa : sc.descEn;
@@ -7937,7 +8001,7 @@ en: {
                     <div>
                         <h4 style="font-size: 14px; font-weight: 900; color: #FFF; margin: 0;">${title}</h4>
                         <div style="display: flex; gap: 6px; margin-top: 4px;">
-                            <span class="tag-pill" style="font-size: 9.5px; background: rgba(6, 182, 212, 0.25); color: var(--accent);">${sc.playerCount} ${isFa ? 'بازیکن' : 'Players'}</span>
+                            <span class="tag-pill" style="font-size: 9.5px; background: rgba(194, 162, 90, 0.25); color: var(--accent);">${sc.playerCount} ${isFa ? 'بازیکن' : 'Players'}</span>
                             <span class="tag-pill" style="font-size: 9.5px; background: rgba(234, 179, 8, 0.2); color: var(--gold);">${tag}</span>
                         </div>
                     </div>
@@ -8361,7 +8425,7 @@ en: {
             case 0: // Match Intro
                 content.innerHTML = `
                     <div style="font-size: 54px; margin-bottom: 6px;" class="cinema-badge-glow">🕵️‍♂️</div>
-                    <span class="tag-pill" style="background: rgba(6, 182, 212, 0.2); color: var(--accent); margin-bottom: 6px;">
+                    <span class="tag-pill" style="background: rgba(194, 162, 90, 0.2); color: var(--accent); margin-bottom: 6px;">
                         ${isFa ? 'پرونده رسمی' : 'Official Case'} ${d.matchConfig.roomId}
                     </span>
                     <h2 style="font-size: 18px; font-weight: 900; color: #FFF; margin: 0 0 6px;">
@@ -8376,7 +8440,7 @@ en: {
                         ${d.players.map(p => {
                             const av = AVATARS.find(a => a.id === p.avatar) || AVATARS[0];
                             return `
-                                <div style="display: flex; flex-direction: column; align-items: center; gap: 2px; background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border); border-radius: 10px; padding: 6px 8px; min-width: 65px;">
+                                <div style="display: flex; flex-direction: column; align-items: center; gap: 2px; background: rgba(11, 13, 18, 0.7); border: 1px solid var(--border); border-radius: 10px; padding: 6px 8px; min-width: 65px;">
                                     <span style="font-size: 22px;">${av.emoji}</span>
                                     <span style="font-size: 11px; font-weight: 700; color: #FFF;">${escapeHtml(isFa ? p.nickname : p.nicknameEn)}</span>
                                     <span style="font-size: 9px; color: var(--accent); font-family: monospace;">${p.badgeId}</span>
@@ -8392,10 +8456,10 @@ en: {
                 const jokerAv = AVATARS.find(a => a.id === joker.avatar) || AVATARS[0];
                 content.innerHTML = `
                     <div style="font-size: 60px; margin-bottom: 6px;" class="cinema-badge-glow">🃏</div>
-                    <span class="tag-pill" style="background: rgba(168, 85, 247, 0.25); color: #D8B4FE; border: 1px solid #C084FC; margin-bottom: 6px;">
+                    <span class="tag-pill" style="background: rgba(163, 58, 69, 0.25); color: #E0C888; border: 1px solid #D98A8A; margin-bottom: 6px;">
                         ${isFa ? 'ماموریت محرمانه و نامتقارن' : 'Secret Asymmetric Objective'}
                     </span>
-                    <h2 style="font-size: 18px; font-weight: 900; color: #C084FC; margin: 0 0 6px;">
+                    <h2 style="font-size: 18px; font-weight: 900; color: #D98A8A; margin: 0 0 6px;">
                         ${isFa ? `جوکر پرونده انتخاب شد: «${joker.nickname}»` : `Case Joker Selected: "${joker.nicknameEn}"`}
                     </h2>
                     <div class="joker-gradient-card" style="max-width: 380px; text-align: right; padding: 12px; margin-top: 6px;">
@@ -8403,9 +8467,9 @@ en: {
                             <span style="font-size: 12px; font-weight: 800; color: #FFF;">
                                 ${isFa ? `هدف جوکر: حداقل ${d.jokerDossier.targetEliminations} حذف` : `Joker Target: At least ${d.jokerDossier.targetEliminations} Eliminations`}
                             </span>
-                            <span style="font-size: 10px; color: #D8B4FE; font-family: monospace;">ceil(2*N/3)</span>
+                            <span style="font-size: 10px; color: #E0C888; font-family: monospace;">ceil(2*N/3)</span>
                         </div>
-                        <p style="font-size: 11.5px; color: #E2E8F0; line-height: 1.5; margin: 0;">
+                        <p style="font-size: 11.5px; color: #EDE8DC; line-height: 1.5; margin: 0;">
                             ${isFa 
                                 ? `جوکر نیازی به حل معماها ندارد. او باید با بلوف و هدایت غلط کارآگاهان، آنها را به ۳ اشتباه و حذف بکشاند!`
                                 : `The Joker does not need to solve the mysteries. Their goal is to mislead detectives into 3 strikes and elimination!`}
@@ -8458,7 +8522,7 @@ en: {
                 const revCount = (d.publicRevealedPackages && d.publicRevealedPackages.length) || 0;
                 content.innerHTML = `
                     <div style="font-size: 54px; margin-bottom: 6px; animation: toastShake 0.4s infinite alternate;">💥</div>
-                    <span class="tag-pill" style="background: rgba(239, 68, 68, 0.25); color: var(--error); margin-bottom: 6px;">
+                    <span class="tag-pill" style="background: rgba(155, 43, 51, 0.25); color: var(--error); margin-bottom: 6px;">
                         ${isFa ? 'حذف کارآگاهان و افشای مدارک' : 'Eliminations & Public Reveals'}
                     </span>
                     <h2 style="font-size: 18px; font-weight: 900; color: var(--error); margin: 0 0 6px;">
@@ -8471,14 +8535,14 @@ en: {
                     </p>
                     <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
                         ${elimPlayers.map(p => `
-                            <div style="background: rgba(239, 68, 68, 0.15); border: 1.5px solid var(--error); border-radius: 12px; padding: 8px 12px; text-align: center;">
+                            <div style="background: rgba(155, 43, 51, 0.15); border: 1.5px solid var(--error); border-radius: 12px; padding: 8px 12px; text-align: center;">
                                 <div style="font-size: 12px; font-weight: 800; color: #FFF;">⚠️ ${escapeHtml(isFa ? p.nickname : p.nicknameEn)}</div>
                                 <div style="font-size: 10px; color: var(--error);">${p.eliminationReason === 'ROUND_TIMEOUT' ? (isFa ? 'پایان زمان دور: حذف شد' : 'Round Timeout: Eliminated') : (isFa ? '۳ خطا: حذف شد' : '3 Mistakes: Eliminated')}</div>
                             </div>
                         `).join('')}
                     </div>
                     ${revCount > 0 ? `
-                        <div style="margin-top: 10px; background: rgba(6, 182, 212, 0.15); border: 1px solid var(--accent); border-radius: 8px; padding: 6px 12px; font-size: 11px; color: var(--accent); font-weight: 800;">
+                        <div style="margin-top: 10px; background: rgba(194, 162, 90, 0.15); border: 1px solid var(--accent); border-radius: 8px; padding: 6px 12px; font-size: 11px; color: var(--accent); font-weight: 800;">
                             📭 ${isFa ? `${revCount} بسته مدارک به صورت عمومی برای کارآگاهان زنده افشا شد!` : `${revCount} evidence package(s) publicly revealed to living detectives!`}
                         </div>
                     ` : ''}
@@ -8495,7 +8559,7 @@ en: {
                     <h2 style="font-size: 17px; font-weight: 900; color: var(--gold); margin: 0 0 6px;">
                         ${isFa ? `آخرین کلام کارآگاه «${will.playerNickname}»` : `Parting Move from "${will.playerNickname}"`}
                     </h2>
-                    <div class="card card-elevated" style="max-width: 380px; border: 2px solid var(--gold); background: rgba(30, 41, 59, 0.9); padding: 12px; text-align: right;">
+                    <div class="card card-elevated" style="max-width: 380px; border: 2px solid var(--gold); background: rgba(23, 27, 36, 0.9); padding: 12px; text-align: right;">
                         <span class="tag-pill" style="font-size: 9.5px; margin-bottom: 4px;">${will.willType}</span>
                         <p style="font-size: 12px; color: #FFF; font-weight: 700; line-height: 1.5; margin: 4px 0;">
                             "${escapeHtml(will.payloadText)}"
@@ -8513,13 +8577,13 @@ en: {
                 const isJokerWin = d.outcome.winnerType === 'JOKER_VICTORY';
                 content.innerHTML = `
                     <div style="font-size: 64px; margin-bottom: 6px;">${isJokerWin ? '🃏' : '🏆'}</div>
-                    <span class="tag-pill" style="background: ${isJokerWin ? 'rgba(168, 85, 247, 0.3)' : 'rgba(16, 185, 129, 0.3)'}; color: ${isJokerWin ? '#D8B4FE' : 'var(--success)'}; font-size: 11px; margin-bottom: 6px;">
+                    <span class="tag-pill" style="background: ${isJokerWin ? 'rgba(163, 58, 69, 0.3)' : 'rgba(76, 122, 97, 0.3)'}; color: ${isJokerWin ? '#E0C888' : 'var(--success)'}; font-size: 11px; margin-bottom: 6px;">
                         ${isJokerWin ? (isFa ? 'پیروزی نامتقارن جوکر' : 'Asymmetric Joker Victory') : (isFa ? 'پیروزی درخشان کارآگاهان' : 'Detective Grand Victory')}
                     </span>
                     <h2 style="font-size: 20px; font-weight: 900; color: #FFF; margin: 0 0 6px;">
                         ${isJokerWin ? (isFa ? 'پرونده به دست جوکر فتح شد!' : 'Joker Seized the Case!') : (isFa ? 'تمام ۴ معما با نبوغ کشف شدند!' : 'All 4 Mysteries Cracked!')}
                     </h2>
-                    <div class="card card-elevated" style="max-width: 380px; border-color: ${isJokerWin ? '#A855F7' : 'var(--success)'}; padding: 12px; text-align: right;">
+                    <div class="card card-elevated" style="max-width: 380px; border-color: ${isJokerWin ? '#A33A45' : 'var(--success)'}; padding: 12px; text-align: right;">
                         <div style="font-size: 12.5px; font-weight: 800; color: #FFF; margin-bottom: 4px;">
                             ${isFa ? `قهرمان پرونده: «${d.outcome.winnerNickname}»` : `Match Victor: "${d.outcome.winnerNickname}"`}
                         </div>
@@ -8640,10 +8704,10 @@ en: {
             const card = document.createElement('div');
             card.className = 'card card-elevated scenario-card-interactive';
             const isJoker = match.outcome.winnerType === 'JOKER_VICTORY';
-            card.style.borderColor = isJoker ? '#A855F7' : 'var(--gold)';
+            card.style.borderColor = isJoker ? '#A33A45' : 'var(--gold)';
             card.style.background = isJoker 
-                ? 'linear-gradient(135deg, rgba(88, 28, 135, 0.25), rgba(15, 23, 42, 0.85))'
-                : 'linear-gradient(135deg, rgba(234, 179, 8, 0.15), rgba(15, 23, 42, 0.85))';
+                ? 'linear-gradient(135deg, rgba(88, 28, 135, 0.25), rgba(11, 13, 18, 0.85))'
+                : 'linear-gradient(135deg, rgba(234, 179, 8, 0.15), rgba(11, 13, 18, 0.85))';
 
             card.innerHTML = `
                 <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -8656,7 +8720,7 @@ en: {
                             <span style="font-size: 10px; color: var(--text-muted);">${match.dateFormatted} | ${match.timeFormatted}</span>
                         </div>
                     </div>
-                    <span class="tag-pill" style="font-size: 9.5px; background: ${isJoker ? 'rgba(168, 85, 247, 0.3)' : 'rgba(16, 185, 129, 0.3)'}; color: ${isJoker ? '#D8B4FE' : 'var(--success)'};">
+                    <span class="tag-pill" style="font-size: 9.5px; background: ${isJoker ? 'rgba(163, 58, 69, 0.3)' : 'rgba(76, 122, 97, 0.3)'}; color: ${isJoker ? '#E0C888' : 'var(--success)'};">
                         ${isJoker ? (isFa ? 'برد جوکر' : 'Joker Won') : (isFa ? 'برد کارآگاه' : 'Detective Won')}
                     </span>
                 </div>
@@ -8720,11 +8784,78 @@ en: {
 
     // --- 15. INITIALIZATION ON LOAD ---
     window.onload = () => {
-        initProfileData();
-        detectHostIp();
-        setLanguage('fa'); // Main language is Farsi!
-        updateHomeActiveCaseCard();
+        // Each startup step is isolated: a failure in one must not skip the
+        // others (this exact class of bug hid the host-IP detection and the
+        // initial language pass behind an unrelated null reference).
+        const runStep = (label, fn) => {
+            try { fn(); } catch (err) { console.warn('[startup] ' + label + ' failed:', err); }
+        };
+        runStep('initProfileData', initProfileData);
+        runStep('detectHostIp', detectHostIp);
+        runStep('setLanguage', () => setLanguage('fa')); // Main language is Farsi!
+        runStep('updateHomeActiveCaseCard', updateHomeActiveCaseCard);
+    };
+
+    /* =================================================================
+       DG EXPERIENCE BRIDGE — read-only accessor
+       -----------------------------------------------------------------
+       The visual layer lives in separate files and therefore cannot see
+       this script's variables. Rather than duplicating game state (which
+       would drift), it reads a narrow snapshot through this function.
+
+       Guarantees:
+         * read-only — returns plain copies, cannot mutate game state;
+         * local-only — exposes the caller's OWN assignment (already on
+           their screen) plus public roster/case data;
+         * the Joker's mission target is only included for the player who
+           actually holds the Joker role, never for everyone.
+       ================================================================= */
+    window.DG_GAME_INFO = function () {
+        try {
+            const me = (typeof getLocalPlayer === 'function' ? getLocalPlayer() : null) || {};
+            const amJoker = !!jokerPlayerId && myPlayerId === jokerPlayerId;
+            const pkg = mySinglePackage || {};
+            return {
+                lang: currentLang,
+                playerId: myPlayerId,
+                playerName: me.nickname || myNickname || '',
+                playerBadge: me.badgeId || '',
+                isJoker: amJoker,
+                jokerTarget: amJoker ? (jokerTarget || 0) : null,
+                round: currentRound || 1,
+                caseNumber: (typeof currentRoomId !== 'undefined' && currentRoomId) ? String(currentRoomId) : '',
+                viewingPlayerId: (typeof activeLocalViewingPlayerId !== 'undefined' && activeLocalViewingPlayerId)
+                    ? activeLocalViewingPlayerId : myPlayerId,
+                package: {
+                    authorId: pkg.authorId || '',
+                    answererId: pkg.answererId || '',
+                    q1: pkg.q1 || '', a1: pkg.a1 || '',
+                    q2: pkg.q2 || '', a2: pkg.a2 || '',
+                    q3: pkg.q3 || '', a3: pkg.a3 || ''
+                },
+                players: (realPlayers || []).map(p => ({
+                    id: p.id,
+                    nickname: p.nickname,
+                    isEliminated: !!p.isEliminated
+                }))
+            };
+        } catch (err) {
+            return null;
+        }
     };
 </script>
+
+<!-- ================================================================
+     DETECTIVE GENIUS — EXPERIENCE LAYER
+     Classic scripts (not ES modules): WebView loads this page from
+     file:///android_asset, where module imports are blocked by origin
+     rules. Plain scripts and linked CSS work there without a build step.
+     Load order: primitives -> scenes -> wiring.
+     ================================================================ -->
+<script src="dg/motion.js"></script>
+<script src="dg/audio.js"></script>
+<script src="dg/envelope.js"></script>
+<script src="dg/dossier.js"></script>
+<script src="dg/experience.js"></script>
 </body>
 </html>
