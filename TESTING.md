@@ -55,5 +55,12 @@ npm test
 - `smoke.test.js` — 10 cases: boot, navigation across all 15 screens,
   localisation, chat, scenario replay, the badge renderer, roster id uniqueness,
   and the handoff gates on the question and answer turns.
+- `toggles.test.js` — 11 cases: the Settings sound/haptic switches stay native
+  checkboxes (the audio layer reads `.checked`), each one is a labelled row drawn
+  by the `dg/controls.css` component, tapping the row fires exactly one `change`,
+  `playSfx()` still obeys the sound switch, the choice survives a relaunch, and
+  the single sound switch drives the master audio controller with no duplicate
+  control left on the screen.
 
 Architecture and root-cause notes: `docs/LOCAL_MULTIPLAYER_STATE.md`.
+Settings switch behaviour notes: `docs/SETTINGS_SWITCHES.md`.

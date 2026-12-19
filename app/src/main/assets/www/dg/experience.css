@@ -127,65 +127,15 @@
     gap: 12px;
 }
 
-.dg-switch {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    cursor: pointer;
-    flex-shrink: 0;
+/* Toggle switches are defined once, in dg/controls.css. */
+
+/* Muted: the one sound switch is off, so the volume has nothing to act on. */
+.dg-volume.is-muted {
+    opacity: 0.45;
 }
 
-.dg-switch input {
-    position: absolute;
-    opacity: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    cursor: pointer;
-}
-
-.dg-switch__track {
-    width: 46px;
-    height: 26px;
-    border-radius: var(--dg-r-pill);
-    background: var(--dg-ink-raised);
-    border: 1px solid var(--dg-ink-line);
-    display: block;
-    position: relative;
-    transition: background var(--dg-t-tap) var(--dg-ease-out),
-                border-color var(--dg-t-tap) var(--dg-ease-out);
-}
-
-.dg-switch__thumb {
-    position: absolute;
-    top: 2px;
-    inset-inline-start: 2px;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: var(--dg-text-2);
-    box-shadow: var(--dg-e1);
-    transition: transform var(--dg-t-tap) var(--dg-ease-out),
-                background var(--dg-t-tap) var(--dg-ease-out);
-}
-
-.dg-switch input:checked + .dg-switch__track {
-    background: linear-gradient(180deg, var(--dg-gold), var(--dg-gold-deep));
-    border-color: var(--dg-gold-deep);
-}
-
-.dg-switch input:checked + .dg-switch__track .dg-switch__thumb {
-    transform: translateX(20px);
-    background: var(--dg-text-on-gold);
-}
-
-body.rtl-mode .dg-switch input:checked + .dg-switch__track .dg-switch__thumb {
-    transform: translateX(-20px);
-}
-
-.dg-switch input:focus-visible + .dg-switch__track {
-    outline: 2px solid var(--dg-gold-bright);
-    outline-offset: 2px;
+.dg-volume input[type="range"]:disabled {
+    cursor: default;
 }
 
 .dg-volume {
