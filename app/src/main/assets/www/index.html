@@ -490,6 +490,42 @@
             to { transform: translateY(0); }
         }
 
+        /* --- LOCAL MULTIPLAYER HANDOFF (pass-the-phone privacy gate) --- */
+        #localHandoffModal { z-index: 120; }
+        #localHandoffModal .modal-sheet { max-width: 380px; align-items: center; text-align: center; }
+        .handoff-kicker {
+            font-family: 'JetBrains Mono', ui-monospace, monospace;
+            font-size: 10px;
+            letter-spacing: 2px;
+            color: var(--accent);
+            text-transform: uppercase;
+        }
+        .handoff-avatar {
+            font-size: 54px;
+            line-height: 1;
+            filter: drop-shadow(0 6px 16px rgba(194, 162, 90, 0.35));
+        }
+        /* While a handoff is pending, private panels are removed from view
+           even before the overlay paints. */
+        body.dg-privacy-sealed #pvSinglePackageContent,
+        body.dg-privacy-sealed #card-q1,
+        body.dg-privacy-sealed #card-q2,
+        body.dg-privacy-sealed #card-q3,
+        body.dg-privacy-sealed #card-q4,
+        body.dg-privacy-sealed #mbScoreValue,
+        body.dg-privacy-sealed #mbMistakeStatValue,
+        body.dg-privacy-sealed #mbMistakeText,
+        body.dg-privacy-sealed #mbMistakeDots,
+        body.dg-privacy-sealed #jokerDossierBanner,
+        body.dg-privacy-sealed #secretJokerAccuseBanner,
+        body.dg-privacy-sealed #pvActivePlayerNotice,
+        body.dg-privacy-sealed #qcHostSection,
+        body.dg-privacy-sealed #localFriendsQcSection,
+        body.dg-privacy-sealed #ansHostSection,
+        body.dg-privacy-sealed #localFriendsAnsSection {
+            visibility: hidden !important;
+        }
+
         .suspect-grid {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
@@ -1919,6 +1955,7 @@
                 <span style="font-size: 11px; font-weight: 700; color: var(--accent);">📱 پرونده فعال در این گوشی (گوشی مشترک):</span>
                 <span class="tag-pill" style="font-size: 10px; background: rgba(194, 162, 90, 0.2); color: var(--accent);">دست‌به‌دست</span>
             </div>
+            <div id="localMysteryActiveLabel" style="font-size: 12px; font-weight: 800; color: var(--accent); margin-bottom: 6px;">—</div>
             <div id="localMysteryPlayerTabs" style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px;">
                 <!-- Filled with buttons for Host and local friends -->
             </div>
@@ -2062,6 +2099,8 @@
             </div>
             <button class="btn btn-secondary btn-sm" onclick="goToScreen('mystery-board')" data-i18n="btn_back">بازگشت</button>
         </div>
+
+        <div id="pvActivePlayerNotice" class="tag-pill" style="align-self: flex-start; font-size: 10.5px; background: rgba(194, 162, 90, 0.15); color: var(--accent); border: 1px solid rgba(194, 162, 90, 0.35);">🗂️ پاکت اختصاصی</div>
 
         <div class="card card-elevated" style="border-color: var(--accent); padding: 10px 14px;">
             <span style="font-size: 12px; color: var(--accent); font-weight: 700;">🔒 پرونده محرمانه — هویت‌ها مخدوش شده است</span>
@@ -3019,6 +3058,20 @@
 </div>
 
 <!-- Public Revealed Evidence Packages Modal (Visible to ALL players permanently) -->
+<!-- LOCAL MULTIPLAYER HANDOFF — privacy gate between players -->
+<div class="modal-overlay" id="localHandoffModal" role="dialog" aria-modal="true" aria-labelledby="handoffPlayerName">
+    <div class="modal-sheet">
+        <span class="handoff-kicker" id="handoffKicker">NEXT INVESTIGATOR</span>
+        <div id="handoffAvatar" class="handoff-avatar">🕵️</div>
+        <h3 id="handoffPlayerName" style="font-size: 20px; font-weight: 800; margin: 0;">—</h3>
+        <span id="handoffPlayerBadge" class="tag-pill" style="font-family: monospace; font-size: 10px; background: rgba(194, 162, 90, 0.15); color: var(--accent);"></span>
+        <p id="handoffInstruction" style="font-size: 12.5px; color: var(--text-secondary); line-height: 1.5; margin: 0;"></p>
+        <p id="handoffPrivacyNote" style="font-size: 11px; color: var(--text-muted); line-height: 1.5; margin: 0;"></p>
+        <button class="btn" id="handoffConfirmBtn" style="width: 100%; padding: 12px;" onclick="confirmHandoff()">I'm ready</button>
+        <button class="btn btn-secondary" id="handoffCancelBtn" style="width: 100%; padding: 10px;" onclick="cancelHandoff()">Cancel</button>
+    </div>
+</div>
+
 <div class="modal-overlay" id="revealedEvidenceModal">
     <div class="modal-sheet" style="max-height: 85vh;">
         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
@@ -3050,8 +3103,8 @@
             </div>
             <button class="btn btn-secondary btn-sm" onclick="closeJokerDatabaseModal()" style="padding: 2px 8px;">✕</button>
         </div>
-        <p style="font-size: 11px; color: #E0C888; margin: 6px 0 6px 0;">
-            اطلاعات کامل کلیه سوالات، پاسخ‌ها و تخصیص پاکت‌های مدارک در این مسابقه:
+        <p id="jokerArchiveSummary" style="font-size: 11px; color: #E0C888; margin: 6px 0 6px 0;">
+            آرشیو کامل مدارک، به تفکیک صاحب هر پاکت:
         </p>
         <div id="jokerDatabaseContainer" style="display: flex; flex-direction: column; gap: 8px; max-height: 62vh; overflow-y: auto;">
             <!-- Rendered dynamically -->
@@ -3651,10 +3704,19 @@ en: {
     };
 
     function updateBadgeDisplays() {
-        ['profileBadgeIdDisplay', 'lobbyBadgeDisplay', 'mbBadgeDisplay', 'homeBadgeIdDisplay'].forEach(id => {
+        // Headline/profile badges describe this device; the mystery board badge
+        // must describe whoever is currently holding it.
+        ['profileBadgeIdDisplay', 'lobbyBadgeDisplay', 'homeBadgeIdDisplay'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.textContent = myPlayerBadgeId;
         });
+        const boardBadge = document.getElementById('mbBadgeDisplay');
+        if (boardBadge) {
+            const active = (typeof getActiveLocalContext === 'function') ? getActiveLocalContext() : null;
+            boardBadge.textContent = (active && active.ok && active.player && active.player.badgeId)
+                ? active.player.badgeId
+                : myPlayerBadgeId;
+        }
         const joinBadgeInput = document.getElementById('joinPlayerBadgeInput');
         if (joinBadgeInput && !joinBadgeInput.value) {
             joinBadgeInput.value = myPlayerBadgeId;
@@ -3663,12 +3725,14 @@ en: {
 
     function copyBadgeIdToClipboard() {
         playSfx('click');
+        const ctx = getActiveLocalContext();
+        const badgeToCopy = (ctx.ok && ctx.player && ctx.player.badgeId) ? ctx.player.badgeId : myPlayerBadgeId;
         if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(myPlayerBadgeId);
+            navigator.clipboard.writeText(badgeToCopy);
         }
         showGameNotification({
             title: currentLang === 'fa' ? "کپی شد! 🛡️" : "Copied! 🛡️",
-            message: currentLang === 'fa' ? `نشان کارآگاهی تو (${myPlayerBadgeId}) کپی شد. با این نشان همیشه می‌تونی بدون سوختن مدارکت برگردی!` : `Badge ID (${myPlayerBadgeId}) copied to clipboard!`,
+            message: currentLang === 'fa' ? `نشان کارآگاهی (${badgeToCopy}) کپی شد.` : `Badge ID (${badgeToCopy}) copied to clipboard!`,
             type: 'success'
         });
     }
@@ -3713,6 +3777,8 @@ en: {
 
     let originalPlayerCount = 4;
     let roundDurationSec = 20 * 60; // 5 min per original player
+    let roomDurationSec = roundDurationSec; // saved/reported budget, mirrors the above
+    let overtimeCount = 0;
     let roomStartTime = null;
     let roomTimerInterval = null;
     let currentMaxMistakes = calculateEliminationMistakeThreshold(originalPlayerCount); // G + 1 elimination threshold
@@ -3722,9 +3788,14 @@ en: {
     let jokerIdentificationFailures = 0;
     let hasCorrectlyIdentifiedJoker = false;
     let correctJokerIdentifiers = new Set();
+    // These two were previously only ever created implicitly by the scenario
+    // loader, which made them throw as soon as the context layer read them.
+    let hasSecretAccusedJoker = false;
+    let identifiedJokerSuccessfully = false;
 
     // Public Revealed Evidence Packages of Eliminated Detectives
     let publiclyRevealedPackages = [];
+    let publicRevealedPackages = []; // scenario-replay shape, adapted below
 
     // Complete Read-Only Database for the Joker
     let jokerCompleteDatabase = null;
@@ -3739,6 +3810,7 @@ en: {
     // The Will System (Eliminated player's final public action)
     let publishedWills = [];
     let playerWillSubmitted = false;
+    let willOwnerPlayerId = null; // the eliminated detective who owns this Will
     let activeWillTab = 'ACCUSATION';
     let willTimerInterval = null;
     let willTimeRemaining = 45;
@@ -3749,7 +3821,10 @@ en: {
     ];
 
     function getLocalPlayer() {
-        return realPlayers.find(p => p.id === myPlayerId) || realPlayers[0];
+        // Device owner only. There is deliberately no fallback to the first
+        // player: anything that needs "the player on screen" must resolve it
+        // through getActiveLocalContext().
+        return realPlayers.find(p => p.id === myPlayerId) || null;
     }
 
     let mistakes = 0;
@@ -3776,6 +3851,481 @@ en: {
         3: "", // Who authored the questions in my single package?
         4: ""  // Who answered the questions in my single package?
     };
+
+    /* =================================================================
+       LOCAL PLAYER CONTEXT — single source of truth
+       -----------------------------------------------------------------
+       A shared device can hold several players: the host plus any number
+       of "local friends" who take turns. Every player owns a complete,
+       independent record keyed by a stable player id.
+
+       The top-level variables declared above (mistakes, solvedMysteries,
+       mySinglePackage, correctSuspects, ...) are only ever a *view* of
+       whichever record is active. They are captured back into the record
+       before any switch and reloaded from it afterwards, so no player can
+       inherit another player's progress.
+
+       Invariants enforced here:
+         * identity is the player id — never an array index, never a name;
+         * there is no fallback to the first player: if the id cannot be
+           resolved the caller gets an explicit error state, never someone
+           else's private data;
+         * the only writer of activeLocalViewingPlayerId is
+           setActiveLocalViewing(), which captures before it loads.
+       ================================================================= */
+    const localPlayerStates = Object.create(null);
+    let isApplyingPlayerState = false;
+
+    function emptyPackage() {
+        return {
+            authorId: '', authorNickname: '', authorAvatar: '',
+            answererId: '', answererNickname: '', answererAvatar: '',
+            q1: '', a1: '', q2: '', a2: '', q3: '', a3: ''
+        };
+    }
+
+    function emptySolutions() {
+        return { 1: '', 2: '', 3: '', 4: '' };
+    }
+
+    function freshPlayerState(playerId) {
+        return {
+            playerId: playerId,
+            mistakes: 0,
+            maxMistakes: calculateEliminationMistakeThreshold(originalPlayerCount || 4),
+            bonusMistakeAllowance: 0,
+            solvedMysteries: new Set(),
+            correctSuspects: emptySolutions(),
+            package: null,
+            questions: ['', '', ''],
+            receivedQuestions: ['', '', ''],
+            answers: ['', '', ''],
+            guessLog: [],
+            jokerIdentificationFailures: 0,
+            hasCorrectlyIdentifiedJoker: false,
+            hasSecretAccusedJoker: false,
+            identifiedJokerSuccessfully: false,
+            willSubmitted: false
+        };
+    }
+
+    function ensureLocalPlayerState(playerId) {
+        if (!playerId) return null;
+        let st = localPlayerStates[playerId];
+        if (!st) {
+            st = freshPlayerState(playerId);
+            localPlayerStates[playerId] = st;
+        }
+        if (!(st.solvedMysteries instanceof Set)) {
+            st.solvedMysteries = new Set(st.solvedMysteries || []);
+        }
+        if (!st.correctSuspects) st.correctSuspects = emptySolutions();
+        if (!Array.isArray(st.guessLog)) st.guessLog = [];
+        if (!Array.isArray(st.questions)) st.questions = ['', '', ''];
+        if (!Array.isArray(st.answers)) st.answers = ['', '', ''];
+        if (!Array.isArray(st.receivedQuestions)) st.receivedQuestions = ['', '', ''];
+        return st;
+    }
+
+    function findPlayerById(playerId) {
+        if (!playerId) return null;
+        return realPlayers.find(p => p.id === playerId) || null;
+    }
+
+    function resolveActiveViewingPlayerId() {
+        if (activeLocalViewingPlayerId && findPlayerById(activeLocalViewingPlayerId)) {
+            return activeLocalViewingPlayerId;
+        }
+        // A stale id is cleared rather than silently mapped to player zero.
+        if (activeLocalViewingPlayerId) activeLocalViewingPlayerId = null;
+        if (myPlayerId && findPlayerById(myPlayerId)) return myPlayerId;
+        return null;
+    }
+
+    function resolvePackageForPlayer(playerId) {
+        if (!playerId) return null;
+        if (serverGameState && serverGameState.playerPackages && serverGameState.playerPackages[playerId]) {
+            return serverGameState.playerPackages[playerId];
+        }
+        const st = localPlayerStates[playerId];
+        return (st && st.package) ? st.package : null;
+    }
+
+    function resolveSolutionsForPlayer(playerId) {
+        if (!playerId) return null;
+        if (serverGameState && serverGameState.playerSolutions && serverGameState.playerSolutions[playerId]) {
+            return serverGameState.playerSolutions[playerId];
+        }
+        const st = localPlayerStates[playerId];
+        return (st && st.correctSuspects) ? st.correctSuspects : null;
+    }
+
+    function isPlayerTheJoker(playerId) {
+        return !!playerId && !!jokerPlayerId && playerId === jokerPlayerId;
+    }
+
+    // Write the live buffers back into the active player's record.
+    function captureActivePlayerState() {
+        if (isApplyingPlayerState) return null;
+        const id = resolveActiveViewingPlayerId();
+        if (!id) return null;
+        const st = ensureLocalPlayerState(id);
+        st.mistakes = mistakes;
+        st.solvedMysteries = solvedMysteries;
+        st.maxMistakes = currentMaxMistakes;
+        st.bonusMistakeAllowance = bonusMistakeAllowance;
+        st.correctSuspects = correctSuspects;
+        if (mySinglePackage && (mySinglePackage.authorId || mySinglePackage.q1)) {
+            st.package = mySinglePackage;
+        }
+        st.questions = myQuestions;
+        st.receivedQuestions = receivedQuestionsToAnswer;
+        st.answers = myAnswers;
+        st.jokerIdentificationFailures = jokerIdentificationFailures;
+        st.hasCorrectlyIdentifiedJoker = hasCorrectlyIdentifiedJoker;
+        st.hasSecretAccusedJoker = hasSecretAccusedJoker;
+        st.identifiedJokerSuccessfully = identifiedJokerSuccessfully;
+        st.willSubmitted = playerWillSubmitted;
+        const rec = findPlayerById(id);
+        if (rec) {
+            rec.rightGuesses = st.solvedMysteries.size;
+            rec.wrongGuesses = st.mistakes;
+        }
+        return st;
+    }
+
+    // Load one player's record into the live buffers. Nothing is merged.
+    function applyPlayerStateToGlobals(playerId) {
+        const st = ensureLocalPlayerState(playerId);
+        if (!st) return null;
+        isApplyingPlayerState = true;
+        try {
+            mistakes = st.mistakes || 0;
+            solvedMysteries = st.solvedMysteries;
+            currentMaxMistakes = st.maxMistakes || calculateEliminationMistakeThreshold(originalPlayerCount || 4);
+            bonusMistakeAllowance = st.bonusMistakeAllowance || 0;
+            correctSuspects = st.correctSuspects || emptySolutions();
+            mySinglePackage = resolvePackageForPlayer(playerId) || emptyPackage();
+            myQuestions = st.questions;
+            receivedQuestionsToAnswer = st.receivedQuestions;
+            myAnswers = st.answers;
+            jokerIdentificationFailures = st.jokerIdentificationFailures || 0;
+            hasCorrectlyIdentifiedJoker = !!st.hasCorrectlyIdentifiedJoker;
+            hasSecretAccusedJoker = !!st.hasSecretAccusedJoker;
+            identifiedJokerSuccessfully = !!st.identifiedJokerSuccessfully;
+            playerWillSubmitted = !!st.willSubmitted;
+        } finally {
+            isApplyingPlayerState = false;
+        }
+        return st;
+    }
+
+    // The single answer to "whose game is on screen?".
+    function getActiveLocalContext() {
+        const playerId = resolveActiveViewingPlayerId();
+        if (!playerId) {
+            return {
+                ok: false,
+                error: 'PLAYER_CONTEXT_UNRESOLVED',
+                playerId: null,
+                player: null,
+                isJoker: false,
+                isEliminated: false,
+                isLocalFriend: false,
+                isHost: false,
+                evidencePackage: emptyPackage(),
+                correctSuspects: emptySolutions(),
+                solvedCount: 0,
+                solved: new Set(),
+                mistakes: 0,
+                maxMistakes: currentMaxMistakes,
+                guesses: [],
+                qualificationTarget: 0,
+                qualified: false
+            };
+        }
+        captureActivePlayerState();
+        const player = findPlayerById(playerId);
+        const st = ensureLocalPlayerState(playerId);
+        const target = currentRound === 1 ? 2 : (currentRound === 2 ? 3 : 4);
+        return {
+            ok: true,
+            error: null,
+            playerId: playerId,
+            player: player,
+            isJoker: isPlayerTheJoker(playerId),
+            isEliminated: !!(player && player.isEliminated),
+            isLocalFriend: !!(player && player.isLocalFriend),
+            isHost: !!(player && player.isHost),
+            evidencePackage: resolvePackageForPlayer(playerId) || emptyPackage(),
+            correctSuspects: resolveSolutionsForPlayer(playerId) || st.correctSuspects || emptySolutions(),
+            solvedCount: st.solvedMysteries.size,
+            solved: st.solvedMysteries,
+            mistakes: st.mistakes,
+            maxMistakes: st.maxMistakes,
+            guesses: st.guessLog,
+            qualificationTarget: target,
+            qualified: st.solvedMysteries.size >= target
+        };
+    }
+
+    // Authoritative, non-global reads for rules that span several players
+    // (qualification, timeout elimination, victory checks). Never assumes
+    // that the player being evaluated is the one on screen.
+    function getSolvedCountForPlayer(playerId) {
+        captureActivePlayerState();
+        const st = localPlayerStates[playerId];
+        if (st && st.solvedMysteries) return st.solvedMysteries.size;
+        const rec = findPlayerById(playerId);
+        return (rec && rec.rightGuesses) || 0;
+    }
+
+    function getMistakesForPlayer(playerId) {
+        captureActivePlayerState();
+        const st = localPlayerStates[playerId];
+        if (st) return st.mistakes || 0;
+        const rec = findPlayerById(playerId);
+        return (rec && rec.wrongGuesses) || 0;
+    }
+
+    function logGuessForPlayer(playerId, challengeNum, isCorrect, suspectId) {
+        const st = ensureLocalPlayerState(playerId);
+        st.guessLog.push({
+            challengeNum: challengeNum,
+            isCorrect: !!isCorrect,
+            suspectId: suspectId || null,
+            at: Date.now()
+        });
+    }
+
+    function resetLivePlayerBuffers() {
+        mistakes = 0;
+        solvedMysteries = new Set();
+        correctSuspects = emptySolutions();
+        myQuestions = ['', '', ''];
+        receivedQuestionsToAnswer = ['', '', ''];
+        myAnswers = ['', '', ''];
+        mySinglePackage = emptyPackage();
+        bonusMistakeAllowance = 0;
+        currentMaxMistakes = calculateEliminationMistakeThreshold(originalPlayerCount || 4);
+        jokerIdentificationFailures = 0;
+        hasCorrectlyIdentifiedJoker = false;
+        hasSecretAccusedJoker = false;
+        identifiedJokerSuccessfully = false;
+        playerWillSubmitted = false;
+        willOwnerPlayerId = null;
+    }
+
+    function resetLocalPlayerStates() {
+        Object.keys(localPlayerStates).forEach(id => { delete localPlayerStates[id]; });
+        activeLocalViewingPlayerId = null;
+        confirmedDeviceHolderId = null;
+        resetLivePlayerBuffers();
+    }
+
+    /* ---------------------------------------------------------------
+       Rendering — every player-dependent pane is driven from the
+       resolved context, in one pass, so panels cannot drift apart.
+       --------------------------------------------------------------- */
+    function renderSolvedBadges() {
+        [1, 2, 3, 4].forEach(id => {
+            const badge = document.getElementById(`badge-q${id}`);
+            const btn = document.querySelector(`#card-q${id} .btn`);
+            const isSolved = solvedMysteries.has(id);
+            if (badge) {
+                badge.textContent = isSolved
+                    ? (currentLang === 'fa' ? "حل شد ✓" : "SOLVED ✓")
+                    : (currentLang === 'fa' ? "حل نشده" : "UNSOLVED");
+                badge.className = isSolved ? "badge badge-solved" : "badge badge-unsolved";
+            }
+            if (btn) btn.style.display = isSolved ? 'none' : 'flex';
+        });
+    }
+
+    function renderRoleBanners() {
+        const ctx = getActiveLocalContext();
+        const isJokerContext = ctx.ok && ctx.isJoker;
+        const jokerBanner = document.getElementById('jokerDossierBanner');
+        const accuseBanner = document.getElementById('secretJokerAccuseBanner');
+        if (jokerBanner) jokerBanner.style.display = isJokerContext ? 'block' : 'none';
+        if (accuseBanner) accuseBanner.style.display = (!isJokerContext && ctx.ok) ? 'block' : 'none';
+    }
+
+    function renderActivePlayerLabel() {
+        const el = document.getElementById('localMysteryActiveLabel');
+        if (!el) return;
+        const ctx = getActiveLocalContext();
+        if (!ctx.ok || !ctx.player) {
+            el.textContent = currentLang === 'fa' ? '⚠️ کارآگاه فعال نامشخص' : '⚠️ Active detective unresolved';
+            el.style.color = 'var(--error)';
+            return;
+        }
+        const av = AVATARS.find(a => a.id === ctx.player.avatar) || AVATARS[0];
+        const role = ctx.isJoker
+            ? (currentLang === 'fa' ? 'جوکر' : 'Joker')
+            : (currentLang === 'fa' ? 'کارآگاه' : 'Detective');
+        el.textContent = `${av.emoji} ${ctx.player.nickname} — ${role}`;
+        el.style.color = ctx.isJoker ? '#D98A8A' : 'var(--accent)';
+    }
+
+    function renderActivePlayerContext() {
+        renderSinglePackageContent();
+        renderSolvedBadges();
+        updateScoreboardDisplay();
+        updateMistakesDisplay();
+        renderRoleBanners();
+        setupLocalFriendsMysterySwitcher();
+        updateRevealedEvidenceBadge();
+        renderPublishedWills();
+        updateBadgeDisplays();
+        const ctx = getActiveLocalContext();
+        renderActivePlayerLabel();
+        const pvOwner = document.getElementById('pvActivePlayerNotice');
+        if (pvOwner) {
+            pvOwner.textContent = ctx.ok && ctx.player
+                ? (currentLang === 'fa'
+                    ? `🗂️ پاکت اختصاصی: ${ctx.player.nickname}`
+                    : `🗂️ Private file of: ${ctx.player.nickname}`)
+                : (currentLang === 'fa' ? '🗂️ پاکت اختصاصی' : '🗂️ Private file');
+        }
+        try {
+            window.dispatchEvent(new CustomEvent('dg:player-context-changed', { detail: { playerId: ctx.playerId } }));
+        } catch (_) {}
+    }
+
+    /* ---------------------------------------------------------------
+       Switching + handoff
+       --------------------------------------------------------------- */
+    function setActiveLocalViewing(playerId) {
+        const target = findPlayerById(playerId);
+        if (!target) {
+            showGameNotification({
+                title: currentLang === 'fa' ? 'خطای زمینه بازیکن' : 'Player context error',
+                message: currentLang === 'fa'
+                    ? 'کارآگاه انتخاب‌شده بخشی از این پرونده نیست. اطلاعات بازیکن دیگری نمایش داده نمی‌شود.'
+                    : 'That detective is not part of this case. No other player’s data will be shown.',
+                type: 'error'
+            });
+            return false;
+        }
+        if (resolveActiveViewingPlayerId() === playerId) {
+            ensureLocalPlayerState(playerId);
+            renderActivePlayerContext();
+            return true;
+        }
+        captureActivePlayerState();
+        activeLocalViewingPlayerId = playerId;
+        ensureLocalPlayerState(playerId);
+        applyPlayerStateToGlobals(playerId);
+        renderActivePlayerContext();
+        saveActiveCaseState(document.querySelector('.screen.active')?.id?.replace('screen-', '') || 'mystery-board');
+        return true;
+    }
+
+    // Kept for older inline handlers.
+    function switchActiveLocalMysteryPlayer(playerId) {
+        return requestPlayerSwitch(playerId);
+    }
+
+    let pendingHandoffPlayerId = null;
+    let pendingHandoffPurpose = 'switch';
+    let pendingHandoffCallback = null;
+    // Which player has acknowledged physically holding the device.
+    let confirmedDeviceHolderId = null;
+
+    function requestPlayerSwitch(playerId) {
+        playSfx('click');
+        const target = findPlayerById(playerId);
+        if (!target) return setActiveLocalViewing(playerId);
+        if (resolveActiveViewingPlayerId() === playerId) {
+            ensureLocalPlayerState(playerId);
+            renderActivePlayerContext();
+            return true;
+        }
+        openHandoffModal(playerId);
+        return true;
+    }
+
+    function openHandoffModal(playerId, purpose, onConfirm) {
+        const target = findPlayerById(playerId);
+        if (!target) return;
+        pendingHandoffPlayerId = playerId;
+        pendingHandoffPurpose = purpose || 'switch';
+        pendingHandoffCallback = typeof onConfirm === 'function' ? onConfirm : null;
+
+        // Seal private panels before the overlay paints, so not even one
+        // frame can show the previous detective's evidence.
+        document.body.classList.add('dg-privacy-sealed');
+
+        const av = AVATARS.find(a => a.id === target.avatar) || AVATARS[0];
+        const setText = (id, value) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = value;
+        };
+        setText('handoffAvatar', av.emoji);
+        setText('handoffPlayerName', target.nickname);
+        setText('handoffPlayerBadge', target.badgeId || '');
+        setText('handoffInstruction', currentLang === 'fa'
+            ? `گوشی را به «${target.nickname}» بدهید تا پرونده شخصی خود را باز کند.`
+            : `Pass the device to ${target.nickname} to open their own case file.`);
+        setText('handoffPrivacyNote', currentLang === 'fa'
+            ? 'مدارک کارآگاه قبلی پنهان شد. تا تأیید شما هیچ پرونده‌ای باز نمی‌شود.'
+            : 'The previous detective’s evidence is now hidden. Nothing is revealed until you confirm.');
+        setText('handoffKicker', currentLang === 'fa' ? 'کارآگاه بعدی' : 'NEXT INVESTIGATOR');
+        setText('handoffConfirmBtn', currentLang === 'fa' ? 'آماده‌ام — پرونده من را باز کن' : 'I’m ready — open my case');
+        setText('handoffCancelBtn', currentLang === 'fa' ? 'انصراف' : 'Cancel');
+
+        const modal = document.getElementById('localHandoffModal');
+        if (modal) modal.classList.add('active');
+    }
+
+    function confirmHandoff() {
+        const id = pendingHandoffPlayerId;
+        const purpose = pendingHandoffPurpose;
+        const callback = pendingHandoffCallback;
+        pendingHandoffPlayerId = null;
+        pendingHandoffPurpose = 'switch';
+        pendingHandoffCallback = null;
+
+        if (id) confirmedDeviceHolderId = id;
+
+        if (purpose === 'reveal') {
+            closeHandoffModal();
+            playSfx('card_deal');
+            if (callback) callback();
+            return;
+        }
+
+        if (!id) {
+            closeHandoffModal();
+            return;
+        }
+        setActiveLocalViewing(id);
+        closeHandoffModal();
+        playSfx('card_deal');
+        showGameNotification({
+            title: currentLang === 'fa' ? 'پرونده فعال تغییر کرد' : 'Active case changed',
+            message: currentLang === 'fa'
+                ? 'اکنون فقط مدارک و پیشرفت همین کارآگاه نمایش داده می‌شود.'
+                : 'Only this detective’s evidence and progress are shown now.',
+            type: 'info'
+        });
+    }
+
+    function cancelHandoff() {
+        playSfx('click');
+        pendingHandoffPlayerId = null;
+        pendingHandoffPurpose = 'switch';
+        pendingHandoffCallback = null;
+        confirmedDeviceHolderId = null;
+        closeHandoffModal();
+    }
+
+    function closeHandoffModal() {
+        document.body.classList.remove('dg-privacy-sealed');
+        const modal = document.getElementById('localHandoffModal');
+        if (modal) modal.classList.remove('active');
+    }
 
     // My questions and answers
     let myQuestions = ["", "", ""];
@@ -3949,7 +4499,7 @@ en: {
                     for (const p of joins) {
                         if (!realPlayers.some(existing => existing.id === p.id || (p.badgeId && existing.badgeId === p.badgeId))) {
                             realPlayers.push({
-                                id: p.id || `p${realPlayers.length + 1}`,
+                                id: p.id || nextPlayerId(),
                                 nickname: p.nickname || "کارآگاه مهمان",
                                 avatar: p.avatar || "detective",
                                 badgeId: p.badgeId || "",
@@ -4050,12 +4600,28 @@ en: {
         } else if (type === 'DEDUCTION_UPDATE') {
             const targetP = realPlayers.find(p => p.id === pId);
             if (targetP) {
-                targetP.rightGuesses = act.solvedCount || targetP.rightGuesses;
-                targetP.wrongGuesses = act.mistakes || targetP.wrongGuesses;
+                // Progress is written to the record owned by pId, never to
+                // whoever happens to be on screen.
+                const st = ensureLocalPlayerState(pId);
+                if (act.isCorrect && act.challengeNum) {
+                    st.solvedMysteries.add(Number(act.challengeNum));
+                }
+                if (typeof act.solvedCount === 'number') {
+                    targetP.rightGuesses = act.solvedCount;
+                }
+                if (typeof act.mistakes === 'number') {
+                    st.mistakes = act.mistakes;
+                    targetP.wrongGuesses = act.mistakes;
+                }
                 if (act.isEliminated) {
                     targetP.isEliminated = true;
                 }
-                updateScoreboardDisplay();
+                if (pId === resolveActiveViewingPlayerId()) {
+                    updateScoreboardDisplay();
+                    updateMistakesDisplay();
+                    renderSolvedBadges();
+                }
+                setupLocalFriendsMysterySwitcher();
                 syncRoomStateToNetwork();
             }
         } else if (type === 'SUBMIT_WILL') {
@@ -4141,6 +4707,17 @@ en: {
             publishedWills = state.publishedWills;
             renderPublishedWills();
         }
+
+        // 6. The roster we just received may no longer contain the active id.
+        // Fall back to this device's own detective — never to array index 0.
+        if (!findPlayerById(resolveActiveViewingPlayerId())) {
+            activeLocalViewingPlayerId = null;
+            if (findPlayerById(myPlayerId)) {
+                ensureLocalPlayerState(myPlayerId);
+                applyPlayerStateToGlobals(myPlayerId);
+            }
+            renderActivePlayerContext();
+        }
     }
 
     // Handle phase transitions triggered by Host
@@ -4156,8 +4733,9 @@ en: {
             }
             setupLocalMysteryBoard();
         } else if (newPhase === 'victory') {
-            const winner = state.winner || realPlayers[0];
-            triggerNormalVictory(winner);
+            const winner = state.winner
+                || (getActiveLocalContext().ok ? getActiveLocalContext().player : null);
+            if (winner) triggerNormalVictory(winner);
         }
     }
 
@@ -4257,6 +4835,7 @@ en: {
         currentRound = roundNum || 1;
         originalPlayerCount = Math.max(4, realPlayers.length);
         roundDurationSec = originalPlayerCount * 5 * 60; // 5 min per original player
+        roomDurationSec = roundDurationSec;
         roomStartTime = startTime || Date.now();
 
         if (roomTimerInterval) clearInterval(roomTimerInterval);
@@ -4367,7 +4946,7 @@ en: {
             // Check active ordinary detectives who failed qualification
             realPlayers.forEach(p => {
                 if (p.id !== jokerPlayerId && !p.isEliminated) {
-                    const solved = p.id === myPlayerId ? solvedMysteries.size : (p.rightGuesses || 0);
+                    const solved = getSolvedCountForPlayer(p.id);
                     if (solved < target) {
                         eliminatedNames.push(p.nickname);
                         const reason = currentRound === 1 ? 'ROUND_1_QUALIFICATION_FAILED' : 'ROUND_2_QUALIFICATION_FAILED';
@@ -4390,7 +4969,7 @@ en: {
             }
         } else if (currentRound === 3) {
             // Round 3 expired without detective victory -> Joker wins!
-            const detectiveWinner = realPlayers.find(p => p.id !== jokerPlayerId && !p.isEliminated && ((p.id === myPlayerId ? solvedMysteries.size : (p.rightGuesses || 0)) >= 4));
+            const detectiveWinner = realPlayers.find(p => p.id !== jokerPlayerId && !p.isEliminated && getSolvedCountForPlayer(p.id) >= 4);
             if (!detectiveWinner) {
                 triggerJokerVictory(jokerPlayerId, eligibleEliminationCount, jokerTarget, "Round 3 timeout without detective victory");
             }
@@ -4404,8 +4983,7 @@ en: {
         if (activeDetectives.length === 0) return;
 
         const allQualified = activeDetectives.every(p => {
-            const count = p.id === myPlayerId ? solvedMysteries.size : (p.rightGuesses || 0);
-            return count >= target;
+            return getSolvedCountForPlayer(p.id) >= target;
         });
 
         if (allQualified) {
@@ -4480,7 +5058,7 @@ en: {
     function testAssignMeAsJoker() {
         playSfx('click');
         ensureDemo4Players();
-        jokerPlayerId = realPlayers[0].id;
+        jokerPlayerId = myPlayerId;
         // Formula: ceil(2 * N / 3) => for 4 players: ceil(8/3) = 3!
         jokerTarget = Math.ceil((2 * realPlayers.length) / 3);
         eligibleEliminationCount = 0;
@@ -4508,7 +5086,7 @@ en: {
     function testTriggerJokerWin() {
         playSfx('click');
         ensureDemo4Players();
-        jokerPlayerId = realPlayers[0].id;
+        jokerPlayerId = myPlayerId;
         jokerTarget = Math.ceil((2 * realPlayers.length) / 3); // 3 for 4 players!
         eligibleEliminationCount = jokerTarget;
         jokerStatus = 'WON';
@@ -4527,8 +5105,62 @@ en: {
     }
 
     // --- PERSISTENCE & OFFLINE RECONNECTION SYSTEM ---
+    /* --- per-player records ↔ JSON --- */
+    function serializeLocalPlayerStates() {
+        captureActivePlayerState();
+        const out = {};
+        Object.keys(localPlayerStates).forEach(id => {
+            const st = localPlayerStates[id];
+            out[id] = {
+                playerId: st.playerId,
+                mistakes: st.mistakes || 0,
+                maxMistakes: st.maxMistakes,
+                bonusMistakeAllowance: st.bonusMistakeAllowance || 0,
+                solvedMysteries: Array.from(st.solvedMysteries || []),
+                correctSuspects: st.correctSuspects || emptySolutions(),
+                package: st.package || null,
+                questions: st.questions || ['', '', ''],
+                receivedQuestions: st.receivedQuestions || ['', '', ''],
+                answers: st.answers || ['', '', ''],
+                guessLog: st.guessLog || [],
+                jokerIdentificationFailures: st.jokerIdentificationFailures || 0,
+                hasCorrectlyIdentifiedJoker: !!st.hasCorrectlyIdentifiedJoker,
+                hasSecretAccusedJoker: !!st.hasSecretAccusedJoker,
+                identifiedJokerSuccessfully: !!st.identifiedJokerSuccessfully,
+                willSubmitted: !!st.willSubmitted
+            };
+        });
+        return out;
+    }
+
+    function hydrateLocalPlayerStates(serialized) {
+        Object.keys(localPlayerStates).forEach(id => { delete localPlayerStates[id]; });
+        if (!serialized || typeof serialized !== 'object') return;
+        Object.keys(serialized).forEach(id => {
+            const raw = serialized[id] || {};
+            const st = freshPlayerState(id);
+            st.mistakes = raw.mistakes || 0;
+            st.maxMistakes = raw.maxMistakes || st.maxMistakes;
+            st.bonusMistakeAllowance = raw.bonusMistakeAllowance || 0;
+            st.solvedMysteries = new Set(raw.solvedMysteries || []);
+            st.correctSuspects = raw.correctSuspects || emptySolutions();
+            st.package = raw.package || null;
+            st.questions = Array.isArray(raw.questions) ? raw.questions : ['', '', ''];
+            st.receivedQuestions = Array.isArray(raw.receivedQuestions) ? raw.receivedQuestions : ['', '', ''];
+            st.answers = Array.isArray(raw.answers) ? raw.answers : ['', '', ''];
+            st.guessLog = Array.isArray(raw.guessLog) ? raw.guessLog : [];
+            st.jokerIdentificationFailures = raw.jokerIdentificationFailures || 0;
+            st.hasCorrectlyIdentifiedJoker = !!raw.hasCorrectlyIdentifiedJoker;
+            st.hasSecretAccusedJoker = !!raw.hasSecretAccusedJoker;
+            st.identifiedJokerSuccessfully = !!raw.identifiedJokerSuccessfully;
+            st.willSubmitted = !!raw.willSubmitted;
+            localPlayerStates[id] = st;
+        });
+    }
+
     function saveActiveCaseState(targetScreen) {
         try {
+            captureActivePlayerState();
             const state = {
                 roomId: currentRoomId,
                 playerBadgeId: myPlayerBadgeId,
@@ -4545,7 +5177,10 @@ en: {
                 solvedMysteries: Array.from(solvedMysteries),
                 mistakes: mistakes,
                 currentMaxMistakes: currentMaxMistakes,
+                activeLocalViewingPlayerId: resolveActiveViewingPlayerId(),
+                localPlayerStates: serializeLocalPlayerStates(),
                 roomStartTime: roomStartTime,
+                roundDurationSec: roundDurationSec,
                 roomDurationSec: roomDurationSec,
                 overtimeCount: overtimeCount,
                 groupChatMessages: groupChatMessages,
@@ -4560,8 +5195,12 @@ en: {
             };
             localStorage.setItem('dg_active_case', JSON.stringify(state));
             updateHomeActiveCaseCard();
-        updateCompletedGalleryBadgeCount();
-        } catch (_) {}
+            updateCompletedGalleryBadgeCount();
+        } catch (err) {
+            // A silently swallowed failure here meant "resume" quietly lost the
+            // whole case. Surface it instead of pretending the save worked.
+            console.warn('saveActiveCaseState failed:', err && err.message ? err.message : err);
+        }
     }
 
     function clearActiveCaseState() {
@@ -4602,7 +5241,8 @@ en: {
             mistakes = state.mistakes || 0;
             currentMaxMistakes = state.currentMaxMistakes || 3;
             roomStartTime = state.roomStartTime || Date.now();
-            roomDurationSec = state.roomDurationSec || 28800;
+            roundDurationSec = state.roundDurationSec || state.roomDurationSec || roundDurationSec;
+            roomDurationSec = state.roomDurationSec || state.roundDurationSec || roomDurationSec;
             overtimeCount = state.overtimeCount || 0;
             groupChatMessages = state.groupChatMessages || [];
             jokerPlayerId = state.jokerPlayerId || null;
@@ -4613,10 +5253,32 @@ en: {
             publishedWills = state.publishedWills || [];
             playerWillSubmitted = state.playerWillSubmitted || false;
             updateWillBadgeCount();
-            if (realPlayers[0]?.id === jokerPlayerId) {
-                const trackerCard = document.getElementById('jokerTrackerCard');
-                if (trackerCard) trackerCard.style.display = 'flex';
-                updateJokerTrackerDisplay();
+            // Restore the full per-player context map. Saves written before
+            // the map existed are migrated into a record for the device owner.
+            if (state.localPlayerStates) {
+                hydrateLocalPlayerStates(state.localPlayerStates);
+            } else {
+                const legacyId = findPlayerById(myPlayerId) ? myPlayerId : null;
+                hydrateLocalPlayerStates({});
+                if (legacyId) {
+                    const migrated = ensureLocalPlayerState(legacyId);
+                    migrated.mistakes = mistakes;
+                    migrated.solvedMysteries = solvedMysteries;
+                    migrated.maxMistakes = currentMaxMistakes;
+                    migrated.correctSuspects = correctSuspects;
+                    migrated.package = mySinglePackage;
+                }
+            }
+
+            // Active context: the saved id when it still exists, otherwise
+            // the device owner. Never a positional fallback.
+            const restoredActiveId = findPlayerById(state.activeLocalViewingPlayerId)
+                ? state.activeLocalViewingPlayerId
+                : (findPlayerById(myPlayerId) ? myPlayerId : null);
+            activeLocalViewingPlayerId = restoredActiveId;
+            if (restoredActiveId) {
+                ensureLocalPlayerState(restoredActiveId);
+                applyPlayerStateToGlobals(restoredActiveId);
             }
 
             // Update UI elements
@@ -4624,23 +5286,19 @@ en: {
             updateScoreboardDisplay();
             renderSinglePackageInViewer();
             renderChatMessages();
+            renderSolvedBadges();
+            renderRoleBanners();
+            setupLocalFriendsMysterySwitcher();
+            renderActivePlayerLabel();
 
-            // Restore solved badges on Mystery Board
-            [1, 2, 3, 4].forEach(id => {
-                const badge = document.getElementById(`badge-q${id}`);
-                const btn = document.querySelector(`#card-q${id} .btn`);
-                if (badge && btn) {
-                    if (solvedMysteries.has(id)) {
-                        badge.textContent = currentLang === 'fa' ? "حل شد ✓" : "SOLVED ✓";
-                        badge.className = "badge badge-solved";
-                        btn.style.display = 'none';
-                    } else {
-                        badge.textContent = currentLang === 'fa' ? "حل نشده" : "UNSOLVED";
-                        badge.className = "badge badge-unsolved";
-                        btn.style.display = 'flex';
-                    }
-                }
-            });
+            if (jokerPlayerId) {
+                const trackerCard = document.getElementById('jokerTrackerCard');
+                if (trackerCard) trackerCard.style.display = 'flex';
+                updateJokerTrackerDisplay();
+            } else {
+                const trackerCard = document.getElementById('jokerTrackerCard');
+                if (trackerCard) trackerCard.style.display = 'none';
+            }
 
             // Resume clock
             startRoomClock(roomStartTime);
@@ -4662,7 +5320,13 @@ en: {
         }
         try {
             const state = JSON.parse(raw);
-            if (state.solvedMysteries && state.solvedMysteries.length === 4) {
+            const savedActiveId = state.activeLocalViewingPlayerId;
+            const savedActiveRecord = (state.localPlayerStates && savedActiveId)
+                ? state.localPlayerStates[savedActiveId] : null;
+            const solvedCount = (savedActiveRecord && Array.isArray(savedActiveRecord.solvedMysteries))
+                ? savedActiveRecord.solvedMysteries.length
+                : (state.solvedMysteries ? state.solvedMysteries.length : 0);
+            if (solvedCount === 4) {
                 card.style.display = 'none';
                 return;
             }
@@ -4670,7 +5334,6 @@ en: {
             const infoEl = document.getElementById('homeResumeCaseInfo');
             const timerEl = document.getElementById('homeResumeCaseTimer');
             if (infoEl) {
-                const solvedCount = state.solvedMysteries ? state.solvedMysteries.length : 0;
                 const bId = state.playerBadgeId || myPlayerBadgeId;
                 infoEl.textContent = currentLang === 'fa'
                     ? `اتاق: ${state.roomId || currentRoomId} | نشان: ${bId} | حل‌شده: ${solvedCount} از ۴`
@@ -4733,7 +5396,7 @@ en: {
     }
 
     function triggerJokerVictory(jId, elimCount, target, reason) {
-        const jokerPlayerP = realPlayers.find(p => p.id === jId) || realPlayers[0];
+        const jokerPlayerP = realPlayers.find(p => p.id === jId);
         const isR3Timeout = (reason === "Round 3 timeout without detective victory");
         recordCompletedMatchInGallery({
             winnerType: "JOKER_VICTORY",
@@ -4745,7 +5408,7 @@ en: {
         });
         playSfx('victory_fanfare');
         stopRoomClock();
-        const jokerPlayer = realPlayers.find(p => p.id === jId) || realPlayers[0];
+        const jokerPlayer = realPlayers.find(p => p.id === jId) || jokerPlayerP;
         const av = AVATARS.find(a => a.id === jokerPlayer.avatar) || AVATARS[0];
         document.getElementById('victoryAvatarEmoji').textContent = "🃏";
 
@@ -4804,7 +5467,7 @@ en: {
     function renderJokerRevealCard(jokerWon) {
         const card = document.getElementById('jokerRevealCard');
         if (!card) return;
-        const jokerPlayer = realPlayers.find(p => p.id === jokerPlayerId) || realPlayers[0];
+        const jokerPlayer = realPlayers.find(p => p.id === jokerPlayerId) || { nickname: '', avatar: 'detective' };
         const nameEl = document.getElementById('jokerRevealName');
         const badgeEl = document.getElementById('jokerOutcomeBadge');
         const statsEl = document.getElementById('jokerRevealStats');
@@ -4826,16 +5489,32 @@ en: {
     }
 
     // --- THE WILL ENGINE (FINAL ACTION OF ELIMINATED DETECTIVE) ---
-    function openWillCreationModal() {
+    function openWillCreationModal(playerId) {
         playSfx('mistake_buzz');
         const modal = document.getElementById('willCreationModal');
         if (!modal) return;
 
-        // Populate active players into target select (exclude self and eliminated players)
+        // The Will belongs to the eliminated detective — never to whoever
+        // sits at index zero of the roster.
+        captureActivePlayerState();
+        const ownerId = findPlayerById(playerId) ? playerId : resolveActiveViewingPlayerId();
+        if (!ownerId) {
+            showGameNotification({
+                title: currentLang === 'fa' ? 'خطای زمینه بازیکن' : 'Player context error',
+                message: currentLang === 'fa'
+                    ? 'صاحب وصیت‌نامه قابل تشخیص نیست؛ فرم باز نشد.'
+                    : 'The Will owner could not be resolved; the form was not opened.',
+                type: 'error'
+            });
+            return;
+        }
+        willOwnerPlayerId = ownerId;
+
+        // Populate active players into target select (exclude owner and eliminated players)
         const targetSelect = document.getElementById('willTargetSelect');
         if (targetSelect) {
             targetSelect.innerHTML = '';
-            const activeTargets = realPlayers.filter(p => p.id !== realPlayers[0].id && !p.isEliminated);
+            const activeTargets = realPlayers.filter(p => p.id !== ownerId && !p.isEliminated);
             if (activeTargets.length === 0) {
                 targetSelect.innerHTML = `<option value="">${currentLang === 'fa' ? 'هیچ کارآگاه فعالی باقی نمانده' : 'No active detectives'}</option>`;
             } else {
@@ -4914,13 +5593,20 @@ en: {
 
         if (willTimerInterval) clearInterval(willTimerInterval);
         playerWillSubmitted = true;
+        if (willOwnerPlayerId) ensureLocalPlayerState(willOwnerPlayerId).willSubmitted = true;
         document.getElementById('willCreationModal')?.classList.remove('active');
+
+        const owner = findPlayerById(willOwnerPlayerId) || findPlayerById(resolveActiveViewingPlayerId());
+        if (!owner) {
+            alert(currentLang === 'fa' ? "صاحب وصیت‌نامه قابل تشخیص نیست." : "The Will owner could not be resolved.");
+            return;
+        }
 
         const newWill = {
             id: 'will_' + Date.now(),
-            playerId: realPlayers[0].id,
-            playerNickname: myNickname,
-            playerAvatar: myAvatar,
+            playerId: owner.id,
+            playerNickname: owner.nickname,
+            playerAvatar: owner.avatar,
             willType: activeWillTab,
             targetPlayerId: targetId,
             targetPlayerNickname: targetPlayer ? targetPlayer.nickname : null,
@@ -4936,7 +5622,7 @@ en: {
         // Broadcast will to room
         dgNetworkRequest('POST', '/api/action', {
             roomId: currentRoomId,
-            playerId: myPlayerId,
+            playerId: owner.id,
             type: 'SUBMIT_WILL',
             will: newWill
         }).catch(() => {});
@@ -4951,7 +5637,7 @@ en: {
             broadcastText = `📜 [وصیت‌نامه - سوال آخر] از «${targetPlayer?.nickname}»: "${text}"`;
         }
         groupChatMessages.push({
-            sender: `وصیت‌نامه ${myNickname}`,
+            sender: `وصیت‌نامه ${owner.nickname}`,
             text: broadcastText,
             isMe: false,
             time: newWill.timestamp
@@ -4967,6 +5653,7 @@ en: {
     function skipPlayerWill() {
         if (willTimerInterval) clearInterval(willTimerInterval);
         playerWillSubmitted = true;
+        if (willOwnerPlayerId) ensureLocalPlayerState(willOwnerPlayerId).willSubmitted = true;
         document.getElementById('willCreationModal')?.classList.remove('active');
         playSfx('click');
         saveActiveCaseState('elimination');
@@ -5026,7 +5713,7 @@ en: {
                         </div>
                     ` : ''}
 
-                    ${(w.willType === 'QUESTION' && w.targetPlayerId === realPlayers[0].id && !w.answerText) ? `
+                    ${(w.willType === 'QUESTION' && w.targetPlayerId === resolveActiveViewingPlayerId() && !w.answerText) ? `
                         <div style="display: flex; gap: 6px; margin-top: 6px;">
                             <input class="input-field" id="willAnsInput_${w.id}" placeholder="پاسخ عمومی خود به این سوال را بنویسید..." style="font-size: 11px; padding: 6px 8px; flex: 1;" />
                             <button class="btn btn-sm" onclick="answerWillQuestionPrompt('${w.id}')" style="font-size: 11px; padding: 6px 10px;">ارسال پاسخ</button>
@@ -5222,7 +5909,7 @@ en: {
         const pNick = document.getElementById('v2ProfileNickname');
         if (pNick) pNick.textContent = nick;
         const pBadge = document.getElementById('v2ProfileBadgeId');
-        if (pBadge) pBadge.textContent = myBadgeId || 'DET-8492';
+        if (pBadge) pBadge.textContent = myPlayerBadgeId || 'DET-8492';
     }
 
     function openV2Modal(modalId) {
@@ -5371,14 +6058,15 @@ en: {
         if (profileNicknameInput) profileNicknameInput.value = myNickname;
         const homeCurrentNickname = document.getElementById('homeCurrentNickname');
         if (homeCurrentNickname) homeCurrentNickname.textContent = myNickname;
-        if (realPlayers && realPlayers[0]) realPlayers[0].nickname = myNickname;
+        const ownerRecord = findPlayerById(myPlayerId);
+        if (ownerRecord) ownerRecord.nickname = myNickname;
 
         // Load saved avatar
         const savedAv = localStorage.getItem('detective_avatar');
         if (savedAv && AVATARS.some(a => a.id === savedAv)) {
             myAvatar = savedAv;
         }
-        realPlayers[0].avatar = myAvatar;
+        if (findPlayerById(myPlayerId)) findPlayerById(myPlayerId).avatar = myAvatar;
         updateAvatarDisplay();
 
         // Load stored questions from localStorage
@@ -5402,7 +6090,7 @@ en: {
         const val = document.getElementById('profileNicknameInput').value.trim();
         if (val) {
             myNickname = val;
-            realPlayers[0].nickname = myNickname;
+            if (findPlayerById(myPlayerId)) findPlayerById(myPlayerId).nickname = myNickname;
             document.getElementById('homeCurrentNickname').textContent = myNickname;
             localStorage.setItem('detective_nickname', myNickname);
             renderLobbyPlayers();
@@ -5412,7 +6100,7 @@ en: {
     function selectAvatar(id) {
         playSfx('click');
         myAvatar = id;
-        realPlayers[0].avatar = myAvatar;
+        if (findPlayerById(myPlayerId)) findPlayerById(myPlayerId).avatar = myAvatar;
         localStorage.setItem('detective_avatar', myAvatar);
         updateAvatarDisplay();
         initAvatarCarousels();
@@ -5995,6 +6683,14 @@ en: {
         }
     }
 
+    // Stable, collision-free id for a newcomer. Length-based ids reused an
+    // existing player's id whenever somebody had left the lobby.
+    function nextPlayerId() {
+        let n = realPlayers.length + 1;
+        while (realPlayers.some(p => p.id === 'p' + n)) n++;
+        return 'p' + n;
+    }
+
     function addFriendToLobby() {
         const input = document.getElementById('addFriendNameInput');
         const name = input.value.trim();
@@ -6004,7 +6700,7 @@ en: {
         const usedAvatars = new Set(realPlayers.map(p => p.avatar));
         const freeAvatar = AVATARS.find(a => !usedAvatars.has(a.id)) || AVATARS[realPlayers.length % AVATARS.length];
 
-        const newId = `p${realPlayers.length + 1}`;
+        const newId = nextPlayerId();
         realPlayers.push({
             id: newId,
             nickname: name,
@@ -6121,6 +6817,11 @@ en: {
     // --- 10. QUESTION CREATION (MANUAL ONLY + SUGGESTIONS + SAVED QUESTIONS) ---
     function beginQuestionPhase() {
         playSfx('card_deal');
+        if (Array.isArray(realPlayers) && realPlayers.length >= 2) {
+            // New match: discard every record from the previous one so ids,
+            // packages, guesses and progress cannot be inherited.
+            resetLocalPlayerStates();
+        }
         originalPlayerCount = realPlayers.length || 4;
         bonusMistakeAllowance = 0;
         currentMaxMistakes = calculateEliminationMistakeThreshold(originalPlayerCount);
@@ -6142,6 +6843,16 @@ en: {
 
     function initLocalQuestionCreation() {
         const me = getLocalPlayer();
+        if (!me) {
+            showGameNotification({
+                title: currentLang === 'fa' ? 'خطای زمینه بازیکن' : 'Player context error',
+                message: currentLang === 'fa'
+                    ? 'کارآگاه این دستگاه در فهرست پرونده نیست.'
+                    : 'This device’s detective is not in the case roster.',
+                type: 'error'
+            });
+            return;
+        }
         document.getElementById('qInput1').value = '';
         document.getElementById('qInput2').value = '';
         document.getElementById('qInput3').value = '';
@@ -6328,6 +7039,13 @@ en: {
 
         const friend = localFriends[localFriendQcIndex];
         const av = AVATARS.find(a => a.id === friend.avatar) || AVATARS[0];
+
+        // Confidentiality gate: nothing belonging to this friend is painted
+        // until they confirm they are holding the device.
+        if (confirmedDeviceHolderId !== friend.id) {
+            openHandoffModal(friend.id, 'reveal', () => showLocalFriendQcScreen());
+            return;
+        }
 
         const hostSec = document.getElementById('qcHostSection');
         const localSec = document.getElementById('localFriendsQcSection');
@@ -6564,6 +7282,11 @@ en: {
         const friend = localFriends[localFriendAnsIndex];
         const av = AVATARS.find(a => a.id === friend.avatar) || AVATARS[0];
 
+        if (confirmedDeviceHolderId !== friend.id) {
+            openHandoffModal(friend.id, 'reveal', () => showLocalFriendAnsScreen());
+            return;
+        }
+
         const hostSec = document.getElementById('ansHostSection');
         const localSec = document.getElementById('localFriendsAnsSection');
         if (hostSec) hostSec.style.display = 'none';
@@ -6749,39 +7472,37 @@ en: {
         setupLocalMysteryBoard();
     }
 
-    // --- 12. GAME ASSIGNMENT ENGINE (EXACTLY 1 PACKAGE!) ---
+    // --- 12. GAME ASSIGNMENT ENGINE (EXACTLY 1 PACKAGE PER PLAYER!) ---
     function setupLocalMysteryBoard() {
-        const viewingId = activeLocalViewingPlayerId || myPlayerId;
-        if (serverGameState && serverGameState.playerPackages && serverGameState.playerPackages[viewingId]) {
-            mySinglePackage = serverGameState.playerPackages[viewingId];
-        } else {
-            // Fallback for single-device offline test
-            computeGameAssignmentAndSinglePackageFallback();
+        // Entering the board selects the device owner's own context. This is
+        // a real, named player — never an arbitrary array position.
+        if (!resolveActiveViewingPlayerId()) {
+            activeLocalViewingPlayerId = findPlayerById(myPlayerId) ? myPlayerId : null;
+        }
+        const activeId = resolveActiveViewingPlayerId();
+        if (!activeId) {
+            showGameNotification({
+                title: currentLang === 'fa' ? 'خطای زمینه بازیکن' : 'Player context error',
+                message: currentLang === 'fa'
+                    ? 'هیچ کارآگاه معتبری برای این دستگاه یافت نشد. پرونده‌ای نمایش داده نمی‌شود.'
+                    : 'No valid detective was found for this device. No case file will be shown.',
+                type: 'error'
+            });
+            return;
         }
 
-        if (serverGameState && serverGameState.playerSolutions && serverGameState.playerSolutions[viewingId]) {
-            correctSuspects = serverGameState.playerSolutions[viewingId];
-        }
+        // Materialise a record for every player who shares this device so
+        // that switching is instant and lossless from the first tap.
+        realPlayers
+            .filter(p => p.id === myPlayerId || p.isLocalFriend)
+            .forEach(p => ensureLocalPlayerState(p.id));
 
-        renderSinglePackageContent();
-        setupLocalFriendsMysterySwitcher();
-        updateScoreboardDisplay();
-        updateMistakesDisplay();
-        renderPublishedWills();
-        updateRevealedEvidenceBadge();
+        ensureLocalPackagesForAllPlayers();
 
-        // Update Joker / Detective banners
-        if (myPlayerId === jokerPlayerId) {
-            const jBanner = document.getElementById('jokerDossierBanner');
-            if (jBanner) jBanner.style.display = 'block';
-            const accuseBanner = document.getElementById('secretJokerAccuseBanner');
-            if (accuseBanner) accuseBanner.style.display = 'none';
-        } else {
-            const jBanner = document.getElementById('jokerDossierBanner');
-            if (jBanner) jBanner.style.display = 'none';
-            const accuseBanner = document.getElementById('secretJokerAccuseBanner');
-            if (accuseBanner) accuseBanner.style.display = 'block';
-        }
+        ensureLocalPlayerState(activeId);
+        applyPlayerStateToGlobals(activeId);
+        captureActivePlayerState();
+        renderActivePlayerContext();
 
         goToScreen('distribution');
         saveActiveCaseState('distribution');
@@ -6792,54 +7513,41 @@ en: {
         const container = document.getElementById('localMysteryPlayerTabs');
         if (!switcher || !container) return;
 
+        // Local (shared-device) players: the device owner plus everyone who
+        // was added as a local friend. Remote players are never switchable
+        // here — their private context lives on their own device.
         const localPlayers = realPlayers.filter(p => p.id === myPlayerId || p.isLocalFriend);
+        const activeId = resolveActiveViewingPlayerId();
+
         if (localPlayers.length <= 1) {
             switcher.style.display = 'none';
             return;
         }
 
+        localPlayers.forEach(p => ensureLocalPlayerState(p.id));
+
         switcher.style.display = 'block';
         container.innerHTML = '';
 
-        if (!activeLocalViewingPlayerId) {
-            activeLocalViewingPlayerId = myPlayerId;
-        }
-
         localPlayers.forEach(p => {
             const av = AVATARS.find(a => a.id === p.avatar) || AVATARS[0];
-            const isViewing = p.id === activeLocalViewingPlayerId;
+            const st = ensureLocalPlayerState(p.id);
+            const isViewing = p.id === activeId;
+
+            const status = p.isEliminated
+                ? '✕'
+                : (st.solvedMysteries.size >= 4 ? '★' : (st.solvedMysteries.size > 0 ? `${st.solvedMysteries.size}/4` : ''));
+
             const btn = document.createElement('button');
             btn.className = isViewing ? 'btn btn-sm' : 'btn btn-secondary btn-sm';
             btn.style.padding = '4px 10px';
             btn.style.fontSize = '11px';
             btn.style.whiteSpace = 'nowrap';
-            btn.innerHTML = `${av.emoji} ${escapeHtml(p.nickname)} ${p.isHost ? '👑' : ''}`;
-            btn.onclick = () => switchActiveLocalMysteryPlayer(p.id);
+            btn.setAttribute('data-player-id', p.id);
+            btn.setAttribute('aria-pressed', isViewing ? 'true' : 'false');
+            btn.innerHTML = `${av.emoji} ${escapeHtml(p.nickname)}${status ? ` <span style="opacity:0.75;">${status}</span>` : ''}`;
+            btn.onclick = () => requestPlayerSwitch(p.id);
             container.appendChild(btn);
-        });
-    }
-
-    function switchActiveLocalMysteryPlayer(playerId) {
-        playSfx('click');
-        activeLocalViewingPlayerId = playerId;
-
-        if (serverGameState && serverGameState.playerPackages && serverGameState.playerPackages[playerId]) {
-            mySinglePackage = serverGameState.playerPackages[playerId];
-        }
-        if (serverGameState && serverGameState.playerSolutions && serverGameState.playerSolutions[playerId]) {
-            correctSuspects = serverGameState.playerSolutions[playerId];
-        }
-
-        renderSinglePackageContent();
-        setupLocalFriendsMysterySwitcher();
-        updateScoreboardDisplay();
-        updateMistakesDisplay();
-
-        const viewingPlayer = realPlayers.find(p => p.id === playerId);
-        showGameNotification({
-            title: `📱 پرونده کارآگاه ${viewingPlayer ? viewingPlayer.nickname : ''}`,
-            message: `نمایش تخته معما و پاکت مدارک اختصاصی این کارآگاه.`,
-            type: 'info'
         });
     }
 
@@ -6852,29 +7560,69 @@ en: {
         renderSinglePackageContent();
     }
 
-    function computeGameAssignmentAndSinglePackageFallback() {
-        const p1 = realPlayers[0] || { id: "p1" };
-        const p2 = realPlayers[1] || { id: "p2" };
-        const p3 = realPlayers[2] || { id: "p3" };
-        const p4 = realPlayers[3] || { id: "p4" };
+    // Offline fallback: builds one independent package and one independent
+    // solution set per player using the same ring formula as the networked
+    // distribution. Every record is keyed by player id, so no player ever
+    // receives another player's assignment.
+    function ensureLocalPackagesForAllPlayers() {
+        const N = realPlayers.length;
+        if (N < 2) return;
 
-        correctSuspects[1] = p2.id;
-        correctSuspects[2] = realPlayers[realPlayers.length - 1]?.id || p4.id;
+        const existing = (serverGameState && serverGameState.playerPackages)
+            ? Object.keys(serverGameState.playerPackages).length : 0;
+        if (existing >= N) return;
 
-        const author = p3;
-        const answerer = p4;
+        // Only the host may invent assignments. A joiner with no packages shows
+        // an explicit empty state instead of fabricating its own solutions.
+        if (!isHostMode) return;
 
-        correctSuspects[3] = author.id;
-        correctSuspects[4] = answerer.id;
+        if (!serverGameState) serverGameState = {};
+        if (!serverGameState.playerPackages) serverGameState.playerPackages = {};
+        if (!serverGameState.playerSolutions) serverGameState.playerSolutions = {};
 
-        mySinglePackage.authorId = author.id;
-        mySinglePackage.answererId = answerer.id;
-        mySinglePackage.q1 = currentLang === 'fa' ? "کدام هویت جعلی را برگزیده بودید؟" : "Which alias did you assume?";
-        mySinglePackage.a1 = currentLang === 'fa' ? "سفیر با نشان افتخار طلایی." : "The ambassador with golden seal.";
-        mySinglePackage.q2 = currentLang === 'fa' ? "جام زهرآلود در کجای تالار بود؟" : "Where was the poisoned goblet?";
-        mySinglePackage.a2 = currentLang === 'fa' ? "روی سینی نقره‌ای کنار شومینه." : "On the silver tray beside fireplace.";
-        mySinglePackage.q3 = currentLang === 'fa' ? "چه علامتی روی دعوت‌نامه نقش بسته بود؟" : "What symbol marked the invitation?";
-        mySinglePackage.a3 = currentLang === 'fa' ? "نقاب فانتوم با جوهر سرخ." : "A phantom mask in crimson ink.";
+        const half = Math.floor(N / 2);
+        for (let i = 0; i < N; i++) {
+            const player = realPlayers[i];
+            const answeredMyQs = realPlayers[(i + 1) % N];
+            const iAnsweredTheirQs = realPlayers[(i - 1 + N) % N];
+            const author = realPlayers[(i + half) % N];
+            const answerer = realPlayers[(i + half + 1) % N];
+
+            // Fallback copy is tagged with the author/answerer so that no two
+            // players end up with byte-identical packages.
+            const packageQuestions = (serverGameState.submittedQuestions && serverGameState.submittedQuestions[author.id]) || [
+                currentLang === 'fa' ? `پرسش ${author.nickname}: چه نشانه‌ای در صحنه جا گذاشتی؟` : `Question by ${author.nickname}: what trace did you leave at the scene?`,
+                currentLang === 'fa' ? `پرسش ${author.nickname}: آخرین بار کجا دیده شدی؟` : `Question by ${author.nickname}: where were you last seen?`,
+                currentLang === 'fa' ? `پرسش ${author.nickname}: چه چیزی را پنهان می‌کنی؟` : `Question by ${author.nickname}: what are you hiding?`
+            ];
+            const packageAnswers = (serverGameState.submittedAnswers && serverGameState.submittedAnswers[answerer.id]) || [
+                currentLang === 'fa' ? `پاسخ ${answerer.nickname}: در کتابخانه بودم و پرونده‌های قدیمی را بررسی می‌کردم.` : `Answer by ${answerer.nickname}: I was in the library reviewing old case files.`,
+                currentLang === 'fa' ? `پاسخ ${answerer.nickname}: ساعت جیبی عتیقه‌ای روی میز مانده بود.` : `Answer by ${answerer.nickname}: an antique pocket watch was left on the desk.`,
+                currentLang === 'fa' ? `پاسخ ${answerer.nickname}: هویت واقعی یکی از مظنونان.` : `Answer by ${answerer.nickname}: the true identity of one of the suspects.`
+            ];
+
+            if (!serverGameState.playerPackages[player.id]) {
+                serverGameState.playerPackages[player.id] = {
+                    authorId: author.id,
+                    authorNickname: author.nickname,
+                    authorAvatar: author.avatar,
+                    answererId: answerer.id,
+                    answererNickname: answerer.nickname,
+                    answererAvatar: answerer.avatar,
+                    q1: packageQuestions[0], a1: packageAnswers[0],
+                    q2: packageQuestions[1], a2: packageAnswers[1],
+                    q3: packageQuestions[2], a3: packageAnswers[2]
+                };
+            }
+            if (!serverGameState.playerSolutions[player.id]) {
+                serverGameState.playerSolutions[player.id] = {
+                    1: answeredMyQs.id,
+                    2: iAnsweredTheirQs.id,
+                    3: author.id,
+                    4: answerer.id
+                };
+            }
+        }
     }
 
     function openEvidenceBriefcase() {
@@ -6886,15 +7634,29 @@ en: {
         const container = document.getElementById('pvSinglePackageContent');
         if (!container) return;
 
+        const ctx = getActiveLocalContext();
+        const pkg = ctx.evidencePackage || emptyPackage();
+
+        if (!pkg.q1 && !pkg.q2 && !pkg.q3) {
+            container.innerHTML = `
+                <div class="card" style="text-align: center; padding: 20px 14px; color: var(--text-muted); font-size: 12.5px;">
+                    🔒 ${currentLang === 'fa'
+                        ? 'هنوز پاکتی برای این کارآگاه توزیع نشده است.'
+                        : 'No evidence package has been distributed to this detective yet.'}
+                </div>
+            `;
+            return;
+        }
+
         container.innerHTML = `
             <div class="card" style="border-right: 4px solid var(--accent);">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <span style="font-size: 11px; font-weight: 700; color: var(--accent);">${currentLang === 'fa' ? 'مدرک شماره ۱' : 'Evidence #1'}</span>
                     <span style="font-size: 10px; color: var(--text-muted);">${currentLang === 'fa' ? 'خطاب به یکدیگر' : 'Addressed to each other'}</span>
                 </div>
-                <p style="font-size: 14px; font-weight: 700; margin-top: 4px;">❓ ${escapeHtml(mySinglePackage.q1)}</p>
+                <p style="font-size: 14px; font-weight: 700; margin-top: 4px;">❓ ${escapeHtml(pkg.q1)}</p>
                 <p style="font-size: 13px; color: var(--text-secondary); margin-top: 4px; padding: 6px 10px; background: var(--surface-elevated); border-radius: 8px;">
-                    💬 ${escapeHtml(mySinglePackage.a1)}
+                    💬 ${escapeHtml(pkg.a1)}
                 </p>
             </div>
 
@@ -6903,9 +7665,9 @@ en: {
                     <span style="font-size: 11px; font-weight: 700; color: var(--primary);">${currentLang === 'fa' ? 'مدرک شماره ۲' : 'Evidence #2'}</span>
                     <span style="font-size: 10px; color: var(--text-muted);">${currentLang === 'fa' ? 'خطاب به یکدیگر' : 'Addressed to each other'}</span>
                 </div>
-                <p style="font-size: 14px; font-weight: 700; margin-top: 4px;">❓ ${escapeHtml(mySinglePackage.q2)}</p>
+                <p style="font-size: 14px; font-weight: 700; margin-top: 4px;">❓ ${escapeHtml(pkg.q2)}</p>
                 <p style="font-size: 13px; color: var(--text-secondary); margin-top: 4px; padding: 6px 10px; background: var(--surface-elevated); border-radius: 8px;">
-                    💬 ${escapeHtml(mySinglePackage.a2)}
+                    💬 ${escapeHtml(pkg.a2)}
                 </p>
             </div>
 
@@ -6914,15 +7676,15 @@ en: {
                     <span style="font-size: 11px; font-weight: 700; color: var(--gold);">${currentLang === 'fa' ? 'مدرک شماره ۳' : 'Evidence #3'}</span>
                     <span style="font-size: 10px; color: var(--text-muted);">${currentLang === 'fa' ? 'خطاب به یکدیگر' : 'Addressed to each other'}</span>
                 </div>
-                <p style="font-size: 14px; font-weight: 700; margin-top: 4px;">❓ ${escapeHtml(mySinglePackage.q3)}</p>
+                <p style="font-size: 14px; font-weight: 700; margin-top: 4px;">❓ ${escapeHtml(pkg.q3)}</p>
                 <p style="font-size: 13px; color: var(--text-secondary); margin-top: 4px; padding: 6px 10px; background: var(--surface-elevated); border-radius: 8px;">
-                    💬 ${escapeHtml(mySinglePackage.a3)}
+                    💬 ${escapeHtml(pkg.a3)}
                 </p>
             </div>
         `;
     }
 
-    
+
     function handlePlayerElimination(playerId, reason) {
         // STRICT INVARIANT: The Joker is permanently immune to elimination!
         if (playerId === jokerPlayerId) {
@@ -6966,13 +7728,22 @@ en: {
             return;
         }
 
-        // 5. Offer Will if local player was eliminated
-        if (playerId === myPlayerId) {
+        // 5. Offer the Will to the eliminated detective, resolved by id.
+        const activeViewerId = resolveActiveViewingPlayerId();
+        if (playerId === activeViewerId) {
             if (!playerWillSubmitted) {
-                openWillCreationModal();
+                openWillCreationModal(playerId);
             } else {
                 goToScreen('elimination');
             }
+        } else if (playerId === myPlayerId || (victim && victim.isLocalFriend)) {
+            showGameNotification({
+                title: currentLang === 'fa' ? 'نوبت وصیت‌نامه' : 'Will pending',
+                message: currentLang === 'fa'
+                    ? `«${victim.nickname}» حذف شد. برای ثبت وصیت‌نامه، پرونده فعال را به ایشان تغییر دهید.`
+                    : `"${victim.nickname}" was eliminated. Switch the active case to them to record their Will.`,
+                type: 'warning'
+            });
         }
     }
 
@@ -6985,19 +7756,29 @@ en: {
             return;
         }
 
+        // The eliminated detective's OWN package. Reading the package that
+        // happens to be open on screen used to publish the wrong evidence.
+        captureActivePlayerState();
+        const held = resolvePackageForPlayer(playerId);
+        const hasContent = !!(held && (held.q1 || held.q2 || held.q3));
+
         // Create authoritative public package record
         const pkgData = {
             packageId: `rev_pkg_${playerId}`,
             eliminatedPlayerId: playerId,
             eliminatedPlayerNickname: victimNick,
-            authorNickname: currentLang === 'fa' ? "کارآگاه نویسنده" : "Author Detective",
-            answererNickname: currentLang === 'fa' ? "کارآگاه پاسخ‌دهنده" : "Answerer Detective",
-            q1: mySinglePackage.q1 || "سوال نخست پرونده",
-            a1: mySinglePackage.a1 || "پاسخ ثبت‌شده نخست",
-            q2: mySinglePackage.q2 || "سوال دوم پرونده",
-            a2: mySinglePackage.a2 || "پاسخ ثبت‌شده دوم",
-            q3: mySinglePackage.q3 || "سوال سوم پرونده",
-            a3: mySinglePackage.a3 || "پاسخ ثبت‌شده سوم",
+            eliminatedPlayerBadge: (victim && victim.badgeId) || '',
+            authorId: (held && held.authorId) || '',
+            authorNickname: (held && held.authorNickname) || (currentLang === 'fa' ? "کارآگاه نویسنده" : "Author Detective"),
+            answererId: (held && held.answererId) || '',
+            answererNickname: (held && held.answererNickname) || (currentLang === 'fa' ? "کارآگاه پاسخ‌دهنده" : "Answerer Detective"),
+            q1: hasContent ? (held.q1 || '') : '',
+            a1: hasContent ? (held.a1 || '') : '',
+            q2: hasContent ? (held.q2 || '') : '',
+            a2: hasContent ? (held.a2 || '') : '',
+            q3: hasContent ? (held.q3 || '') : '',
+            a3: hasContent ? (held.a3 || '') : '',
+            unavailable: !hasContent,
             revealedAt: Date.now()
         };
 
@@ -7010,6 +7791,32 @@ en: {
             type: 'PACKAGE_REVEAL',
             revealedPackage: pkgData
         }).catch(() => {});
+    }
+
+    /* Scenario replays describe revealed packages with holder/author/answerer
+       ids plus parallel question/answer arrays. Adapt them to the engine
+       record so the revealed-evidence modal shows honest content. */
+    function renderPublicPackages() {
+        const list = Array.isArray(publicRevealedPackages) ? publicRevealedPackages : [];
+        publiclyRevealedPackages = list.map(pkg => {
+            const questions = pkg.questions || [];
+            const answers = pkg.answers || [];
+            return {
+                packageId: pkg.packageId || `rev_pkg_${pkg.holderPlayerId}`,
+                eliminatedPlayerId: pkg.holderPlayerId,
+                eliminatedPlayerNickname: pkg.holderPlayerNickname,
+                authorId: pkg.authorPlayerId || '',
+                authorNickname: pkg.authorPlayerNickname || '',
+                answererId: pkg.answererPlayerId || '',
+                answererNickname: pkg.answererPlayerNickname || '',
+                q1: questions[0] || '', a1: answers[0] || '',
+                q2: questions[1] || '', a2: answers[1] || '',
+                q3: questions[2] || '', a3: answers[2] || '',
+                unavailable: questions.length === 0,
+                revealedAt: Date.now()
+            };
+        });
+        updateRevealedEvidenceBadge();
     }
 
     function updateRevealedEvidenceBadge() {
@@ -7030,14 +7837,14 @@ en: {
                 </div>
             `;
         } else {
-            container.innerHTML = publiclyRevealedPackages.map(pkg => `
-                <div class="revealed-package-card">
-                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(194, 162, 90, 0.25); padding-bottom: 6px;">
-                        <span style="font-weight: 800; color: var(--accent); font-size: 13px;">
-                            🔍 مدارک کارآگاه «${escapeHtml(pkg.eliminatedPlayerNickname)}»
-                        </span>
-                        <span class="tag-pill" style="background: rgba(155, 43, 51, 0.2); color: var(--error);">فاش‌شده (عمومی)</span>
-                    </div>
+            container.innerHTML = publiclyRevealedPackages.map(pkg => {
+                const body = pkg.unavailable
+                    ? `<div class="revealed-qa-box" style="color: var(--text-muted); font-size: 11.5px;">
+                           ${currentLang === 'fa'
+                               ? 'پاکت این کارآگاه در پرونده ثبت نشده بود؛ هیچ محتوایی جایگزین نشد.'
+                               : 'No package was recorded for this detective; no content was substituted.'}
+                       </div>`
+                    : `
                     <div class="revealed-qa-box">
                         <div style="font-weight: 700; font-size: 12px;">❓ ۱: ${escapeHtml(pkg.q1)}</div>
                         <div style="color: var(--text-secondary); font-size: 11.5px; margin-top: 2px;">💬 ${escapeHtml(pkg.a1)}</div>
@@ -7049,9 +7856,27 @@ en: {
                     <div class="revealed-qa-box">
                         <div style="font-weight: 700; font-size: 12px;">❓ ۳: ${escapeHtml(pkg.q3)}</div>
                         <div style="color: var(--text-secondary); font-size: 11.5px; margin-top: 2px;">💬 ${escapeHtml(pkg.a3)}</div>
+                    </div>`;
+
+                const identities = (!pkg.unavailable && (pkg.authorNickname || pkg.answererNickname))
+                    ? `<div style="font-size: 10.5px; color: var(--text-muted); margin-top: 4px;">
+                           ${currentLang === 'fa' ? 'نویسنده' : 'Author'}: ${escapeHtml(pkg.authorNickname || '—')}
+                           · ${currentLang === 'fa' ? 'پاسخ‌دهنده' : 'Answerer'}: ${escapeHtml(pkg.answererNickname || '—')}
+                       </div>`
+                    : '';
+
+                return `
+                <div class="revealed-package-card" data-package-id="${escapeHtml(pkg.packageId || '')}">
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(194, 162, 90, 0.25); padding-bottom: 6px;">
+                        <span style="font-weight: 800; color: var(--accent); font-size: 13px;">
+                            🔍 ${currentLang === 'fa' ? 'مدارک کارآگاه' : 'Evidence of'} «${escapeHtml(pkg.eliminatedPlayerNickname)}»
+                        </span>
+                        <span class="tag-pill" style="background: rgba(155, 43, 51, 0.2); color: var(--error);">${currentLang === 'fa' ? 'فاش‌شده (عمومی)' : 'REVEALED'}</span>
                     </div>
-                </div>
-            `).join('');
+                    ${identities}
+                    ${body}
+                </div>`;
+            }).join('');
         }
 
         if (modal) modal.classList.add('active');
@@ -7067,7 +7892,16 @@ en: {
 
     function openJokerAccusationModal() {
         playSfx('click');
-        if (myPlayerId === jokerPlayerId) {
+        const ctx = getActiveLocalContext();
+        if (!ctx.ok || !ctx.player) {
+            showGameNotification({
+                title: currentLang === 'fa' ? 'خطای زمینه بازیکن' : 'Player context error',
+                message: currentLang === 'fa' ? 'کارآگاه فعال قابل تشخیص نیست.' : 'The active detective could not be resolved.',
+                type: 'error'
+            });
+            return;
+        }
+        if (ctx.isJoker) {
             alert(currentLang === 'fa' ? "جوکر نمی‌تواند خودش را متهم کند!" : "Joker cannot accuse!");
             return;
         }
@@ -7085,7 +7919,7 @@ en: {
 
         if (grid) {
             grid.innerHTML = '';
-            realPlayers.filter(p => p.id !== myPlayerId && !p.isEliminated).forEach(p => {
+            realPlayers.filter(p => p.id !== ctx.playerId && !p.isEliminated).forEach(p => {
                 const av = AVATARS.find(a => a.id === p.avatar) || AVATARS[0];
                 const card = document.createElement('div');
                 card.className = 'suspect-card';
@@ -7126,13 +7960,17 @@ en: {
         if (selectedJokerSuspectId === jokerPlayerId) {
             // Correct Joker Identification!
             playSfx('victory_fanfare');
+            const accuserCtx = getActiveLocalContext();
+            const accuserId = accuserCtx.ok ? accuserCtx.playerId : myPlayerId;
             hasCorrectlyIdentifiedJoker = true;
-            correctJokerIdentifiers.add(myPlayerId);
+            correctJokerIdentifiers.add(accuserId);
+            captureActivePlayerState();
 
             // Bonus formula: minOf(3, maxOf(1, (N+7)/8))
             const bonus = Math.min(3, Math.max(1, Math.floor((originalPlayerCount + 7) / 8)));
             bonusMistakeAllowance += bonus;
             currentMaxMistakes = calculateEliminationMistakeThreshold(originalPlayerCount) + bonusMistakeAllowance;
+            captureActivePlayerState();
             updateMistakesDisplay();
 
             const bonusSpan = document.getElementById('goldenEnvelopeBonusText');
@@ -7167,11 +8005,13 @@ en: {
                 // First wrong accusation: forfeit unused bonus mistakes
                 bonusMistakeAllowance = 0;
                 currentMaxMistakes = calculateEliminationMistakeThreshold(originalPlayerCount);
+                captureActivePlayerState();
                 updateMistakesDisplay();
                 document.getElementById('jokerWarningModal')?.classList.add('active');
             } else {
-                // Second wrong accusation: eliminate detective immediately!
-                handlePlayerElimination(myPlayerId, 'SECOND_WRONG_JOKER_IDENTIFICATION');
+                // Second wrong accusation: eliminate the accusing detective.
+                const ownerCtx = getActiveLocalContext();
+                handlePlayerElimination(ownerCtx.ok ? ownerCtx.playerId : myPlayerId, 'SECOND_WRONG_JOKER_IDENTIFICATION');
             }
         }
     }
@@ -7191,33 +8031,120 @@ en: {
         document.getElementById('collectivePenaltyModal')?.classList.remove('active');
     }
 
-    // --- COMPLETE JOKER DATABASE DOSSIER (EXCLUSIVELY FOR JOKER) ---
+    /* --- COMPLETE JOKER EVIDENCE ARCHIVE (EXCLUSIVELY FOR THE JOKER) ---
+       Every package is listed with the identity of the detective it belongs
+       to. The gate is the active player's role, not the device owner: a
+       local friend who *is* the Joker gets their archive, and a local friend
+       who is not the Joker never does. No content is ever invented — if a
+       package has not been distributed yet the entry says so. */
+    function buildJokerArchive() {
+        const ctx = getActiveLocalContext();
+        if (!ctx.ok || !ctx.isJoker) return null; // hard role gate
+        captureActivePlayerState();
+
+        const nameOf = id => {
+            const p = realPlayers.find(x => x.id === id);
+            return p ? p.nickname : '';
+        };
+
+        return realPlayers.map(p => {
+            const pkg = resolvePackageForPlayer(p.id);
+            const sol = resolveSolutionsForPlayer(p.id);
+            return {
+                playerId: p.id,
+                nickname: p.nickname,
+                avatar: p.avatar,
+                badgeId: p.badgeId || '',
+                isEliminated: !!p.isEliminated,
+                isJoker: p.id === jokerPlayerId,
+                packageId: pkg ? `PKG-${p.id}` : null,
+                authorNickname: pkg ? (pkg.authorNickname || nameOf(pkg.authorId) || '') : '',
+                answererNickname: pkg ? (pkg.answererNickname || nameOf(pkg.answererId) || '') : '',
+                qa: pkg ? [
+                    { q: pkg.q1 || '', a: pkg.a1 || '' },
+                    { q: pkg.q2 || '', a: pkg.a2 || '' },
+                    { q: pkg.q3 || '', a: pkg.a3 || '' }
+                ] : null,
+                solutions: sol ? [
+                    { n: 1, id: sol[1] },
+                    { n: 2, id: sol[2] },
+                    { n: 3, id: sol[3] },
+                    { n: 4, id: sol[4] }
+                ].map(s => ({ n: s.n, name: nameOf(s.id) || '—' })) : null
+            };
+        });
+    }
+
     function openJokerDatabaseModal() {
         playSfx('click');
-        if (myPlayerId !== jokerPlayerId) {
-            alert(currentLang === 'fa' ? "فقط جوکر به این پایگاه داده دسترسی دارد!" : "Only the Joker has access!");
+        const ctx = getActiveLocalContext();
+        if (!ctx.ok || !ctx.isJoker) {
+            showGameNotification({
+                title: currentLang === 'fa' ? 'دسترسی غیرمجاز' : 'Access denied',
+                message: currentLang === 'fa'
+                    ? 'آرشیو کامل مدارک فقط برای جوکر همین پرونده قابل مشاهده است.'
+                    : 'The complete evidence archive is only available to this case’s Joker.',
+                type: 'error'
+            });
             return;
         }
 
         const modal = document.getElementById('jokerDatabaseModal');
         const container = document.getElementById('jokerDatabaseContainer');
+        const summary = document.getElementById('jokerArchiveSummary');
         if (!container) return;
 
-        const qList = realPlayers.map((p, idx) => `
-            <div style="background: rgba(0,0,0,0.4); border-radius: 8px; padding: 8px; margin-bottom: 6px;">
-                <span style="font-weight: 800; color: #D98A8A;">نویسنده: ${escapeHtml(p.nickname)}</span>
-                <div style="font-size: 11px; color: #EDE8DC; margin-top: 2px;">• سوال ۱: ${escapeHtml(p.nickname)} راز من چیست؟</div>
-                <div style="font-size: 11px; color: #EDE8DC;">• سوال ۲: در پرونده چه نقشی داری؟</div>
-                <div style="font-size: 11px; color: #EDE8DC;">• سوال ۳: به چه کسی شک داری؟</div>
-            </div>
-        `).join('');
+        const rows = buildJokerArchive();
+        if (!rows) return;
 
-        container.innerHTML = `
-            <div style="font-size: 12px; line-height: 1.5;">
-                <h4 style="color: #FBBF24; margin-bottom: 4px;">📂 آرشیو سوالات و پاسخ‌های پرونده:</h4>
-                ${qList}
-            </div>
-        `;
+        const withPackage = rows.filter(r => r.qa).length;
+        if (summary) {
+            summary.textContent = currentLang === 'fa'
+                ? `${rows.length} کارآگاه • ${withPackage} پاکت توزیع‌شده • هر پاکت با نام صاحبش`
+                : `${rows.length} detectives • ${withPackage} packages distributed • each labelled with its owner`;
+        }
+
+        container.innerHTML = rows.map(row => {
+            const av = AVATARS.find(a => a.id === row.avatar) || AVATARS[0];
+            const rolePill = row.isJoker
+                ? `<span class="tag-pill" style="background: rgba(163,58,69,0.25); color:#D98A8A;">${currentLang === 'fa' ? 'جوکر' : 'JOKER'}</span>`
+                : `<span class="tag-pill" style="background: rgba(194,162,90,0.18); color:var(--accent);">${currentLang === 'fa' ? 'کارآگاه' : 'DETECTIVE'}</span>`;
+            const elimPill = row.isEliminated
+                ? `<span class="tag-pill" style="background: rgba(155,43,51,0.2); color:var(--error);">${currentLang === 'fa' ? 'حذف‌شده' : 'ELIMINATED'}</span>`
+                : '';
+            const body = row.qa
+                ? row.qa.map((qa, i) => `
+                    <div style="background: rgba(0,0,0,0.35); border-radius: 8px; padding: 6px 8px; margin-top: 4px;">
+                        <div style="font-weight: 700; font-size: 11.5px; color: #EDE8DC;">❓ ${i + 1}: ${escapeHtml(qa.q)}</div>
+                        <div style="font-size: 11px; color: #B6AE9D; margin-top: 2px;">💬 ${escapeHtml(qa.a)}</div>
+                    </div>`).join('')
+                : `<div style="font-size: 11px; color: var(--text-muted); padding: 6px 0;">${currentLang === 'fa' ? 'این پاکت هنوز توزیع نشده است.' : 'This package has not been distributed yet.'}</div>`;
+
+            const solutions = row.solutions
+                ? `<div style="font-size: 10.5px; color: #E0C888; margin-top: 6px; line-height: 1.6;">
+                       ${row.solutions.map(s => `معمای ${s.n}: <b>${escapeHtml(s.name)}</b>`).join(' • ')}
+                   </div>`
+                : '';
+
+            return `
+                <div class="joker-archive-entry" data-player-id="${escapeHtml(row.playerId)}" style="border: 1px solid rgba(163,58,69,0.45); border-radius: 10px; padding: 8px 10px; background: rgba(11,13,18,0.65);">
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <span style="font-size: 22px;">${av.emoji}</span>
+                        <span style="font-weight: 800; font-size: 13px; color: #EDE8DC;">${escapeHtml(row.nickname)}</span>
+                        <span class="tag-pill" style="font-family: monospace; font-size: 10px; background: rgba(194,162,90,0.15); color: var(--accent);">${escapeHtml(row.badgeId || row.playerId)}</span>
+                        ${rolePill}${elimPill}
+                        <span style="margin-inline-start: auto; font-family: monospace; font-size: 10px; color: var(--text-muted);">${escapeHtml(row.packageId || '—')}</span>
+                    </div>
+                    <div style="font-size: 10.5px; color: var(--text-secondary); margin-top: 4px;">
+                        ${currentLang === 'fa' ? 'نویسنده سوالات' : 'Questions by'}: <b>${escapeHtml(row.authorNickname || '—')}</b>
+                        ·
+                        ${currentLang === 'fa' ? 'پاسخ‌دهنده' : 'Answers by'}: <b>${escapeHtml(row.answererNickname || '—')}</b>
+                    </div>
+                    ${body}
+                    ${solutions}
+                </div>
+            `;
+        }).join('');
 
         if (modal) modal.classList.add('active');
     }
@@ -7289,35 +8216,56 @@ en: {
             return;
         }
 
-        const targetCorrect = correctSuspects[currentModalChallenge];
-        const isCorrect = modalSelectedSuspect === targetCorrect;
+        // The guess belongs to whoever holds the device right now — resolved
+        // from the active context, not from the device owner or index zero.
+        const ctx = getActiveLocalContext();
+        if (!ctx.ok || !ctx.player) {
+            closeDeductionModal();
+            showGameNotification({
+                title: currentLang === 'fa' ? 'خطای زمینه بازیکن' : 'Player context error',
+                message: currentLang === 'fa'
+                    ? 'کارآگاه فعال قابل تشخیص نیست؛ این حدس ثبت نشد.'
+                    : 'The active detective could not be resolved; this guess was not recorded.',
+                type: 'error'
+            });
+            return;
+        }
+        const actor = ctx.player;
+        const actorId = ctx.playerId;
+        const challengeNum = currentModalChallenge;
+        const guessedSuspect = modalSelectedSuspect;
+
+        const targetCorrect = ctx.correctSuspects[challengeNum];
+        const isCorrect = guessedSuspect === targetCorrect;
 
         closeDeductionModal();
 
-        const me = getLocalPlayer();
-
         if (isCorrect) {
             playSfx('clue_solve');
-            solvedMysteries.add(currentModalChallenge);
-            me.rightGuesses = solvedMysteries.size;
+            solvedMysteries.add(challengeNum);
+            actor.rightGuesses = solvedMysteries.size;
+            logGuessForPlayer(actorId, challengeNum, true, guessedSuspect);
+            captureActivePlayerState();
 
-            const badge = document.getElementById(`badge-q${currentModalChallenge}`);
+            const badge = document.getElementById(`badge-q${challengeNum}`);
             if (badge) {
                 badge.textContent = currentLang === 'fa' ? "حل شد ✓" : "SOLVED ✓";
                 badge.className = "badge badge-solved";
             }
-            const cardBtn = document.querySelector(`#card-q${currentModalChallenge} .btn`);
+            const cardBtn = document.querySelector(`#card-q${challengeNum} .btn`);
             if (cardBtn) cardBtn.style.display = 'none';
 
             updateScoreboardDisplay();
+            updateMistakesDisplay();
+            setupLocalFriendsMysterySwitcher();
             saveActiveCaseState('mystery-board');
 
-            // Broadcast to room
+            // Broadcast to room as the detective who actually guessed
             dgNetworkRequest('POST', '/api/action', {
                 roomId: currentRoomId,
-                playerId: myPlayerId,
+                playerId: actorId,
                 type: 'DEDUCTION_UPDATE',
-                challengeNum: currentModalChallenge,
+                challengeNum: challengeNum,
                 isCorrect: true,
                 solvedCount: solvedMysteries.size,
                 mistakes: mistakes,
@@ -7326,28 +8274,31 @@ en: {
 
             if (solvedMysteries.size === 4) {
                 // ALL 4 MYSTERIES SOLVED! IMMEDIATE VICTORY!
-                triggerNormalVictory(me);
+                triggerNormalVictory(actor);
             } else {
                 checkEarlyRoundAdvancement();
             }
         } else {
-            // Mistake consumed!
+            // Mistake consumed by this player only.
             playSfx('mistake_buzz');
             mistakes++;
-            me.wrongGuesses = mistakes;
+            actor.wrongGuesses = mistakes;
+            logGuessForPlayer(actorId, challengeNum, false, guessedSuspect);
+            captureActivePlayerState();
 
             updateMistakesDisplay();
             updateScoreboardDisplay();
+            setupLocalFriendsMysterySwitcher();
             saveActiveCaseState('mystery-board');
 
             const isEliminated = mistakes >= currentMaxMistakes;
 
-            // Broadcast to room
+            // Broadcast to room as the detective who actually guessed
             dgNetworkRequest('POST', '/api/action', {
                 roomId: currentRoomId,
-                playerId: myPlayerId,
+                playerId: actorId,
                 type: 'DEDUCTION_UPDATE',
-                challengeNum: currentModalChallenge,
+                challengeNum: challengeNum,
                 isCorrect: false,
                 solvedCount: solvedMysteries.size,
                 mistakes: mistakes,
@@ -7355,7 +8306,7 @@ en: {
             }).catch(() => {});
 
             if (isEliminated) {
-                handlePlayerElimination(me.id);
+                handlePlayerElimination(actorId);
             }
         }
     }
@@ -7536,9 +8487,13 @@ en: {
         countedEliminations = new Set();
         publishedWills = [];
         playerWillSubmitted = false;
+        willOwnerPlayerId = null;
         updateWillBadgeCount();
-        realPlayers[0].rightGuesses = 0;
-        realPlayers[0].wrongGuesses = 0;
+        realPlayers.forEach(p => {
+            p.rightGuesses = 0;
+            p.wrongGuesses = 0;
+        });
+        resetLocalPlayerStates();
         clearActiveCaseState();
         updateMistakesDisplay();
         updateScoreboardDisplay();
@@ -8057,6 +9012,11 @@ en: {
             badgeId: p.badgeId
         }));
 
+        // Every scenario is presented from the perspective of its first
+        // player; all other players keep their own records untouched.
+        resetLocalPlayerStates();
+        activeLocalViewingPlayerId = sc.data.players[0].id;
+
         // 2. Setup Joker State
         jokerPlayerId = sc.data.jokerDossier.jokerPlayerId;
         jokerTarget = sc.data.jokerDossier.targetEliminations;
@@ -8081,13 +9041,20 @@ en: {
         currentMaxMistakes = totalMistakeAllowance;
         hasSecretAccusedJoker = !!sc.data.players[0].hasSecretAccusedJoker;
         identifiedJokerSuccessfully = !!sc.data.players[0].identifiedJokerSuccessfully;
-        solvedMysteries = new Set(sc.data.players[0].solvedCount === 4 ? [0, 1, 2, 3] : (sc.data.players[0].solvedCount === 3 ? [0, 1, 2] : [0, 1]));
+        solvedMysteries = new Set(
+            [1, 2, 3, 4].slice(0, Math.max(0, Math.min(4, sc.data.players[0].solvedCount || 0)))
+        );
 
         if (sc.data.publicRevealedPackages) {
             publicRevealedPackages = sc.data.publicRevealedPackages;
         } else {
             publicRevealedPackages = [];
         }
+
+        // Mirror the authored scenario into the perspective player's record
+        // so the context resolver and every pane agree on the same source.
+        ensureLocalPlayerState(sc.data.players[0].id);
+        captureActivePlayerState();
 
         if (sc.data.matchConfig) {
             currentRoundNumber = sc.data.matchConfig.roundNumber || 1;
@@ -8103,7 +9070,7 @@ en: {
         updateRoundDisplay();
         renderPublicPackages();
 
-        if (realPlayers[0].id === jokerPlayerId) {
+        if (isPlayerTheJoker(resolveActiveViewingPlayerId())) {
             initJokerRole();
             updateJokerTrackerDisplay();
         } else {
@@ -8123,8 +9090,8 @@ en: {
         // Trigger finish if complete
         if (sc.data.outcome.winnerType === 'JOKER_VICTORY') {
             triggerJokerVictory(jokerPlayerId, eligibleEliminationCount, jokerTarget);
-        } else if (sc.data.players[0].solvedCount === 4) {
-            triggerNormalVictory(realPlayers[0]);
+        } else if (sc.data.players[0].solvedCount === 4 && findPlayerById(sc.data.players[0].id)) {
+            triggerNormalVictory(findPlayerById(sc.data.players[0].id));
         } else {
             goToScreen('mystery-board');
         }
@@ -8452,7 +9419,7 @@ en: {
                 break;
 
             case 1: // Secret Joker Role
-                const joker = d.players.find(p => p.id === d.jokerDossier.jokerPlayerId) || d.players[0];
+                const joker = d.players.find(p => p.id === d.jokerDossier.jokerPlayerId) || { nickname: '', badgeId: '' };
                 const jokerAv = AVATARS.find(a => a.id === joker.avatar) || AVATARS[0];
                 content.innerHTML = `
                     <div style="font-size: 60px; margin-bottom: 6px;" class="cinema-badge-glow">🃏</div>
@@ -8812,20 +9779,26 @@ en: {
        ================================================================= */
     window.DG_GAME_INFO = function () {
         try {
-            const me = (typeof getLocalPlayer === 'function' ? getLocalPlayer() : null) || {};
-            const amJoker = !!jokerPlayerId && myPlayerId === jokerPlayerId;
-            const pkg = mySinglePackage || {};
+            const ctx = getActiveLocalContext();
+            const me = ctx.player || {};
+            const amJoker = !!ctx.ok && ctx.isJoker;
+            const pkg = ctx.evidencePackage || {};
             return {
                 lang: currentLang,
-                playerId: myPlayerId,
-                playerName: me.nickname || myNickname || '',
+                ok: ctx.ok,
+                playerId: ctx.playerId || myPlayerId,
+                deviceOwnerId: myPlayerId,
+                playerName: me.nickname || '',
                 playerBadge: me.badgeId || '',
                 isJoker: amJoker,
                 jokerTarget: amJoker ? (jokerTarget || 0) : null,
                 round: currentRound || 1,
+                solvedCount: ctx.solvedCount || 0,
+                mistakes: ctx.mistakes || 0,
+                maxMistakes: ctx.maxMistakes || 0,
+                isEliminated: !!ctx.isEliminated,
                 caseNumber: (typeof currentRoomId !== 'undefined' && currentRoomId) ? String(currentRoomId) : '',
-                viewingPlayerId: (typeof activeLocalViewingPlayerId !== 'undefined' && activeLocalViewingPlayerId)
-                    ? activeLocalViewingPlayerId : myPlayerId,
+                viewingPlayerId: ctx.playerId || null,
                 package: {
                     authorId: pkg.authorId || '',
                     answererId: pkg.answererId || '',

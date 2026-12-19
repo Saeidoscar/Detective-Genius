@@ -31,3 +31,29 @@
 6. `testJokerIdentificationAndPublicEvidenceOnWire`: End-to-end wire testing of secret Joker accusation and public package reveal.
 
 **Status:** 24/24 Tests Passed (100% Pass Rate).
+
+---
+
+## Local Multiplayer Engine Suite (JavaScript / jsdom)
+
+The shared-device engine is verified against the shipped asset tree — the suite
+boots `app/src/main/assets/www/index.html` itself, so it cannot drift from what
+the APK contains.
+
+```
+cd tests/local-multiplayer
+npm install
+npm test
+```
+
+- `engine.test.js` — 15 cases: full initialization through the real UI, player
+  switching in sequence and at random, independent guessing/histories,
+  independent mystery progress, evidence isolation, the Joker archive and its
+  access gate, round persistence, elimination reveals, restart cleanliness, UI
+  consistency, the pass-the-phone handoff gate, the no-first-player-fallback
+  invariant, and save/resume round-tripping.
+- `smoke.test.js` — 10 cases: boot, navigation across all 15 screens,
+  localisation, chat, scenario replay, the badge renderer, roster id uniqueness,
+  and the handoff gates on the question and answer turns.
+
+Architecture and root-cause notes: `docs/LOCAL_MULTIPLAYER_STATE.md`.
