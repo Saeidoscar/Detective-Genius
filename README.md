@@ -111,7 +111,8 @@ The preview server uses port `3000` by default. It serves the Android app's bund
 
 ## Repository guide
 
-- `app/` — Android application and embedded web UI/assets.
+- `apps/client/` — the V2 React + TypeScript client (Home, Lobby, Table). See its own README.
+- `app/` — the shipped V1 Android application and embedded web UI/assets.
 - `packages/engine-core/` — the canonical rules as a Kotlin Multiplatform library: domain models, protocol DTOs, assignment, rule validation, and authoritative game state.
 - `networking/` — local host/client networking and network tests.
 - `design-system/` — shared design tokens, avatars, and components.

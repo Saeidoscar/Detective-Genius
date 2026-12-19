@@ -99,16 +99,16 @@ Each milestone has a gate. A milestone is not done until its gate is green and r
 
 ---
 
-### M3 — The React client shell (one screen that is real)
+### M3 — The React client shell ✅ (complete)
+
+**Landed:** `apps/client` — React 18 + TS (strict) + Vite + Zustand + i18next, three screens (Home, Lobby, Table). The V1 translation corpus was **extracted, not retyped**: 524/524 keys with parity, plus 15 new keys (539 each). `MatchTransport` seam with `InMemoryTransport` (tests/dev) and a `WebSocketTransport` that throws rather than faking a match. 12 tests: language purity in both directions on every screen, snapshot-driven rendering, and a guard that fails if rule logic enters the client. 95.5 KB gzipped against a CI-enforced 150 KB budget. See `ADR-0008`.
+
+**Found and fixed:** one genuine mixed-language label inherited from V1 (`host_room_id_label`). The strict Persian test caught it; 29 further legacy strings still contain Latin tokens and are listed in `ADR-0008` for triage before the screens that use them ship.
+
 
 **Goal:** a working client architecture with **no game logic**, proving the stack.
 
-1. Scaffold `apps/client`: Vite + React + TS (strict), Zustand stores, i18next with the **extracted V1 corpus** (524×2 keys → JSON), Tailwind tokens from the noir CSS.
-2. Three screens only: Home, Lobby (create/join), and a read-only "table" that renders a state object it is *given*. No rules, no timers, no scoring — assert this in review: grep the client for arithmetic thresholds and expect zero hits.
-3. A `MatchTransport` interface with two implementations: `InMemoryTransport` (drives the UI from recorded engine snapshots — also the Storybook for every later screen) and `WebSocketTransport` (stub until M4).
-4. Port the language-mixing assertions from jsdom to Vitest + Testing Library: English mode contains no Persian codepoints outside an allowlist; Persian mode contains no Latin words outside an allowlist; no mixed strings in either direction.
-
-**Gate:** `pnpm test` green including the two language assertions; Lighthouse PWA-installable check deferred to M6; bundle under a stated budget; **zero game constants in `apps/client`**.
+**Gate:** met — tests green including both language assertions; bundle budget enforced in CI; **zero game constants in `apps/client`** (enforced by test, and the test was verified to fail). PWA installability remains an M6 gate.
 
 ---
 
@@ -249,6 +249,6 @@ Everything in M3 depends on it.
 | D-2 | Rotation path for the compromised key | Play App Signing + new upload key |
 | D-3 | iOS in the first milestone set? | No — shell in M7+, device-verified |
 | D-4 | Keep pass-the-phone single-device mode? | **DECIDED 2026-12-17: keep.** It is a shipped V1 mode and part of the parity checklist in M8. |
-| D-5 | Default language + RTL policy | Persian-first, locale override |
+| D-5 | Default language + RTL policy | **DECIDED 2026-12-19: Persian-first**, `fallbackLng: false`, RTL via `document.dir` |
 
-D-2 (key rotation) is now the only blocking decision for release work; M2 onward can proceed without it, but M7 cannot. D-3 and D-5 are needed before M5 and M3 respectively.
+D-2 (key rotation) is the only blocking decision left for release work: M2/M3 proceeded without it, M7 cannot. D-3 (iOS scope) is needed before M5.

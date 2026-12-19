@@ -1,0 +1,35 @@
+/*
+ * Design tokens carried over from the V1 web layer (app/src/main/assets/www/dg/tokens.css).
+ * Same noir palette, same type stack, so V2 looks like the product users already know.
+ * Names are the V1 names: no new colour system was invented for the rewrite.
+ */
+:root {
+  --dg-ink: #0b0d12;
+  --dg-ink-raised: #11141b;
+  --dg-ink-panel: #171b24;
+  --dg-ink-line: #2b323f;
+  --dg-gold: #c2a25a;
+  --dg-gold-bright: #e0c888;
+  --dg-gold-deep: #8a6f35;
+  --dg-oxblood: #6e222b;
+  --dg-oxblood-deep: #4a161d;
+  --dg-crimson: #a33a45;
+  --dg-emerald: #4c7a61;
+  --dg-amber: #c08a3e;
+  --dg-danger: #9b2b33;
+  --dg-text: #ede8dc;
+  --dg-text-muted: #847c6d;
+  --dg-text-on-gold: #17130b;
+
+  --dg-font-body: 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, system-ui, sans-serif;
+  --dg-font-display: 'Vazirmatn', Georgia, 'Times New Roman', serif;
+
+  --dg-radius: 14px;
+  --dg-space-1: 4px;
+  --dg-space-2: 8px;
+  --dg-space-3: 16px;
+  --dg-space-4: 24px;
+  --dg-space-5: 32px;
+
+  color-scheme: dark;
+}
