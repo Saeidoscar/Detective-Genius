@@ -31,6 +31,42 @@ jobs:
       - name: Run every suite
         run: bash scripts/verify-suites.sh
 
+  client:
+    name: React client
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/client
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: apps/client/package-lock.json
+
+      - run: npm ci
+
+      - name: Typecheck (strict)
+        run: npm run typecheck
+
+      - name: Tests (language purity + no-rules guard)
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+      - name: Bundle budget
+        run: node scripts/check-budget.mjs
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-dist-${{ github.sha }}
+          path: apps/client/dist
+          retention-days: 7
+
   # Decision D-1 depends on this: the canonical rules must be able to leave the
   # JVM before a single line of React is written.
   targets:

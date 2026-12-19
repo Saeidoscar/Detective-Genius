@@ -1,0 +1,95 @@
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { I18nextProvider } from 'react-i18next'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { App } from '../App'
+import i18n, { setLanguage } from '../i18n'
+import { InMemoryTransport } from '../transport/InMemoryTransport'
+import { useSession } from '../state/session'
+import { investigationView, lobbyView } from './fixtures'
+
+async function renderApp() {
+  return render(
+    <I18nextProvider i18n={i18n}>
+      <App />
+    </I18nextProvider>,
+  )
+}
+
+beforeEach(async () => {
+  await act(async () => {
+    await setLanguage('en')
+  })
+  useSession.setState({
+    screen: 'home',
+    roomCode: null,
+    match: null,
+    connectionError: null,
+    nickname: '',
+  })
+})
+
+describe('screens', () => {
+  it('renders the home screen with both entry paths', () => {
+    renderApp()
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+    // create + join, both present and translated
+    const buttons = screen.getAllByRole('button').map((b) => b.textContent ?? '')
+    expect(buttons.some((label) => label.includes('Host'))).toBe(true)
+    expect(buttons.some((label) => label.includes('Hop') || label.includes('Join'))).toBe(true)
+  })
+
+  it('renders the lobby from a host snapshot without inventing players', () => {
+    useSession.setState({ screen: 'lobby', roomCode: lobbyView.roomCode, match: lobbyView })
+    renderApp()
+    const list = screen.getByRole('list')
+    expect(within(list).getAllByRole('listitem')).toHaveLength(lobbyView.players.length)
+    expect(screen.getByLabelText('room code')).toHaveTextContent(lobbyView.roomCode)
+  })
+
+  it('renders the table purely from the snapshot', () => {
+    useSession.setState({ screen: 'table', match: investigationView })
+    renderApp()
+    // round and time come from the view, not from a client-side clock
+    expect(screen.getByText(/Round 2 of 3/)).toBeInTheDocument()
+    expect(screen.getByText(/300/)).toBeInTheDocument()
+    const list = screen.getByRole('list')
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('marks eliminated players from the snapshot', () => {
+    useSession.setState({ screen: 'table', match: investigationView })
+    renderApp()
+    const list = screen.getByRole('list')
+    const eliminated = within(list).getAllByRole('listitem')[1]
+    expect(eliminated?.className).toContain('dg-player--eliminated')
+  })
+
+  it('never renders a raw translation key', () => {
+    useSession.setState({ screen: 'table', match: investigationView })
+    renderApp()
+    expect(document.body.textContent ?? '').not.toMatch(/\b(v2|ui|home|lobby|btn)_[a-z_]+/)
+  })
+
+  it('navigates home -> lobby and back', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(screen.getByRole('button', { name: /Host a Fresh Case/ }))
+    expect(useSession.getState().screen).toBe('lobby')
+    await user.click(screen.getByRole('button', { name: /Back/ }))
+    expect(useSession.getState().screen).toBe('home')
+  })
+})
+
+describe('transport', () => {
+  it('replays a recorded view and stops on close', async () => {
+    const transport = new InMemoryTransport([lobbyView, investigationView])
+    const seen: string[] = []
+    const unsubscribe = transport.subscribe((view) => seen.push(view.phase))
+    await transport.connect()
+    transport.send({ type: 'start' })
+    unsubscribe()
+    transport.close()
+    expect(seen).toEqual(['lobby', 'lobby', 'investigation'])
+  })
+})
