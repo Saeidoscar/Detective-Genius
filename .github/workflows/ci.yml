@@ -31,6 +31,21 @@ jobs:
       - name: Run every suite
         run: bash scripts/verify-suites.sh
 
+  # Decision D-1 depends on this: the canonical rules must be able to leave the
+  # JVM before a single line of React is written.
+  targets:
+    name: Engine platform targets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Compile engine-core for JVM and JS
+        run: bash scripts/verify-targets.sh
+
   # Reproducibility is the point of this job, not just "it compiled": the same
   # commit must produce the same bytes twice. Before M1 the toolchain was
   # unpinned and no two builds agreed (PHASE_0_AUDIT §3.2).

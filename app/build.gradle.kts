@@ -66,8 +66,7 @@ android {
 }
 
 dependencies {
-    implementation(project(":core"))
-    implementation(project(":game-engine"))
+    implementation(project(":engine-core"))
     implementation(project(":networking"))
     implementation(project(":design-system"))
 

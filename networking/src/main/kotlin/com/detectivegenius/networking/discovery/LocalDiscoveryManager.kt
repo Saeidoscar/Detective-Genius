@@ -1,8 +1,6 @@
 package com.detectivegenius.networking.discovery
 
-import kotlinx.serialization.Serializable
 
-@Serializable
 data class DiscoveredRoom(
     val roomPin: String,
     val hostIp: String,

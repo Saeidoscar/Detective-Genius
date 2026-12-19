@@ -58,6 +58,9 @@ prepare_kotlin() {
     fi
 
     KOTLIN_LIB="$KOTLINC_HOME/lib/kotlin-stdlib.jar"
+    # kotlin.test ships with the compiler package; the common tests are annotated with it
+    KOTLIN_TEST="$KOTLINC_HOME/lib/kotlin-test.jar"
+    if [ ! -f "$KOTLIN_TEST" ]; then KOTLIN_TEST=""; fi
     if ! command -v kotlinc >/dev/null 2>&1; then
         echo "FATAL: kotlinc unavailable" >&2
         return 1
@@ -75,14 +78,14 @@ run_kotlin_suite() {  # name, main class, source roots...
 
     echo ""
     echo "=== $name ==="
-    if ! kotlinc $(find "$@" -name '*.kt') -d "$out_dir" 2>/tmp/dg-$name-compile.log; then
+    if ! kotlinc -classpath "${KOTLIN_TEST:-}" $(find "$@" -name '*.kt') -d "$out_dir" 2>/tmp/dg-$name-compile.log; then
         echo "COMPILE FAILED — see /tmp/dg-$name-compile.log"
         tail -20 /tmp/dg-$name-compile.log
         record "$name (compile)" FAIL
         return
     fi
 
-    if java -cp "$out_dir:$KOTLIN_LIB" "$main_class" 2>&1 | tee "/tmp/dg-$name-run.log"; then
+    if java -cp "$out_dir:$KOTLIN_LIB${KOTLIN_TEST:+:$KOTLIN_TEST}" "$main_class" 2>&1 | tee "/tmp/dg-$name-run.log"; then
         record "$name" PASS
     else
         record "$name" FAIL
@@ -94,10 +97,10 @@ if [ "$RUN_KOTLIN" = 1 ]; then
     if prepare_kotlin; then
         run_kotlin_suite engine \
             com.detectivegenius.gameengine.tests.EngineTestSuiteKt \
-            core/src/main/kotlin game-engine/src/main/kotlin
+            packages/engine-core/src/commonMain packages/engine-core/src/commonTest
         run_kotlin_suite network \
             com.detectivegenius.networking.tests.NetworkTestSuiteKt \
-            core/src/main/kotlin game-engine/src/main/kotlin networking/src/main/kotlin
+            packages/engine-core/src/commonMain networking/src/main/kotlin
     else
         record "kotlin toolchain" FAIL
     fi

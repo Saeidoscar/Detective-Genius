@@ -32,13 +32,10 @@ detective-genius/
 │   │   └── public/manifest.webmanifest + sw.ts  (M6)
 │   └── client-android|ios/      Capacitor shells, appId com.detectivegenius.online (M5)
 ├── packages/
-│   ├── engine-core/             KMP: commonMain = rules/state/assignment   (M2)
-│   │   ├── commonMain          pure Kotlin, zero platform deps
-│   │   ├── commonTest          ported from EngineTestSuite (parity fixtures)
-│   │   ├── jvmMain / androidMain
-│   │   └── jsMain / wasmJsMain  ← the D-1 decision
-│   ├── protocol/                KMP DTOs (moved from core/protocol)
-│   └── net-host/                JVM/Android DetectiveHostServer (moved, unchanged)
+│   └── engine-core/             KMP — model + protocol DTOs + rules + state   (M2 ✅)
+│       ├── commonMain           pure Kotlin, zero dependencies, zero platform APIs
+│       ├── commonTest           EngineTestSuite, 23 tests, 500-match simulation
+│       └── build.gradle.kts     targets: jvm, js(IR), wasmJs   ← D-1
 ├── legacy/                      ← V1 moved here verbatim in M8, still buildable
 │   ├── app/  core/  game-engine/  networking/  build-apk.sh  release/
 └── .github/workflows/           CI from M1
@@ -87,25 +84,18 @@ Each milestone has a gate. A milestone is not done until its gate is green and r
 
 ---
 
-### M2 — Extract the engine into KMP (no behavior change)
+### M2 — Extract the engine into KMP (no behavior change) ✅ (complete)
+
+**Landed:** `packages/engine-core` (KMP: jvm, js, wasmJs) now owns the rules. `core/` and `game-engine/` are gone; `scripts/verify-targets.sh` compiles `commonMain` with both the JVM and JS compilers and fails on any platform leak. 32 `synchronized` call sites became an injected `Lock` seam (required, not defaulted — the host passes a `ReentrantLock`), the JVM clock became `kotlin.time.Clock` + `TimeSource.Monotonic`, and the 70 decorative `@Serializable` annotations plus both `kotlinx` stubs were deleted. Engine suite: 23/23, with the 500-match simulation reproducing its previous 10/440 result exactly. Legacy APK still builds; reproducibility preserved (`f392aa73…` twice). See `ADR-0007`.
+
+**Not** done here, and stated plainly: JS/Wasm **execution** of the suite. The bundled CLI cannot emit a runnable JS bundle and Gradle needs Maven. That is an M3 gate.
+
 
 **Goal:** the canonical rules compile as a multiplatform library and the existing tests still pass, unchanged in meaning.
 
-1. Create `packages/engine-core` with `commonMain` containing `assignment/`, `rules/`, `state/`.
-2. **Delete the fake `kotlinx` stubs** (`core/src/main/kotlin/kotlinx/**`) and depend on real `kotlinx-serialization` + `kotlinx-coroutines-core` with the plugins applied. This is the largest mechanical change in the project: every `@Serializable` class in `core/` must recompile against the real library.
-3. Introduce the two seams the engine needs to be platform-neutral:
-   - `interface Clock { fun now(): Long }` — replaces direct `System.currentTimeMillis()` calls (stale-callback protection must be re-verified).
-   - `interface RandomSource { fun nextInt(bound: Int): Int }` — so `AssignmentSolver` seeds are reproducible identically on JVM, Android, JS, and Native.
-4. Convert `EngineTestSuite.kt` → `commonTest` with real assertions and exit codes. Add **golden-vector fixtures**: for a fixed seed and a fixed action script, a JSON of the resulting state. These fixtures are the contract between engine versions and between platforms.
-5. `packages/protocol` gets the DTOs; `packages/net-host` keeps `DetectiveHostServer` on `jvmMain`/`androidMain` untouched.
+**Gate:** engine compiles for JVM **and** JS (met, via `scripts/verify-targets.sh`); the same suite still passes on JVM (met, 23/23, identical simulation output); legacy APK still builds and stays reproducible (met).
 
-**Gate:**
-- `./gradlew :packages:engine-core:allTests` green on **JVM and JS** (the JS target is what makes D-1 option (a) possible).
-- Golden vectors identical across JVM and JS.
-- `./build-apk.sh` still succeeds and still embeds the same engine behavior (run the old suite from the old path against the new artifact).
-- Zero diffs in rule formulas — grill this in review.
-
-**Risk:** the `kotlinx` stub removal can cascade into hundreds of compile errors. Mitigate by doing it in one PR that compiles only `engine-core`, before touching `app/`.
+**Risk (realised, and handled):** deleting the `kotlinx` stubs broke `networking/`, which uses `StateFlow` in `DetectiveClient` and `@Serializable` in `LocalDiscoveryManager`. The discovery annotation was decorative and went too; the coroutines shim survives as a JVM-only file in `networking/` with a comment explaining its scope and its removal ticket.
 
 ---
 

@@ -65,6 +65,14 @@ scripts/verify-suites.sh --js       # the four jsdom suites
 | networking | 10 test functions over real sockets | `NetworkTestSuiteKt` |
 | javascript | 4 jsdom suites, 46 assertions | `npm test` in `tests/local-multiplayer` |
 
+Platform neutrality of the engine is a separate gate:
+
+```bash
+scripts/verify-targets.sh
+```
+
+Compiles `packages/engine-core/src/commonMain` with both the JVM compiler and the JavaScript compiler, then greps for `java.*`, `Math.*`, `System.*`, `kotlinx.*` and `synchronized`. This is what decision D-1 rests on; it is verified to fail when a JVM-only API is introduced.
+
 Each assertion throws `AssertionError`, which exits the JVM with code 1; the wrapper propagates it. This is verified, not assumed — a deliberately broken assertion was injected and the wrapper exited 1.
 
 ---
