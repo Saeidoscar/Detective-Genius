@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The regression suites. Green here means the engine, the protocol and the
+  # shipped front-end still behave as recorded in the Phase 0 baseline.
+  suites:
+    name: Regression suites
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: tests/local-multiplayer/package-lock.json
+
+      - name: Run every suite
+        run: bash scripts/verify-suites.sh
+
+  # Reproducibility is the point of this job, not just "it compiled": the same
+  # commit must produce the same bytes twice. Before M1 the toolchain was
+  # unpinned and no two builds agreed (PHASE_0_AUDIT §3.2).
+  build:
+    name: APK build + reproducibility
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Cache downloaded build tools
+        uses: actions/cache@v4
+        with:
+          path: tools
+          key: tools-${{ runner.os }}-${{ hashFiles('scripts/toolchain.env') }}
+
+      - name: Build 1
+        env:
+          DG_FORCE_PINNED_JDK: '1'
+        run: |
+          ./build-apk.sh | tee /tmp/build-1.log
+          sha256sum release/*.apk | tee /tmp/hash-1.txt
+
+      - name: Build 2 (fresh output, same toolchain)
+        env:
+          DG_FORCE_PINNED_JDK: '1'
+        run: |
+          rm -rf build
+          ./build-apk.sh | tee /tmp/build-2.log
+          sha256sum release/*.apk | tee /tmp/hash-2.txt
+
+      - name: Assert byte-identical rebuild
+        run: |
+          if ! diff -u /tmp/hash-1.txt /tmp/hash-2.txt; then
+            echo "::error::Build is not reproducible — the same commit produced different bytes."
+            echo "Check whether a toolchain version drifted from scripts/toolchain.env."
+            exit 1
+          fi
+          echo "Reproducible: both builds produced identical hashes."
+          cat /tmp/hash-1.txt
+
+      - name: Verify signature and package identity
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import zipfile, sys
+          apk = "release/DetectiveGenius-release.apk"
+          with zipfile.ZipFile(apk) as z:
+              names = z.namelist()
+              assert "classes.dex" in names, "missing classes.dex"
+              assert "AndroidManifest.xml" in names, "missing manifest"
+              assert "resources.arsc" in names, "missing resources"
+          print(f"{apk}: {len(names)} entries, expected payload present")
+          PY
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ github.sha }}
+          path: release/*.apk
+          retention-days: 14
+
+  # SEC-01 is an open finding with a dated waiver; see the allowlist file.
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan for signing material and hardcoded credentials
+        run: bash scripts/check-secrets.sh

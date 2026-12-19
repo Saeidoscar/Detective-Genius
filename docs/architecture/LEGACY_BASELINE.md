@@ -30,4 +30,4 @@
 - **Standalone Build:** Passes AAPT2 resource compilation, kotlinc bytecode compilation, Google D8 dexing, 4-byte ZipAlignment, and dual Google v2/v3 signing. Verified by a clean build in a container with no JDK and no Android SDK.
 - **Reproducibility:** **not reproducible.** A clean rebuild produced `d148e27f…` against the committed `43eac3f0…`, because toolchain versions are unpinned and signing embeds timestamps. Artifact hashes in this repository do not prove provenance until CI pins versions.
 
-These are `fun main()` entry points, not a test framework: they print results but do not set a failure exit code. CI must wrap them.
+These are `fun main()` entry points rather than a test framework, but assertions throw and therefore exit non-zero on failure (verified by injecting a deliberate failure). `scripts/verify-suites.sh` runs them all and returns a single exit code.
