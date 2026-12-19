@@ -62,5 +62,13 @@ npm test
   the single sound switch drives the master audio controller with no duplicate
   control left on the screen.
 
+- `language.test.js` — 10 cases: dictionary parity in both languages, every
+  `data-i18n` / `data-i18n-placeholder` key resolving, no Persian character left
+  anywhere after switching to English (hidden modals included), no stray Latin
+  word after switching to Persian, placeholders following the switch, the
+  script-built panels (radar, store, lobby, board) re-rendering, and the visual
+  layer rebuilding its own cards.
+
 Architecture and root-cause notes: `docs/LOCAL_MULTIPLAYER_STATE.md`.
 Settings switch behaviour notes: `docs/SETTINGS_SWITCHES.md`.
+Localization rules and guarantees: `docs/LOCALIZATION.md`.

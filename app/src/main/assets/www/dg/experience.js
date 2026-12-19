@@ -644,6 +644,33 @@
         }
     };
 
+    /* The game's language switch rebuilds its own data-i18n markup; the
+       panels this layer builds by hand have to be rebuilt too, or they stay
+       frozen in the language they were born in. */
+    function whenLanguageChanges(event) {
+        try {
+            var panel = document.getElementById('dgSoundPanel');
+            if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
+            mountSoundSettings();
+        } catch (_) {}
+
+        ['dg-victory-mark', 'dg-elim-stamp', 'dg-briefing', 'dg-round-banner'].forEach(function (cls) {
+            try {
+                Array.prototype.forEach.call(document.querySelectorAll('.' + cls), function (node) {
+                    if (node.parentNode) node.parentNode.removeChild(node);
+                });
+            } catch (_) {}
+        });
+
+        try {
+            var active = document.querySelector('.screen.active');
+            if (active && active.id) onScreenEntered(active.id.replace('screen-', ''));
+        } catch (_) {}
+    }
+    try {
+        global.addEventListener('dg:language', whenLanguageChanges);
+    } catch (_) {}
+
     /* Boot after the game script has defined its globals. The DG files are
        loaded after the game script; this is simply the safe path. */
     if (document.readyState === 'loading') {
