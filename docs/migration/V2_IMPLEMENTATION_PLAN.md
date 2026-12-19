@@ -112,21 +112,37 @@ Each milestone has a gate. A milestone is not done until its gate is green and r
 
 ---
 
-### M4 — Live networking + the browser-join prototype
+### M4 — Browser-join prototype ✅ (complete — result: NO-GO for the browser path)
+
+**Outcome:** the real host server, driven by a real Chromium 131, proved that an
+HTTPS page **cannot** reach a plain-HTTP LAN host (mixed content, blocked by the
+browser), that a plain-HTTP LAN page *can* (with CORS `*`, but is not a secure
+context so no PWA/service worker), and that the protocol itself is browser-clean
+(join → poll → action → ping, all 200). Conclusion: **LAN multiplayer is
+native-shell-first; the web client is online-only.** See
+`docs/architecture/prototypes/BROWSER_LAN_JOIN.md` and `ADR-0009`.
+
+Also corrected: the plan assumed a WebSocket transport. The implemented transport
+is **HTTP polling**, which the host already serves — no WS server will be written.
+
 
 **Goal:** answer the question the brief says must be proven before it is promised.
 
-1. **Prototype first:** throwaway spike (not shipped) testing whether a browser client can join a host on the LAN given mixed-content, insecure-context, and mDNS/WS constraints. Report pass/fail with the exact browser/OS matrix.
-2. If it passes: define `WebSocketTransport` over the existing protocol; the host remains `packages/net-host` on Android/JVM.
-3. If it fails: the browser client is **online-only through a relay** or **not offered for LAN join** — and the docs say so plainly. No silent fallback, no "coming soon".
-
-**Gate:** either a working browser-joins-Android-host demo with recorded evidence, or a written NO-GO that changes the product docs. **Both outcomes are success; pretending is failure.**
+**Gate:** met — a written, evidence-backed NO-GO that changes the product docs, plus
+a working browser-driven protocol demo. Both outcomes the plan allowed for, recorded
+rather than glossed.
 
 ---
 
 ### M5 — Capacitor Android shell, side-by-side with V1
 
 **Goal:** V2 installs next to V1 without touching it.
+
+**Promoted by M4 (ADR-0009):** this is now the *only* path to LAN multiplayer, not a
+packaging detail. The shell must therefore provide the LAN transport: app-side HTTP
+polling against `http://<host-ip>:<port>` with the server-assigned `playerId`. It must
+be verified on a real device — browser-policy conclusions do not transfer to native
+HTTP without a device run.
 
 | Item | Requirement |
 |---|---|
@@ -144,11 +160,16 @@ Each milestone has a gate. A milestone is not done until its gate is green and r
 
 **Goal:** installable web build with an honest offline story.
 
+**Scope changed by M4 (ADR-0009):** the PWA is an **online** client. It cannot join a
+LAN host — an HTTPS page calling `http://192.168.x.x` is blocked by the browser. Do not
+promise LAN play in the PWA; that lives in the native shell (M5).
+
 - `manifest.webmanifest` (no V1 equivalent exists today — this is greenfield).
 - Service worker: app-shell caching only. **Multiplayer is never cached**; a stale game state is worse than an offline error.
-- Offline = pass-the-phone only (if D-4 keeps it), with an explicit "offline" badge in the UI.
+- Offline = pass-the-phone only (D-4 keeps it), with an explicit "offline" badge in the UI.
+- The "join a friend's phone" entry point is **absent** from the web build, not merely disabled.
 
-**Gate:** installable on Chrome Android; a documented, tested offline path; no cached API/socket responses (assert in a test).
+**Gate:** installable on Chrome Android; a documented, tested offline path; no cached API responses (assert in a test); **no LAN-join affordance in the web build**.
 
 ---
 
@@ -213,7 +234,7 @@ Everything in M3 depends on it.
 | Option | Client gets rules via | Offline single-device? | Browser LAN host? | Cost |
 |---|---|---|---|---|
 | **(a) KMP → Wasm** | compiled engine in the browser | ✅ yes | still needs transport work | engine must reach `wasmJsMain` — the M2 JS target proves feasibility |
-| **(b) Host-authoritative only** | never; client renders snapshots | ❌ no | ❌ no | simplest, but drops a shipped V1 mode and requires network for everything |
+| **(b) Host-authoritative only** | never; client renders snapshots | ❌ no | ❌ no (browser) / ✅ native | simplest, but drops a shipped V1 mode and requires network for everything |
 | **(c) Hybrid** | Wasm for offline/pass-the-phone, host for LAN | ✅ yes | ❌ no | two code paths in the client — the duplication risk returns at the transport layer |
 
 **Decided: (a), 2026-12-17.** It is the only option that keeps the shipped offline mode *and* satisfies "rules exist once". Its feasibility gate is M2's JS test target: if the engine cannot run on JS/Wasm, the decision must be revisited immediately — not after the client is half-built.
