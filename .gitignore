@@ -13,3 +13,6 @@ local.properties
 *.aab
 /tools/
 *.tgz
+
+# JS test dependencies
+node_modules/

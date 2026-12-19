@@ -167,7 +167,11 @@
        ================================================================= */
     function packageSignature(pkg) {
         if (!pkg) return '';
-        return [pkg.q1, pkg.a1, pkg.q2, pkg.a2, pkg.q3, pkg.a3].join('\u0001');
+        // Identity is part of the signature: two detectives can legitimately
+        // hold packages with identical wording, and the dossier must still be
+        // rebuilt when the active player changes.
+        return [pkg.authorId, pkg.answererId, pkg.q1, pkg.a1, pkg.q2, pkg.a2, pkg.q3, pkg.a3]
+            .join('\u0001');
     }
 
     function mountDossier() {
