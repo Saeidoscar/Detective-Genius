@@ -1,0 +1,247 @@
+/* =====================================================================
+   TOGGLE SWITCHES — the night / lamplight instrument
+   ---------------------------------------------------------------------
+   A settings switch drawn like something on a detective's desk: a
+   recessed pill whose dormant face is night (a starfield, a cratered
+   moon) and whose active face is lamplight (warm gold, a lit disc).
+   The moon wears concentric graduated bands that read as contour lines.
+
+   The native checkbox still drives everything — this file only paints it.
+   `.checked`, label clicks, keyboard focus and the game's own reads
+   (playSfx checks `settingSfxToggle.checked`) keep working untouched.
+
+   RTL: the rest position uses logical insets; the travel flips through
+   --dg-sw-dir, keyed on body.rtl-mode because that is the class the app
+   itself uses to paint direction (html[dir] alone is overridden by
+   `body:not(.rtl-mode) { direction: ltr }`).
+   Motion: durations come from the token layer, which collapses to 1ms
+   under prefers-reduced-motion.
+   ===================================================================== */
+
+.dg-setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-block-size: var(--dg-touch);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+}
+
+.dg-setting-row > span:first-child {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--dg-text);
+}
+
+.dg-switch {
+    --dg-sw-dir: 1;
+    position: relative;
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body.rtl-mode .dg-switch {
+    --dg-sw-dir: -1;
+}
+
+/* Invisible but focusable, so the control keeps its accessible name,
+   keyboard operation and the `.checked` reads the audio layer depends on. */
+.dg-switch__input {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.dg-switch__track {
+    --dg-sw-w: 62px;
+    --dg-sw-h: 34px;
+    --dg-sw-pad: 4px;
+    --dg-sw-knob: 26px;
+    --dg-sw-travel: calc(var(--dg-sw-w) - var(--dg-sw-knob) - (var(--dg-sw-pad) * 2));
+    --dg-sw-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+    position: relative;
+    display: block;
+    inline-size: var(--dg-sw-w);
+    block-size: var(--dg-sw-h);
+    border-radius: var(--dg-r-pill);
+    overflow: hidden;
+    isolation: isolate;
+    background:
+        radial-gradient(120% 150% at 12% 20%, rgba(120, 150, 210, 0.20), transparent 62%),
+        linear-gradient(180deg, #0D1428 0%, #080C18 58%, #05070E 100%);
+    border: 1px solid rgba(194, 162, 90, 0.22);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.06),
+        inset 0 -7px 14px rgba(0, 0, 0, 0.62),
+        0 0 0 1px rgba(0, 0, 0, 0.55);
+    transition:
+        background var(--dg-t-card) var(--dg-ease-out),
+        border-color var(--dg-t-card) var(--dg-ease-out),
+        box-shadow var(--dg-t-card) var(--dg-ease-out);
+}
+
+/* ---- night sky ---- */
+.dg-switch__stars {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    opacity: 1;
+    transition: opacity var(--dg-t-card) var(--dg-ease-out);
+}
+
+/* One dot plus its shadow-cast companions: five stars of varied size,
+   kept on the far side of the pill so the moon never covers them. */
+.dg-switch__stars::before {
+    content: "";
+    position: absolute;
+    inset-block-start: 9px;
+    inset-inline-end: 12px;
+    inline-size: 3px;
+    block-size: 3px;
+    border-radius: 50%;
+    background: #F2F6FF;
+    box-shadow:
+        0 0 4px 1px rgba(226, 238, 255, 0.85),
+        -13px 9px 0 0 #C8D6F2,
+        -13px 9px 4px 1px rgba(200, 214, 242, 0.55),
+        -7px -4px 0 -0.5px #93A8D0,
+        -21px 3px 0 -0.5px #AABBD9,
+        -17px 20px 0 -0.5px #7E92B8;
+}
+
+/* A four-pointed sparkle, the brightest star in the field. */
+.dg-switch__stars::after {
+    content: "";
+    position: absolute;
+    inset-block-start: 18px;
+    inset-inline-end: 26px;
+    inline-size: 9px;
+    block-size: 9px;
+    background: #F7FAFF;
+    clip-path: polygon(50% 0%, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0% 50%, 43% 43%);
+    filter: drop-shadow(0 0 3px rgba(220, 234, 255, 0.95));
+    opacity: 0.95;
+}
+
+/* ---- the moon ---- */
+.dg-switch__knob {
+    position: absolute;
+    inset-block-start: var(--dg-sw-pad);
+    inset-inline-start: var(--dg-sw-pad);
+    inline-size: var(--dg-sw-knob);
+    block-size: var(--dg-sw-knob);
+    border-radius: var(--dg-r-pill);
+    z-index: 2;
+    background:
+        radial-gradient(circle at 32% 26%, #FFFFFF 0%, #EDE8DC 38%, #CCC5B3 76%, #A49B87 100%);
+    box-shadow:
+        0 2px 5px rgba(0, 0, 0, 0.55),
+        0 0 10px rgba(226, 236, 255, 0.30),
+        inset -2px -3px 6px rgba(0, 0, 0, 0.20),
+        inset 2px 2px 5px rgba(255, 255, 255, 0.75);
+    transition:
+        transform 460ms var(--dg-sw-spring),
+        background var(--dg-t-card) var(--dg-ease-out),
+        box-shadow var(--dg-t-card) var(--dg-ease-out);
+}
+
+/* Graduated bands: contour rings around the disc, clipped to the pill so
+   they surface as soft vertical striations at the day/night boundary. */
+.dg-switch__knob::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    box-shadow:
+        0 0 0 3px rgba(214, 222, 236, 0.13),
+        0 0 0 4px rgba(0, 0, 0, 0.20),
+        0 0 0 8px rgba(214, 222, 236, 0.09),
+        0 0 0 9px rgba(0, 0, 0, 0.15),
+        0 0 0 13px rgba(214, 222, 236, 0.05),
+        0 0 0 14px rgba(0, 0, 0, 0.09);
+    transition: box-shadow var(--dg-t-card) var(--dg-ease-out);
+}
+
+/* Craters. */
+.dg-switch__knob::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background:
+        radial-gradient(circle at 64% 32%, rgba(0, 0, 0, 0.18) 0 4.5px, transparent 5px),
+        radial-gradient(circle at 38% 62%, rgba(0, 0, 0, 0.13) 0 3px, transparent 3.5px),
+        radial-gradient(circle at 72% 68%, rgba(0, 0, 0, 0.09) 0 2px, transparent 2.5px);
+    opacity: 1;
+    transition: opacity var(--dg-t-card) var(--dg-ease-out);
+}
+
+/* ---------------------------------------------------------------
+   ON — lamplight
+   --------------------------------------------------------------- */
+.dg-switch__input:checked + .dg-switch__track {
+    background:
+        radial-gradient(120% 150% at 82% 18%, rgba(255, 242, 200, 0.22), transparent 62%),
+        linear-gradient(180deg, #5C4A1F 0%, #382B12 55%, #201809 100%);
+    border-color: rgba(194, 162, 90, 0.85);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 246, 214, 0.26),
+        inset 0 -7px 14px rgba(0, 0, 0, 0.5),
+        0 0 0 1px rgba(0, 0, 0, 0.45),
+        0 0 12px rgba(194, 162, 90, 0.28);
+}
+
+.dg-switch__input:checked + .dg-switch__track .dg-switch__stars {
+    opacity: 0;
+}
+
+.dg-switch__input:checked + .dg-switch__track .dg-switch__knob {
+    transform: translateX(calc(var(--dg-sw-travel) * var(--dg-sw-dir)));
+    background:
+        radial-gradient(circle at 34% 26%, #FFFFFB 0%, #FCE9BC 34%, #E0B76C 74%, #B0893A 100%);
+    box-shadow:
+        0 2px 6px rgba(0, 0, 0, 0.45),
+        0 0 14px rgba(255, 226, 158, 0.55),
+        inset -2px -3px 6px rgba(120, 82, 20, 0.30),
+        inset 2px 2px 6px rgba(255, 255, 255, 0.78);
+}
+
+.dg-switch__input:checked + .dg-switch__track .dg-switch__knob::before {
+    box-shadow:
+        0 0 0 3px rgba(255, 226, 158, 0.17),
+        0 0 0 4px rgba(0, 0, 0, 0.22),
+        0 0 0 8px rgba(255, 226, 158, 0.12),
+        0 0 0 9px rgba(0, 0, 0, 0.17),
+        0 0 0 13px rgba(255, 226, 158, 0.07),
+        0 0 0 14px rgba(0, 0, 0, 0.11);
+}
+
+.dg-switch__input:checked + .dg-switch__track .dg-switch__knob::after {
+    opacity: 0;
+}
+
+/* ---------------------------------------------------------------
+   States
+   --------------------------------------------------------------- */
+.dg-switch:hover .dg-switch__track {
+    border-color: rgba(224, 200, 136, 0.55);
+}
+
+.dg-switch__input:focus-visible + .dg-switch__track {
+    outline: 2px solid var(--dg-gold-bright);
+    outline-offset: 3px;
+}
+
+.dg-switch__input:disabled + .dg-switch__track {
+    filter: grayscale(0.7);
+    opacity: 0.55;
+}

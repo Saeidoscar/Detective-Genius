@@ -509,8 +509,12 @@
 
     /* =================================================================
        9. SOUND SETTINGS
-       Surface a master control in Settings that speaks to the same
-       controller the effects use, without touching the legacy toggles.
+       Settings owns exactly one sound switch (the night/lamplight toggle
+       over #settingSfxToggle). An earlier version of this panel grew a
+       second, independently-stored switch for the same thing, so the two
+       could disagree — sound off in one place, on in the other. The panel
+       now carries only the volume; that one switch drives the master
+       audio controller as well as the legacy playSfx().
        ================================================================= */
     function mountSoundSettings() {
         var settings = document.getElementById('screen-settings');
@@ -520,21 +524,16 @@
         var panel = d.el('div', 'card dg-sound-panel');
         panel.id = 'dgSoundPanel';
         panel.innerHTML =
-            '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">' +
-                '<div>' +
-                    '<span class="dg-eyebrow">' + (isFa() ? 'صدا و لمس' : 'SOUND & HAPTICS') + '</span>' +
-                    '<div style="font-size:13px;font-weight:700;margin-top:2px;">' +
-                        (isFa() ? 'جلوه‌های صوتی پرونده' : 'Case sound effects') +
-                    '</div>' +
+            '<div>' +
+                '<span class="dg-eyebrow">' + (isFa() ? 'صدا' : 'SOUND') + '</span>' +
+                '<div style="font-size:13px;font-weight:700;margin-top:2px;">' +
+                    (isFa() ? 'میزان صدای جلوه‌ها' : 'Effect volume') +
                 '</div>' +
-                '<label class="dg-switch">' +
-                    '<input type="checkbox" id="dgSoundToggle" ' + (DG.audio.state().enabled ? 'checked' : '') + ' />' +
-                    '<span class="dg-switch__track"><span class="dg-switch__thumb"></span></span>' +
-                '</label>' +
             '</div>' +
             '<label class="dg-volume">' +
                 '<span class="dg-mono" style="font-size:9px;letter-spacing:.14em;">' +
-                    (isFa() ? 'میزان صدا' : 'VOLUME') + '</span>' +
+                    (isFa() ? 'میزان صدا' : 'VOLUME') +
+                '</span>' +
                 '<input type="range" id="dgVolumeRange" min="0" max="100" step="5" value="' +
                     Math.round(DG.audio.state().volume * 100) + '" />' +
             '</label>';
@@ -542,15 +541,21 @@
         /* Place it above the legacy audio block if we can find it. */
         settings.appendChild(panel);
 
-        var toggle = document.getElementById('dgSoundToggle');
-        if (toggle) {
-            toggle.addEventListener('change', function () {
-                DG.audio.setEnabled(toggle.checked);
-                if (toggle.checked) DG.audio.play('click');
-            });
-        }
-
+        /* The visible switch is the authority for "is sound on", so the
+           master controller follows it instead of keeping its own copy. */
+        var toggle = document.getElementById('settingSfxToggle');
         var range = document.getElementById('dgVolumeRange');
+        var volumeRow = panel.querySelector('.dg-volume');
+
+        var syncAudio = function () {
+            var on = toggle ? toggle.checked : true;
+            DG.audio.setEnabled(on);
+            if (range) range.disabled = !on;
+            if (volumeRow) volumeRow.classList.toggle('is-muted', !on);
+        };
+        if (toggle) toggle.addEventListener('change', syncAudio);
+        syncAudio();
+
         if (range) {
             range.addEventListener('input', function () {
                 DG.audio.setVolume(Number(range.value) / 100);

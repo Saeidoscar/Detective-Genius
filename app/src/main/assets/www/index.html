@@ -1067,6 +1067,7 @@
     <link rel="stylesheet" href="dg/envelope.css">
     <link rel="stylesheet" href="dg/dossier.css">
     <link rel="stylesheet" href="dg/experience.css">
+    <link rel="stylesheet" href="dg/controls.css">
 </head>
 <body class="rtl-mode">
     <!-- Animated Notification Center for all in-game messages -->
@@ -2225,14 +2226,26 @@
             </div>
         </div>
         <div class="card">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
+            <label class="dg-setting-row" for="settingSfxToggle">
                 <span data-i18n="settings_sound_fx">جلوه‌های صوتی</span>
-                <input type="checkbox" id="settingSfxToggle" checked />
-            </div>
-            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span class="dg-switch">
+                    <input type="checkbox" id="settingSfxToggle" class="dg-switch__input" checked />
+                    <span class="dg-switch__track" aria-hidden="true">
+                        <span class="dg-switch__stars"></span>
+                        <span class="dg-switch__knob"></span>
+                    </span>
+                </span>
+            </label>
+            <label class="dg-setting-row" for="settingHapticToggle">
                 <span data-i18n="settings_haptics">لرزش و بازخورد لمسی (Haptic)</span>
-                <input type="checkbox" id="settingHapticToggle" checked />
-            </div>
+                <span class="dg-switch">
+                    <input type="checkbox" id="settingHapticToggle" class="dg-switch__input" checked />
+                    <span class="dg-switch__track" aria-hidden="true">
+                        <span class="dg-switch__stars"></span>
+                        <span class="dg-switch__knob"></span>
+                    </span>
+                </span>
+            </label>
         </div>
 
         <!-- Testing & Simulation Tools (Full Localization & 5 Scenarios) -->
@@ -6043,6 +6056,43 @@ en: {
         document.getElementById('themeBtnLight').className = !dark ? 'btn' : 'btn btn-secondary';
     }
 
+    /* Sound and haptic switches are real checkboxes painted by
+       dg/controls.css, so playSfx() keeps reading `.checked` and keeps
+       working. All this adds is memory: the choice survives a relaunch
+       instead of silently snapping back on every load. */
+    const SETTING_TOGGLES = [
+        ['settingSfxToggle', 'dg_sfx_enabled'],
+        ['settingHapticToggle', 'dg_haptic_enabled']
+    ];
+    function initSettingToggles() {
+        SETTING_TOGGLES.forEach(([id, key]) => {
+            const toggle = document.getElementById(id);
+            if (!toggle) return;
+
+            if (!toggle.dataset.prefBound) {
+                toggle.dataset.prefBound = '1';
+                toggle.addEventListener('change', () => {
+                    try { localStorage.setItem(key, toggle.checked ? '1' : '0'); }
+                    catch (_) { /* storage unavailable: session-only setting */ }
+                });
+            }
+
+            let saved = null;
+            try { saved = localStorage.getItem(key); }
+            catch (_) { saved = null; }          /* storage unavailable: keep the default */
+
+            if (saved !== '0' && saved !== '1') return;
+            const next = saved === '1';
+            if (toggle.checked === next) return;
+
+            toggle.checked = next;
+            /* Anything that cached the old state — the master audio
+               controller mounts on DOMContentLoaded, before this runs —
+               gets told, instead of quietly disagreeing with the switch. */
+            toggle.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    }
+
     // --- 8. PROFILE & SAVED QUESTIONS BANK ---
     function initProfileData() {
         // Load saved nickname
@@ -9760,6 +9810,7 @@ en: {
         runStep('initProfileData', initProfileData);
         runStep('detectHostIp', detectHostIp);
         runStep('setLanguage', () => setLanguage('fa')); // Main language is Farsi!
+        runStep('initSettingToggles', initSettingToggles);
         runStep('updateHomeActiveCaseCard', updateHomeActiveCaseCard);
     };
 
