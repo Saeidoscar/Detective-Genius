@@ -15,7 +15,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "Detective-Genius"
 include(":app")
-include(":core")
-include(":game-engine")
+include(":engine-core")
+project(":engine-core").projectDir = file("packages/engine-core")
 include(":networking")
 include(":design-system")

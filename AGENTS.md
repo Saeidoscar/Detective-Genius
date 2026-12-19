@@ -11,7 +11,7 @@ This document defines the core architecture, operational protocols, code convent
    - The host is also an active player (not a dedicated headless server). The host's local client connects via an in-memory loopback channel (`ClientConnectionChannel`) that mirrors the wire protocol without network serialization overhead.
    - Clients send intents (`ClientPacket`); the host validates credentials, rate limits, game phase, and state transitions, and emits authoritative events or sanitized state snapshots (`ServerPacket.GameStateUpdate`).
 
-2. **Pure Kotlin Domain Engine (`game-engine/`)**
+2. **Pure Kotlin Domain Engine (`packages/engine-core/`)**
    - The game engine must have **zero dependencies** on Android platform APIs (`android.*`), networking libraries (`io.ktor.*`, `java.net.*`), or UI frameworks.
    - All state transitions must be deterministic given identical inputs and RNG seeds.
    - Timers and deadlines are evaluated using injected or monotonic clocks (`System.currentTimeMillis()`), with stale callback protection.

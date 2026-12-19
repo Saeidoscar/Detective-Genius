@@ -83,10 +83,10 @@ gradle :app:assembleDebug
 
 ```bash
 mkdir -p /tmp/dg-engine /tmp/dg-network
-kotlinc $(find core/src/main/kotlin game-engine/src/main/kotlin -name '*.kt') -d /tmp/dg-engine
+kotlinc $(find packages/engine-core/src/commonMain packages/engine-core/src/commonTest -name '*.kt') -d /tmp/dg-engine
 kotlin -classpath /tmp/dg-engine com.detectivegenius.gameengine.tests.EngineTestSuiteKt
 
-kotlinc $(find core/src/main/kotlin game-engine/src/main/kotlin networking/src/main/kotlin -name '*.kt') -d /tmp/dg-network
+kotlinc $(find packages/engine-core/src/commonMain networking/src/main/kotlin -name '*.kt') -d /tmp/dg-network
 kotlin -classpath /tmp/dg-network com.detectivegenius.networking.tests.NetworkTestSuiteKt
 ```
 
@@ -101,8 +101,7 @@ node web-preview/server.js
 ## ساختار مخزن
 
 - `app/` — برنامه اندروید و رابط/فایل‌های وب تعبیه‌شده.
-- `core/` — مدل‌های دامنه و DTOهای پروتکل مشترک.
-- `game-engine/` — تخصیص، اعتبارسنجی قوانین و وضعیت معتبر بازی.
+- `packages/engine-core/` — قوانین مرجع به‌صورت کتابخانه Kotlin Multiplatform: مدل‌های دامنه، DTOهای پروتکل، تخصیص، اعتبارسنجی قوانین و وضعیت معتبر بازی.
 - `networking/` — شبکه میزبان/مشتری محلی و آزمون‌ها.
 - `design-system/` — توکن‌های طراحی، آواتارها و مؤلفه‌ها.
 - `web-preview/` — پیش‌نمایش توسعه Node.js و فایل‌های ایستا.

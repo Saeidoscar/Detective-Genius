@@ -94,10 +94,10 @@ The suites are Kotlin `main` entry points rather than Gradle test tasks. To run 
 
 ```bash
 mkdir -p /tmp/dg-engine /tmp/dg-network
-kotlinc $(find core/src/main/kotlin game-engine/src/main/kotlin -name '*.kt') -d /tmp/dg-engine
+kotlinc $(find packages/engine-core/src/commonMain packages/engine-core/src/commonTest -name '*.kt') -d /tmp/dg-engine
 kotlin -classpath /tmp/dg-engine com.detectivegenius.gameengine.tests.EngineTestSuiteKt
 
-kotlinc $(find core/src/main/kotlin game-engine/src/main/kotlin networking/src/main/kotlin -name '*.kt') -d /tmp/dg-network
+kotlinc $(find packages/engine-core/src/commonMain networking/src/main/kotlin -name '*.kt') -d /tmp/dg-network
 kotlin -classpath /tmp/dg-network com.detectivegenius.networking.tests.NetworkTestSuiteKt
 ```
 
@@ -112,8 +112,7 @@ The preview server uses port `3000` by default. It serves the Android app's bund
 ## Repository guide
 
 - `app/` — Android application and embedded web UI/assets.
-- `core/` — shared domain models and protocol DTOs.
-- `game-engine/` — assignment, rule validation, and authoritative game state.
+- `packages/engine-core/` — the canonical rules as a Kotlin Multiplatform library: domain models, protocol DTOs, assignment, rule validation, and authoritative game state.
 - `networking/` — local host/client networking and network tests.
 - `design-system/` — shared design tokens, avatars, and components.
 - `web-preview/` — Node.js development preview and static supporting files.

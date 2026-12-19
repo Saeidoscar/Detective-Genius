@@ -3,6 +3,7 @@ package com.detectivegenius.networking.server
 import com.detectivegenius.core.model.Player
 import com.detectivegenius.core.protocol.*
 import com.detectivegenius.gameengine.state.DetectiveGameEngine
+import com.detectivegenius.networking.platform.JvmLock
 import com.detectivegenius.gameengine.state.GameSessionSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +18,7 @@ interface ClientConnectionChannel {
 class DetectiveHostServer(
     val roomPin: String,
     val hostPlayerId: String,
-    val engine: DetectiveGameEngine = DetectiveGameEngine(roomPin, hostPlayerId)
+    val engine: DetectiveGameEngine = DetectiveGameEngine(roomPin, hostPlayerId, lock = JvmLock())
 ) {
     private val sessions = ConcurrentHashMap<String, String>() // sessionToken -> playerId
     private val playerChannels = ConcurrentHashMap<String, ClientConnectionChannel>() // playerId -> channel

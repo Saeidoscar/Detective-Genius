@@ -14,7 +14,7 @@ This report distinguishes shipped code from interface prototypes and roadmap con
 | English and Persian UI assets | Implemented | Android string resources and `app/src/main/assets/www/` |
 | Local host/client multiplayer | Implemented | `networking/` |
 | Shared game domain and protocol models | Implemented | `core/` |
-| Assignment, mystery validation, rounds, Joker, elimination and evidence rules | Implemented in the game engine | `game-engine/`; standalone `EngineTestSuite` entry point |
+| Assignment, mystery validation, rounds, Joker, elimination and evidence rules | Implemented in the game engine | `packages/engine-core/` (Kotlin Multiplatform); standalone `EngineTestSuite` entry point |
 | Private chat, session checks, synchronization and local discovery helpers | Implemented | `networking/`; standalone `NetworkTestSuite` entry point |
 | Noir visual refresh and evidence/envelope presentation | Included in current source and APK | `app/src/main/assets/www/`; checked-in APK contains the same `assets/www/index.html` |
 | Web preview | Implemented for development | `web-preview/server.js` (port 3000 by default) |

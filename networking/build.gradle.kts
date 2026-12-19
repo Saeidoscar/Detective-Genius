@@ -9,8 +9,7 @@ java {
 }
 
 dependencies {
-    implementation(project(":core"))
-    implementation(project(":game-engine"))
+    implementation(project(":engine-core"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
     

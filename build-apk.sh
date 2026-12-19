@@ -127,13 +127,14 @@ kotlinc \
   -classpath "$ANDROID_JAR" \
   app/src/main/kotlin/com/detectivegenius/DetectiveGeniusApp.kt \
   app/src/main/kotlin/com/detectivegenius/MainActivity.kt \
-  core/src/main/kotlin/kotlinx/serialization/*.kt \
-  core/src/main/kotlin/kotlinx/coroutines/flow/*.kt \
-  core/src/main/kotlin/com/detectivegenius/core/model/*.kt \
-  core/src/main/kotlin/com/detectivegenius/core/protocol/*.kt \
-  game-engine/src/main/kotlin/com/detectivegenius/gameengine/assignment/*.kt \
-  game-engine/src/main/kotlin/com/detectivegenius/gameengine/rules/*.kt \
-  game-engine/src/main/kotlin/com/detectivegenius/gameengine/state/*.kt \
+  packages/engine-core/src/commonMain/kotlin/com/detectivegenius/platform/*.kt \
+  packages/engine-core/src/commonMain/kotlin/com/detectivegenius/core/model/*.kt \
+  packages/engine-core/src/commonMain/kotlin/com/detectivegenius/core/protocol/*.kt \
+  packages/engine-core/src/commonMain/kotlin/com/detectivegenius/gameengine/assignment/*.kt \
+  packages/engine-core/src/commonMain/kotlin/com/detectivegenius/gameengine/rules/*.kt \
+  packages/engine-core/src/commonMain/kotlin/com/detectivegenius/gameengine/state/*.kt \
+  networking/src/main/kotlin/kotlinx/coroutines/flow/*.kt \
+  networking/src/main/kotlin/com/detectivegenius/networking/platform/*.kt \
   networking/src/main/kotlin/com/detectivegenius/networking/discovery/*.kt \
   networking/src/main/kotlin/com/detectivegenius/networking/server/*.kt \
   networking/src/main/kotlin/com/detectivegenius/networking/client/*.kt \
