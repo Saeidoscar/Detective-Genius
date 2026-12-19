@@ -1,6 +1,6 @@
 # Detective Genius V2 — Implementation Plan
 
-**Status:** proposed — awaiting the five decisions in §9
+**Status:** active — D-1 and D-4 decided 2026-12-17; M0 and M1 complete
 **Prepared from:** `docs/architecture/PHASE_0_AUDIT.md` (evidence-based audit of `2981268`)
 **Date:** 2026-12-17
 
@@ -60,9 +60,19 @@ Each milestone has a gate. A milestone is not done until its gate is green and r
 
 ---
 
-### M1 — Safety net before any code moves
+### M1 — Safety net before any code moves ✅ (complete)
 
 **Goal:** make the existing behavior observable and protected, so later changes can be proven safe.
+
+**Landed:**
+- `scripts/toolchain.env` — every tool pinned (kotlinc 2.5.0, jdk4py 25.0.5.1, apkutils 4.1.0, bare-apk 0.2.0, `android-platforms` at commit `1e98db1`). `build-apk.sh` refuses to run without it.
+- **Reproducible builds proven**: three builds produced identical `d148e27f…`, including one after deleting `tools/` and `build/` so every download re-ran. CI now builds twice and fails on any difference.
+- `scripts/verify-suites.sh` — one command, one exit code for all three suites; verified to exit 1 when an assertion is deliberately broken.
+- `scripts/check-secrets.sh` + dated waiver list — fails on tracked keystores and literal credentials, with SEC-01 waived only until 2027-01-31.
+- `.github/workflows/ci.yml` — suites, two-build reproducibility, signature/payload checks, secret scan, artifact upload.
+- `docs/architecture/BUILD.md` — how the real build works, and what a green build does not prove.
+
+**Correction recorded:** the audit's claim that the Kotlin suites set no failure exit code was wrong — they throw, and exit 1. See `PHASE_0_AUDIT.md` §3.3.
 
 | Task | Detail |
 |---|---|
@@ -216,7 +226,7 @@ Everything in M3 depends on it.
 | **(b) Host-authoritative only** | never; client renders snapshots | ❌ no | ❌ no | simplest, but drops a shipped V1 mode and requires network for everything |
 | **(c) Hybrid** | Wasm for offline/pass-the-phone, host for LAN | ✅ yes | ❌ no | two code paths in the client — the duplication risk returns at the transport layer |
 
-**Recommendation: (a).** It is the only option that keeps the shipped offline mode *and* satisfies "rules exist once". Its feasibility gate is M2's JS test target: if the engine cannot run on JS/Wasm, (a) is dead and the decision must be revisited immediately — not after the client is half-built.
+**Decided: (a), 2026-12-17.** It is the only option that keeps the shipped offline mode *and* satisfies "rules exist once". Its feasibility gate is M2's JS test target: if the engine cannot run on JS/Wasm, the decision must be revisited immediately — not after the client is half-built.
 
 ---
 
@@ -245,10 +255,10 @@ Everything in M3 depends on it.
 
 | ID | Decision | Recommended |
 |---|---|---|
-| D-1 | Where do the rules execute in the React client? (§6) | (a) KMP → Wasm |
+| D-1 | Where do the rules execute in the React client? (§6) | **DECIDED 2026-12-17: (a) KMP → Wasm.** M2's JS target is now a hard gate, not an option. |
 | D-2 | Rotation path for the compromised key | Play App Signing + new upload key |
 | D-3 | iOS in the first milestone set? | No — shell in M7+, device-verified |
-| D-4 | Keep pass-the-phone single-device mode? | Keep |
+| D-4 | Keep pass-the-phone single-device mode? | **DECIDED 2026-12-17: keep.** It is a shipped V1 mode and part of the parity checklist in M8. |
 | D-5 | Default language + RTL policy | Persian-first, locale override |
 
-Until D-1 and D-2 are answered, M1 (safety net) is the only milestone that should start — it is decision-independent and useful in every branch of the plan.
+D-2 (key rotation) is now the only blocking decision for release work; M2 onward can proceed without it, but M7 cannot. D-3 and D-5 are needed before M5 and M3 respectively.

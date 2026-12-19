@@ -12,6 +12,15 @@ echo "=============================================="
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
 
+# Pinned toolchain versions. One source of truth, shared with scripts/.
+if [ -f "$ROOT_DIR/scripts/toolchain.env" ]; then
+    # shellcheck source=scripts/toolchain.env
+    . "$ROOT_DIR/scripts/toolchain.env"
+else
+    echo "ERROR: scripts/toolchain.env is missing — refusing to build with unpinned tools." >&2
+    exit 1
+fi
+
 BUILD_DIR="$ROOT_DIR/build/apk-build"
 RELEASE_DIR="$ROOT_DIR/release"
 mkdir -p "$BUILD_DIR/compiled_res" "$BUILD_DIR/classes" "$BUILD_DIR/dex" "$RELEASE_DIR"
@@ -24,40 +33,59 @@ KEY_ALIAS="detectivegenius"
 KEY_PASS="DetectiveGeniusRelease2026!"
 
 # Ensure required build tools exist, or bootstrap automatically
-if ! command -v java &>/dev/null || ! command -v keytool &>/dev/null; then
-    echo "==> Setting up Java & Keytool runtime..."
-    pip install --break-system-packages -q jdk4py apkutils 2>/dev/null || true
+# Java + Keytool: pinned JDK, and reported if a different one is already present.
+# Set DG_FORCE_PINNED_JDK=1 (CI does) to ignore a preinstalled JDK and use the
+# pinned one, so the signing/dexing toolchain is identical on every machine.
+if [ "${DG_FORCE_PINNED_JDK:-0}" = "1" ] || ! command -v java &>/dev/null || ! command -v keytool &>/dev/null; then
+    echo "==> Setting up Java & Keytool runtime (jdk4py==$JDK4PY_VERSION)..."
+    pip install --break-system-packages -q "jdk4py==$JDK4PY_VERSION" "apkutils==$APKUTILS_VERSION" 2>/dev/null || true
     python3 -c "import jdk4py, os; keytool = jdk4py.JAVA.parent / 'keytool'; os.system(f'sudo ln -sf {jdk4py.JAVA} /usr/local/bin/java'); os.system(f'sudo ln -sf {keytool} /usr/local/bin/keytool')" || true
+else
+    java -version 2>&1 | head -1 | sed 's/^/    using preinstalled java: /'
 fi
 
+# Kotlin: pinned npm package, reinstalled when the wrong version is present.
+KOTLINC_HOME="$(npm root -g 2>/dev/null || echo /usr/local/lib/node_modules)/kotlin-compiler"
+kotlinc_installed_version() {
+    python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['version'])" \
+        "$KOTLINC_HOME/package.json" 2>/dev/null || true
+}
+INSTALLED_KOTLINC="$(kotlinc_installed_version)"
+if [ "$INSTALLED_KOTLINC" != "$KOTLINC_NPM_VERSION" ]; then
+    echo "==> Installing kotlin-compiler@$KOTLINC_NPM_VERSION (found: ${INSTALLED_KOTLINC:-none})..."
+    npm install -g "kotlin-compiler@$KOTLINC_NPM_VERSION" >/dev/null 2>&1 || true
+fi
+if [ -f "$KOTLINC_HOME/bin/kotlinc" ]; then
+    sudo ln -sf "$KOTLINC_HOME/bin/kotlinc" /usr/local/bin/kotlinc 2>/dev/null || true
+fi
 if ! command -v kotlinc &>/dev/null; then
-    if [ ! -f "/usr/local/lib/node_modules/kotlin-compiler/bin/kotlinc" ]; then
-        npm install -g kotlin-compiler 2>/dev/null || true
-    fi
-    if [ -f "/usr/local/lib/node_modules/kotlin-compiler/bin/kotlinc" ]; then
-        sudo ln -sf /usr/local/lib/node_modules/kotlin-compiler/bin/kotlinc /usr/local/bin/kotlinc
-    fi
+    echo "ERROR: kotlinc could not be installed." >&2
+    exit 1
 fi
 
 if [ ! -f "$AAPT2" ] || [ ! -f "$BUNDLETOOL" ]; then
-    echo "==> Bootstrapping AAPT2 and Bundletool..."
+    echo "==> Bootstrapping AAPT2 and Bundletool (bare-apk@$BARE_APK_VERSION)..."
     mkdir -p "$ROOT_DIR/tools"
-    npm pack bare-apk@0.2.0 --pack-destination "$ROOT_DIR/tools/"
-    tar -xzf "$ROOT_DIR/tools"/bare-apk-0.2.0.tgz -C "$ROOT_DIR/tools/"
+    npm pack "bare-apk@$BARE_APK_VERSION" --pack-destination "$ROOT_DIR/tools/"
+    tar -xzf "$ROOT_DIR/tools/bare-apk-$BARE_APK_VERSION.tgz" -C "$ROOT_DIR/tools/"
     chmod +x "$AAPT2"
 fi
 
 if [ ! -f "$ANDROID_JAR" ]; then
-    echo "==> Bootstrapping Android API 34 android.jar..."
+    echo "==> Bootstrapping Android API 34 android.jar (android-platforms@${ANDROID_PLATFORMS_REF:0:7})..."
     mkdir -p "$ROOT_DIR/tools/android-34"
     rm -rf /tmp/android-platforms
-    git clone --depth 1 --filter=blob:none --sparse https://github.com/Sable/android-platforms.git /tmp/android-platforms
+    git clone --quiet --filter=blob:none --no-checkout https://github.com/Sable/android-platforms.git /tmp/android-platforms
     cd /tmp/android-platforms
-    git sparse-checkout set android-34
+    git fetch --quiet --depth 1 origin "$ANDROID_PLATFORMS_REF"
+    git checkout --quiet FETCH_HEAD -- android-34
     cp android-34/android.jar "$ANDROID_JAR"
-    rm -rf /tmp/android-platforms
     cd "$ROOT_DIR"
+    rm -rf /tmp/android-platforms
 fi
+
+INSTALLED_KOTLINC="$(kotlinc_installed_version)"
+echo "    toolchain: kotlinc=${INSTALLED_KOTLINC:-$KOTLINC_NPM_VERSION} bare-apk=$BARE_APK_VERSION android-platforms=${ANDROID_PLATFORMS_REF:0:7}"
 
 # Ensure debug keystore exists for debug builds
 DEBUG_KEYSTORE="$ROOT_DIR/keystore/debug.keystore"

@@ -112,7 +112,7 @@ These are genuinely good tests for the engine and the protocol layer — real so
 
 Two honest caveats:
 
-- They are `fun main()` programs with hand-rolled `assertEquals`, not a test framework. There are **no failure exit codes** — a script that runs them cannot tell pass from fail. `[READ]` Any CI must parse output or wrap them.
+- They are `fun main()` programs with hand-rolled `assertEquals`, not a test framework. **Correction (2026-12-17, re-verified):** an earlier draft of this audit claimed they set no failure exit code. They do — the assertion helpers throw `AssertionError`, which escapes `main` and exits 1. Verified by injecting a deliberate failure into the engine suite: the JVM exited 1, and the wrapper in `scripts/verify-suites.sh` propagated it. What was actually missing was any automation to run them, which M1 adds. `[EXECUTED]`
 - The 500-match simulation reports **10 detective wins vs 440 joker wins** (the remaining 50 are a separate adversarial batch that is not counted). This is *not* a human balance measurement — the simulated detectives behave randomly — but it does mean the suite cannot be cited as evidence that the game is balanced. **Balance is an open product question, not a settled one.**
 
 ---

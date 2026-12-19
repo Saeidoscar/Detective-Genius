@@ -70,17 +70,27 @@ Install the release APK on Android 8.0 (API 26) or newer. Android may ask you to
 
 ### Android build
 
-The repository contains Gradle build scripts; build with a compatible Gradle installation:
+`./build-apk.sh` is the supported build. It bootstraps its own JDK, Kotlin compiler, AAPT2, bundletool and `android.jar`, so it needs neither a system JDK nor the Android SDK:
 
 ```bash
-gradle :app:assembleDebug
+./build-apk.sh
 ```
+
+Toolchain versions are pinned in `scripts/toolchain.env`, and the build is byte-for-byte reproducible given those pins. Full details: [`docs/architecture/BUILD.md`](docs/architecture/BUILD.md).
+
+> The Gradle files describe an intended Compose app that never shipped — the runtime is a WebView — and `gradle/wrapper/` has no wrapper jar, so `gradle :app:assembleDebug` does not work. See `docs/architecture/PHASE_0_AUDIT.md`.
 
 Release builds require a correctly configured signing key. Do not use the committed keystore for new distribution builds (see warning above).
 
 ### Engine and networking tests
 
-The test suites are Kotlin `main` entry points rather than Gradle test tasks. From the repository root:
+One command runs everything — engine, networking and the four jsdom suites — and returns a single exit code:
+
+```bash
+scripts/verify-suites.sh
+```
+
+The suites are Kotlin `main` entry points rather than Gradle test tasks. To run one directly:
 
 ```bash
 mkdir -p /tmp/dg-engine /tmp/dg-network
