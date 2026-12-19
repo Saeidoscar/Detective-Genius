@@ -4,7 +4,7 @@
   "private": true,
   "description": "Regression suite for the shared-device (pass-the-phone) local multiplayer engine.",
   "scripts": {
-    "test": "node engine.test.js && node smoke.test.js && node toggles.test.js"
+    "test": "node engine.test.js && node smoke.test.js && node toggles.test.js && node language.test.js"
   },
   "devDependencies": {
     "jsdom": "^24.1.0"
