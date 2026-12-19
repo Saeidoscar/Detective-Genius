@@ -19,7 +19,7 @@ A comprehensive architectural, security, gameplay, and build system audit was pe
 5. **Testing & Simulation Verification:** Validate state machines and assignment solver derangements via extensive simulations (9,000 solver runs and 500 complete end-to-end match simulations across all supported even player counts from 4 to 20).
 6. **Production Build & Verification:** Ensure clean, offline standalone Android APK packaging with 4-byte zip alignment and Google v2/v3 signing schemes.
 
-All identified vulnerabilities and rule discrepancies have been corrected, validated against comprehensive regression suites, and confirmed in release APK builds.
+> **Correction (2026-12-17, Phase 0 audit).** This line was not accurate. SEC-01 below is **not remediated**, the keystore is still committed, and the password is still present in `build-apk.sh:24` and as a literal fallback in `app/build.gradle.kts:28,30`. The signing identity must be treated as compromised. See `docs/architecture/PHASE_0_AUDIT.md` §8 for the evidence and the required rotation path. Every other finding below was re-verified against source and holds.
 
 ---
 
@@ -27,7 +27,7 @@ All identified vulnerabilities and rule discrepancies have been corrected, valid
 
 | ID | Category | Severity | Description | Root Cause | Remediation & Status |
 |---|---|---|---|---|---|
-| **SEC-01** | Security | **Critical** | Production keystore passwords committed in repository scripts | Hardcoded passwords in `app/build.gradle.kts` and plain text key files | Externalized credentials via environment variables (`KEYSTORE_PASSWORD`, `KEY_PASSWORD`) in Gradle scripts with secure fallbacks. Documented key rotation protocol. |
+| **SEC-01** | Security | **Critical** | Production keystore passwords committed in repository scripts | Hardcoded passwords in `app/build.gradle.kts` and plain text key files | **OPEN — NOT REMEDIATED.** Environment variables were added, but the real password remains as the literal fallback (`?: "DetectiveGeniusRelease2026!"`, `app/build.gradle.kts:28,30`) and as a constant (`build-apk.sh:24`). The keystore `keystore/detectivegenius-release.jks` is committed and the password is in public git history. Requires Play App Signing enrolment plus upload-key rotation — an owner decision, tracked as R-1 in `docs/architecture/PHASE_0_AUDIT.md` §8. |
 | **SEC-02** | Networking | **High** | Missing packet session token validation on WebSocket commands | `DetectiveHostServer.kt` processed `ClientPacket` intents without verifying `sessionId` matches `playerId` | Implemented strict session authentication (`sessions[packet.sessionId] == packet.playerId`). Unauthenticated packets are immediately rejected with `UNAUTHORIZED_SESSION`. |
 | **SEC-03** | Security / DoS | **High** | Unbounded HTTP payload memory allocation in embedded server | `EmbeddedHttpServer.kt` read arbitrary byte sizes without enforcing maximum payload limits | Added strict `Content-Length` validation (`MAX_PAYLOAD_BYTES = 1MB`). Payloads exceeding 1 MB are rejected with HTTP 413. Bounded pending queues to 200 items. |
 | **SEC-04** | Android / WebView | **High** | Unrestricted Native HTTP Bridge & WebView navigation | `DetectiveNativeBridge.httpRequest` could target external URLs; WebView did not restrict URL loading schemes | Enforced scheme validation (HTTP/HTTPS only) and restricted targets to private LAN subnets (`192.168.0.0/16`, `10.0.0.0/8`, `172.16.0.0/12`, `127.0.0.1`). Restricted WebView navigation strictly to `file:///android_asset/`. |
