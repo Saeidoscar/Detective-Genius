@@ -1,0 +1,10 @@
+{
+  "name": "dg-prototype-browser-lan-join",
+  "private": true,
+  "type": "module",
+  "description": "THROWAWAY M4 prototype: can a browser page reach the LAN host?",
+  "dependencies": {
+    "@sparticuz/chromium": "^131.0.1",
+    "puppeteer-core": "^23.9.0"
+  }
+}

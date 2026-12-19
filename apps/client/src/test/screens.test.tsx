@@ -30,13 +30,20 @@ beforeEach(async () => {
 })
 
 describe('screens', () => {
-  it('renders the home screen with both entry paths', () => {
+  it('renders the home screen with the host path', () => {
     renderApp()
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
-    // create + join, both present and translated
     const buttons = screen.getAllByRole('button').map((b) => b.textContent ?? '')
     expect(buttons.some((label) => label.includes('Host'))).toBe(true)
-    expect(buttons.some((label) => label.includes('Hop') || label.includes('Join'))).toBe(true)
+  })
+
+  it('offers no LAN-join affordance in the web build (ADR-0009)', () => {
+    // An HTTPS page cannot reach a plain-HTTP LAN host: mixed content is blocked
+    // by the browser. The affordance must be absent, not merely disabled.
+    renderApp()
+    const buttons = screen.getAllByRole('button').map((b) => b.textContent ?? '')
+    expect(buttons.some((label) => label.includes('Hop') || label.includes('Join'))).toBe(false)
+    expect(screen.queryByLabelText(/room id/i)).toBeNull()
   })
 
   it('renders the lobby from a host snapshot without inventing players', () => {
