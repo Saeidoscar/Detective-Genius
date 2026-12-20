@@ -68,7 +68,9 @@ kotlin {
          * the JVM, so the test must be the same test. Duplicating it would prove
          * only that a copy agrees with itself.
          */
-        jsMain { dependsOn(commonTest) }
-        wasmJsMain { dependsOn(commonTest) }
+        // Named accessors are providers in current KGP; dependsOn wants the
+        // source set itself.
+        sourceSets.named("jsMain").configure { dependsOn(sourceSets.commonTest.get()) }
+        sourceSets.named("wasmJsMain").configure { dependsOn(sourceSets.commonTest.get()) }
     }
 }
