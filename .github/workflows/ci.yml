@@ -210,6 +210,17 @@ jobs:
           set -o pipefail
           gradle wasmJsNodeDevelopmentRun --no-daemon --stacktrace --console=plain 2>&1 | tee /tmp/gradle-wasm.log
 
+      # A green tick is not evidence that the suite ran; these lines are.
+      - name: Report what the platform actually printed
+        run: |
+          for f in /tmp/gradle-js.log /tmp/gradle-wasm.log; do
+            [ -f "$f" ] || continue
+            label=$(basename "$f" .log)
+            passed=$(grep -c '✓' "$f" || true)
+            done_line=$(grep -m 1 'ALL ENGINE TESTS PASSED' "$f" || true)
+            echo "::notice title=$label::${passed} test group(s) reported; ${done_line:-NO COMPLETION LINE}"
+          done
+
       # Logs are not always retrievable outside the run; annotations are.
       - name: Summarise the failure
         if: failure()
