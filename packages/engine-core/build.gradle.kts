@@ -2,7 +2,7 @@ import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    kotlin("multiplatform") version "2.1.20"
+    kotlin("multiplatform") version "2.5.0"
 }
 
 /**
@@ -23,6 +23,15 @@ plugins {
  * sources compile under the plain `kotlinc` pipeline the legacy APK uses.
  */
 kotlin {
+    /*
+     * The engine uses kotlin.time.Clock, which needs an explicit opt-in on the
+     * older stdlib but not on the pinned 2.5 toolchain. Declaring it here keeps
+     * the source honest on both.
+     */
+    compilerOptions {
+        optIn.add("kotlin.time.ExperimentalTime")
+    }
+
     jvm {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
