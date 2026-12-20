@@ -216,8 +216,8 @@ jobs:
         run: |
           for f in /tmp/gradle-js.log /tmp/gradle-wasm.log; do
             [ -f "$f" ] || continue
-            summary=$(grep -m 6 -iE '^e: |What went wrong|Caused by|error:|FAILED' "$f" | tr '\n' ' | ' | cut -c1-800)
-            echo "::error file=$f::${summary:-no diagnostic lines found}"
+            msg=$(tail -n 30 "$f" | tr '\n' ' | ' | cut -c1-1800)
+            echo "::error file=$f::${msg:-no output captured}"
           done
           exit 1
 
