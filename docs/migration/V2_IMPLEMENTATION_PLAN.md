@@ -1,6 +1,7 @@
 # Detective Genius V2 — Implementation Plan
 
-**Status:** active — D-1 and D-4 decided 2026-12-17; M0 and M1 complete
+**Status:** active — every open issue and deferred item is tracked in
+[`../KNOWN_ISSUES.md`](../KNOWN_ISSUES.md) — D-1 and D-4 decided 2026-12-17; M0 and M1 complete
 **Prepared from:** `docs/architecture/PHASE_0_AUDIT.md` (evidence-based audit of `2981268`)
 **Date:** 2026-12-17
 
