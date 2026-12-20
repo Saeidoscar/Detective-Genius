@@ -277,7 +277,7 @@ Everything in M3 depends on it.
 
 | ID | Decision | Recommended |
 |---|---|---|
-| D-1 | Where do the rules execute in the React client? (§6) | **DECIDED 2026-12-17: (a) KMP → Wasm.** M2's JS target is now a hard gate, not an option. |
+| D-1 | Where do the rules execute in the React client? (§6) | **DECIDED 2026-12-17: (a) KMP → Wasm.** Execution gate **met 2026-12-20**: the suite runs on JS and Wasm under Node (ADR-0010). |
 | D-2 | Rotation path for the compromised key | Play App Signing + new upload key |
 | D-3 | iOS in the first milestone set? | No — shell in M7+, device-verified |
 | D-4 | Keep pass-the-phone single-device mode? | **DECIDED 2026-12-17: keep.** It is a shipped V1 mode and part of the parity checklist in M8. |
