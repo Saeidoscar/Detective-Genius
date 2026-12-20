@@ -112,6 +112,29 @@ describe('parseMatchView', () => {
     expect(view?.players).toHaveLength(1)
   })
 
+  it('reads V1 live state, whose field names differ from the Kotlin server', () => {
+    // Shape taken from app/src/main/assets/www/index.html (realPlayers/avatar/
+    // currentRound). A parser written against `players` alone silently produced
+    // an empty lobby here.
+    const v1LiveState = {
+      roomId: 'DG-4829',
+      hostIp: '192.168.43.1',
+      hostPort: 8099,
+      phase: 'investigation',
+      currentRound: 2,
+      realPlayers: [
+        { id: 'p1', nickname: 'Sherlock', avatar: 'detective', isHost: true, isReady: true, wrongGuesses: 1, maxMistakes: 3 },
+        { id: 'p2', nickname: 'Watson', avatar: 'owl', isHost: false, isReady: false, wrongGuesses: 0, maxMistakes: 3 },
+      ],
+    }
+    const view = parseMatchView({ status: 'ok', roomId: 'DG-4829', gameState: v1LiveState }, 'p2')
+    expect(view?.players).toHaveLength(2)
+    expect(view?.players[1]?.avatarId).toBe('owl')
+    expect(view?.round).toBe(2)
+    // 1 wrong guess of 3 is not an elimination the client may compute.
+    expect(view?.players[0]?.isEliminated).toBe(false)
+  })
+
   it('never fabricates a timer', () => {
     const view = parseMatchView({ roomId: 'R', gameState: { phase: 'lobby' } }, 'p1')
     expect(view?.secondsLeft).toBeNull()
