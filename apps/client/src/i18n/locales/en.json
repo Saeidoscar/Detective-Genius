@@ -537,5 +537,7 @@
   "v2_waiting_for_players": "Waiting for players to join…",
   "v2_connection_pending": "The live host connection is not available yet.",
   "v2_language_name_fa": "فارسی",
-  "v2_language_name_en": "English"
+  "v2_language_name_en": "English",
+  "v2_join_failed": "Could not reach that host. Check the address and that you are on the same Wi-Fi.",
+  "v2_join_address_invalid": "Enter the host phone’s address as it is shown on the host."
 }

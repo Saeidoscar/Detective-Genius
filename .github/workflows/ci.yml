@@ -60,12 +60,105 @@ jobs:
       - name: Bundle budget
         run: node scripts/check-budget.mjs
 
+      - name: Shell invariants (package id, cleartext policy, no committed keys)
+        run: npm run check:shell
+
       - name: Upload build
         uses: actions/upload-artifact@v4
         with:
           name: client-dist-${{ github.sha }}
           path: apps/client/dist
           retention-days: 7
+
+  # M5. The shell installs *alongside* V1, so its package identity is a hard
+  # requirement, not a detail: if this job ever produces com.detectivegenius it
+  # would overwrite the shipped app. Verified from the built artifact with aapt,
+  # not from the build file alone.
+  shell:
+    name: Android shell (Capacitor)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/client
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: apps/client/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # The ubuntu-latest image ships an Android SDK; a third-party setup action
+      # failed here within seconds and told us nothing, so use what is on the
+      # image and install only the packages Gradle actually needs.
+      - name: Locate the preinstalled Android SDK
+        run: |
+          set -euo pipefail
+          SDK=""
+          for candidate in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" /usr/local/lib/android/sdk; do
+            if [ -n "$candidate" ] && [ -d "$candidate" ]; then SDK="$candidate"; break; fi
+          done
+          if [ -z "$SDK" ]; then
+            echo "::error::No Android SDK found on the runner image."
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "Using SDK at $SDK"
+
+      - name: Ensure platform 34 and build-tools
+        run: |
+          set -euo pipefail
+          SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | sort -r | head -1)
+          test -n "$SDKMANAGER" || { echo "::error::sdkmanager not found"; exit 1; }
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" "platform-tools" > /dev/null
+          echo "SDK packages ready."
+
+      - run: npm ci
+
+      - name: Static shell invariants
+        run: npm run check:shell
+
+      - name: Sync web bundle into the native project
+        run: npm run cap:sync
+
+      - name: Assemble debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Verify package identity in the built artifact
+        run: |
+          set -euo pipefail
+          APK=$(find android/app/build/outputs/apk/debug -name '*.apk' | head -1)
+          test -n "$APK" || { echo "::error::no APK produced"; exit 1; }
+          AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -r | head -1)
+          test -n "$AAPT" || { echo "::error::aapt not found"; exit 1; }
+          BADGING=$("$AAPT" dump badging "$APK" | head -1)
+          echo "$APK"
+          echo "$BADGING"
+          echo "$BADGING" | grep -q "package: name='com.detectivegenius.online'" \
+            || { echo "::error::package is not com.detectivegenius.online"; exit 1; }
+          if echo "$BADGING" | grep -q "package: name='com.detectivegenius'"; then
+            echo "::error::package collides with V1 — it would replace the shipped app"
+            exit 1
+          fi
+          echo "Package identity verified: V2 installs beside V1."
+
+      - name: Upload shell APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: shell-apk-${{ github.sha }}
+          path: apps/client/android/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
 
   # Decision D-1 depends on this: the canonical rules must be able to leave the
   # JVM before a single line of React is written.

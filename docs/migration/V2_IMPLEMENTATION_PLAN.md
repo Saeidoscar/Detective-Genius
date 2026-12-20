@@ -1,6 +1,7 @@
 # Detective Genius V2 — Implementation Plan
 
-**Status:** active — D-1 and D-4 decided 2026-12-17; M0 and M1 complete
+**Status:** active — every open issue and deferred item is tracked in
+[`../KNOWN_ISSUES.md`](../KNOWN_ISSUES.md) — D-1 and D-4 decided 2026-12-17; M0 and M1 complete
 **Prepared from:** `docs/architecture/PHASE_0_AUDIT.md` (evidence-based audit of `2981268`)
 **Date:** 2026-12-17
 
@@ -134,7 +135,7 @@ rather than glossed.
 
 ---
 
-### M5 — Capacitor Android shell, side-by-side with V1
+### M5 — Capacitor Android shell, side-by-side with V1 ✅ (shell built; device gate open)
 
 **Goal:** V2 installs next to V1 without touching it.
 
@@ -152,7 +153,17 @@ HTTP without a device run.
 | Native modules | Vibrate, share, LAN discovery — thin bridges only; no game logic in native code |
 | Build | Gradle + Capacitor in CI; the legacy `build-apk.sh` path stays untouched for `legacy/` |
 
-**Gate:** both APKs install simultaneously on one device; V1 data intact after installing and uninstalling V2; V2's package name and signing cert verified with `apksigner` output in the PR.
+**Done:** `apps/client/android/` scaffolded with `applicationId com.detectivegenius.online`,
+env-driven signing (no committed key), cleartext granted by a documented network
+security config, `androidScheme: 'http'` so the WebView's own mixed-content rule does
+not block LAN calls, `VITE_LAN_JOIN` gating the join UI, and a `shell` CI job that
+assembles an APK and verifies the package name with `aapt`. The LAN transport is wired:
+`joinLanRoom()` + `normaliseHostAddress()`, 28 client tests. Details: `docs/architecture/SHELL.md`.
+
+**Gate — split, honestly:** package identity and build are **verified in CI**; *both APKs
+installing side by side, V1 data intact, and native HTTP reaching a real host* are **not
+verified** — they need a device. Tracked as M5-1 in `docs/KNOWN_ISSUES.md`. Do not call the
+shell device-supported until that row closes.
 
 ---
 

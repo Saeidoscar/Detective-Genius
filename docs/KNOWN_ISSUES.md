@@ -1,0 +1,176 @@
+# Known issues and deferred work
+
+Everything below is **open**, was checked against the repository rather than
+remembered, and is either (a) a real defect, (b) a claim we are not yet entitled
+to make, or (c) work consciously postponed. Closed items are not listed; they live
+in the ADRs and PR history.
+
+**Severity** — `blocker`: stops a release claim · `high`: breaks a shipped flow or
+a stated guarantee · `medium`: degrades quality or hides a risk · `low`: cosmetic
+or future-proofing.
+
+| Area | Open | Of which blockers |
+|---|---|---|
+| Security & release | 4 | 1 |
+| Decisions owed by the owner | 3 | 1 |
+| Verification gaps (claims not yet earned) | 6 | 2 |
+| Engine & protocol | 5 | 0 |
+| Client | 10 | 0 |
+| Language & content | 4 | 0 |
+| Repository hygiene & docs | 5 | 0 |
+| Testing & CI | 6 | 0 |
+| Platform coverage | 2 | 0 |
+| **Total** | **45** | **4** |
+
+---
+
+## 1. Security & release
+
+**SEC-01 — The V1 keystore is committed and its password is in the build script.** `blocker` · *waived to 2027-01-31*
+`build-apk.sh` and `app/build.gradle.kts:28,30` contain `DetectiveGeniusRelease2026!`, and the keystore is in the index. Anyone with repository read access can sign as the shipped app. Waived with a date rather than fixed, because rotation is an owner decision (Play App Signing), not a code change. → **M7**, owner decision **D-2**.
+
+**SEC-02 — V2 has no upload key and no release signing path has ever run.** `high`
+`android/app/build.gradle` reads `DG_UPLOAD_*` from the environment; no CI secret exists yet, so the release build is simply unsigned. The mechanism is unexercised. → **M7**.
+
+**SEC-03 — The shell permits cleartext HTTP app-wide.** `medium` · *deliberate*
+`android/app/src/main/res/xml/network_security_config.xml`. Android cannot scope cleartext to private ranges, so a blanket grant is the only mechanism; it is documented in place with its mitigations. Revisit when an online backend exists: pin that domain to `cleartextTrafficPermitted="false"`.
+
+**SEC-04 — No dependency or supply-chain scanning.** `medium`
+`npm audit` is not run in CI, there is no Dependabot/Renovate config, and the secret scan is a bespoke script. A vulnerable transitive dependency would not fail any gate.
+
+---
+
+## 2. Decisions owed by the owner
+
+**D-2 — Key rotation path.** `blocker` for release. Play App Signing enrolment + a new upload key, with lineage documented. Nothing in M7 can complete without it.
+
+**D-3 — iOS scope and timing.** `high`. Unanswered. There is no iOS project at all, and the brief forbids claiming iOS support before a real device build exists — so the marketing/docs must not imply it in the meantime.
+
+**D-5 — Confirm Persian-first default.** `low`. Implemented (default `fa`, stored choice wins, `en*` browser gets English, `fallbackLng: false`), documented in ADR-0008 and marked DECIDED in the plan — but the owner never explicitly answered. Still reversible, cheaply, until the first release.
+
+---
+
+## 3. Verification gaps — claims we are not entitled to make yet
+
+**V-1 — The engine has never *executed* outside the JVM.** `blocker` for offline play
+D-1 chose KMP→Wasm. Compilation to JS is proven; **running** it is not, and a local runnable bundle cannot be produced without Gradle + Maven. Consequence: V2 has no in-client rules engine today, so pass-the-phone mode (D-4, kept) cannot work — it is not "not built yet", it is *unproven possible in this environment*. → highest-priority closure.
+
+**V-2 — The shell has never run on a device.** `blocker` for M5's gate
+Verified in CI: package identity, compilation, APK production. **Not** verified: both APKs installing side by side, V1 data surviving an install/uninstall of V2, and native HTTP actually reaching a host phone on a real Wi-Fi. Tracked as **M5-1**.
+
+**V-3 — iOS.** `high`. No build, no device, nothing to verify. Do not describe V2 as cross-platform until this changes.
+
+**V-4 — The web build has no multiplayer at all.** `high`
+M4 established that a PWA cannot reach a LAN host, and the relay backend does not exist. So today the web build can host nothing and join nothing — the join UI is deliberately absent, and "create room" leads to a lobby with no host (CLI-4).
+
+**V-5 — Host address discovery is manual.** `medium`
+`hostIp` in the protocol defaults to a hardcoded `192.168.43.1` (the Android hotspot default) and is not trustworthy. There is no mDNS, no QR code, no "one-tap connect"; guests type an IP. V1 shipped a discovery/beacon flow whose mechanism was never located in the codebase (`localDiscoveryManager` grep found nothing).
+
+**V-6 — Poll cost is unmeasured.** `medium`
+Every poll is a new TCP connection (`Connection: close` on the host's responses) at 1 Hz per player. For 8 players over a phone hotspot this is unquantified in battery and radio wake-ups. Measure before choosing an interval.
+
+---
+
+## 4. Engine & protocol
+
+**ENG-1 — Temporary JVM shims sit inside `networking`.** `medium`
+`networking/src/main/kotlin/kotlinx/coroutines/flow/StateFlow.kt` and `platform/JvmLock.kt` exist only so `DetectiveClient` compiles off-Android. They shadow real library APIs and must not reach the V2 engine.
+
+**ENG-2 — `/api/join` ignores the client's `playerId`.** `low` · *handled client-side*
+The server assigns `p_<timestamp>`; the client now adopts it. A caller that keeps its own id gets `200 OK` on every action and changes nothing. Worth making the server reject a mismatched id instead of silently accepting it.
+
+**ENG-3 — The host state has no authoritative elimination or timer fields.** `high`
+`isEliminated` and `secondsLeft` are not sent. V1 derives elimination from `wrongGuesses` vs `maxMistakes` — a rule — so the client may not compute it. Until the host sends explicit flags, the client cannot render elimination or countdown honestly.
+
+**ENG-4 — The phase contract is only half verified.** `medium`
+Observed in real payloads: `lobby`. The client accepts `lobby | investigation | answering | finished`; the last three are assumed from the V1 UI, not observed from the host.
+
+**ENG-5 — V1's rules still live in `index.html`.** `high` (duplication risk) → **M8**
+10,678 lines still contain the JS formulas. The M8 gate is `grep -r "ceil(N" apps/ → 0 hits`.
+
+---
+
+## 5. Client
+
+**CLI-1 — No routing.** `low`. Three screens switched by a `switch` in `App.tsx`. Acceptable at this size; revisit before deep links.
+
+**CLI-2 — No persistence or resume-after-kill.** `high`. V1 resumes a match; V2 loses everything on app kill, including the assigned `playerId` and room membership.
+
+**CLI-3 — Most flows are unbuilt.** `high`. Present: home, lobby, a table stub. Absent: question authoring, answering, handoff gates, mystery board, package viewer, secret accusation, will, elimination, victory, settings.
+
+**CLI-4 — "Create room" is a dead end.** `medium`. `goToLobby('', '')` renders a lobby with no host and no transport. It must either start a host or be disabled until it can.
+
+**CLI-5 — `InMemoryTransport` is only reachable from tests.** `low`. Correct today; note it so it is not mistaken for a production path.
+
+**CLI-6 — Pass-the-phone mode does not exist yet.** `high`. Blocked by V-1.
+
+**CLI-7 — A dropped poll is silent.** `medium`. `HttpPollTransport.pollOnce` swallows errors and retries; the UI shows nothing. A guest staring at a frozen lobby cannot tell whether the host is gone.
+
+**CLI-8 — Bundle budget headroom is finite.** `low`. 96.6 KB gz of 150 KB with three screens and 18 of 541 strings rendered.
+
+**CLI-9 — Accessibility and RTL composition unaudited.** `medium`. `document.dir` flips, but no screen reader pass, no focus order, no contrast check, no keyboard path (relevant for web).
+
+**CLI-10 — No error boundary.** `low`. A render exception blanks the app.
+
+---
+
+## 6. Language & content
+
+**I18N-1 — 29 Persian strings still contain Latin tokens.** `medium`
+Categorised in ADR-0008: legitimate technical terms (`IP`, `JSON`, `VPN`), product data (`DG-4829`, `Poco M5s`), endonyms, and — the real problem — **five strings containing rule formulas** (`ceil(N/2)`, `G = ceil(0.25 × N)`) in user-facing copy. Those must become prose, not formulas. Not rendered by current screens, so not yet visible — triage before those screens ship.
+
+**I18N-2 — 541 keys, 18 rendered.** `medium`
+A 30× gap. Unused keys are unverified for tone, accuracy and parity; some may describe V1 flows V2 will implement differently. Prune or prove as screens land.
+
+**I18N-3 — No pluralisation or numeral-formatting policy.** `medium`
+Persian digits, plural rules and date/time formatting are unaddressed; i18next pluralisation is unused. "3 players" will eventually be wrong in one language.
+
+**I18N-4 — Language tests cover two screens.** `low`. Purity is enforced corpus-wide, but the *rendered* check is narrow.
+
+---
+
+## 7. Repository hygiene & docs
+
+**REPO-1 — V1's Compose implementation is still in the tree.** `low` → **M8**. 2,895 lines of Compose screens/viewmodel/design system, plus `web-preview/server.js`.
+
+**REPO-2 — The `legacy/` move has not happened.** `medium` → **M8**. The plan requires V1 buildable from `legacy/` after `git mv`; until then both live at the root and `build-apk.sh` still points there.
+
+**REPO-3 — `docs/architecture/SYSTEM_OVERVIEW.md` remains aspirational.** `low`. It describes a backend that does not exist. `API_CONTRACTS.md` was corrected in M4; this one has not been.
+
+**REPO-4 — `prototypes/` is outside CI by design.** `low`. The M4 harness needs a browser and a running host; it is evidence, not a gate. Its README documents reproduction.
+
+**REPO-5 — No CONTRIBUTING/architecture onboarding doc.** `low`. The rules (one rules implementation, no fabricated data, executed evidence) live in ADRs and commit messages.
+
+---
+
+## 8. Testing & CI
+
+**TEST-1 — No end-to-end test of the client.** `medium`. jsdom unit tests only; no browser-driven flow test. The M4 harness proved a protocol, not the app.
+
+**TEST-2 — No instrumented or emulator tests.** `medium`. Anything Android-specific (cleartext policy, WebView origin, back button) is unverified by CI.
+
+**TEST-3 — Kotlin suites are `main()`-based, not JUnit.** `low`. Deliberate (no Maven here); the cost is no standard test reporting or per-test selection.
+
+**TEST-4 — The release signing path is never exercised.** `medium`. CI builds debug only.
+
+**TEST-5 — No coverage measurement.** `low`. No number to regress against.
+
+**TEST-6 — No visual or RTL regression testing.** `medium`. Layout breakage in Persian (longer strings, mirrored icons) would be found by a human or not at all.
+
+---
+
+## 9. Platform coverage
+
+**PLAT-1 — iOS: nothing exists.** `high`. See V-3 and D-3.
+
+**PLAT-2 — Desktop: not scoped.** `low`. The web build runs in a desktop browser but nothing targets desktop as a product.
+
+---
+
+## Suggested order of attack
+
+1. **D-2 / SEC-01** — the only blocker with a legal deadline attached.
+2. **V-1** — prove the engine executes on Wasm, or D-4's pass-the-phone promise is empty.
+3. **V-2 / M5-1** — one device run closes three claims at once (side-by-side, data safety, native LAN).
+4. **ENG-3** — without authoritative elimination/timers, no real match can be rendered.
+5. **V-4 / relay** — the web client has no multiplayer story until a backend exists.

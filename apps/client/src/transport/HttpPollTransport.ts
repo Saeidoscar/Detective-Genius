@@ -18,6 +18,14 @@ import type { MatchIntent, MatchPhase, MatchTransport, MatchView, PlayerView } f
  *     but not from an HTTPS page (mixed content).
  *  3. `gameState` is opaque JSON. This parser is defensive: it never invents a
  *     field, and a malformed payload is ignored rather than rendered as zeros.
+ *
+ * The field names below are not guesses. V1's live state (app/src/main/assets/
+ * www/index.html) uses `realPlayers` with `avatar`, `isHost`, `isReady`, and
+ * `currentRound`; the Kotlin server's initial state uses `players` with an empty
+ * array. Both shapes reach this client, so both are accepted. Anything the host
+ * does not send stays null/false — notably `isEliminated`, which V1 derives from
+ * `wrongGuesses` vs `maxMistakes` and which this client must NOT derive, because
+ * that is a rule.
  */
 export class HttpPollTransport implements MatchTransport {
   private playerId: string | null = null
@@ -131,18 +139,26 @@ export function parseMatchView(raw: unknown, youId: string): MatchView | null {
   const roomCode = typeof root.roomId === 'string' ? root.roomId : ''
   if (roomCode === '') return null
 
-  const rawPlayers = Array.isArray(state.players) ? state.players : []
+  // V1 live state: `realPlayers`; Kotlin server's initial state: `players`.
+  const rawPlayers = Array.isArray(state.realPlayers)
+    ? state.realPlayers
+    : Array.isArray(state.players)
+      ? state.players
+      : []
   const players: PlayerView[] = []
   for (const entry of rawPlayers) {
     if (typeof entry !== 'object' || entry === null) continue
     const p = entry as Record<string, unknown>
     if (typeof p.id !== 'string') continue
+    // `avatar` is V1's field; `avatarId` is what /api/join returns.
+    const avatar = typeof p.avatar === 'string' ? p.avatar : typeof p.avatarId === 'string' ? p.avatarId : 'detective'
     players.push({
       id: p.id,
       nickname: typeof p.nickname === 'string' ? p.nickname : '',
-      avatarId: typeof p.avatarId === 'string' ? p.avatarId : 'detective',
+      avatarId: avatar,
       isHost: p.isHost === true,
       isReady: p.isReady === true,
+      // Never derived from wrongGuesses/maxMistakes: that is the host's rule.
       isEliminated: p.isEliminated === true,
     })
   }
@@ -150,7 +166,13 @@ export function parseMatchView(raw: unknown, youId: string): MatchView | null {
   return {
     roomCode,
     phase: phase as MatchPhase,
-    round: typeof state.round === 'number' ? state.round : 1,
+    // `currentRound` is V1's field; `round` is what this client used to assume.
+    round:
+      typeof state.currentRound === 'number'
+        ? state.currentRound
+        : typeof state.round === 'number'
+          ? state.round
+          : 1,
     secondsLeft: typeof state.secondsLeft === 'number' ? state.secondsLeft : null,
     players,
     youId,

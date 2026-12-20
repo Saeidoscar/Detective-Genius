@@ -28,8 +28,25 @@ const FORBIDDEN = [
   /\/\s*4\s*\)/, // (N + 3) / 4
 ]
 
-/** Test files may quote the forbidden strings (this one does). */
-const ALLOWED_FILES = ['test/no-rules.test.ts']
+/**
+ * Test files may quote the forbidden strings.
+ *
+ * Two legitimate cases: this guard's own pattern list, and fixtures that copy a
+ * real host payload — V1's player object contains `maxMistakes` because the host
+ * sends it, and a client that cannot describe host data cannot parse it. Tests
+ * are not bundled into the app, so the shipped-code guarantee is unaffected.
+ */
+const ALLOWED_PREFIXES = ['test/']
+
+/**
+ * A comment that says "we must not derive maxMistakes here" is the guard working
+ * as intended, not a violation — and explaining *why* a rule is absent normally
+ * means naming it. Only executable lines are scanned; a rule on a code line still
+ * matches even when the line ends in a comment.
+ */
+export function isCommentLine(line: string): boolean {
+  return /^\s*(\/\/|\*|\/\*)/.test(line)
+}
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {
@@ -40,16 +57,32 @@ function sourceFiles(dir: string): string[] {
   })
 }
 
+describe('the rule guard itself', () => {
+  it('scans code, not prose', () => {
+    expect(isCommentLine('  // never derive maxMistakes here')).toBe(true)
+    expect(isCommentLine(' * maxMistakes is the host\'s rule')).toBe(true)
+    expect(isCommentLine('const allowedWrongGuesses = 3')).toBe(false)
+    expect(isCommentLine('const x = Math.ceil(4 * 0.25) // trailing comment')).toBe(false)
+  })
+
+  it('still catches an injected rule on a code line', () => {
+    const injected = 'export const maxMistakes = 3'
+    const caught = FORBIDDEN.some((pattern) => pattern.test(injected))
+    expect(caught).toBe(true)
+  })
+})
+
 describe('client contains no game rules', () => {
   it('never re-implements a rule constant or formula', () => {
     const offenders: string[] = []
 
     for (const file of sourceFiles(SRC)) {
       const relative = file.slice(SRC.length + 1).replaceAll('\\', '/')
-      if (ALLOWED_FILES.some((allowed) => relative.endsWith(allowed))) continue
+      if (ALLOWED_PREFIXES.some((prefix) => relative.startsWith(prefix))) continue
 
       const lines = readFileSync(file, 'utf8').split('\n')
       lines.forEach((line, index) => {
+        if (isCommentLine(line)) return
         for (const pattern of FORBIDDEN) {
           if (pattern.test(line)) {
             offenders.push(`${relative}:${index + 1} matches ${pattern} -> ${line.trim()}`)
