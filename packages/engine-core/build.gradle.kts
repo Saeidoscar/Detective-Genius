@@ -68,9 +68,22 @@ kotlin {
          * the JVM, so the test must be the same test. Duplicating it would prove
          * only that a copy agrees with itself.
          */
-        // Named accessors are providers in current KGP; dependsOn wants the
-        // source set itself.
-        sourceSets.named("jsMain").configure { dependsOn(sourceSets.commonTest.get()) }
-        sourceSets.named("wasmJsMain").configure { dependsOn(sourceSets.commonTest.get()) }
+        /*
+         * The verification suite is compiled *into* the JS/Wasm executables, so
+         * the exact assertions and simulation that run on the JVM run here too.
+         *
+         * A dependsOn(commonTest) would put the suite's `main()` in a separate
+         * module, and a Kotlin/JS executable cannot resolve which main to call
+         * across modules. Compiling the sources in keeps exactly one entry point:
+         * the suite's own.
+         */
+        sourceSets.named("jsMain").configure {
+            kotlin.srcDir("src/commonTest/kotlin")
+            dependencies { implementation(kotlin("test")) }
+        }
+        sourceSets.named("wasmJsMain").configure {
+            kotlin.srcDir("src/commonTest/kotlin")
+            dependencies { implementation(kotlin("test")) }
+        }
     }
 }

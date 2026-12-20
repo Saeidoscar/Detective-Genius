@@ -216,8 +216,8 @@ jobs:
         run: |
           for f in /tmp/gradle-js.log /tmp/gradle-wasm.log; do
             [ -f "$f" ] || continue
-            cause=$(awk '/What went wrong/{flag=1} flag' "$f" | head -12 | tr '\n' ' ')
-            [ -n "$cause" ] || cause=$(grep -m 8 -E '^e: |error:' "$f" | tr '\n' ' ')
+            cause=$(grep -m 8 -E '^e: |error:' "$f" | tr '\n' ' ')
+            [ -n "$cause" ] || cause=$(awk '/What went wrong/{flag=1} flag' "$f" | head -10 | tr '\n' ' ')
             echo "::error file=$f::${cause:-no diagnostic captured; tail: $(tail -n 3 "$f" | tr '\n' ' ')}"
           done
           exit 1
