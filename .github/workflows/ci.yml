@@ -202,13 +202,13 @@ jobs:
         working-directory: packages/engine-core
         run: |
           set -o pipefail
-          gradle jsNodeRun --no-daemon --stacktrace 2>&1 | tee /tmp/gradle-js.log
+          gradle jsNodeRun --no-daemon --stacktrace --console=plain 2>&1 | tee /tmp/gradle-js.log
 
       - name: Run the engine suite on Kotlin/Wasm (Node)
         working-directory: packages/engine-core
         run: |
           set -o pipefail
-          gradle wasmJsNodeRun --no-daemon --stacktrace 2>&1 | tee /tmp/gradle-wasm.log
+          gradle wasmJsNodeRun --no-daemon --stacktrace --console=plain 2>&1 | tee /tmp/gradle-wasm.log
 
       # Logs are not always retrievable outside the run; annotations are.
       - name: Summarise the failure
@@ -216,8 +216,9 @@ jobs:
         run: |
           for f in /tmp/gradle-js.log /tmp/gradle-wasm.log; do
             [ -f "$f" ] || continue
-            msg=$(tail -n 30 "$f" | tr '\n' ' | ' | cut -c1-1800)
-            echo "::error file=$f::${msg:-no output captured}"
+            cause=$(awk '/What went wrong/{flag=1} flag' "$f" | head -12 | tr '\n' ' ')
+            [ -n "$cause" ] || cause=$(grep -m 8 -E '^e: |error:' "$f" | tr '\n' ' ')
+            echo "::error file=$f::${cause:-no diagnostic captured; tail: $(tail -n 3 "$f" | tr '\n' ' ')}"
           done
           exit 1
 
