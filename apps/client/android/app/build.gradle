@@ -1,0 +1,82 @@
+apply plugin: 'com.android.application'
+
+/*
+ * Upload-key signing is supplied by the environment, never by the repository.
+ *
+ * SEC-01 is the reason: V1 committed its keystore and hardcoded the password in
+ * build-apk.sh. V2 must not repeat that. These variables come from CI secrets;
+ * if they are absent (local debug builds, forks) the release type simply stays
+ * unsigned rather than falling back to a checked-in key.
+ *
+ * Required for a signed release:
+ *   DG_UPLOAD_STORE_FILE, DG_UPLOAD_STORE_PASSWORD,
+ *   DG_UPLOAD_KEY_ALIAS,   DG_UPLOAD_KEY_PASSWORD
+ */
+def dgStoreFile = System.getenv("DG_UPLOAD_STORE_FILE")
+
+android {
+    namespace "com.detectivegenius.online"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.detectivegenius.online"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        // V2 starts its own version lineage: it is a different package from V1.
+        versionCode 1
+        versionName "2.0.0"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (dgStoreFile) {
+                storeFile file(dgStoreFile)
+                storePassword System.getenv("DG_UPLOAD_STORE_PASSWORD")
+                keyAlias System.getenv("DG_UPLOAD_KEY_ALIAS")
+                keyPassword System.getenv("DG_UPLOAD_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (dgStoreFile) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

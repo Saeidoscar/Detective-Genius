@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- Persian label, fully Persian (no Latin), matching the in-app language
+         purity rule. Persian digits so the two installed apps stay distinct. -->
+    <string name="app_name">کارآگاه نابغه ۲</string>
+    <string name="title_activity_main">کارآگاه نابغه ۲</string>
+</resources>

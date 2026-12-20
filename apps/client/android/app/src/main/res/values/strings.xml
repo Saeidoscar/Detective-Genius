@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- "V2" is in the label on purpose: this app installs *alongside* V1, and
+         two identical icons named the same thing on one home screen is a
+         usability bug, not a branding opportunity. -->
+    <string name="app_name">Detective Genius V2</string>
+    <string name="title_activity_main">Detective Genius V2</string>
+    <string name="package_name">com.detectivegenius.online</string>
+    <string name="custom_url_scheme">com.detectivegenius.online</string>
+</resources>

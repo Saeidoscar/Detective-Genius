@@ -1,7 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { I18nextProvider } from 'react-i18next'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
 import i18n, { setLanguage } from '../i18n'
 import { InMemoryTransport } from '../transport/InMemoryTransport'
@@ -37,13 +37,28 @@ describe('screens', () => {
     expect(buttons.some((label) => label.includes('Host'))).toBe(true)
   })
 
+  it('shows the LAN-join affordance only when the shell build enables it', () => {
+    // Proves the flag actually gates the UI, in both directions.
+    vi.stubEnv('VITE_LAN_JOIN', 'true')
+    try {
+      renderApp()
+      // The shell asks for the host's address, not a room code: a guest joins a
+      // device on the LAN, and the host screen shows that address.
+      expect(screen.getByLabelText(/host phone/i)).toBeInTheDocument()
+      const buttons = screen.getAllByRole('button').map((b) => b.textContent ?? '')
+      expect(buttons.some((label) => label.includes('Connect'))).toBe(true)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('offers no LAN-join affordance in the web build (ADR-0009)', () => {
     // An HTTPS page cannot reach a plain-HTTP LAN host: mixed content is blocked
     // by the browser. The affordance must be absent, not merely disabled.
     renderApp()
     const buttons = screen.getAllByRole('button').map((b) => b.textContent ?? '')
-    expect(buttons.some((label) => label.includes('Hop') || label.includes('Join'))).toBe(false)
-    expect(screen.queryByLabelText(/room id/i)).toBeNull()
+    expect(buttons.some((label) => label.includes('Connect'))).toBe(false)
+    expect(screen.queryByLabelText(/host phone/i)).toBeNull()
   })
 
   it('renders the lobby from a host snapshot without inventing players', () => {

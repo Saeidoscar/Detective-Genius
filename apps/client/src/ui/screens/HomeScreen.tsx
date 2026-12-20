@@ -1,13 +1,30 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { LAN_JOIN_ENABLED } from '../../config'
+import { isLanJoinEnabled } from '../../config'
+import { joinLanRoom } from '../../state/lanJoin'
 import { useSession } from '../../state/session'
 import { LanguageSwitch } from '../components/LanguageSwitch'
 
 export function HomeScreen() {
   const { t } = useTranslation()
   const goToLobby = useSession((s) => s.goToLobby)
-  const [roomCode, setRoomCode] = useState('')
+  const setConnectionError = useSession((s) => s.setConnectionError)
+  const connectionError = useSession((s) => s.connectionError)
+  const [address, setAddress] = useState('')
+  const [nickname, setNickname] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function connect() {
+    setBusy(true)
+    setConnectionError(null)
+    const result = await joinLanRoom(address, nickname.trim() === '' ? t('join_room_nickname') : nickname)
+    setBusy(false)
+    if (!result.ok) {
+      setConnectionError(
+        result.reason === 'invalid' ? 'v2_join_address_invalid' : 'v2_join_failed',
+      )
+    }
+  }
 
   return (
     <main className="dg-screen">
@@ -30,27 +47,46 @@ export function HomeScreen() {
         plain-HTTP host, so the web build must not offer the affordance at all.
         This is not a disabled button — the section is absent.
       */}
-      {LAN_JOIN_ENABLED ? (
+      {isLanJoinEnabled() ? (
         <section className="dg-panel dg-field">
-          <label className="dg-heading" htmlFor="room-code">
-            {t('host_room_id_label')}
+          <label className="dg-heading" htmlFor="host-address">
+            {t('join_room_host_ip')}
           </label>
+          {/* A guest joins a host device, not a room code: the host's address is
+              what the host screen displays. Port defaults to 8099. */}
           <input
-            id="room-code"
+            id="host-address"
             className="dg-input"
-            value={roomCode}
-            onChange={(event) => setRoomCode(event.target.value)}
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+            placeholder="192.168.1.5"
             autoComplete="off"
             spellCheck={false}
+            inputMode="numeric"
+          />
+          <label className="dg-heading" htmlFor="join-nickname">
+            {t('join_room_nickname')}
+          </label>
+          <input
+            id="join-nickname"
+            className="dg-input"
+            value={nickname}
+            onChange={(event) => setNickname(event.target.value)}
+            autoComplete="off"
           />
           <button
             type="button"
             className="dg-btn"
-            onClick={() => goToLobby(roomCode.trim(), '')}
-            disabled={roomCode.trim().length === 0}
+            onClick={() => void connect()}
+            disabled={address.trim().length === 0 || busy}
           >
-            {t('home_join_room')}
+            {t('join_room_connect_btn')}
           </button>
+          {connectionError !== null ? (
+            <p className="dg-muted" role="alert">
+              {t(connectionError)}
+            </p>
+          ) : null}
         </section>
       ) : null}
     </main>

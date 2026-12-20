@@ -537,5 +537,7 @@
   "v2_waiting_for_players": "منتظر پیوستن بازیکنان…",
   "v2_connection_pending": "اتصال زندهٔ میزبان هنوز فعال نیست.",
   "v2_language_name_fa": "فارسی",
-  "v2_language_name_en": "English"
+  "v2_language_name_en": "English",
+  "v2_join_failed": "به این میزبان دسترسی پیدا نشد. آدرس را بررسی کنید و مطمئن شوید به همان وای‌فای وصل هستید.",
+  "v2_join_address_invalid": "نشانی گوشی میزبان را همان‌طور که روی گوشی میزبان نمایش داده شده وارد کنید."
 }
