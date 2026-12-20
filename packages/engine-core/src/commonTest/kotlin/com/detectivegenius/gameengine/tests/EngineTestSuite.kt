@@ -9,7 +9,13 @@ import kotlin.random.Random
 import kotlin.time.Clock
 import com.detectivegenius.platform.Lock
 
-fun assert(condition: Boolean, message: String) {
+/**
+ * `message` has a default on purpose: many call sites are `assert(condition)`,
+ * which used to resolve to `kotlin.assert` — a JVM-only declaration. That made
+ * this "common" suite fail to compile for JS/Wasm, which is exactly the platform
+ * assumption V-1 exists to catch.
+ */
+fun assert(condition: Boolean, message: String = "") {
     if (!condition) {
         throw AssertionError("ASSERTION FAILED: $message")
     }

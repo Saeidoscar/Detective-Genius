@@ -13,14 +13,14 @@ or future-proofing.
 |---|---|---|
 | Security & release | 4 | 1 |
 | Decisions owed by the owner | 3 | 1 |
-| Verification gaps (claims not yet earned) | 6 | 2 |
+| Verification gaps (claims not yet earned) | 5 | 1 |
 | Engine & protocol | 5 | 0 |
 | Client | 10 | 0 |
 | Language & content | 4 | 0 |
 | Repository hygiene & docs | 5 | 0 |
 | Testing & CI | 6 | 0 |
 | Platform coverage | 2 | 0 |
-| **Total** | **45** | **4** |
+| **Total** | **44** | **3** |
 
 ---
 
@@ -52,8 +52,12 @@ or future-proofing.
 
 ## 3. Verification gaps — claims we are not entitled to make yet
 
-**V-1 — The engine has never *executed* outside the JVM.** `blocker` for offline play
-D-1 chose KMP→Wasm. Compilation to JS is proven; **running** it is not, and a local runnable bundle cannot be produced without Gradle + Maven. Consequence: V2 has no in-client rules engine today, so pass-the-phone mode (D-4, kept) cannot work — it is not "not built yet", it is *unproven possible in this environment*. → highest-priority closure.
+**V-1 — ✅ CLOSED (2026-12-20).** The engine now executes on Kotlin/JS and Kotlin/Wasm under
+Node, running the JVM suite's own 23 test groups on both. See
+[ADR-0010](architecture/decisions/ADR-0010-engine-executes-off-jvm.md). It found a real
+defect on the way (`kotlin.assert` is JVM-only; eight call sites relied on it).
+What remains is *integration*, not feasibility: nothing in the React client calls the
+engine yet, and the bundle cost of shipping Wasm is unmeasured — see **CLI-6**.
 
 **V-2 — The shell has never run on a device.** `blocker` for M5's gate
 Verified in CI: package identity, compilation, APK production. **Not** verified: both APKs installing side by side, V1 data surviving an install/uninstall of V2, and native HTTP actually reaching a host phone on a real Wi-Fi. Tracked as **M5-1**.
@@ -102,7 +106,7 @@ Observed in real payloads: `lobby`. The client accepts `lobby | investigation | 
 
 **CLI-5 — `InMemoryTransport` is only reachable from tests.** `low`. Correct today; note it so it is not mistaken for a production path.
 
-**CLI-6 — Pass-the-phone mode does not exist yet.** `high`. Blocked by V-1.
+**CLI-6 — Pass-the-phone mode does not exist yet.** `high`. No longer blocked by feasibility (V-1 closed): the engine runs on Wasm. What is missing is the integration — loading the Wasm module in the client, its bundle cost, and the local pass-the-phone flow itself.
 
 **CLI-7 — A dropped poll is silent.** `medium`. `HttpPollTransport.pollOnce` swallows errors and retries; the UI shows nothing. A guest staring at a frozen lobby cannot tell whether the host is gone.
 
@@ -170,7 +174,7 @@ Persian digits, plural rules and date/time formatting are unaddressed; i18next p
 ## Suggested order of attack
 
 1. **D-2 / SEC-01** — the only blocker with a legal deadline attached.
-2. **V-1** — prove the engine executes on Wasm, or D-4's pass-the-phone promise is empty.
-3. **V-2 / M5-1** — one device run closes three claims at once (side-by-side, data safety, native LAN).
+2. **V-2 / M5-1** — one device run closes three claims at once (side-by-side, data safety, native LAN).
 4. **ENG-3** — without authoritative elimination/timers, no real match can be rendered.
+4. **CLI-6 / Wasm integration** — the engine runs; the client still does not use it.
 5. **V-4 / relay** — the web client has no multiplayer story until a backend exists.

@@ -2,7 +2,7 @@ import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    kotlin("multiplatform") version "2.1.20"
+    kotlin("multiplatform") version "2.5.0"
 }
 
 /**
@@ -23,6 +23,15 @@ plugins {
  * sources compile under the plain `kotlinc` pipeline the legacy APK uses.
  */
 kotlin {
+    /*
+     * The engine uses kotlin.time.Clock, which needs an explicit opt-in on the
+     * older stdlib but not on the pinned 2.5 toolchain. Declaring it here keeps
+     * the source honest on both.
+     */
+    compilerOptions {
+        optIn.add("kotlin.time.ExperimentalTime")
+    }
+
     jvm {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
@@ -32,17 +41,49 @@ kotlin {
     js(IR) {
         nodejs()
         binaries.library()
+        /*
+         * Executable output is what makes V-1 testable: the library target only
+         * proves the engine *compiles* to JS, which was never in doubt.
+         */
+        binaries.executable()
     }
 
     @OptIn(ExperimentalKotlinGradlePluginApi::class)
     wasmJs {
         nodejs()
         binaries.library()
+        binaries.executable()
     }
 
     sourceSets {
         commonTest.dependencies {
             implementation(kotlin("test"))
+        }
+
+        /*
+         * The verification suite is compiled into the JS/Wasm executables so the
+         * *same assertions* run on Node instead of being rewritten per platform.
+         *
+         * This is the point of V-1: the engine's behaviour must be identical off
+         * the JVM, so the test must be the same test. Duplicating it would prove
+         * only that a copy agrees with itself.
+         */
+        /*
+         * The verification suite is compiled *into* the JS/Wasm executables, so
+         * the exact assertions and simulation that run on the JVM run here too.
+         *
+         * A dependsOn(commonTest) would put the suite's `main()` in a separate
+         * module, and a Kotlin/JS executable cannot resolve which main to call
+         * across modules. Compiling the sources in keeps exactly one entry point:
+         * the suite's own.
+         */
+        sourceSets.named("jsMain").configure {
+            kotlin.srcDir("src/commonTest/kotlin")
+            dependencies { implementation(kotlin("test")) }
+        }
+        sourceSets.named("wasmJsMain").configure {
+            kotlin.srcDir("src/commonTest/kotlin")
+            dependencies { implementation(kotlin("test")) }
         }
     }
 }

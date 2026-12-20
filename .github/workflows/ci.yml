@@ -175,6 +175,64 @@ jobs:
       - name: Compile engine-core for JVM and JS
         run: bash scripts/verify-targets.sh
 
+  # V-1. The engine's *execution* off the JVM was the open question behind D-1:
+  # compiling to JS was proven long ago, running it was not. This job runs the
+  # canonical suite itself on Node, via Kotlin/JS and Kotlin/Wasm, using its own
+  # standalone Gradle build so no Android tooling is involved.
+  engine-js:
+    name: Engine executes on JS + Wasm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+
+      - name: Run the engine suite on Kotlin/JS (Node)
+        working-directory: packages/engine-core
+        run: |
+          set -o pipefail
+          gradle jsNodeDevelopmentRun --no-daemon --stacktrace --console=plain 2>&1 | tee /tmp/gradle-js.log
+
+      - name: Run the engine suite on Kotlin/Wasm (Node)
+        working-directory: packages/engine-core
+        run: |
+          set -o pipefail
+          gradle wasmJsNodeDevelopmentRun --no-daemon --stacktrace --console=plain 2>&1 | tee /tmp/gradle-wasm.log
+
+      # A green tick is not evidence that the suite ran; these lines are.
+      - name: Report what the platform actually printed
+        run: |
+          for f in /tmp/gradle-js.log /tmp/gradle-wasm.log; do
+            [ -f "$f" ] || continue
+            label=$(basename "$f" .log)
+            passed=$(grep -c '✓' "$f" || true)
+            done_line=$(grep -m 1 'ALL ENGINE TESTS PASSED' "$f" || true)
+            echo "::notice title=$label::${passed} test group(s) reported; ${done_line:-NO COMPLETION LINE}"
+          done
+
+      # Logs are not always retrievable outside the run; annotations are.
+      - name: Summarise the failure
+        if: failure()
+        run: |
+          for f in /tmp/gradle-js.log /tmp/gradle-wasm.log; do
+            [ -f "$f" ] || continue
+            cause=$(grep -m 8 -E '^e: |error:' "$f" | tr '\n' ' ')
+            [ -n "$cause" ] || cause=$(awk '/What went wrong/{flag=1} flag' "$f" | head -10 | tr '\n' ' ')
+            echo "::error file=$f::${cause:-no diagnostic captured; tail: $(tail -n 3 "$f" | tr '\n' ' ')}"
+          done
+          exit 1
+
   # Reproducibility is the point of this job, not just "it compiled": the same
   # commit must produce the same bytes twice. Before M1 the toolchain was
   # unpinned and no two builds agreed (PHASE_0_AUDIT §3.2).
