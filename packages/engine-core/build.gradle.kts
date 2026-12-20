@@ -32,17 +32,34 @@ kotlin {
     js(IR) {
         nodejs()
         binaries.library()
+        /*
+         * Executable output is what makes V-1 testable: the library target only
+         * proves the engine *compiles* to JS, which was never in doubt.
+         */
+        binaries.executable()
     }
 
     @OptIn(ExperimentalKotlinGradlePluginApi::class)
     wasmJs {
         nodejs()
         binaries.library()
+        binaries.executable()
     }
 
     sourceSets {
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
+
+        /*
+         * The verification suite is compiled into the JS/Wasm executables so the
+         * *same assertions* run on Node instead of being rewritten per platform.
+         *
+         * This is the point of V-1: the engine's behaviour must be identical off
+         * the JVM, so the test must be the same test. Duplicating it would prove
+         * only that a copy agrees with itself.
+         */
+        jsMain { dependsOn(commonTest) }
+        wasmJsMain { dependsOn(commonTest) }
     }
 }
