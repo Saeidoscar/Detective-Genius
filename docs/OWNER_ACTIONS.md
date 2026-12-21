@@ -168,8 +168,8 @@ adb shell dumpsys package com.detectivegenius | grep -i targetSdk
 
 | # | Decision | Recommended answer | What it changes |
 |---|---|---|---|
-| **D-3** (#53, #56) | iOS: build it, or drop it from the V2 promise? | Drop from the 2.0 promise; revisit after PAR-1 | Needs a Mac, Xcode, $99/yr, and a second device matrix. "Android + web" is shippable this quarter; "Android + iOS" is not. Until this is decided, `apps/client` stays platform-neutral but nothing iOS-specific is built. |
-| **D-5** (#54) | Is Persian really the default for a device whose browser says English? | Keep Persian-first (current behaviour) | One line in `src/i18n/index.ts` + one test. Confirm and I will mark it settled. |
+| **D-3** (#53, #56) | iOS: build it, or drop it from the V2 promise? | ✅ **Answered 2026-12-17: dropped.** [ADR-0011](architecture/decisions/ADR-0011-ios-and-desktop-scope.md) | V-3 and PLAT-1 are parked as "not planned for 2.0". The client stays platform-neutral, so this costs nothing if you revisit it. |
+| **D-5** (#54) | Is Persian really the default for a device whose browser says English? | ✅ **Answered 2026-12-17: kept Persian-first.** Recorded in ADR-0011 §4 | No code change; the behaviour was already implemented and tested. It is no longer an open question. |
 | **D-6** (#102) | May M8 step 4 delete `app/`'s WebView UI? | No — not while the parity gate is red | The retirement script prints the deletion list; it must not run until PAR-1 is 21/21. |
 | #51 follow-up | i18next has a **moderate** advisory (`< 26.3.4`, deepExtend DoS); the fix is a 23 → 27 major bump | Take it, in its own PR, with the client suite as the check | I can do the bump; it is a breaking major and needs your go-ahead because it touches the shipped client's runtime dependency. Nothing else in the shipped tree is flagged. |
 
@@ -192,7 +192,17 @@ Stated so nobody assumes otherwise:
 Each batch is one or two sessions and ends with an evidence line like the ones
 in `docs/KNOWN_ISSUES.md`. Say "do B1" (or any batch) and it starts.
 
-### B1 — Make a real match renderable (highest value)
+### B1 — Make a real match renderable (highest value) · **in progress**
+
+**Done 2026-12-17 (first slice):** the server now has a guest view — a host can
+publish the projection guests are allowed to see (`POST /api/sync/public`), and
+after that no guest-facing endpoint can reach the private state, proven by a test
+whose private state contains `jokerPlayerId`. Conditional polling (`ETag`/`304`)
+shipped with it, so an unchanged board costs a header instead of ~9 KB. Wire
+contract: `docs/architecture/API_CONTRACTS.md` §0.1–§0.2.
+**Not done:** V1 does not publish a projection (it is frozen), so the leak lives
+on in V1 rooms until retirement; the V2 host that publishes one is the next step,
+together with ENG-3/ENG-4.
 - **ENG-3** (#62): authoritative elimination and timer fields in the host state,
   so the table can show a countdown and a dead player without the client
   computing either.
@@ -201,9 +211,9 @@ in `docs/KNOWN_ISSUES.md`. Say "do B1" (or any batch) and it starts.
   everyone who polls. Needs a per-recipient view or a redacted broadcast.
 - **ENG-4** (#63): finish the phase contract by observing the host emit
   `investigation`/`answering`/`finished` (needs B1's fields to exist).
-- **Done when:** `HttpServerTestSuite` proves a guest's poll never contains the
-  Joker id, and the table renders an eliminated player and a countdown that came
-  from the host, with no `Math.ceil` anywhere in the client.
+- **Done when:** a V2 host publishes a projection that omits the Joker id until
+  the match is finished, the table renders an eliminated player and a countdown
+  that came from the host, and no `Math.ceil` appears anywhere in the client.
 
 ### B2 — Pass-the-phone and the core loop
 - **CLI-6** (#70), **CLI-3** (#67): load the Wasm engine in the client, then build

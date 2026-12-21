@@ -15,3 +15,5 @@
 83	REPO-5	CONTRIBUTING.md added: the five rules, the layout table with what is frozen, every build/test command, how to add a string, how to change a rule, evidence-bearing commit format, PR checklist.
 88	TEST-5	@vitest/coverage-v8 with thresholds in vite.config.ts and a CI step: statements 92.9 / branches 86.7 / functions 81.7 / lines 92.9, floors 90/84/78/90.
 91	PLAT-2	Desktop scoped out explicitly in docs/product/RELEASE_SCOPE.md and docs/architecture/SYSTEM_OVERVIEW.md: no installer, no chrome, no support commitment; revisiting it is an ADR.
+53	D-3	Owner answered: iOS leaves the 2.0 promise (ADR-0011). V2 ships for Android and web; the client stays platform-neutral so iOS later is packaging, not a rewrite. V-3 (#56) and PLAT-1 (#90) stay open as parked, not fixed.
+54	D-5	Owner confirmed Persian-first: default fa, stored choice wins, en* browser gets English, fallbackLng false, resolveInitialLanguage is the only decision point. Recorded in ADR-0011 §4 so it is not reopened as a bug.
