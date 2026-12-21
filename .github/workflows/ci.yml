@@ -31,6 +31,16 @@ jobs:
       - name: Run every suite
         run: bash scripts/verify-suites.sh
 
+      # Surface the failing lines as annotations: the run log and the artifact
+      # both live on a blob host that is not always reachable from a client.
+      - name: Suite failures
+        if: failure()
+        run: |
+          grep -hiE "(fail|error|exception|assert)" /tmp/dg-*.log 2>/dev/null | head -25 |
+            while IFS= read -r line; do
+              echo "::error::${line:0:400}"
+            done
+
       # The suite output is the only evidence when this job goes red, and the
       # Actions log download is not always reachable. Keep it as an artifact.
       - name: Suite logs
