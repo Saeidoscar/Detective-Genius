@@ -24,6 +24,40 @@ The latest repository snapshot is **v1.0.1 (versionCode 2)**. The APK and the An
 
 This repository currently provides an **Android app and local-network game**, not a hosted online service. The interface contains Campaign, online multiplayer, and store concepts, but those screens should be treated as prototypes: this repository does not include an online backend, production matchmaking, an AI campaign service, payments, or a live coin economy. The implemented networking modules support host-authoritative local sessions. iOS, desktop, and PWA are not released targets.
 
+## V2 migration status
+
+A second implementation is being built alongside V1: a React + TypeScript client over
+the shared Kotlin Multiplatform engine. **It is not a replacement, and this README will
+not pretend otherwise until a device run says so.**
+
+| Milestone | What it was | State |
+|---|---|---|
+| **M0** | Phase 0 audit of the V1 tree | ✅ merged |
+| **M1** | Safety net: pinned toolchain, reproducible builds, CI, secret scan | ✅ merged |
+| **M2** | Engine lifted to `packages/engine-core` (KMP) | ✅ merged |
+| **M3** | React client shell, translation corpus extracted, no-rules guard | ✅ merged |
+| **M4** | Browser→LAN-host prototype | ✅ merged — **NO-GO** (ADR-0009) |
+| **M5** | Capacitor Android shell, installs beside V1 | ✅ merged — device gate **open** |
+| **M6** | PWA: installable, honest offline shell | ✅ merged |
+| **M7** | Release readiness and the signing decision | ✅ merged — upload key is owner action |
+| **M8** | Parity on devices, then retire V1 | ⬜ **harness landed; 0 of 21 rows played** |
+
+**Where V2 actually is:** three screens (home, lobby, a read-only table) and 543
+translation keys per language. Against the 21 flows V1 ships today, the checklist records
+**0 parity, 2 verified in CI, 6 partial and 13 missing** — question authoring, answering,
+the pass-the-phone handoff, distribution, the board, the package viewer, chat, the Joker
+accusation, the will, elimination, victory, settings and resume-after-kill are not built.
+
+That inventory is not prose; it is generated and graded:
+
+- [`docs/qa/PARITY_MATRIX.md`](docs/qa/PARITY_MATRIX.md) — the generated matrix
+- [`docs/qa/parity-checklist.json`](docs/qa/parity-checklist.json) — the checklist as data
+- [`docs/qa/PARITY_RUNBOOK.md`](docs/qa/PARITY_RUNBOOK.md) — the device session procedure
+- [`docs/migration/V2_IMPLEMENTATION_PLAN.md`](docs/migration/V2_IMPLEMENTATION_PLAN.md) — the plan and the gates
+
+V1 remains the shipped product: same package (`com.detectivegenius`), same APK, same
+build. V2 ships as `com.detectivegenius.online` so it can be installed next to it.
+
 ## Features
 
 - Local multiplayer over a shared Wi-Fi network or mobile hotspot, with a host-authoritative game state.
@@ -101,6 +135,27 @@ kotlinc $(find packages/engine-core/src/commonMain networking/src/main/kotlin -n
 kotlin -classpath /tmp/dg-network com.detectivegenius.networking.tests.NetworkTestSuiteKt
 ```
 
+### V2 client and the parity gate
+
+```bash
+cd apps/client && npm ci
+npm test          # language purity, screens, no-rules guard
+npm run build     # typecheck + production bundle + precache manifest
+npm run check:pwa # manifest, icons, no API caching
+
+cd ../..
+node scripts/check-parity.mjs          # verify the M8 matrix against the repository
+node scripts/check-parity.mjs --write  # regenerate it after a deliberate change
+bash scripts/test-parity-gate.sh       # prove the gate rejects nine specific false claims
+node scripts/phase-m8-retire-v1.mjs --plan      # what retiring V1 would move and break
+node scripts/phase-m8-retire-v1.mjs --rehearse  # do it in a throwaway copy and assert it
+```
+
+`check-parity` is the one command that answers "does V2 do what V1 does?". It fails if a
+claim cites evidence that does not exist, if a V1 screen loses its row, if the two
+language corpora differ, or if V1's frozen `index.html` changes. The matrix it generates
+is committed and compared in CI, so it cannot drift.
+
 ### Web preview
 
 ```bash
@@ -112,11 +167,13 @@ The preview server uses port `3000` by default. It serves the Android app's bund
 ## Repository guide
 
 - `apps/client/` — the V2 React + TypeScript client (Home, Lobby, Table). See its own README.
+- `docs/qa/PARITY_MATRIX.md` — the generated V1↔V2 parity inventory and the M8 gate.
 - `app/` — the shipped V1 Android application and embedded web UI/assets.
-- `packages/engine-core/` — the canonical rules as a Kotlin Multiplatform library: domain models, protocol DTOs, assignment, rule validation, and authoritative game state.
+- `packages/engine-core/` — the canonical rules as a Kotlin Multiplatform library: domain models, protocol DTOs, assignment, rule validation, and authoritative game state. Compiles for JVM, JS and Wasm.
 - `networking/` — local host/client networking and network tests.
 - `design-system/` — shared design tokens, avatars, and components.
 - `web-preview/` — Node.js development preview and static supporting files.
+- `tests/pwa/` — real-Chromium checks that the PWA installs and refuses to cache game state.
 - `docs/` — gameplay, architecture, product, QA, operations, and privacy documentation.
 - [`CHANGELOG.md`](CHANGELOG.md) · [`RELEASE_NOTES.md`](RELEASE_NOTES.md) — source and artifact history.
 

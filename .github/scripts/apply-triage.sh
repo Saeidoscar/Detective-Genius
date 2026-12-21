@@ -69,6 +69,8 @@ done <<'MAPPING'
 91|low|platform|backlog|PLAT-2
 95|medium|testing|backlog|TEST-7
 98|high|engine|backlog|HOST-01
+101|blocker|verification|M8 — parity & retire V1|PAR-1
+102|high|repo|M8 — parity & retire V1|D-6
 MAPPING
 
 # The tracker itself is not a work item: area only, no severity and no milestone.

@@ -4,13 +4,27 @@ All notable changes to Detective Genius are documented here. This changelog foll
 
 ## [Unreleased]
 
+### Added
+
+- **M8 parity harness.** `docs/qa/parity-checklist.json` records every flow V1 ships today as 21 parity rows plus one V2-only row, each citing its V1 evidence, its V2 evidence, a status and an open register item. `docs/qa/PARITY_MATRIX.md` is generated from it — no hand-written inventory.
+- `scripts/check-parity.mjs` grades the claims: `parity` needs a recorded device run, `verified-ci` needs a CI job that exists, every cited path must resolve, every V1 screen must be claimed or explicitly exempted, the two language corpora must stay identical, and V1's frozen `index.html` must keep its sha256.
+- `scripts/test-parity-gate.sh` proves the gate rejects nine specific false claims (run in CI).
+- `scripts/record-parity-run.mjs` — a device run cannot be recorded without a device, a build and an evidence file that exists.
+- `docs/qa/PARITY_RUNBOOK.md` — the 21-row device session, in play order, with a pass condition per row. One session closes V-2, M5's device gate and PAR-1 together.
+- `scripts/phase-m8-retire-v1.mjs` — prints the V1 retirement plan (six moves, four executable rewrites, the markdown that must follow) and **rehearses it in a throwaway copy**, asserting 11 invariants in CI without touching the repository.
+- New CI job `Parity gate (M8)`.
+
 ### Changed
+
+- README (both languages) now states plainly where V2 is — three screens, 0 of 21 parity rows played — and that V1 remains the shipped product. Repository guide and build instructions include the parity commands.
+- `docs/KNOWN_ISSUES.md`: added **PAR-1** (0/21 device rows, blocker) and **D-6** (M8's deletion list would delete the shipped UI and a module the APK compiles); corrected REPO-1/REPO-2 with what the rehearsal found.
 - Refreshed the English and Persian READMEs to match the shipped Android/local-play scope and distinguish implemented features from roadmap concepts.
 - Updated release documentation and APK checksums to match the files currently tracked in `release/`.
 - Documented the latest merged noir UI, sealed-envelope, and evidence-dossier update (PR #36).
 - Reconciled implementation and release-scope reports with the shipped Android/local-play scope.
 
 ### Documentation
+- `docs/qa/PARITY_MATRIX.md` and `docs/migration/V2_IMPLEMENTATION_PLAN.md` (M8) now carry the M8 gate split and D-6.
 - Clarified that Campaign, global online multiplayer, and the Clue Coin store are prototypes/planned scope, not live backend services.
 - Added build/test/preview guidance and called out the exposed release signing identity.
 

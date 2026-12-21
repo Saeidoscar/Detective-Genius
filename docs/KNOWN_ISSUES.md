@@ -12,18 +12,18 @@ or future-proofing.
 | Area | Open | Of which blockers |
 |---|---|---|
 | Security & release | 4 | 1 |
-| Decisions owed by the owner | 3 | 1 |
-| Verification gaps (claims not yet earned) | 5 | 1 |
+| Decisions owed by the owner | 4 | 1 |
+| Verification gaps (claims not yet earned) | 6 | 2 |
 | Engine & protocol | 6 | 0 |
 | Client | 10 | 0 |
 | Language & content | 4 | 0 |
 | Repository hygiene & docs | 5 | 0 |
 | Testing & CI | 6 | 0 |
 | Platform coverage | 2 | 0 |
-| **Total** | **45** | **3** |
+| **Total** | **47** | **4** |
 
 **Every entry below has a GitHub issue**, so the register stays the narrative and the
-issues are the work items. Index: [#92](https://github.com/Saeidoscar/Detective-Genius/issues/92) — a snapshot taken when 44 were filed; this register is authoritative and items added later (TEST-7 → [#95](https://github.com/Saeidoscar/Detective-Genius/issues/95)) appear here first.
+issues are the work items. Index: [#92](https://github.com/Saeidoscar/Detective-Genius/issues/92) — a snapshot taken when 44 were filed; this register is authoritative and items added later (TEST-7 → [#95](https://github.com/Saeidoscar/Detective-Genius/issues/95), PAR-1 → [#101](https://github.com/Saeidoscar/Detective-Genius/issues/101), D-6 → [#102](https://github.com/Saeidoscar/Detective-Genius/issues/102)) appear here first.
 Labels and milestones are applied by [`.github/scripts/apply-triage.sh`](../.github/scripts/apply-triage.sh),
 run by the `Triage` workflow: the token that filed the issues could create them but not
 modify them (HTTP 403 on PATCH), while the repository's own Actions token can. Severity is
@@ -53,6 +53,9 @@ M7 built and exercised the release path (`release.yml` + a dry-run job that sign
 
 **D-3 — iOS scope and timing.** `high`. Unanswered. There is no iOS project at all, and the brief forbids claiming iOS support before a real device build exists — so the marketing/docs must not imply it in the meantime.
 
+**D-6 — M8's deletion step would delete the shipped app.** `high` → **M8**, [#102](https://github.com/Saeidoscar/Detective-Genius/issues/102)
+Plan §M8 step 4 lists `index.html` and `design-system/` for deletion. `index.html` *is* V1 — bundled into `assets/www` and booted by the jsdom suite — and `design-system/` is passed to `kotlinc` by `build-apk.sh`. Either deletion breaks the APK build and contradicts "V1 stays buildable". Recommended: keep both under `legacy/`, delete only the unreachable Compose layer and `web-preview/server.js`, and read the one-rules gate as *one live implementation with V1 archived*. Rehearsed by `scripts/phase-m8-retire-v1.mjs --rehearse`; nothing is moved until the owner answers.
+
 **D-5 — Confirm Persian-first default.** `low`. Implemented (default `fa`, stored choice wins, `en*` browser gets English, `fallbackLng: false`), documented in ADR-0008 and marked DECIDED in the plan — but the owner never explicitly answered. Still reversible, cheaply, until the first release.
 
 ---
@@ -76,6 +79,9 @@ M4 established that a PWA cannot reach a LAN host, and the relay backend does no
 
 **V-5 — Host address discovery is manual.** `medium`
 `hostIp` in the protocol defaults to a hardcoded `192.168.43.1` (the Android hotspot default) and is not trustworthy. There is no mDNS, no QR code, no "one-tap connect"; guests type an IP. V1 shipped a discovery/beacon flow whose mechanism was never located in the codebase (`localDiscoveryManager` grep found nothing).
+
+**PAR-1 — 0 of 21 parity rows have been played on a device.** `blocker` for M8, [#101](https://github.com/Saeidoscar/Detective-Genius/issues/101)
+The checklist is now data (`docs/qa/parity-checklist.json`), the matrix is generated from it, and a CI gate fails if a claim stops being supported — but **no row has been executed on a phone**: 13 missing, 6 partial, 2 verified in CI only. V2 is three screens. The procedure is written (`docs/qa/PARITY_RUNBOOK.md`) and one session closes V-2, M5's device gate and this. Until then nothing may describe V2 as a replacement for V1.
 
 **V-6 — Poll cost is unmeasured.** `medium`
 Every poll is a new TCP connection (`Connection: close` on the host's responses) at 1 Hz per player. For 8 players over a phone hotspot this is unquantified in battery and radio wake-ups. Measure before choosing an interval.
@@ -145,9 +151,9 @@ Persian digits, plural rules and date/time formatting are unaddressed; i18next p
 
 ## 7. Repository hygiene & docs
 
-**REPO-1 — V1's Compose implementation is still in the tree.** `low` → **M8**. 2,895 lines of Compose screens/viewmodel/design system, plus `web-preview/server.js`.
+**REPO-1 — V1's Compose implementation is still in the tree.** `low` → **M8**. 17 Compose screens (`app/src/main/kotlin/com/detectivegenius/ui/`), the view model and the navigation graph — ~3,050 Kotlin lines in total, of which `build-apk.sh` compiles exactly two files (`MainActivity.kt`, `DetectiveGeniusApp.kt`). Also `web-preview/server.js`. **Not** `design-system/`, which the build does compile (D-6).
 
-**REPO-2 — The `legacy/` move has not happened.** `medium` → **M8**. The plan requires V1 buildable from `legacy/` after `git mv`; until then both live at the root and `build-apk.sh` still points there.
+**REPO-2 — The `legacy/` move has not happened.** `medium` → **M8**. The plan requires V1 buildable from `legacy/` after `git mv`; until then both live at the root and `build-apk.sh` still points there. The move is now **planned and rehearsed**: `scripts/phase-m8-retire-v1.mjs --plan` prints the six moves, the three executable files whose paths must change (`build-apk.sh` needs a two-root split, `verify-suites.sh`, `ci.yml`, plus the gitleaks allowlist) and the 18 markdown files that need prose edits; `--rehearse` performs it in a throwaway copy and asserts 11 invariants in CI. It is deliberately not performed while PAR-1 is open.
 
 **REPO-3 — `docs/architecture/SYSTEM_OVERVIEW.md` remains aspirational.** `low`. It describes a backend that does not exist. `API_CONTRACTS.md` was corrected in M4; this one has not been.
 
@@ -186,11 +192,12 @@ Run [50817807518](https://github.com/Saeidoscar/Detective-Genius/actions/runs/50
 
 ## Suggested order of attack
 
-1. **D-2 / SEC-01** — the only blocker with a legal deadline attached.
-2. **V-2 / M5-1** — one device run closes three claims at once (side-by-side, data safety, native LAN).
-4. **ENG-3** — without authoritative elimination/timers, no real match can be rendered.
+1. **PAR-1 / V-2 / M5-1** — one device session, run from `docs/qa/PARITY_RUNBOOK.md`, closes three claims at once (parity, side-by-side install, native LAN) and is the only thing standing between the project and M8.
+2. **D-2 / SEC-01** — the only blocker with a legal deadline attached (2027-01-31).
+3. **ENG-3** — without authoritative elimination/timers, no real match can be rendered.
 4. **CLI-6 / Wasm integration** — the engine runs; the client still does not use it.
 5. **V-4 / relay** — the web client has no multiplayer story until a backend exists.
+6. **D-6** — settle the deletion list before anyone runs the retirement, so it cannot destroy the shipped app.
 
 ---
 
@@ -205,11 +212,13 @@ Run [50817807518](https://github.com/Saeidoscar/Detective-Genius/actions/runs/50
 | D-2 | [#52](https://github.com/Saeidoscar/Detective-Genius/issues/52) | `blocker` | Key rotation path |
 | D-3 | [#53](https://github.com/Saeidoscar/Detective-Genius/issues/53) | `high` | iOS scope and timing |
 | D-5 | [#54](https://github.com/Saeidoscar/Detective-Genius/issues/54) | `low` | Confirm Persian-first default |
+| D-6 | [#102](https://github.com/Saeidoscar/Detective-Genius/issues/102) | `high` | M8 step 4 would delete the shipped V1 UI |
 | V-2 | [#55](https://github.com/Saeidoscar/Detective-Genius/issues/55) | `blocker` | The shell has never run on a device |
 | V-3 | [#56](https://github.com/Saeidoscar/Detective-Genius/issues/56) | `high` | iOS |
 | V-4 | [#57](https://github.com/Saeidoscar/Detective-Genius/issues/57) | `high` | The web build has no multiplayer at all |
 | V-5 | [#58](https://github.com/Saeidoscar/Detective-Genius/issues/58) | `medium` | Host address discovery is manual |
 | V-6 | [#59](https://github.com/Saeidoscar/Detective-Genius/issues/59) | `medium` | Poll cost is unmeasured |
+| PAR-1 | [#101](https://github.com/Saeidoscar/Detective-Genius/issues/101) | `blocker` | 0 of 21 parity rows played on a device |
 | ENG-1 | [#60](https://github.com/Saeidoscar/Detective-Genius/issues/60) | `medium` | Temporary JVM shims sit inside `networking` |
 | ENG-2 | [#61](https://github.com/Saeidoscar/Detective-Genius/issues/61) | `low` | `/api/join` ignores the client's `playerId` |
 | ENG-3 | [#62](https://github.com/Saeidoscar/Detective-Genius/issues/62) | `high` | The host state has no authoritative elimination or timer fields |
