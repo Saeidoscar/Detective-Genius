@@ -27,6 +27,15 @@ class EmbeddedHttpServer(
     companion object {
         const val MAX_PAYLOAD_BYTES = 1024 * 1024 // 1 MB payload protection
         const val MAX_PENDING_QUEUE = 200
+
+        /**
+         * A client-chosen player id is opaque to this server, but it is echoed
+         * back inside a JSON response, so it must not be able to smuggle JSON
+         * into one. Anything that fails this pattern is replaced by an assigned
+         * id rather than rejected: V1 (frozen) sends ids of its own invention
+         * and must keep working.
+         */
+        private val PLAYER_ID_PATTERN = Regex("^[A-Za-z0-9_-]{1,64}$")
     }
 
     private var serverSocket: ServerSocket? = null
@@ -389,10 +398,15 @@ class EmbeddedHttpServer(
             return HttpResponse(400, "application/json", err)
         }
 
-        val playerIdMatch = Regex("\"id\"\\s*:\\s*\"([^\"]*)\"").find(body)
-        val playerId = playerIdMatch?.groupValues?.get(1) ?: "p_${System.currentTimeMillis()}"
+        // The client's own id, when it has one: `playerId` is the V2 transport's
+        // field, `id` is what V1 sends inside its player block. Honouring it is
+        // what makes rejoin-after-kill possible (register items ENG-2 and CLI-2).
+        // A caller that has never been here simply asks for a seat and gets one.
+        val now = System.currentTimeMillis()
+        val requestedId = extractJsonField(body, "playerId").ifEmpty { extractJsonField(body, "id") }
+        val playerId = if (PLAYER_ID_PATTERN.matches(requestedId)) requestedId else "p_$now"
 
-        connectedPlayers[playerId] = System.currentTimeMillis()
+        connectedPlayers[playerId] = now
 
         // Extract player json block
         val playerBlockRegex = Regex("\"player\"\\s*:\\s*(\\{[^}]+\\})")
@@ -423,6 +437,11 @@ class EmbeddedHttpServer(
     }
 
     private fun handleAction(body: String): HttpResponse {
+        // Who claims to be acting. An empty claim is V1-era traffic from the host
+        // device itself, which is trusted by construction (it is this process).
+        val claimed = extractJsonField(body, "playerId")
+        val known = claimed.isEmpty() || connectedPlayers.containsKey(claimed)
+
         if (body.isNotEmpty()) {
             if (pendingActions.size >= MAX_PENDING_QUEUE) {
                 pendingActions.poll()
@@ -430,6 +449,17 @@ class EmbeddedHttpServer(
             pendingActions.add(body)
         }
         val state = roomStateRef.get()
+
+        if (!known) {
+            // The action is still queued, because V1's host UI can send one from an
+            // id this server has not seen yet and V1 is frozen. But the answer is
+            // no longer a silent 200: a client that keeps its own id is told that
+            // the host does not know it, and can re-join (ENG-2). `applied: true`
+            // says plainly that the queue did receive it anyway.
+            val resp = """{"status":"error","code":"UNKNOWN_PLAYER","applied":true,"roomId":"$currentRoomId","gameState":$state}"""
+            return HttpResponse(409, "application/json", resp)
+        }
+
         val resp = """{"status":"ok","roomId":"$currentRoomId","gameState":$state}"""
         return HttpResponse(200, "application/json", resp)
     }
