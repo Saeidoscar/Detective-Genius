@@ -13,7 +13,7 @@ or future-proofing.
 | Area | Open | Of which blockers |
 |---|---|---|
 | Security & release | 3 | 1 |
-| Decisions owed by the owner | 4 | 1 |
+| Decisions owed by the owner | 2 | 1 |
 | Verification gaps (claims not yet earned) | 6 | 2 |
 | Engine & protocol | 5 | 0 |
 | Client | 6 | 0 |
@@ -21,11 +21,12 @@ or future-proofing.
 | Repository hygiene & docs | 3 | 0 |
 | Testing & CI | 5 | 0 |
 | Platform coverage | 1 | 0 |
-| **Total** | **34** | **4** |
+| **Total** | **32** | **4** |
 
-Thirteen register items closed on 2026-12-17 (SEC-04, ENG-2, CLI-2, CLI-4, CLI-7,
+Fifteen register items closed (thirteen on the first pass, then D-3 and D-5 when
+the owner answered them) (SEC-04, ENG-2, CLI-2, CLI-4, CLI-7,
 CLI-10, I18N-1, I18N-3, I18N-4, REPO-3, REPO-5, TEST-5, PLAT-2); they are marked
-below with their evidence. GitHub carries **40** open issues: these 34 plus the
+below with their evidence. GitHub carries **38** open issues: these 32 plus the
 six trackers (#30–#34 phase plans, #92 this index). Owner-only work — signing,
 Play Console, a device pass, iOS, money — is collected with exact commands in
 [`docs/OWNER_ACTIONS.md`](OWNER_ACTIONS.md).
@@ -60,12 +61,14 @@ M7 built and exercised the release path (`release.yml` + a dry-run job that sign
 
 **D-2 — Key rotation path.** `blocker` for release. Play App Signing enrolment + a new upload key, with lineage documented. Nothing in M7 can complete without it.
 
-**D-3 — iOS scope and timing.** `high`. Unanswered. There is no iOS project at all, and the brief forbids claiming iOS support before a real device build exists — so the marketing/docs must not imply it in the meantime.
+**D-3 — iOS scope and timing.** `high` · ✅ **CLOSED (2026-12-17) — answered: iOS leaves the 2.0 promise**
+Recorded as [ADR-0011](../architecture/decisions/ADR-0011-ios-and-desktop-scope.md). V2 ships for Android and web; the client stays platform-neutral so adding iOS later is packaging, not a rewrite. V-3 (#56) and PLAT-1 (#90) are **parked**, not fixed: they stay open as "not planned for 2.0". Nothing in the code changed, and the docs must still never imply iOS support exists.
 
 **D-6 — M8's deletion step would delete the shipped app.** `high` → **M8**, [#102](https://github.com/Saeidoscar/Detective-Genius/issues/102)
 Plan §M8 step 4 lists `index.html` and `design-system/` for deletion. `index.html` *is* V1 — bundled into `assets/www` and booted by the jsdom suite — and `design-system/` is passed to `kotlinc` by `build-apk.sh`. Either deletion breaks the APK build and contradicts "V1 stays buildable". Recommended: keep both under `legacy/`, delete only the unreachable Compose layer and `web-preview/server.js`, and read the one-rules gate as *one live implementation with V1 archived*. Rehearsed by `scripts/phase-m8-retire-v1.mjs --rehearse`; nothing is moved until the owner answers.
 
-**D-5 — Confirm Persian-first default.** `low`. Implemented (default `fa`, stored choice wins, `en*` browser gets English, `fallbackLng: false`), documented in ADR-0008 and marked DECIDED in the plan — but the owner never explicitly answered. Still reversible, cheaply, until the first release.
+**D-5 — Confirm Persian-first default.** `low` · ✅ **CLOSED (2026-12-17) — confirmed by the owner**
+The behaviour stays as implemented: default `fa`, a stored choice wins, an `en*` browser gets English, `fallbackLng: false`, and `resolveInitialLanguage` is the only place that decides (tested). Also recorded in [ADR-0011](../architecture/decisions/ADR-0011-ios-and-desktop-scope.md) §4, so the next person does not reopen it as a bug.
 
 ---
 
@@ -81,7 +84,7 @@ engine yet, and the bundle cost of shipping Wasm is unmeasured — see **CLI-6**
 **V-2 — The shell has never run on a device.** `blocker` for M5's gate
 Verified in CI: package identity, compilation, APK production. **Not** verified: both APKs installing side by side, V1 data surviving an install/uninstall of V2, and native HTTP actually reaching a host phone on a real Wi-Fi. Tracked as **M5-1**.
 
-**V-3 — iOS.** `high`. No build, no device, nothing to verify. Do not describe V2 as cross-platform until this changes.
+**V-3 — iOS.** `high` · *parked by D-3 (2026-12-17)*. No build, no device, nothing to verify, and no longer promised for 2.0. Do not describe V2 as cross-platform. Reactivating it is a new ADR, not a bug fix.
 
 **V-4 — The web build has no multiplayer at all.** `high`
 M4 established that a PWA cannot reach a LAN host, and the relay backend does not exist. So today the web build can host nothing and join nothing — the join UI is deliberately absent, and "create room" leads to a lobby with no host (CLI-4).
@@ -92,14 +95,15 @@ M4 established that a PWA cannot reach a LAN host, and the relay backend does no
 **PAR-1 — 0 of 21 parity rows have been played on a device.** `blocker` for M8, [#101](https://github.com/Saeidoscar/Detective-Genius/issues/101)
 The checklist is now data (`docs/qa/parity-checklist.json`), the matrix is generated from it, and a CI gate fails if a claim stops being supported — but **no row has been executed on a phone**: 13 missing, 6 partial, 2 verified in CI only. V2 is three screens. The procedure is written (`docs/qa/PARITY_RUNBOOK.md`) and one session closes V-2, M5's device gate and this. Until then nothing may describe V2 as a replacement for V1.
 
-**V-6 — Poll cost is unmeasured.** `medium` · *half measured 2026-12-17*
-`scripts/measure-poll-cost.mjs` builds the state the host actually sends (fields copied from `initialGameState` in `index.html`) and reports bytes on the wire: at 1 Hz, an 8-player table mid-investigation pulls **252 MB/hour** through the host, 32 MB/hour per guest. See [`docs/qa/NETWORK_COST.md`](qa/NETWORK_COST.md) for the table and the ranked fix (`ETag`/`304` first). Battery, radio wake-ups and TCP setup per poll still need a phone: `dumpsys batterystats` on a device.Every poll is a new TCP connection (`Connection: close` on the host's responses) at 1 Hz per player. For 8 players over a phone hotspot this is unquantified in battery and radio wake-ups. Measure before choosing an interval.
+**V-6 — Poll cost is unmeasured.** `medium` · *measured + server half done 2026-12-17*
+`scripts/measure-poll-cost.mjs` builds the state the host actually sends (fields copied from `initialGameState` in `index.html`) and reports bytes on the wire: at 1 Hz, an 8-player table mid-investigation pulls **252 MB/hour** through the host, 32 MB/hour per guest. See [`docs/qa/NETWORK_COST.md`](qa/NETWORK_COST.md) for the table and the ranked fix (`ETag`/`304` first). The server half is now implemented: `/api/poll` answers `304 Not Modified` when the caller echoes the state `ETag` in `If-None-Match`, so an unchanged board costs a header-only response instead of ~9 KB. It is opt-in — V1 never sends the header, so V1 still receives full responses — and the V2 client sends it. *Evidence:* `PASS http-server` (`testPollIsConditionalOnTheStateFingerprint`), `http-transport.test.ts` "conditional polling" (304 counts as healthy, recovers a broken link). Still unmeasured: battery, radio wake-ups and TCP setup per poll, which need a phone (`dumpsys batterystats`).Every poll is a new TCP connection (`Connection: close` on the host's responses) at 1 Hz per player. For 8 players over a phone hotspot this is unquantified in battery and radio wake-ups. Measure before choosing an interval.
 
 ---
 
 ## 4. Engine & protocol
 
-**HOST-01 — The Joker's identity is broadcast to every player.** `high`
+**HOST-01 — The Joker's identity is broadcast to every player.** `high` · *server boundary closed 2026-12-17; V1's bundle still leaks*
+The server now has a guest view (ADR contract §0.1 in `API_CONTRACTS.md`): a host may `POST /api/sync/public` with the projection guests are allowed to see, and from that moment **every** guest-facing response — join, poll, room state, action — serves the projection and can no longer reach the private state, not even after a later `/api/sync`. `HttpServerTestSuite` proves it with a state containing `jokerPlayerId`. What is *not* closed: V1's host never publishes a projection (it is frozen), so a room hosted by V1 1.0.1 still leaks to V1 guests, whose own bundle reads the id to compute victory. The leak dies with V1 at M8, or earlier if the V2 host publishes a projection — which is the next piece of B1.
 `EmbeddedHttpServer` serves one `roomStateRef` string to `/api/join`, `/api/poll`, `/api/room/state` and `/api/action` with no per-player projection (`EmbeddedHttpServer.kt:406–433`), and V1's state carries `jokerPlayerId` (`index.html:5188`). Any client that polls learns who the Joker is — the game's central secret. Unexploited only because the client does not render the field yet. The fix is server-side projection of state, not a client filter: a filter in the client is a rule. Found while writing the M7 threat model, which is the point of writing it honestly. → [SECURITY_THREAT_MODEL.md](architecture/SECURITY_THREAT_MODEL.md) §2.
 
 **ENG-1 — Temporary JVM shims sit inside `networking`.** `medium`
@@ -211,7 +215,7 @@ Run [50817807518](https://github.com/Saeidoscar/Detective-Genius/actions/runs/50
 
 ## 9. Platform coverage
 
-**PLAT-1 — iOS: nothing exists.** `high`. See V-3 and D-3.
+**PLAT-1 — iOS: nothing exists.** `high` · *parked by D-3 (2026-12-17)*. See V-3 and ADR-0011.
 
 **PLAT-2 — Desktop: not scoped.** `low` · ✅ **CLOSED (2026-12-17)**
 Scope stated instead of left ambiguous: the PWA happens to run in a desktop browser, and nothing targets desktop as a product — no installer, no window chrome, no desktop-only feature, no support commitment. Recorded in `docs/product/RELEASE_SCOPE.md` and `docs/architecture/SYSTEM_OVERVIEW.md`; revisiting it is an ADR, not a bug report.

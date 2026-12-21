@@ -266,3 +266,79 @@ describe('HttpPollTransport link health', () => {
     transport.close()
   })
 })
+
+/**
+ * Conditional polling (register item V-6, server half): the host can answer 304
+ * when nothing changed, and that is a *success*, not a dropped poll.
+ */
+describe('HttpPollTransport conditional polling', () => {
+  function hosting(polls: Array<() => Response>) {
+    const seen: Array<RequestInit | undefined> = []
+    const impl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/api/join')) return json({ status: 'ok', roomId: 'DG', playerId: 'p1' })
+      seen.push(init)
+      const next = polls.shift()
+      if (!next) throw new Error('unexpected poll')
+      return next()
+    }) as unknown as typeof fetch
+    return { impl, seen }
+  }
+
+  const withEtag = (etag: string) =>
+    new Response(JSON.stringify(hostPollBody), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json', ETag: etag },
+    })
+
+  it('sends the previous ETag back and treats 304 as healthy', async () => {
+    vi.useFakeTimers()
+    const { impl, seen } = hosting([
+      () => withEtag('"s-abc"'),
+      () => new Response(null, { status: 304 }),
+    ])
+    const transport = new HttpPollTransport('http://host:8099', 'B', 1000, impl)
+    const statuses: string[] = []
+    transport.subscribeStatus((status) => statuses.push(status))
+
+    await transport.connect()
+    await vi.advanceTimersByTimeAsync(0) // first poll: 200 + ETag
+    await vi.advanceTimersByTimeAsync(1000) // second poll: 304
+
+    // The first poll carried no conditional header; the second carried the ETag.
+    expect(seen[0]?.headers).toBeUndefined()
+    expect(seen[1]?.headers).toEqual({ 'If-None-Match': '"s-abc"' })
+
+    // A 304 is not a failure: the link never degrades, and no view is emitted.
+    expect(statuses).toEqual(['connected'])
+    expect(transport.currentStatus).toBe('connected')
+
+    transport.close()
+    vi.useRealTimers()
+  })
+
+  it('recovers from a broken link on a 304', async () => {
+    vi.useFakeTimers()
+    const { impl } = hosting([
+      () => withEtag('"s-abc"'),
+      () => {
+        throw new Error('host gone')
+      },
+      () => {
+        throw new Error('host gone')
+      },
+      () => new Response(null, { status: 304 }),
+    ])
+    const transport = new HttpPollTransport('http://host:8099', 'B', 10, impl)
+    const statuses: string[] = []
+    transport.subscribeStatus((status) => statuses.push(status))
+
+    await transport.connect()
+    // Polls at t=0 (200), 10 and 20 (both fail → unstable), 40 (304 → recovered).
+    await vi.advanceTimersByTimeAsync(45)
+    expect(statuses).toContain('unstable')
+    expect(transport.currentStatus).toBe('connected')
+    transport.close()
+    vi.useRealTimers()
+  })
+})

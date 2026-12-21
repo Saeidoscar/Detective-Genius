@@ -2,6 +2,7 @@ package com.detectivegenius.networking.server
 
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.security.MessageDigest
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -53,6 +54,23 @@ class EmbeddedHttpServer(
     var hostIp: String = "192.168.43.1"
 
     private val roomStateRef = AtomicReference<String>("{}")
+
+    /**
+     * What a guest is allowed to see (register item HOST-01).
+     *
+     * The host's full state contains things a guest must never receive — above
+     * all `jokerPlayerId`, which V1's guest bundle uses to reason about the game
+     * and which consequently tells every player who the Joker is. Until now the
+     * server served the host's state to everyone, because it had no notion of a
+     * public one.
+     *
+     * A host may publish a projection here (`POST /api/sync/public`). Once it
+     * has, **only** the projection is served — for the rest of the session it
+     * never falls back to the private state, because a fallback would be exactly
+     * the leak this exists to prevent. Null means "no projection published yet",
+     * in which case the legacy behaviour is kept so that V1 (frozen) still works.
+     */
+    private val publicStateRef = AtomicReference<String?>(null)
     private val pendingJoins = ConcurrentLinkedQueue<String>() // Raw JSON strings
     private val pendingActions = ConcurrentLinkedQueue<String>() // Raw JSON strings
     private val connectedPlayers = ConcurrentHashMap<String, Long>() // playerId -> lastSeen
@@ -71,6 +89,7 @@ class EmbeddedHttpServer(
         hostNickname = if (hostNick.isNotBlank()) hostNick.trim() else "کارآگاه (میزبان)"
         hostIp = if (hostIpAddress.isNotBlank()) hostIpAddress.trim() else "192.168.43.1"
         roomStateRef.set(initialRoomStateJson)
+        publicStateRef.set(null)
 
         if (isRunning.get() && serverSocket?.isClosed == false) {
             return activePort
@@ -222,6 +241,22 @@ class EmbeddedHttpServer(
         return roomStateRef.get()
     }
 
+    /**
+     * Publishes the guest-visible projection. See [publicStateRef]: from the first
+     * call on, guests see this and nothing else.
+     */
+    fun publishPublicState(stateJson: String) {
+        publicStateRef.set(stateJson)
+    }
+
+    /** True once the host has published a projection (guests no longer see the full state). */
+    fun hasPublicState(): Boolean = publicStateRef.get() != null
+
+    /** The state a guest receives: the projection when one exists, else the full state. */
+    fun getGuestState(): String = guestState()
+
+    private fun guestState(): String = publicStateRef.get() ?: roomStateRef.get()
+
     fun drainPendingJoins(): String {
         val list = mutableListOf<String>()
         while (true) {
@@ -290,15 +325,20 @@ class EmbeddedHttpServer(
                 }
             }
 
-            // Parse headers
+            // Parse headers. Every one is kept: `If-None-Match` is what lets a
+            // poll answer 304 instead of repeating an unchanged 9 KB state.
+            val headers = mutableMapOf<String, String>()
             var contentLength = 0
             var line: String?
             while (reader.readLine().also { line = it } != null) {
                 val currentLine = line ?: break
                 if (currentLine.isEmpty()) break
                 val lower = currentLine.lowercase()
-                if (lower.startsWith("content-length:")) {
-                    contentLength = lower.substringAfter("content-length:").trim().toIntOrNull() ?: 0
+                val name = lower.substringBefore(":", "").trim()
+                val value = currentLine.substringAfter(":", "").trim()
+                if (name.isNotEmpty()) headers[name] = value
+                if (name == "content-length") {
+                    contentLength = value.toIntOrNull() ?: 0
                 }
             }
 
@@ -335,10 +375,15 @@ class EmbeddedHttpServer(
                     handleJoin(body)
                 }
                 path == "/api/poll" || path == "/api/room/state" -> {
-                    handlePoll(queryParams)
+                    handlePoll(queryParams, headers)
                 }
                 path == "/api/action" && method == "POST" -> {
                     handleAction(body)
+                }
+                // The guest-visible projection must be matched before the generic
+                // sync route so `/api/sync/public` can never fall through to it.
+                (path == "/api/sync/public" || path == "/api/room/sync/public") && method == "POST" -> {
+                    handlePublicSync(body)
                 }
                 (path == "/api/sync" || path == "/api/room/sync") && method == "POST" -> {
                     handleSync(body)
@@ -350,9 +395,19 @@ class EmbeddedHttpServer(
 
             val respBytes = response.body.toByteArray(Charsets.UTF_8)
             val header = buildString {
-                append("HTTP/1.1 ${response.code} ${if (response.code == 200) "OK" else if (response.code == 204) "No Content" else "Response"}\r\n")
+                val reason = when (response.code) {
+                    200 -> "OK"
+                    204 -> "No Content"
+                    304 -> "Not Modified"
+                    400 -> "Bad Request"
+                    409 -> "Conflict"
+                    413 -> "Payload Too Large"
+                    else -> "Response"
+                }
+                append("HTTP/1.1 ${response.code} $reason\r\n")
                 append("Content-Type: ${response.contentType}\r\n")
                 append("Content-Length: ${respBytes.size}\r\n")
+                if (response.etag != null) append("ETag: ${response.etag}\r\n")
                 append("Access-Control-Allow-Origin: *\r\n")
                 append("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n")
                 append("Access-Control-Allow-Headers: *\r\n")
@@ -417,22 +472,59 @@ class EmbeddedHttpServer(
         }
         pendingJoins.add(playerBlock)
 
-        val state = roomStateRef.get()
+        // The guest view, not the host's: this response goes to the guest (HOST-01).
+        val state = guestState()
         val safeName = roomName.replace("\"", "\\\"")
         val resp = """{"status":"ok","roomId":"$currentRoomId","roomName":"$safeName","hostIp":"$hostIp","playerId":"$playerId","gameState":$state}"""
         return HttpResponse(200, "application/json", resp)
     }
 
-    private fun handlePoll(queryParams: Map<String, String>): HttpResponse {
+    private fun handlePoll(
+        queryParams: Map<String, String>,
+        headers: Map<String, String>,
+    ): HttpResponse {
         val playerId = queryParams["playerId"]
         if (playerId != null && playerId.isNotEmpty()) {
             connectedPlayers[playerId] = System.currentTimeMillis()
         }
 
-        val state = roomStateRef.get()
+        val state = guestState()
+        val etag = stateEtag(state)
+
+        // Opt-in 304 (register item V-6). A guest that sends back the ETag it was
+        // given gets an empty answer while nothing has changed, which is the
+        // difference between ~9 KB per second and ~150 bytes for a full table.
+        // V1 never sends the header, so V1 keeps receiving full 200 responses.
+        val ifNoneMatch = headers["if-none-match"]
+        if (ifNoneMatch != null && ifNoneMatch.trim() == etag) {
+            return HttpResponse(304, "application/json", "", etag)
+        }
+
         val now = System.currentTimeMillis()
         val safeName = roomName.replace("\"", "\\\"")
         val resp = """{"status":"ok","roomId":"$currentRoomId","roomName":"$safeName","hostIp":"$hostIp","timestamp":$now,"gameState":$state}"""
+        return HttpResponse(200, "application/json", resp, etag)
+    }
+
+    /** Stable fingerprint of the state a guest would receive. */
+    private fun stateEtag(state: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(state.toByteArray(Charsets.UTF_8))
+        val hex = digest.take(8).joinToString("") { byte -> "%02x".format(byte) }
+        return "\"s-$hex\""
+    }
+
+    /**
+     * Stores the projection a host wants its guests to see. Deliberately does not
+     * touch room name, password or nickname: those come from the host's own sync,
+     * and a guest must not be able to rename the room by publishing "public" state.
+     */
+    private fun handlePublicSync(body: String): HttpResponse {
+        if (body.isBlank()) {
+            val err = """{"status":"error","code":"EMPTY_STATE","message":"Public state must not be empty."}"""
+            return HttpResponse(400, "application/json", err)
+        }
+        publicStateRef.set(body)
+        val resp = """{"status":"ok","roomId":"$currentRoomId","served":"public"}"""
         return HttpResponse(200, "application/json", resp)
     }
 
@@ -448,7 +540,7 @@ class EmbeddedHttpServer(
             }
             pendingActions.add(body)
         }
-        val state = roomStateRef.get()
+        val state = guestState()
 
         if (!known) {
             // The action is still queued, because V1's host UI can send one from an
@@ -481,6 +573,8 @@ class EmbeddedHttpServer(
     data class HttpResponse(
         val code: Int,
         val contentType: String,
-        val body: String
+        val body: String,
+        /** Sent as `ETag` when present; a poll compares it to `If-None-Match`. */
+        val etag: String? = null
     )
 }
