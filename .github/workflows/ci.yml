@@ -31,6 +31,17 @@ jobs:
       - name: Run every suite
         run: bash scripts/verify-suites.sh
 
+      # The suite output is the only evidence when this job goes red, and the
+      # Actions log download is not always reachable. Keep it as an artifact.
+      - name: Suite logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suite-logs
+          path: /tmp/dg-*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
   client:
     name: React client
     runs-on: ubuntu-latest
