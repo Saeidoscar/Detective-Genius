@@ -1,7 +1,8 @@
 package com.detectivegenius.networking.server
 
-import java.io.BufferedReader
-import java.io.InputStreamReader
+import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.security.MessageDigest
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -27,6 +28,8 @@ class EmbeddedHttpServer(
 ) {
     companion object {
         const val MAX_PAYLOAD_BYTES = 1024 * 1024 // 1 MB payload protection
+        /** How much of an over-sized body we still read, so the client sees our 413. */
+        const val MAX_DRAIN_BYTES = 4 * 1024 * 1024
         const val MAX_PENDING_QUEUE = 200
 
         /**
@@ -295,14 +298,45 @@ class EmbeddedHttpServer(
         return regex.find(json)?.groupValues?.get(1) ?: ""
     }
 
+    /** One CRLF-terminated header line, as bytes. Null only at end of stream. */
+    private fun readHttpLine(input: InputStream): ByteArray? {
+        val out = ByteArrayOutputStream(96)
+        while (true) {
+            val b = input.read()
+            if (b == -1) return if (out.size() == 0) null else out.toByteArray()
+            if (b == '\n'.code) return out.toByteArray()
+            if (b != '\r'.code) out.write(b)
+        }
+    }
+
+    /** Reads and discards up to [limit] bytes of a body we are refusing. */
+    private fun drainBody(socket: Socket, input: InputStream, limit: Int) {
+        val scratch = ByteArray(8 * 1024)
+        var remaining = minOf(limit, MAX_DRAIN_BYTES)
+        try {
+            socket.soTimeout = 2000
+            while (remaining > 0) {
+                val read = input.read(scratch, 0, minOf(scratch.size, remaining))
+                if (read == -1) break
+                remaining -= read
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
     private fun handleClient(socket: Socket) {
         try {
             socket.soTimeout = 8000
-            val input = socket.getInputStream()
-            val reader = BufferedReader(InputStreamReader(input, Charsets.UTF_8))
+            // Byte-level, deliberately. A Reader counts characters, and a
+            // Content-Length counts bytes: with Persian text (two bytes per
+            // letter) a Reader asks for more characters than the client will
+            // ever send, blocks until the socket times out, and drops the
+            // request. Every request body in this app can be Persian, so the
+            // body must be read as exactly N bytes.
+            val input = BufferedInputStream(socket.getInputStream())
             val output = socket.getOutputStream()
 
-            val requestLine = reader.readLine() ?: return
+            val requestLine = String(readHttpLine(input) ?: return, Charsets.ISO_8859_1)
             val reqParts = requestLine.split(" ")
             if (reqParts.size < 2) return
 
@@ -329,10 +363,10 @@ class EmbeddedHttpServer(
             // poll answer 304 instead of repeating an unchanged 9 KB state.
             val headers = mutableMapOf<String, String>()
             var contentLength = 0
-            var line: String?
-            while (reader.readLine().also { line = it } != null) {
-                val currentLine = line ?: break
-                if (currentLine.isEmpty()) break
+            while (true) {
+                val rawLine = readHttpLine(input) ?: break
+                if (rawLine.isEmpty()) break
+                val currentLine = String(rawLine, Charsets.ISO_8859_1)
                 val lower = currentLine.lowercase()
                 val name = lower.substringBefore(":", "").trim()
                 val value = currentLine.substringAfter(":", "").trim()
@@ -349,19 +383,25 @@ class EmbeddedHttpServer(
                 output.write(header.toByteArray(Charsets.UTF_8))
                 output.write(errBytes)
                 output.flush()
+                // Give the client room to finish its upload before the socket
+                // goes away, otherwise the kernel answers the rest of the body
+                // with a reset and the client reports a failed write instead of
+                // reading our 413. Capped, so a hostile Content-Length cannot
+                // make us read forever.
+                drainBody(socket, input, contentLength)
                 return
             }
 
-            // Read payload body
+            // Read payload body: exactly Content-Length bytes, then decode as UTF-8.
             val body = if (contentLength > 0) {
-                val buf = CharArray(contentLength)
+                val bytes = ByteArray(contentLength)
                 var readTotal = 0
                 while (readTotal < contentLength) {
-                    val read = reader.read(buf, readTotal, contentLength - readTotal)
+                    val read = input.read(bytes, readTotal, contentLength - readTotal)
                     if (read == -1) break
                     readTotal += read
                 }
-                String(buf, 0, readTotal)
+                String(bytes, 0, readTotal, Charsets.UTF_8)
             } else ""
 
             val response = when {

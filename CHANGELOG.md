@@ -4,6 +4,11 @@ All notable changes to Detective Genius are documented here. This changelog foll
 
 ## [Unreleased]
 
+### Fixed
+
+- **Persian requests no longer disappear into the LAN server.** `EmbeddedHttpServer` read a request body as `Content-Length` *characters* where the header counts *bytes*; two bytes per Persian letter meant it waited for data that was never coming, hit its 8 s socket timeout, and dropped the request with no response (measured: a 39-byte Persian join → nothing after ~16 s; the same 35-byte ASCII join → `200` in 7 ms). Bodies are now read as bytes and decoded as UTF-8, which fixes Persian nicknames, chat and deductions on the default path.
+- **An over-limit body no longer resets the connection.** The `413` refusal closed the socket while the client was still uploading, so the client reported `IOException: Error writing to server` instead of reading the refusal. This is also why the `Regression suites` job went red intermittently. The server now drains the rest of the body (capped at 4 MB, 2 s) before closing. `docs/KNOWN_ISSUES.md` ENG-11.
+
 ### Added
 
 - **M8 parity harness.** `docs/qa/parity-checklist.json` records every flow V1 ships today as 21 parity rows plus one V2-only row, each citing its V1 evidence, its V2 evidence, a status and an open register item. `docs/qa/PARITY_MATRIX.md` is generated from it — no hand-written inventory.
