@@ -89,7 +89,11 @@ The checked-in artifacts are the existing **1.0.1 (versionCode 2)** build. No ne
 | [DetectiveGenius-Testing-1.0.1.apk](release/DetectiveGenius-Testing-1.0.1.apk) | Byte-for-byte copy of the release APK | `43eac3f001c1dd445c1104a369c7e161013b06ba83ebff19138d740c5c4d0519` |
 | [DetectiveGenius-debug.apk](release/DetectiveGenius-debug.apk) | Debug-signed build; not for distribution | `23775fba22c0b7eee3b73992bdd6873c86f5941990ae083e6dd47a3ed5ef49cf` |
 
+Direct link: **<https://raw.githubusercontent.com/Saeidoscar/Detective-Genius/main/release/DetectiveGenius-release.apk>**
+
 Install the release APK on Android 8.0 (API 26) or newer. Android may ask you to allow installation from your file manager. Verify the downloaded file using the SHA-256 value above before installing.
+
+Then see **[docs/operations/HOST_FROM_LAPTOP.md](docs/operations/HOST_FROM_LAPTOP.md)** — install steps, how to host a room from a phone (the supported way), and what a laptop host can and cannot do today (measured).
 
 > **Signing-key warning:** A release keystore and signing credentials are present in the repository. Treat that signing identity as compromised; do not use it to sign a future production update. Rotate the signing key and distribute future releases using a properly protected key (or Play App Signing). The already-published APK cannot be re-signed without affecting Android update compatibility.
 
