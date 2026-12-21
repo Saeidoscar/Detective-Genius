@@ -24,9 +24,10 @@ or future-proofing.
 
 **Every entry below has a GitHub issue**, so the register stays the narrative and the
 issues are the work items. Index: [#92](https://github.com/Saeidoscar/Detective-Genius/issues/92) — a snapshot taken when 44 were filed; this register is authoritative and items added later (TEST-7 → [#95](https://github.com/Saeidoscar/Detective-Genius/issues/95)) appear here first.
-One caveat, stated rather than hidden: the token used to create them can open issues but
-not edit them (HTTP 403 on PATCH), so labels and milestones could not be applied — severity
-and area live in each issue body and in the index.
+Labels and milestones are applied by [`.github/scripts/apply-triage.sh`](../.github/scripts/apply-triage.sh),
+run by the `Triage` workflow: the token that filed the issues could create them but not
+modify them (HTTP 403 on PATCH), while the repository's own Actions token can. Severity is
+always stated in the issue body too, so the text stands on its own.
 
 ---
 

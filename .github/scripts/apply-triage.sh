@@ -67,7 +67,16 @@ done <<'MAPPING'
 89|medium|testing|backlog|TEST-6
 90|high|platform|backlog|PLAT-1
 91|low|platform|backlog|PLAT-2
+95|medium|testing|backlog|TEST-7
 MAPPING
+
+# The tracker itself is not a work item: area only, no severity and no milestone.
+if gh issue edit 92 --repo "$REPO" --add-label "area:repo" >/dev/null 2>&1; then
+  echo "  #92  tracker  area:repo (no severity, no milestone)"
+else
+  echo "  #92  tracker  FAILED"
+  FAILED=1
+fi
 
 # Three register entries described one iOS gap: D-3 (#53) is the scope decision,
 # V-3 (#56) the verification gap, PLAT-1 (#90) platform coverage. Close the third.
