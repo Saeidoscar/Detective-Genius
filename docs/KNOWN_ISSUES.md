@@ -18,12 +18,12 @@ or future-proofing.
 | Client | 10 | 0 |
 | Language & content | 4 | 0 |
 | Repository hygiene & docs | 5 | 0 |
-| Testing & CI | 6 | 0 |
+| Testing & CI | 7 | 0 |
 | Platform coverage | 2 | 0 |
-| **Total** | **44** | **3** |
+| **Total** | **45** | **3** |
 
 **Every entry below has a GitHub issue**, so the register stays the narrative and the
-issues are the work items. Index: [#92](https://github.com/Saeidoscar/Detective-Genius/issues/92).
+issues are the work items. Index: [#92](https://github.com/Saeidoscar/Detective-Genius/issues/92) — a snapshot taken when 44 were filed; this register is authoritative and items added later (TEST-7 → [#95](https://github.com/Saeidoscar/Detective-Genius/issues/95)) appear here first.
 One caveat, stated rather than hidden: the token used to create them can open issues but
 not edit them (HTTP 403 on PATCH), so labels and milestones could not be applied — severity
 and area live in each issue body and in the index.
@@ -165,6 +165,9 @@ Persian digits, plural rules and date/time formatting are unaddressed; i18next p
 
 **TEST-5 — No coverage measurement.** `low`. No number to regress against.
 
+**TEST-7 — The Android shell CI job is flaky.** `medium`
+Run [50817807518](https://github.com/Saeidoscar/Detective-Genius/actions/runs/50817807518) failed at *Assemble debug APK* on `main` with no Android change in the merged PR; the next run ([50818708228](https://github.com/Saeidoscar/Detective-Genius/actions/runs/50818708228)) passed on identical inputs. A gate that fails at random trains people to ignore it — which is how a real failure gets missed. Now retried once and annotated on failure ([#95](https://github.com/Saeidoscar/Detective-Genius/issues/95)).
+
 **TEST-6 — No visual or RTL regression testing.** `medium`. Layout breakage in Persian (longer strings, mirrored icons) would be found by a human or not at all.
 
 ---
@@ -235,3 +238,4 @@ Persian digits, plural rules and date/time formatting are unaddressed; i18next p
 | TEST-6 | [#89](https://github.com/Saeidoscar/Detective-Genius/issues/89) | `medium` | No visual or RTL regression testing |
 | PLAT-1 | [#90](https://github.com/Saeidoscar/Detective-Genius/issues/90) | `high` | iOS: nothing exists |
 | PLAT-2 | [#91](https://github.com/Saeidoscar/Detective-Genius/issues/91) | `low` | Desktop: not scoped |
+| TEST-7 | [#95](https://github.com/Saeidoscar/Detective-Genius/issues/95) | `medium` | The Android shell CI job is flaky |
