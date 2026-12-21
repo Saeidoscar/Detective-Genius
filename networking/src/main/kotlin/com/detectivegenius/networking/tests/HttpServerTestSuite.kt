@@ -80,6 +80,12 @@ fun main() {
     testPayloadLimitStillHolds()
     println("✓ testPayloadLimitStillHolds passed")
 
+    testRefusingAHugeBodyDoesNotWaitForIt()
+    println("✓ testRefusingAHugeBodyDoesNotWaitForIt passed")
+
+    testPersianBodiesAreReadByTheirByteLength()
+    println("✓ testPersianBodiesAreReadByTheirByteLength passed")
+
     testGuestsOnlyEverSeeThePublicProjection()
     println("✓ testGuestsOnlyEverSeeThePublicProjection passed")
 
@@ -149,9 +155,75 @@ private fun testUnknownPlayerIsReportedInsteadOfSilentlyAccepted() = withServer 
 
 private fun testPayloadLimitStillHolds() = withServer { port ->
     val huge = """{"nickname":"""" + "x".repeat(1024 * 1024 + 64) + """"}"""
-    val rejected = request(port, "/api/join", "POST", huge)
-    checkEquals(413, rejected.status, "a body over 1 MB must be refused")
-    check(rejected.body.contains("PAYLOAD_TOO_LARGE"), "and say why: ${rejected.body}")
+    // Repeated on purpose. The server used to answer 413 and close the socket
+    // while the client was still uploading, so the client got a reset in the
+    // middle of its write — an intermittent "Error writing to server" that made
+    // this job red on CI but green on a fast laptop. It now drains the rest of
+    // the body (up to a cap) before closing, so every one of these must end with
+    // our 413 rather than a broken connection.
+    repeat(3) { attempt ->
+        val rejected = request(port, "/api/join", "POST", huge)
+        checkEquals(413, rejected.status, "a body over 1 MB must be refused (attempt ${attempt + 1})")
+        check(rejected.body.contains("PAYLOAD_TOO_LARGE"), "and say why: ${rejected.body}")
+    }
+
+    // ...and refusing a body must not take the server down with it.
+    val after = request(port, "/api/ping", "GET")
+    checkEquals(200, after.status, "the server must keep answering after a refused upload")
+}
+
+/**
+ * A refusal must not wait for a body that will never arrive: `Content-Length`
+ * is the client's claim, and a hostile client can claim 10 MB and send nothing.
+ * The drain is capped and bounded by a short socket timeout.
+ */
+private fun testRefusingAHugeBodyDoesNotWaitForIt() = withServer { port ->
+    java.net.Socket("127.0.0.1", port).use { socket ->
+        socket.soTimeout = 6000
+        val started = System.currentTimeMillis()
+        val out = socket.getOutputStream()
+        out.write("POST /api/join HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 10485760\r\n\r\n".toByteArray(Charsets.US_ASCII))
+        out.flush()
+        val answer = socket.getInputStream().bufferedReader().use { it.readText() }
+        val elapsed = System.currentTimeMillis() - started
+        check(answer.contains("413"), "a refused body must answer 413, got: ${answer.take(80)}")
+        check(elapsed < 5000, "and must not wait for a body that is not coming (${elapsed} ms)")
+    }
+}
+
+/**
+ * Persian is the app's default language, so almost every string a player sends
+ * is multi-byte UTF-8 — in the nickname, the chat, the deduction. The body used
+ * to be read with a `Reader` over the socket, which counts *characters* while
+ * `Content-Length` counts *bytes*: after two bytes per letter the server waited
+ * for characters that would never arrive, sat on its 8 s socket timeout, and
+ * dropped the request with no response at all. On a phone that looks like
+ * "joining takes forever, then the lobby never updates".
+ */
+private fun testPersianBodiesAreReadByTheirByteLength() {
+    val server = EmbeddedHttpServer(preferredPort = 0)
+    val port = server.start(
+        roomId = "DG-TEST",
+        name = "اتاق کارآگاهان",
+        initialRoomStateJson = """{"phase":"lobby"}"""
+    )
+    try {
+        val nickname = "سارا"
+        val started = System.currentTimeMillis()
+        val join = request(port, "/api/join", "POST", """{"playerId":"p_fa","roomId":"DG-TEST","nickname":"$nickname"}""")
+        val elapsed = System.currentTimeMillis() - started
+        checkEquals(200, join.status, "a Persian join must be answered, not dropped")
+        check(elapsed < 2000, "and answered at once, not after a socket timeout ($elapsed ms)")
+        checkEquals(nickname, field(join.body, "nickname").ifEmpty { field(server.drainPendingJoins(), "nickname") },
+            "the nickname must survive the wire intact")
+
+        val chat = "سلام، من کارآگاهم"
+        val action = request(port, "/api/action", "POST", """{"playerId":"p_fa","type":"CHAT","text":"$chat"}""")
+        checkEquals(200, action.status, "a Persian chat must be accepted")
+        check(server.drainPendingActions().contains(chat), "and reach the host unspoiled")
+    } finally {
+        server.stop()
+    }
 }
 
 /**
