@@ -4,7 +4,15 @@ name: Triage
 # 44 issues filed from docs/KNOWN_ISSUES.md, and the duplicate iOS entry closed.
 # Idempotent — re-running only re-applies the same labels.
 
+# workflow_dispatch needs Actions: write, which this environment's token lacks.
+# A path-filtered push trigger needs nothing extra: the metadata pass runs when
+# the register or its mapping changes, and is idempotent otherwise.
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/scripts/apply-triage.sh'
+      - 'docs/KNOWN_ISSUES.md'
   workflow_dispatch:
 
 permissions:
