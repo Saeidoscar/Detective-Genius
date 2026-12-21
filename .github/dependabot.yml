@@ -1,0 +1,67 @@
+# Supply-chain scanning (register item SEC-04).
+#
+# Two gates, deliberately separate:
+#
+#   1. This file opens a PR when a dependency has a known advisory or falls
+#      behind. It is advice: a human decides whether to take it, because this
+#      project has to keep V1 buildable and a major bump can break that.
+#   2. `npm audit --omit=dev` runs in CI (see .github/workflows/ci.yml) against
+#      the *shipped* dependency tree. That one is a gate, because a vulnerable
+#      runtime dependency in an APK is not a matter of taste.
+#
+# Dev-only advisories are not gated: they would fail the build on a toolchain
+# package that never reaches a phone, which trains people to ignore the gate.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /apps/client
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - area:dependencies
+    commit-message:
+      prefix: 'deps(client)'
+    groups:
+      capacitor:
+        patterns:
+          - '@capacitor/*'
+      react:
+        patterns:
+          - 'react*'
+          - '@types/react*'
+
+  - package-ecosystem: npm
+    directory: /tests/pwa
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    labels:
+      - area:dependencies
+    commit-message:
+      prefix: 'deps(pwa)'
+
+  - package-ecosystem: npm
+    directory: /tests/local-multiplayer
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    labels:
+      - area:dependencies
+    commit-message:
+      prefix: 'deps(js-tests)'
+
+  # The Kotlin toolchain is pinned in scripts/toolchain.env and installed at
+  # build time; the compiler package itself is covered by the npm entry once the
+  # pin moves to a package.json. Until then, the pin is the review point.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    labels:
+      - area:dependencies
+    commit-message:
+      prefix: 'deps(actions)'

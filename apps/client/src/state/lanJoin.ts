@@ -1,5 +1,6 @@
 import { HttpPollTransport } from '../transport/HttpPollTransport'
 import type { MatchTransport } from '../transport/types'
+import { clearResume, saveResume } from './resume'
 import { useSession } from './session'
 
 /** The port `EmbeddedHttpServer` binds by default (see the host's start()). */
@@ -62,7 +63,21 @@ let active: MatchTransport | null = null
 
 export interface LanJoinDeps {
   /** Injection seam for tests; production uses the real HTTP transport. */
-  readonly createTransport?: (baseUrl: string, nickname: string) => MatchTransport
+  readonly createTransport?: (
+    baseUrl: string,
+    nickname: string,
+    desiredPlayerId: string | null,
+  ) => MatchTransport
+  /**
+   * The id a previous run was given, offered back to the host (CLI-2). Null on a
+   * first join. A host that has forgotten it simply assigns a new one.
+   */
+  readonly desiredPlayerId?: string | null
+}
+
+/** `http://192.168.1.5:8099` -> `192.168.1.5:8099`: the form a person typed. */
+export function displayAddress(baseUrl: string): string {
+  return baseUrl.replace(/^https?:\/\//i, '').replace(/\/+$/, '')
 }
 
 /**
@@ -77,9 +92,11 @@ export async function joinLanRoom(
   const baseUrl = normaliseHostAddress(address)
   if (baseUrl === null) return { ok: false, reason: 'invalid' }
 
+  const desiredPlayerId = deps.desiredPlayerId ?? null
   leaveLan()
   const transport =
-    deps.createTransport?.(baseUrl, nickname) ?? new HttpPollTransport(baseUrl, nickname)
+    deps.createTransport?.(baseUrl, nickname, desiredPlayerId) ??
+    new HttpPollTransport(baseUrl, nickname, undefined, undefined, desiredPlayerId)
 
   try {
     await transport.connect()
@@ -89,17 +106,44 @@ export async function joinLanRoom(
   }
 
   active = transport
+
+  // The host's word on link health, shown as-is (CLI-7).
+  transport.subscribeStatus((status) => {
+    useSession.getState().setConnection(status)
+  })
+
+  let remembered = false
   transport.subscribe((view) => {
     useSession.getState().setMatch(view)
+    if (remembered) return
+    remembered = true
+    // Remembered only once the host has actually answered: an address that never
+    // worked is not a room anyone wants offered back on the next launch.
+    const playerId =
+      transport instanceof HttpPollTransport ? transport.assignedPlayerId : desiredPlayerId
+    saveResume({
+      address: displayAddress(baseUrl),
+      nickname,
+      playerId,
+      roomCode: view.roomCode,
+    })
   })
+
   useSession.getState().setConnectionError(null)
   useSession.getState().goToLobby(useSession.getState().roomCode ?? '', nickname)
   return { ok: true }
 }
 
+/**
+ * Leaves the room: closes the transport and forgets it.
+ *
+ * Leaving is a decision, so the rejoin offer goes with it. Going back to the
+ * home screen without leaving would keep a dead room on offer forever.
+ */
 export function leaveLan(): void {
   if (active !== null) {
     active.close()
     active = null
   }
+  clearResume()
 }

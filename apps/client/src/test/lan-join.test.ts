@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { joinLanRoom, leaveLan, normaliseHostAddress, DEFAULT_HOST_PORT } from '../state/lanJoin'
+import { displayAddress, joinLanRoom, leaveLan, normaliseHostAddress, DEFAULT_HOST_PORT } from '../state/lanJoin'
+import { readResume } from '../state/resume'
 import { useSession } from '../state/session'
 import type { MatchTransport, MatchView } from '../transport/types'
 
@@ -19,6 +20,11 @@ function fakeTransport(behaviour: 'ok' | 'refuse') {
     connect: async () => {
       calls.push('connect')
       if (behaviour === 'refuse') throw new Error('join failed: HTTP 0')
+    },
+    subscribeStatus: (onStatus) => {
+      calls.push('subscribeStatus')
+      onStatus('connected')
+      return () => calls.push('unsubscribeStatus')
     },
     subscribe: (onView) => {
       calls.push('subscribe')
@@ -74,6 +80,36 @@ describe('joinLanRoom', () => {
     expect(result).toEqual({ ok: false, reason: 'unreachable' })
     expect(calls).toContain('close')
     expect(useSession.getState().screen).toBe('home')
+  })
+
+  it('remembers where it was once the host has answered (CLI-2)', async () => {
+    const { transport, emit } = fakeTransport('ok')
+    await joinLanRoom('192.168.1.5', 'Guest', { createTransport: () => transport, desiredPlayerId: 'p_OLD' })
+    // Nothing is remembered before the host says anything: an address that never
+    // worked must not be offered back on the next launch.
+    expect(readResume()).toBeNull()
+
+    emit()
+    const remembered = readResume()
+    expect(remembered?.address).toBe('192.168.1.5:8099')
+    expect(remembered?.nickname).toBe('Guest')
+    expect(remembered?.roomCode).toBe('DG-1')
+    expect(remembered?.playerId).toBe('p_OLD')
+  })
+
+  it('forgets the room when the player leaves it', async () => {
+    const { transport, emit } = fakeTransport('ok')
+    await joinLanRoom('192.168.1.5', 'Guest', { createTransport: () => transport })
+    emit()
+    expect(readResume()).not.toBeNull()
+
+    leaveLan()
+    expect(readResume()).toBeNull()
+  })
+
+  it('shows the address in the form a person typed it', () => {
+    expect(displayAddress('http://192.168.1.5:8099')).toBe('192.168.1.5:8099')
+    expect(displayAddress('http://host.local:8099/')).toBe('host.local:8099')
   })
 
   it('never dials an invalid address', async () => {

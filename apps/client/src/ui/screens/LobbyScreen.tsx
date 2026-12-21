@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { leaveLan } from '../../state/lanJoin'
 import { useSession } from '../../state/session'
 import { PlayerRow } from '../components/PlayerRow'
 import { LanguageSwitch } from '../components/LanguageSwitch'
@@ -17,17 +18,29 @@ export function LobbyScreen() {
         <LanguageSwitch />
       </header>
 
-      <section className="dg-panel">
-        <p className="dg-muted">{t('host_room_id_label')}</p>
-        <p className="dg-brand" aria-label="room code">
+      <section className="dg-panel" aria-labelledby="lobby-room-heading">
+        <p className="dg-muted" id="lobby-room-heading">
+          {t('host_room_id_label')}
+        </p>
+        {/* The accessible name is translated too: an English aria-label on a
+            Persian screen is invisible to the purity test and audible to a
+            screen reader (CLI-9). */}
+        <p className="dg-brand" aria-label={t('v2_room_code_aria')} data-testid="room-code">
           {roomCode || '—'}
         </p>
       </section>
 
-      {connectionError ? <p className="dg-error">{connectionError}</p> : null}
+      {/* The key, translated — this line used to print the raw key name. */}
+      {connectionError ? (
+        <p className="dg-error" role="alert">
+          {t(connectionError)}
+        </p>
+      ) : null}
 
-      <section>
-        <h3 className="dg-heading">{t('lobby_players_heading')}</h3>
+      <section aria-labelledby="lobby-players-heading">
+        <h3 className="dg-heading" id="lobby-players-heading">
+          {t('lobby_players_heading')}
+        </h3>
         {players.length === 0 ? (
           <p className="dg-muted">{t('v2_waiting_for_players')}</p>
         ) : (
@@ -45,7 +58,15 @@ export function LobbyScreen() {
 
       <div className="dg-spacer" />
 
-      <button type="button" className="dg-btn dg-btn--ghost" onClick={goHome}>
+      <button
+        type="button"
+        className="dg-btn dg-btn--ghost"
+        onClick={() => {
+          // Back means leave: the host is told, and the rejoin offer is dropped.
+          leaveLan()
+          goHome()
+        }}
+      >
         {t('btn_back')}
       </button>
     </main>

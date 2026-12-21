@@ -1,4 +1,11 @@
-import type { MatchIntent, MatchPhase, MatchTransport, MatchView, PlayerView } from './types'
+import type {
+  ConnectionState,
+  MatchIntent,
+  MatchPhase,
+  MatchTransport,
+  MatchView,
+  PlayerView,
+} from './types'
 
 /**
  * The transport the host actually implements (ADR-0009).
@@ -10,9 +17,10 @@ import type { MatchIntent, MatchPhase, MatchTransport, MatchView, PlayerView } f
  *
  * Three details come straight from the M4 prototype, not from theory:
  *
- *  1. `/api/join` **assigns** the playerId and ignores the one we send. The
- *     client must adopt the server's id or every later action is a no-op that
- *     still answers 200.
+ *  1. `/api/join` **assigns** the playerId. The server now honours a supplied id
+ *     when it is free (register item ENG-2), which is what makes rejoin-after-kill
+ *     possible, but an older host still ignores it — so the client always adopts
+ *     whatever the response says and never assumes its request won.
  *  2. The server speaks plain HTTP with `Access-Control-Allow-Origin: *`, so
  *     this works from the native shell and from a page the host serves itself —
  *     but not from an HTTPS page (mixed content).
@@ -26,31 +34,53 @@ import type { MatchIntent, MatchPhase, MatchTransport, MatchView, PlayerView } f
  * does not send stays null/false — notably `isEliminated`, which V1 derives from
  * `wrongGuesses` vs `maxMistakes` and which this client must NOT derive, because
  * that is a rule.
+ *
+ * Failure handling (register item CLI-7): a dropped poll is not silent. Two
+ * consecutive failures put the link in `unstable`, five in `offline`, and the
+ * retry interval backs off to 8 s so a host that has walked out of range is not
+ * hammered. A 409 from `/api/action` means the host no longer knows this player
+ * — it re-joins once, which is exactly what a guest expects to happen.
  */
+
+/** Failures before the UI admits the link is degraded, and before it is gone. */
+export const UNSTABLE_AFTER_FAILURES = 2
+export const OFFLINE_AFTER_FAILURES = 5
+/** The retry interval never grows past this, so recovery is still quick. */
+export const MAX_BACKOFF_MS = 8000
+
 export class HttpPollTransport implements MatchTransport {
   private playerId: string | null = null
   private listeners = new Set<(view: MatchView) => void>()
+  private statusListeners = new Set<(status: ConnectionState) => void>()
   private timer: ReturnType<typeof setTimeout> | null = null
   private closed = false
-  private lastPhase: string | null = null
+  private lastKey: string | null = null
+  private failures = 0
+  private status: ConnectionState = 'connected'
+  private rejoining = false
 
   constructor(
     private readonly baseUrl: string,
     private readonly nickname: string,
     private readonly pollIntervalMs = 1000,
     private readonly fetchImpl: typeof fetch = (...args) => fetch(...args),
+    /** An id from a previous run, offered to the host at join time. */
+    private readonly desiredPlayerId: string | null = null,
   ) {}
 
   async connect(): Promise<void> {
+    const payload: Record<string, unknown> = { nickname: this.nickname, avatarId: 'detective' }
+    if (this.desiredPlayerId !== null) payload.playerId = this.desiredPlayerId
+
     const response = await this.fetchImpl(`${this.baseUrl}/api/join`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nickname: this.nickname, avatarId: 'detective' }),
+      body: JSON.stringify(payload),
     })
     if (!response.ok) throw new Error(`join failed: HTTP ${response.status}`)
 
     const body = (await response.json()) as { playerId?: unknown }
-    // Adopt the server-assigned id (see note 1).
+    // Adopt the server's id, whatever we asked for (see note 1).
     if (typeof body.playerId === 'string' && body.playerId.length > 0) {
       this.playerId = body.playerId
     } else {
@@ -58,6 +88,8 @@ export class HttpPollTransport implements MatchTransport {
     }
 
     this.closed = false
+    this.failures = 0
+    this.setStatus('connected')
     this.schedulePoll(0)
   }
 
@@ -65,6 +97,14 @@ export class HttpPollTransport implements MatchTransport {
     this.listeners.add(onView)
     return () => {
       this.listeners.delete(onView)
+    }
+  }
+
+  subscribeStatus(onStatus: (status: ConnectionState) => void): () => void {
+    this.statusListeners.add(onStatus)
+    onStatus(this.status)
+    return () => {
+      this.statusListeners.delete(onStatus)
     }
   }
 
@@ -79,7 +119,16 @@ export class HttpPollTransport implements MatchTransport {
         payload: intent.type === 'ready' ? { isReady: intent.isReady } : {},
         messageId: `${this.playerId}-${intent.type}-${Date.now()}`,
       }),
-    })
+    }).then(
+      (response) => {
+        // 409: the host has forgotten this player (it restarted, or pruned us).
+        // Silently answering 200 was the old behaviour and it lost the player's
+        // action without a word (ENG-2). Re-join once instead.
+        if (response.status === 409) void this.rejoin()
+        else if (!response.ok) this.recordFailure()
+      },
+      () => this.recordFailure(),
+    )
   }
 
   close(): void {
@@ -89,6 +138,7 @@ export class HttpPollTransport implements MatchTransport {
       this.timer = null
     }
     this.listeners.clear()
+    this.statusListeners.clear()
   }
 
   /** Visible for tests: the id the host assigned. */
@@ -96,11 +146,49 @@ export class HttpPollTransport implements MatchTransport {
     return this.playerId
   }
 
+  /** Visible for tests: current link health. */
+  get currentStatus(): ConnectionState {
+    return this.status
+  }
+
+  private async rejoin(): Promise<void> {
+    if (this.rejoining || this.closed) return
+    this.rejoining = true
+    try {
+      this.playerId = null
+      await this.connect()
+    } catch {
+      this.recordFailure()
+    } finally {
+      this.rejoining = false
+    }
+  }
+
+  private recordFailure(): void {
+    if (this.closed) return
+    this.failures += 1
+    if (this.failures >= OFFLINE_AFTER_FAILURES) this.setStatus('offline')
+    else if (this.failures >= UNSTABLE_AFTER_FAILURES) this.setStatus('unstable')
+  }
+
+  private setStatus(next: ConnectionState): void {
+    if (next === this.status) return
+    this.status = next
+    for (const listener of this.statusListeners) listener(next)
+  }
+
+  private nextDelayMs(): number {
+    if (this.failures === 0) return this.pollIntervalMs
+    // 1x, 2x, 4x ... capped. Never shorter than the healthy interval.
+    const grown = this.pollIntervalMs * 2 ** Math.min(this.failures - 1, 4)
+    return Math.min(MAX_BACKOFF_MS, Math.max(this.pollIntervalMs, grown))
+  }
+
   private schedulePoll(delayMs: number): void {
     if (this.closed) return
     this.timer = setTimeout(() => {
       void this.pollOnce().finally(() => {
-        this.schedulePoll(this.pollIntervalMs)
+        this.schedulePoll(this.nextDelayMs())
       })
     }, delayMs)
   }
@@ -110,16 +198,25 @@ export class HttpPollTransport implements MatchTransport {
     try {
       const url = `${this.baseUrl}/api/poll?playerId=${encodeURIComponent(this.playerId)}`
       const response = await this.fetchImpl(url)
-      if (!response.ok) return
+      if (!response.ok) {
+        this.recordFailure()
+        return
+      }
       const view = parseMatchView(await response.json(), this.playerId)
-      if (!view) return
+      if (!view) {
+        this.recordFailure()
+        return
+      }
+      this.failures = 0
+      this.setStatus('connected')
       // Only notify on a real change, so a 1 Hz poll does not re-render for nothing.
       const key = `${view.phase}:${view.round}:${view.players.length}:${view.secondsLeft}`
-      if (key === this.lastPhase) return
-      this.lastPhase = key
+      if (key === this.lastKey) return
+      this.lastKey = key
       for (const listener of this.listeners) listener(view)
     } catch {
-      /* transient network failure: the next poll retries */
+      // A transient failure is retried, but counted: the UI says so (CLI-7).
+      this.recordFailure()
     }
   }
 }

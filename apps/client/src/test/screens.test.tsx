@@ -66,7 +66,7 @@ describe('screens', () => {
     renderApp()
     const list = screen.getByRole('list')
     expect(within(list).getAllByRole('listitem')).toHaveLength(lobbyView.players.length)
-    expect(screen.getByLabelText('room code')).toHaveTextContent(lobbyView.roomCode)
+    expect(screen.getByLabelText(/room code/i)).toHaveTextContent(lobbyView.roomCode)
   })
 
   it('renders the table purely from the snapshot', () => {
@@ -74,7 +74,8 @@ describe('screens', () => {
     renderApp()
     // round and time come from the view, not from a client-side clock
     expect(screen.getByText(/Round 2 of 3/)).toBeInTheDocument()
-    expect(screen.getByText(/300/)).toBeInTheDocument()
+    // 300 seconds from the host, formatted — not 300 raw, and not a local clock.
+    expect(screen.getByText(/5:00/)).toBeInTheDocument()
     const list = screen.getByRole('list')
     expect(within(list).getAllByRole('listitem')).toHaveLength(2)
   })
@@ -93,13 +94,52 @@ describe('screens', () => {
     expect(document.body.textContent ?? '').not.toMatch(/\b(v2|ui|home|lobby|btn)_[a-z_]+/)
   })
 
-  it('navigates home -> lobby and back', async () => {
+  it('does not offer to host a room this build cannot host (CLI-4)', async () => {
     const user = userEvent.setup()
     renderApp()
-    await user.click(screen.getByRole('button', { name: /Host a Fresh Case/ }))
-    expect(useSession.getState().screen).toBe('lobby')
+    const host = screen.getByRole('button', { name: /Host a Fresh Case/ })
+    // Disabled *and* explained: a dead end that says why is honest, a button that
+    // opens an empty lobby is not.
+    expect(host).toBeDisabled()
+    expect(host).toHaveAccessibleDescription(/not built yet/i)
+
+    await user.click(host)
+    expect(useSession.getState().screen).toBe('home')
+  })
+
+  it('leaves the room when the player goes back from the lobby', async () => {
+    const user = userEvent.setup()
+    useSession.setState({ screen: 'lobby', roomCode: lobbyView.roomCode, match: lobbyView })
+    renderApp()
     await user.click(screen.getByRole('button', { name: /Back/ }))
     expect(useSession.getState().screen).toBe('home')
+    // Leaving is final: the rejoin offer goes too.
+    expect(localStorage.getItem('dg:v2:resume')).toBeNull()
+  })
+
+  it('says when the link to the host is degraded', () => {
+    useSession.setState({ screen: 'lobby', roomCode: lobbyView.roomCode, match: lobbyView, connection: 'unstable' })
+    renderApp()
+    expect(screen.getByRole('status')).toHaveTextContent(/unstable/i)
+
+    act(() => {
+      useSession.setState({ connection: 'offline' })
+    })
+    expect(screen.getByRole('status')).toHaveTextContent(/Lost contact/i)
+
+    act(() => {
+      useSession.setState({ connection: 'connected' })
+    })
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('offers no link health on the home screen: there is no link yet', () => {
+    useSession.setState({ screen: 'home', connection: 'offline' })
+    renderApp()
+    expect(screen.queryByRole('status')).toBeNull()
+    act(() => {
+      useSession.setState({ connection: 'connected' })
+    })
   })
 })
 
