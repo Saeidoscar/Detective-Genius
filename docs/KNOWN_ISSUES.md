@@ -22,6 +22,12 @@ or future-proofing.
 | Platform coverage | 2 | 0 |
 | **Total** | **44** | **3** |
 
+**Every entry below has a GitHub issue**, so the register stays the narrative and the
+issues are the work items. Index: [#92](https://github.com/Saeidoscar/Detective-Genius/issues/92).
+One caveat, stated rather than hidden: the token used to create them can open issues but
+not edit them (HTTP 403 on PATCH), so labels and milestones could not be applied — severity
+and area live in each issue body and in the index.
+
 ---
 
 ## 1. Security & release
@@ -178,3 +184,54 @@ Persian digits, plural rules and date/time formatting are unaddressed; i18next p
 4. **ENG-3** — without authoritative elimination/timers, no real match can be rendered.
 4. **CLI-6 / Wasm integration** — the engine runs; the client still does not use it.
 5. **V-4 / relay** — the web client has no multiplayer story until a backend exists.
+
+---
+
+## Tracking on GitHub
+
+| ID | Issue | Severity | Title |
+|---|---|---|---|
+| SEC-01 | [#48](https://github.com/Saeidoscar/Detective-Genius/issues/48) | `blocker` | The V1 keystore is committed and its password is in the build script |
+| SEC-02 | [#49](https://github.com/Saeidoscar/Detective-Genius/issues/49) | `high` | V2 has no upload key and no release signing path has ever run |
+| SEC-03 | [#50](https://github.com/Saeidoscar/Detective-Genius/issues/50) | `medium` | The shell permits cleartext HTTP app-wide |
+| SEC-04 | [#51](https://github.com/Saeidoscar/Detective-Genius/issues/51) | `medium` | No dependency or supply-chain scanning |
+| D-2 | [#52](https://github.com/Saeidoscar/Detective-Genius/issues/52) | `blocker` | Key rotation path |
+| D-3 | [#53](https://github.com/Saeidoscar/Detective-Genius/issues/53) | `high` | iOS scope and timing |
+| D-5 | [#54](https://github.com/Saeidoscar/Detective-Genius/issues/54) | `low` | Confirm Persian-first default |
+| V-2 | [#55](https://github.com/Saeidoscar/Detective-Genius/issues/55) | `blocker` | The shell has never run on a device |
+| V-3 | [#56](https://github.com/Saeidoscar/Detective-Genius/issues/56) | `high` | iOS |
+| V-4 | [#57](https://github.com/Saeidoscar/Detective-Genius/issues/57) | `high` | The web build has no multiplayer at all |
+| V-5 | [#58](https://github.com/Saeidoscar/Detective-Genius/issues/58) | `medium` | Host address discovery is manual |
+| V-6 | [#59](https://github.com/Saeidoscar/Detective-Genius/issues/59) | `medium` | Poll cost is unmeasured |
+| ENG-1 | [#60](https://github.com/Saeidoscar/Detective-Genius/issues/60) | `medium` | Temporary JVM shims sit inside `networking` |
+| ENG-2 | [#61](https://github.com/Saeidoscar/Detective-Genius/issues/61) | `low` | `/api/join` ignores the client's `playerId` |
+| ENG-3 | [#62](https://github.com/Saeidoscar/Detective-Genius/issues/62) | `high` | The host state has no authoritative elimination or timer fields |
+| ENG-4 | [#63](https://github.com/Saeidoscar/Detective-Genius/issues/63) | `medium` | The phase contract is only half verified |
+| ENG-5 | [#64](https://github.com/Saeidoscar/Detective-Genius/issues/64) | `high` | V1's rules still live in `index.html` |
+| CLI-1 | [#65](https://github.com/Saeidoscar/Detective-Genius/issues/65) | `low` | No routing |
+| CLI-2 | [#66](https://github.com/Saeidoscar/Detective-Genius/issues/66) | `high` | No persistence or resume-after-kill |
+| CLI-3 | [#67](https://github.com/Saeidoscar/Detective-Genius/issues/67) | `high` | Most flows are unbuilt |
+| CLI-4 | [#68](https://github.com/Saeidoscar/Detective-Genius/issues/68) | `medium` | "Create room" is a dead end |
+| CLI-5 | [#69](https://github.com/Saeidoscar/Detective-Genius/issues/69) | `low` | `InMemoryTransport` is only reachable from tests |
+| CLI-6 | [#70](https://github.com/Saeidoscar/Detective-Genius/issues/70) | `high` | Pass-the-phone mode does not exist yet |
+| CLI-7 | [#71](https://github.com/Saeidoscar/Detective-Genius/issues/71) | `medium` | A dropped poll is silent |
+| CLI-8 | [#72](https://github.com/Saeidoscar/Detective-Genius/issues/72) | `low` | Bundle budget headroom is finite |
+| CLI-9 | [#73](https://github.com/Saeidoscar/Detective-Genius/issues/73) | `medium` | Accessibility and RTL composition unaudited |
+| CLI-10 | [#74](https://github.com/Saeidoscar/Detective-Genius/issues/74) | `low` | No error boundary |
+| I18N-1 | [#75](https://github.com/Saeidoscar/Detective-Genius/issues/75) | `medium` | 29 Persian strings still contain Latin tokens |
+| I18N-2 | [#76](https://github.com/Saeidoscar/Detective-Genius/issues/76) | `medium` | 541 keys, 18 rendered |
+| I18N-3 | [#77](https://github.com/Saeidoscar/Detective-Genius/issues/77) | `medium` | No pluralisation or numeral-formatting policy |
+| I18N-4 | [#78](https://github.com/Saeidoscar/Detective-Genius/issues/78) | `low` | Language tests cover two screens |
+| REPO-1 | [#79](https://github.com/Saeidoscar/Detective-Genius/issues/79) | `low` | V1's Compose implementation is still in the tree |
+| REPO-2 | [#80](https://github.com/Saeidoscar/Detective-Genius/issues/80) | `medium` | The `legacy/` move has not happened |
+| REPO-3 | [#81](https://github.com/Saeidoscar/Detective-Genius/issues/81) | `low` | `docs/architecture/SYSTEM_OVERVIEW.md` remains aspirational |
+| REPO-4 | [#82](https://github.com/Saeidoscar/Detective-Genius/issues/82) | `low` | `prototypes/` is outside CI by design |
+| REPO-5 | [#83](https://github.com/Saeidoscar/Detective-Genius/issues/83) | `low` | No CONTRIBUTING/architecture onboarding doc |
+| TEST-1 | [#84](https://github.com/Saeidoscar/Detective-Genius/issues/84) | `medium` | No end-to-end test of the client |
+| TEST-2 | [#85](https://github.com/Saeidoscar/Detective-Genius/issues/85) | `medium` | No instrumented or emulator tests |
+| TEST-3 | [#86](https://github.com/Saeidoscar/Detective-Genius/issues/86) | `low` | Kotlin suites are `main()`-based, not JUnit |
+| TEST-4 | [#87](https://github.com/Saeidoscar/Detective-Genius/issues/87) | `medium` | The release signing path is never exercised |
+| TEST-5 | [#88](https://github.com/Saeidoscar/Detective-Genius/issues/88) | `low` | No coverage measurement |
+| TEST-6 | [#89](https://github.com/Saeidoscar/Detective-Genius/issues/89) | `medium` | No visual or RTL regression testing |
+| PLAT-1 | [#90](https://github.com/Saeidoscar/Detective-Genius/issues/90) | `high` | iOS: nothing exists |
+| PLAT-2 | [#91](https://github.com/Saeidoscar/Detective-Genius/issues/91) | `low` | Desktop: not scoped |
