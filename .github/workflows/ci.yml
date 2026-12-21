@@ -63,12 +63,50 @@ jobs:
       - name: Shell invariants (package id, cleartext policy, no committed keys)
         run: npm run check:shell
 
+      - name: PWA invariants (manifest, icons, no API caching)
+        run: npm run check:pwa
+
       - name: Upload build
         uses: actions/upload-artifact@v4
         with:
           name: client-dist-${{ github.sha }}
           path: apps/client/dist
           retention-days: 7
+
+  # M6. The static checks assert shape; this asserts behaviour in a real
+  # browser: the worker installs, the app opens with no network, and multiplayer
+  # traffic is NOT served from cache. Stale game state is worse than an error,
+  # so this is the assertion the milestone exists for.
+  pwa-e2e:
+    name: PWA behaviour (real Chromium)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build the web bundle
+        working-directory: apps/client
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install the browser harness
+        working-directory: tests/pwa
+        run: npm ci
+
+      - name: Install Chromium's shared libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libnss3 libatk1.0-0 libatk-bridge2.0-0 \
+            libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 \
+            libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2t64 > /dev/null
+
+      - name: Run the end-to-end checks
+        working-directory: tests/pwa
+        run: npm test
 
   # M5. The shell installs *alongside* V1, so its package identity is a hard
   # requirement, not a detail: if this job ever produces com.detectivegenius it

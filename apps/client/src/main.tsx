@@ -8,6 +8,16 @@ import './styles/app.css'
 const container = document.getElementById('root')
 if (!container) throw new Error('missing #root')
 
+// The service worker is production-only: in dev it would cache the dev server's
+// modules and make every edit look like it did not apply.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js').catch(() => {
+      // A failed registration means no offline shell, not a broken app.
+    })
+  })
+}
+
 createRoot(container).render(
   <StrictMode>
     <I18nextProvider i18n={i18n}>

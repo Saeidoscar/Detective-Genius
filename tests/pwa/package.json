@@ -1,0 +1,13 @@
+{
+  "name": "dg-pwa-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Real-browser proof for M6: install, go offline, and confirm multiplayer is never cached.",
+  "scripts": {
+    "test": "node e2e.mjs"
+  },
+  "dependencies": {
+    "@sparticuz/chromium": "^131.0.1",
+    "puppeteer-core": "^23.9.0"
+  }
+}

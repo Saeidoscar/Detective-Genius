@@ -135,3 +135,16 @@ body {
 }
 
 .dg-spacer { flex: 1; }
+
+/* Offline banner: visible, calm, and not an error dialog — the app still works. */
+.dg-offline {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 16px;
+  background: #4a3a12;
+  color: #ffe9b0;
+  border-bottom: 1px solid #6b5518;
+  font-size: 0.85rem;
+  text-align: center;
+}
