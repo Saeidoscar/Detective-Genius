@@ -129,11 +129,27 @@ jobs:
       - name: Sync web bundle into the native project
         run: npm run cap:sync
 
+      # Retried once: this step failed once on `main` with no Android change and
+      # passed immediately after (TEST-7). A release gate that fails at random is
+      # a gate people learn to ignore, so the cost of a retry is worth it.
       - name: Assemble debug APK
         run: |
+          set -o pipefail
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          for attempt in 1 2; do
+            echo "::group::Gradle assembleDebug (attempt $attempt)"
+            if ./gradlew assembleDebug --no-daemon --stacktrace --console=plain 2>&1 | tee /tmp/gradle-shell.log; then
+              echo "::endgroup::"
+              exit 0
+            fi
+            echo "::endgroup::"
+            echo "::warning::assembleDebug failed on attempt $attempt"
+            sleep 15
+          done
+          msg=$(tail -n 25 /tmp/gradle-shell.log | tr '\n' ' ' | cut -c1-1500)
+          echo "::error::assembleDebug failed twice. ${msg}"
+          exit 1
 
       - name: Verify package identity in the built artifact
         run: |
