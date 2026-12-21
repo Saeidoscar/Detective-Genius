@@ -1,6 +1,6 @@
 # Detective Genius V2 — Implementation Plan
 
-**Status:** active — every open issue and deferred item is tracked in
+**Status:** active — M0–M7 merged; M8 harness landed, device gate open (0/21 parity rows). Every open issue and deferred item is tracked in
 [`../KNOWN_ISSUES.md`](../KNOWN_ISSUES.md) — D-1 and D-4 decided 2026-12-17; M0 and M1 complete
 **Prepared from:** `docs/architecture/PHASE_0_AUDIT.md` (evidence-based audit of `2981268`)
 **Date:** 2026-12-17
@@ -225,17 +225,51 @@ still the owner's to turn. SEC-01 remains open until then.
 
 ---
 
-### M8 — Parity, then retire V1
+### M8 — Parity, then retire V1 ⬜ (harness landed; device gate open — 0 of 21 rows played)
 
 **Goal:** delete the second and third implementations, in that order.
 
-1. Build a **parity checklist** covering every flow users have today: onboarding, room create/join, question authoring, answering, handoff gates, mystery board, package viewer, secret accusation, will, elimination, victory, settings switches, language switch, resume-after-kill. Each row: V1 evidence vs V2 evidence.
-2. Play a full match on V2 with the checklist. Real devices. No mocks.
-3. `git mv` the V1 tree to `legacy/`, fix `build-apk.sh` paths, confirm it still builds.
-4. Delete `index.html`, `dg/*.js`, the Compose screens + viewmodel + design-system (2,895 lines), and `web-preview/server.js`.
-5. Changelog entry naming exactly what was removed and why.
+1. Build a **parity checklist** covering every flow users have today. ✅
+2. Play a full match on V2 with the checklist. Real devices. No mocks. ⬜ **not started — this is the gate.**
+3. `git mv` the V1 tree to `legacy/`, fix `build-apk.sh` paths, confirm it still builds. ⬜ *planned and rehearsed, not performed.*
+4. Delete the Compose screens, viewmodel and `web-preview/server.js`; **keep** `index.html` and `design-system/` (see D-6). ⬜
+5. Changelog entry naming exactly what was removed and why. ⬜
 
-**Gate:** parity checklist fully green; V1 buildable from `legacy/`; repository contains exactly **one** rules implementation (`grep -r "ceil(N" apps/ → 0 hits`).
+**Landed:** [`docs/qa/parity-checklist.json`](../qa/parity-checklist.json) is the checklist as data —
+**21 parity rows + 1 V2-only row**, each with its V1 evidence (screens, modals, functions), its V2
+evidence, a status and an open register item. [`docs/qa/PARITY_MATRIX.md`](../qa/PARITY_MATRIX.md) is
+**generated** from it by `scripts/check-parity.mjs`; CI fails if the committed matrix is stale, so the
+inventory cannot drift away from the code. The checker enforces the claims themselves: `parity`
+requires a recorded device run, `verified-ci` requires a CI job that exists, every cited path must
+resolve, every V1 screen must be claimed or explicitly exempted (no silent mechanic drops), V2 screens
+in `App.tsx` must have components, the two language corpora must stay identical, and **V1's
+`index.html` must still hash to the frozen value**. `scripts/test-parity-gate.sh` proves the gate can
+fail — 9 mutations, each rejected (run in CI). `scripts/record-parity-run.mjs` is the recorder:
+no `pass` without a device, a build and an evidence file that exists. `scripts/phase-m8-retire-v1.mjs`
+prints the retirement plan and **rehearses it in a throwaway copy** — 11 assertions covering path
+resolution in the build script, the suite runner, the jsdom harness, the gitleaks allowlist, the frozen
+hash and the rule guard. Runbook for the device session: [`docs/qa/PARITY_RUNBOOK.md`](../qa/PARITY_RUNBOOK.md).
+
+**What the checklist says, plainly:** 13 of 21 parity rows are *missing* (onboarding, question
+authoring, answering, handoff, distribution, package viewer, chat, accusation, will, victory, settings,
+resume, host authority); 6 are *partial* (home, create room, join, lobby, board, elimination); 2 are
+*verified in CI but never on a device* (language purity, side-by-side install). **The parity gate is
+0 of 21.** V2 today is three screens — home, lobby and a read-only table — and it must not be
+described as a replacement until that moves.
+
+**D-6 — step 4 contradicts steps 3 and the V1 invariant.** The step as written deletes
+`index.html` (the entire shipped V1 UI, bundled into `assets/www` and booted by the jsdom suite) and
+`design-system/` (Kotlin that `build-apk.sh` compiles into the APK). Either deletion breaks the APK
+build, so "V1 buildable from `legacy/`" cannot survive them. Recommendation, pending the owner's
+answer: keep the V1 tree intact under `legacy/`, delete only the unreachable Compose screens,
+viewmodel, navigation graph and `web-preview/server.js`, and read the "one rules implementation"
+gate as *one live implementation, with V1's copy archived and imported by nothing* — which the
+checker already measures (`apps/` + `packages/`: 0 client hits).
+
+**Gate — split honestly:** *the checklist exists, is graded, and cannot lie* ✅ (CI job
+`Parity gate (M8)`). *A full match played on real devices* **not met — 0 of 21 rows**. *V1 retired*
+**not met**, and correctly so: the retirement script refuses to plan an allowed move while the gate is
+open, and the move it would perform has been rehearsed to resolution but never run.
 
 ---
 

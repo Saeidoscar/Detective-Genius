@@ -108,6 +108,34 @@ jobs:
         working-directory: tests/pwa
         run: npm test
 
+  # M8. The parity gate is a document *and* a check. The matrix is generated, so
+  # this job fails if a claim in it stops being supported by the repository, if a
+  # V1 screen loses its row, or if the committed markdown goes stale. The last
+  # step rehearses the V1 retirement in a throwaway copy, so the plan cannot rot
+  # while the device gate is still open.
+  parity:
+    name: Parity gate (M8)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Verify the matrix against the repository
+        run: node scripts/check-parity.mjs
+
+      - name: Prove the gate can fail
+        run: bash scripts/test-parity-gate.sh
+
+      - name: Rehearse the V1 retirement
+        run: node scripts/phase-m8-retire-v1.mjs --rehearse
+
+      - name: Summary
+        if: always()
+        run: node scripts/check-parity.mjs --json
+
   # M5. The shell installs *alongside* V1, so its package identity is a hard
   # requirement, not a detail: if this job ever produces com.detectivegenius it
   # would overwrite the shipped app. Verified from the built artifact with aapt,

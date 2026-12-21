@@ -23,6 +23,13 @@ asserts, per screen and in both directions, that the rendered output is entirely
 one language. The only sanctioned exception is the language picker, which shows
 each language in its own script.
 
+## Where this sits
+
+This client implements **3 of the 15 screens V1 ships**, and it is graded against V1 in
+[`docs/qa/PARITY_MATRIX.md`](../../docs/qa/PARITY_MATRIX.md): 0 parity rows, 2 verified in
+CI, 6 partial, 13 missing at the time of writing. `node scripts/check-parity.mjs` at the
+repository root is the command that answers "does V2 do what V1 does?".
+
 ## Layout
 
 ```
