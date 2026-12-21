@@ -133,13 +133,13 @@ Observed in real payloads: `lobby`. The client accepts `lobby | investigation | 
 **I18N-1 — 29 Persian strings still contain Latin tokens.** `medium`
 Categorised in ADR-0008: legitimate technical terms (`IP`, `JSON`, `VPN`), product data (`DG-4829`, `Poco M5s`), endonyms, and — the real problem — **five strings containing rule formulas** (`ceil(N/2)`, `G = ceil(0.25 × N)`) in user-facing copy. Those must become prose, not formulas. Not rendered by current screens, so not yet visible — triage before those screens ship.
 
-**I18N-2 — 541 keys, 18 rendered.** `medium`
+**I18N-2 — 543 keys, 20 rendered.** `medium`
 A 30× gap. Unused keys are unverified for tone, accuracy and parity; some may describe V1 flows V2 will implement differently. Prune or prove as screens land.
 
 **I18N-3 — No pluralisation or numeral-formatting policy.** `medium`
 Persian digits, plural rules and date/time formatting are unaddressed; i18next pluralisation is unused. "3 players" will eventually be wrong in one language.
 
-**I18N-4 — Language tests cover two screens.** `low`. Purity is enforced corpus-wide, but the *rendered* check is narrow.
+**I18N-4 — Language tests cover a few screens.** `low`. Purity is enforced corpus-wide, but the *rendered* check is narrow.
 
 ---
 
@@ -159,7 +159,7 @@ Persian digits, plural rules and date/time formatting are unaddressed; i18next p
 
 ## 8. Testing & CI
 
-**TEST-1 — No end-to-end test of the client.** `medium`. jsdom unit tests only; no browser-driven flow test. The M4 harness proved a protocol, not the app.
+**TEST-1 — Only one end-to-end test exists.** `medium`. jsdom covers components; `tests/pwa/` now drives a real Chromium through the PWA behaviours (install, offline shell, no API caching) and the M4 harness proved a protocol. Still unproven end to end: any actual game flow, because no flow is built (CLI-3).
 
 **TEST-2 — No instrumented or emulator tests.** `medium`. Anything Android-specific (cleartext policy, WebView origin, back button) is unverified by CI.
 

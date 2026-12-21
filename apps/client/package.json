@@ -5,14 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/build-precache.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "build:shell": "VITE_LAN_JOIN=true vite build",
+    "build:shell": "VITE_LAN_JOIN=true vite build && node scripts/build-precache.mjs",
     "cap:sync": "npm run build:shell && cap sync android",
-    "check:shell": "node scripts/check-shell.mjs"
+    "check:shell": "node scripts/check-shell.mjs",
+    "check:pwa": "node scripts/check-pwa.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.4",

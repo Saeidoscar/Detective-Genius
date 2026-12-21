@@ -539,5 +539,7 @@
   "v2_language_name_fa": "فارسی",
   "v2_language_name_en": "English",
   "v2_join_failed": "Could not reach that host. Check the address and that you are on the same Wi-Fi.",
-  "v2_join_address_invalid": "Enter the host phone’s address as it is shown on the host."
+  "v2_join_address_invalid": "Enter the host phone’s address as it is shown on the host.",
+  "v2_offline_title": "You are offline",
+  "v2_offline_body": "The app still opens, but hosting or joining a match needs a connection."
 }

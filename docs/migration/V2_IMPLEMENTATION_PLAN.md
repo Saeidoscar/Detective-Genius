@@ -167,7 +167,7 @@ shell device-supported until that row closes.
 
 ---
 
-### M6 — PWA
+### M6 — PWA ✅ (installable + honest offline shell; offline *play* deferred to CLI-6)
 
 **Goal:** installable web build with an honest offline story.
 
@@ -180,7 +180,20 @@ promise LAN play in the PWA; that lives in the native shell (M5).
 - Offline = pass-the-phone only (D-4 keeps it), with an explicit "offline" badge in the UI.
 - The "join a friend's phone" entry point is **absent** from the web build, not merely disabled.
 
-**Gate:** installable on Chrome Android; a documented, tested offline path; no cached API responses (assert in a test); **no LAN-join affordance in the web build**.
+**Done:** `manifest.webmanifest` (Persian-first, RTL, maskable icon, 157 KB of icons derived
+from V1's 512px logo); a hand-written service worker whose one rule is *cache the shell,
+never the game*; a build step that generates the precache list from the hashed bundle; an
+offline banner whose copy a test forbids from promising offline play; `check:pwa` (7 static
+invariants) and a **real-Chromium behaviour gate** in `tests/pwa/` (7 assertions: worker
+activates, manifest valid, shell opens with the network cut, and `/api/*` fails offline
+instead of replaying stale state, with zero extra server hits).
+
+**Gate — split honestly:** installable ✅ (manifest + icons + standalone + worker active, verified
+in Chromium); *no cached API responses* ✅ (proven by cutting the network); *no LAN-join affordance
+in the web build* ✅ (M4/M5). **A documented, tested offline path** is met only in the sense that
+the shell opens offline — **offline gameplay is not implemented**, because pass-the-phone needs
+the engine in the client (CLI-6) and the flows themselves (CLI-3). The banner says exactly that,
+and a test asserts it does not say more.
 
 ---
 
