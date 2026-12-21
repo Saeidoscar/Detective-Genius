@@ -1,4 +1,4 @@
-import type { MatchIntent, MatchTransport, MatchView } from './types'
+import type { ConnectionState, MatchIntent, MatchTransport, MatchView } from './types'
 
 /**
  * A transport that replays recorded views.
@@ -21,6 +21,16 @@ export class InMemoryTransport implements MatchTransport {
   async connect(): Promise<void> {
     const first = this.views[0]
     if (first) this.emit(first)
+  }
+
+  /**
+   * Replay mode has no link to lose, so it reports `connected` forever. It still
+   * implements the method: a transport that cannot say whether the host is
+   * reachable would push that decision back into every screen.
+   */
+  subscribeStatus(onStatus: (status: ConnectionState) => void): () => void {
+    onStatus('connected')
+    return () => {}
   }
 
   subscribe(onView: (view: MatchView) => void): () => void {

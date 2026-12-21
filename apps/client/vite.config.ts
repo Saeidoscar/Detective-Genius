@@ -15,5 +15,20 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     css: false,
+    coverage: {
+      provider: 'v8',
+      reporter: ['text-summary', 'lcov'],
+      // Shipped code only. The locale corpora are data, not logic; counting 1100
+      // dictionary entries as "uncovered statements" would hide the number that
+      // matters. `main.tsx` is the bootstrap and runs outside any test.
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/test/**', 'src/i18n/locales/**', 'src/main.tsx', 'src/**/*.d.ts'],
+      // A floor, not a target: register item TEST-5 asks for a number to regress
+      // against. Raise these when coverage rises; never lower them to go green.
+      // Measured 2026-12-17: 92.9 / 86.7 / 81.7 / 92.9. The floor sits a few
+      // points below so ordinary refactors do not fail the build, and a real
+      // regression does.
+      thresholds: { statements: 90, branches: 84, functions: 78, lines: 90 },
+    },
   },
 })

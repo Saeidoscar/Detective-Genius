@@ -148,3 +148,35 @@ body {
   font-size: 0.85rem;
   text-align: center;
 }
+
+/*
+ * Link health (CLI-7). Deliberately quieter than the offline banner: losing the
+ * host is a room problem, not a device problem, and the game is still on the
+ * host until the transport says otherwise.
+ */
+.dg-banner {
+  padding: 8px 16px;
+  background: #4a3a12;
+  color: #ffe9b0;
+  border-bottom: 1px solid #6b5518;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.dg-banner--danger {
+  background: rgba(155, 43, 51, 0.18);
+  color: #ffd7d9;
+  border-bottom-color: var(--dg-danger);
+}
+
+/*
+ * Keyboard focus (CLI-9). The palette is dark and gold; a default browser ring
+ * is nearly invisible on it, and on the web build the keyboard is the only way
+ * in for some players.
+ */
+.dg-btn:focus-visible,
+.dg-input:focus-visible,
+.dg-lang button:focus-visible {
+  outline: 2px solid var(--dg-gold-bright);
+  outline-offset: 2px;
+}

@@ -13,7 +13,8 @@
     "build:shell": "VITE_LAN_JOIN=true vite build && node scripts/build-precache.mjs",
     "cap:sync": "npm run build:shell && cap sync android",
     "check:shell": "node scripts/check-shell.mjs",
-    "check:pwa": "node scripts/check-pwa.mjs"
+    "check:pwa": "node scripts/check-pwa.mjs",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.4",
@@ -34,6 +35,7 @@
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.3",
+    "@vitest/coverage-v8": "^2.1.9",
     "jsdom": "^25.0.1",
     "typescript": "^5.6.3",
     "vite": "^5.4.11",

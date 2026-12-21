@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isLanJoinEnabled } from '../../config'
 import { joinLanRoom } from '../../state/lanJoin'
+import { clearResume, readResume, type ResumeRecord } from '../../state/resume'
 import { useSession } from '../../state/session'
 import { LanguageSwitch } from '../components/LanguageSwitch'
 
@@ -13,17 +14,27 @@ export function HomeScreen() {
   const [address, setAddress] = useState('')
   const [nickname, setNickname] = useState('')
   const [busy, setBusy] = useState(false)
+  // Read once, at mount: a resume offer that changes while you look at it is
+  // worse than one that is a launch behind.
+  const [resume, setResume] = useState<ResumeRecord | null>(() => readResume())
 
-  async function connect() {
+  async function connect(
+    target: string,
+    who: string,
+    desiredPlayerId: string | null = null,
+  ): Promise<void> {
     setBusy(true)
     setConnectionError(null)
-    const result = await joinLanRoom(address, nickname.trim() === '' ? t('join_room_nickname') : nickname)
+    const result = await joinLanRoom(target, who, { desiredPlayerId })
     setBusy(false)
     if (!result.ok) {
-      setConnectionError(
-        result.reason === 'invalid' ? 'v2_join_address_invalid' : 'v2_join_failed',
-      )
+      setConnectionError(result.reason === 'invalid' ? 'v2_join_address_invalid' : 'v2_join_failed')
     }
+  }
+
+  function forgetResume(): void {
+    clearResume()
+    setResume(null)
   }
 
   return (
@@ -36,11 +47,54 @@ export function HomeScreen() {
 
       <p className="dg-muted">{t('home_how_to_play')}</p>
 
+      {/*
+        Hosting from V2 does not exist yet: there is no client-side host, and the
+        old affordance dropped the user into a lobby with no host and no
+        transport (register item CLI-4). A disabled control that says why is
+        honest; a button that leads nowhere is not.
+      */}
       <div className="dg-actions">
-        <button type="button" className="dg-btn dg-btn--primary" onClick={() => goToLobby('', '')}>
+        <button
+          type="button"
+          className="dg-btn dg-btn--primary"
+          onClick={() => goToLobby('', '')}
+          disabled
+          aria-describedby="create-room-note"
+        >
           {t('home_create_room')}
         </button>
+        <p id="create-room-note" className="dg-muted">
+          {t('v2_create_room_unavailable')}
+        </p>
       </div>
+
+      {/*
+        Resume after a process kill (CLI-2). This is a connection offer, not
+        cached game state: nothing about the match is restored from disk, only
+        where to ask for it.
+      */}
+      {resume !== null && !busy ? (
+        <section className="dg-panel dg-field" aria-labelledby="resume-heading">
+          <h2 id="resume-heading" className="dg-heading">
+            {t('v2_resume_title')}
+          </h2>
+          <p className="dg-muted">
+            {t('v2_resume_body', { address: resume.address, nickname: resume.nickname })}
+          </p>
+          <div className="dg-actions">
+            <button
+              type="button"
+              className="dg-btn"
+              onClick={() => void connect(resume.address, resume.nickname, resume.playerId)}
+            >
+              {t('btn_resume')}
+            </button>
+            <button type="button" className="dg-btn dg-btn--ghost" onClick={forgetResume}>
+              {t('btn_forget')}
+            </button>
+          </div>
+        </section>
+      ) : null}
 
       {/*
         LAN join is native-shell only (ADR-0009): an HTTPS page cannot reach a
@@ -49,11 +103,11 @@ export function HomeScreen() {
       */}
       {isLanJoinEnabled() ? (
         <section className="dg-panel dg-field">
+          {/* A guest joins a host device, not a room code: the host's address is
+              what the host screen displays. Port defaults to 8099. */}
           <label className="dg-heading" htmlFor="host-address">
             {t('join_room_host_ip')}
           </label>
-          {/* A guest joins a host device, not a room code: the host's address is
-              what the host screen displays. Port defaults to 8099. */}
           <input
             id="host-address"
             className="dg-input"
@@ -63,6 +117,7 @@ export function HomeScreen() {
             autoComplete="off"
             spellCheck={false}
             inputMode="numeric"
+            aria-describedby={connectionError !== null ? 'join-error' : undefined}
           />
           <label className="dg-heading" htmlFor="join-nickname">
             {t('join_room_nickname')}
@@ -77,13 +132,16 @@ export function HomeScreen() {
           <button
             type="button"
             className="dg-btn"
-            onClick={() => void connect()}
+            onClick={() =>
+              void connect(address, nickname.trim() === '' ? t('join_room_nickname') : nickname)
+            }
             disabled={address.trim().length === 0 || busy}
+            aria-busy={busy}
           >
             {t('join_room_connect_btn')}
           </button>
           {connectionError !== null ? (
-            <p className="dg-muted" role="alert">
+            <p className="dg-error" id="join-error" role="alert">
               {t(connectionError)}
             </p>
           ) : null}

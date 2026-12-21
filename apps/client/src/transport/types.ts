@@ -29,6 +29,15 @@ export interface MatchView {
   readonly youId: string
 }
 
+/**
+ * How well the link to the host is working.
+ *
+ * The client shows this rather than guessing: a guest staring at a frozen
+ * lobby must be able to tell "the host is thinking" from "the host is gone"
+ * (register item CLI-7).
+ */
+export type ConnectionState = 'connected' | 'unstable' | 'offline'
+
 export type MatchIntent =
   | { readonly type: 'ready'; readonly isReady: boolean }
   | { readonly type: 'start' }
@@ -37,6 +46,8 @@ export type MatchIntent =
 export interface MatchTransport {
   connect(): Promise<void>
   subscribe(onView: (view: MatchView) => void): () => void
+  /** Link health, pushed on transition. Returns an unsubscribe function. */
+  subscribeStatus(onStatus: (status: ConnectionState) => void): () => void
   send(intent: MatchIntent): void
   close(): void
 }

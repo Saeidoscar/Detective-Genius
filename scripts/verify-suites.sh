@@ -101,6 +101,11 @@ if [ "$RUN_KOTLIN" = 1 ]; then
         run_kotlin_suite network \
             com.detectivegenius.networking.tests.NetworkTestSuiteKt \
             packages/engine-core/src/commonMain networking/src/main/kotlin
+        # The HTTP surface the LAN prototype found bugs in (ENG-2). It had no
+        # tests until now; this starts the real server and speaks real HTTP.
+        run_kotlin_suite http-server \
+            com.detectivegenius.networking.tests.HttpServerTestSuiteKt \
+            packages/engine-core/src/commonMain networking/src/main/kotlin
     else
         record "kotlin toolchain" FAIL
     fi

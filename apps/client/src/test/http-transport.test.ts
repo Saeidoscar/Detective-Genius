@@ -140,3 +140,129 @@ describe('parseMatchView', () => {
     expect(view?.secondsLeft).toBeNull()
   })
 })
+
+/**
+ * Link health and retry behaviour (register item CLI-7).
+ *
+ * A dropped poll used to be swallowed and the UI said nothing. These tests pin
+ * the contract: the transport says what happened, retries with a growing delay,
+ * and re-joins when the host no longer knows the player (ENG-2).
+ */
+describe('HttpPollTransport link health', () => {
+  /** Answers by call number: join first, then whatever `poll` decides. */
+  function scripted(join: () => Response, poll: (n: number) => Response) {
+    let polls = 0
+    const calls: string[] = []
+    const impl = (async (input: RequestInfo | URL) => {
+      const url = String(input)
+      calls.push(url)
+      if (url.endsWith('/api/join')) return join()
+      if (url.includes('/api/poll')) {
+        polls += 1
+        return poll(polls)
+      }
+      return json({ status: 'ok' })
+    }) as unknown as typeof fetch
+    return { impl, calls, pollCount: () => polls }
+  }
+
+  const joinOk = () => json({ status: 'ok', roomId: 'DG-PROTO', playerId: 'p1' })
+  const pollOk = () => json(hostPollBody)
+  const network = () => {
+    throw new Error('network down')
+  }
+
+  it('reports unstable after two failures and offline after five', async () => {
+    vi.useFakeTimers()
+    const { impl } = scripted(joinOk, (n) => (n <= 5 ? network() : pollOk()))
+    const transport = new HttpPollTransport('http://host:8099', 'B', 10, impl)
+    const seen: string[] = []
+    transport.subscribeStatus((status) => seen.push(status))
+
+    await transport.connect()
+    // Emitted eagerly on subscribe, so the screen never renders an unknown state.
+    expect(seen[0]).toBe('connected')
+
+    // Two failures: 10 ms apart, then the retry interval starts growing.
+    await vi.advanceTimersByTimeAsync(60)
+    expect(seen).toContain('unstable')
+    expect(seen).not.toContain('offline')
+
+    // Three more failures reach the offline threshold.
+    await vi.advanceTimersByTimeAsync(300)
+    expect(seen).toContain('offline')
+
+    // A successful poll recovers the link, and the UI is told.
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(seen.at(-1)).toBe('connected')
+
+    transport.close()
+    vi.useRealTimers()
+  })
+
+  it('backs off instead of polling a host that has gone away', async () => {
+    vi.useFakeTimers()
+    const slow = scripted(joinOk, () => network())
+    const transport = new HttpPollTransport('http://host:8099', 'B', 10, slow.impl)
+    await transport.connect()
+
+    // A fixed 10 ms interval would be six polls in 60 ms. With 10 -> 20 -> 40 ms
+    // of backoff it is three.
+    await vi.advanceTimersByTimeAsync(60)
+    expect(slow.pollCount()).toBe(3)
+    transport.close()
+
+    // ... and the delay never grows past the cap, so recovery stays quick: a
+    // 4 s interval capped at 8 s is ~25 polls in 200 s, not thousands.
+    const capped = scripted(joinOk, () => network())
+    const many = new HttpPollTransport('http://host:8099', 'B', 4_000, capped.impl)
+    await many.connect()
+    await vi.advanceTimersByTimeAsync(200_000)
+    expect(capped.pollCount()).toBeLessThan(60)
+
+    many.close()
+    vi.useRealTimers()
+  })
+
+  it('re-joins once when the host answers 409', async () => {
+    const joins: number[] = []
+    const impl = (async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/api/join')) {
+        joins.push(1)
+        return json({ status: 'ok', roomId: 'DG', playerId: `p_${joins.length}` })
+      }
+      if (url.includes('/api/poll')) return json(hostPollBody)
+      return json({ status: 'error', code: 'UNKNOWN_PLAYER' }, 409)
+    }) as unknown as typeof fetch
+
+    const transport = new HttpPollTransport('http://host:8099', 'B', 10_000, impl)
+    await transport.connect()
+    expect(joins).toHaveLength(1)
+
+    transport.send({ type: 'ready', isReady: true })
+    await vi.waitFor(() => expect(joins).toHaveLength(2))
+    // The new id from the second join is adopted, not the one we started with.
+    expect(transport.assignedPlayerId).toBe('p_2')
+    transport.close()
+  })
+
+  it('offers a previous id at join time but adopts the host’s answer', async () => {
+    const bodies: Array<Record<string, unknown>> = []
+    const impl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/api/join')) {
+        bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>)
+        // An old host ignores the id and assigns its own.
+        return json({ status: 'ok', roomId: 'DG', playerId: 'p_FROM_HOST' })
+      }
+      return json(hostPollBody)
+    }) as unknown as typeof fetch
+
+    const transport = new HttpPollTransport('http://host:8099', 'B', 10_000, impl, 'p_OLD')
+    await transport.connect()
+    expect(bodies[0]?.playerId).toBe('p_OLD')
+    expect(transport.assignedPlayerId).toBe('p_FROM_HOST')
+    transport.close()
+  })
+})
