@@ -66,11 +66,21 @@ report() {  # id, location, description
 echo "=== secret scan ==="
 
 # 1. Any tracked signing material.
+#
+# The SEC-01 waiver must not become a blanket permission for keystores in
+# general: it covers exactly the two files that already existed. Anything else is
+# reported under an ID that is not allowlisted, so it fails immediately — before
+# M7 a second keystore could have been added and quietly waived until 2027-01-31.
+LEGACY_KEYSTORES="keystore/detectivegenius-release.jks keystore/debug.keystore"
 while IFS= read -r f; do
     [ -n "$f" ] || continue
     case "$f" in
         *.jks|*.keystore|*.p12|*.pfx)
-            report "SEC-01-KEYSTORE" "$f" "signing keystore is tracked in git" ;;
+            case " $LEGACY_KEYSTORES " in
+                *" $f "*) report "SEC-01-KEYSTORE" "$f" "signing keystore is tracked in git (known, waived)" ;;
+                *)        report "NEW-KEYSTORE" "$f" "a NEW keystore has been committed — signing material must never enter the repository" ;;
+            esac
+            ;;
     esac
 done < <(git ls-files 2>/dev/null)
 

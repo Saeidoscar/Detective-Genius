@@ -184,16 +184,31 @@ promise LAN play in the PWA; that lives in the native shell (M5).
 
 ---
 
-### M7 — Release readiness + the signing decision
+### M7 — Release readiness + the signing decision ✅ (pipeline built and exercised; key is owner action)
 
 **Goal:** close the one blocking finding.
 
-1. Execute D-2: Play App Signing enrolment and upload-key rotation; document the lineage in `SECURITY_THREAT_MODEL.md`.
-2. Remove keystores from the index, add ignore rules, rotate anything co-located with them.
+1. Execute D-2: Play App Signing enrolment and upload-key rotation; document the lineage in `SECURITY_THREAT_MODEL.md`. — **owner action, pending.** The lineage is documented in `docs/security/KEY_ROTATION.md`; the rotation itself has not happened.
+2. Remove keystores from the index, add ignore rules, rotate anything co-located with them. — **blocked on 1 by design:** removing the key without rotation revokes nothing and breaks the V1 build. Prevention is in place instead (path-scoped waiver; a new keystore fails the scan).
 3. Add release workflow: tag → build → sign → verify → attach artifact → record SHA-256 in the release notes (so a hash finally means something).
 4. Update `SECURITY_THREAT_MODEL.md` with the actual mitigation state, not the intended one.
 
-**Gate:** `gitleaks` clean on new commits; a signed release artifact produced only by CI; a documented rotation record.
+**Done:** `gitleaks` runs on the working tree with an allowlist that names and explains its
+two exceptions; `scripts/check-secrets.sh` now scopes the keystore waiver to the two
+pre-existing files (a new keystore fails immediately — negative-tested); the password was
+redacted from three audit documents that republished it; `.github/workflows/release.yml`
+signs only from secrets, verifies the certificate against `DG_UPLOAD_CERT_SHA256`, checks
+the package id, and publishes with a SHA-256, refusing in five named situations; a
+`dry-run` job signs a real release build with a throwaway key on every PR touching the
+shell, closing TEST-4. Runbook: [docs/RELEASE.md](../RELEASE.md). Rotation record:
+[docs/security/KEY_ROTATION.md](../security/KEY_ROTATION.md). The threat model was rewritten
+to state implemented mitigations only, which surfaced **HOST-01** (the Joker's identity is
+broadcast to every player).
+
+**Gate — split honestly:** *gitleaks clean* ✅ and *a documented rotation record* ✅ (as a
+plan, clearly marked PENDING). *A signed release artifact produced only by CI* is **not met**:
+it needs the owner's upload key (D-2). The machine is built and proven to turn; the key is
+still the owner's to turn. SEC-01 remains open until then.
 
 ---
 

@@ -1,0 +1,26 @@
+# Secret scanning configuration for gitleaks.
+#
+# What this file does NOT do: hide anything. Two of the three allowlist entries
+# are files that *already* contain the compromised V1 signing credentials, which
+# cannot be removed without an owner decision (D-2 / Play App Signing). The third
+# is the binary keystore itself.
+#
+# Layered coverage, so the allowlist is not a hole:
+#   - gitleaks scans everything except the two known files, on every push;
+#   - scripts/check-secrets.sh scans *by shape* (any literal credential
+#     assignment) across the whole repo, including those two files, under dated
+#     waivers that expire on 2027-01-31.
+# A new secret added to build-apk.sh is therefore still caught — by the other
+# scanner. A new secret anywhere else is caught by this one.
+title = "Detective Genius — secret scanning"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "SEC-01: the V1 signing identity is committed; rotation is owner decision D-2 (docs/security/KEY_ROTATION.md)"
+paths = [
+  '''^build-apk\.sh$''',
+  '''^app/build\.gradle\.kts$''',
+  '''^keystore/''',
+]

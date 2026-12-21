@@ -14,11 +14,11 @@ or future-proofing.
 | Security & release | 4 | 1 |
 | Decisions owed by the owner | 3 | 1 |
 | Verification gaps (claims not yet earned) | 5 | 1 |
-| Engine & protocol | 5 | 0 |
+| Engine & protocol | 6 | 0 |
 | Client | 10 | 0 |
 | Language & content | 4 | 0 |
 | Repository hygiene & docs | 5 | 0 |
-| Testing & CI | 7 | 0 |
+| Testing & CI | 6 | 0 |
 | Platform coverage | 2 | 0 |
 | **Total** | **45** | **3** |
 
@@ -34,10 +34,10 @@ always stated in the issue body too, so the text stands on its own.
 ## 1. Security & release
 
 **SEC-01 — The V1 keystore is committed and its password is in the build script.** `blocker` · *waived to 2027-01-31*
-`build-apk.sh` and `app/build.gradle.kts:28,30` contain `DetectiveGeniusRelease2026!`, and the keystore is in the index. Anyone with repository read access can sign as the shipped app. Waived with a date rather than fixed, because rotation is an owner decision (Play App Signing), not a code change. → **M7**, owner decision **D-2**.
+`build-apk.sh` and `app/build.gradle.kts:28,30` contain `<V1 release password>`, and the keystore is in the index. Anyone with repository read access can sign as the shipped app. Waived with a date rather than fixed, because rotation is an owner decision (Play App Signing), not a code change. → **M7**, owner decision **D-2**.
 
-**SEC-02 — V2 has no upload key and no release signing path has ever run.** `high`
-`android/app/build.gradle` reads `DG_UPLOAD_*` from the environment; no CI secret exists yet, so the release build is simply unsigned. The mechanism is unexercised. → **M7**.
+**SEC-02 — V2 has no upload key, so no signed release can be produced.** `high`
+M7 built and exercised the release path (`release.yml` + a dry-run job that signs with a throwaway key and verifies the certificate on every PR touching the shell), so the *mechanism* is proven. What is missing is the key itself: no `DG_UPLOAD_*` secret exists, so the workflow correctly refuses. Owner action — [docs/RELEASE.md](../RELEASE.md) §1–§3.
 
 **SEC-03 — The shell permits cleartext HTTP app-wide.** `medium` · *deliberate*
 `android/app/src/main/res/xml/network_security_config.xml`. Android cannot scope cleartext to private ranges, so a blanket grant is the only mechanism; it is documented in place with its mitigations. Revisit when an online backend exists: pin that domain to `cleartextTrafficPermitted="false"`.
@@ -83,6 +83,9 @@ Every poll is a new TCP connection (`Connection: close` on the host's responses)
 ---
 
 ## 4. Engine & protocol
+
+**HOST-01 — The Joker's identity is broadcast to every player.** `high`
+`EmbeddedHttpServer` serves one `roomStateRef` string to `/api/join`, `/api/poll`, `/api/room/state` and `/api/action` with no per-player projection (`EmbeddedHttpServer.kt:406–433`), and V1's state carries `jokerPlayerId` (`index.html:5188`). Any client that polls learns who the Joker is — the game's central secret. Unexploited only because the client does not render the field yet. The fix is server-side projection of state, not a client filter: a filter in the client is a rule. Found while writing the M7 threat model, which is the point of writing it honestly. → [SECURITY_THREAT_MODEL.md](architecture/SECURITY_THREAT_MODEL.md) §2.
 
 **ENG-1 — Temporary JVM shims sit inside `networking`.** `medium`
 `networking/src/main/kotlin/kotlinx/coroutines/flow/StateFlow.kt` and `platform/JvmLock.kt` exist only so `DetectiveClient` compiles off-Android. They shadow real library APIs and must not reach the V2 engine.
@@ -162,7 +165,7 @@ Persian digits, plural rules and date/time formatting are unaddressed; i18next p
 
 **TEST-3 — Kotlin suites are `main()`-based, not JUnit.** `low`. Deliberate (no Maven here); the cost is no standard test reporting or per-test selection.
 
-**TEST-4 — The release signing path is never exercised.** `medium`. CI builds debug only.
+**TEST-4 — ✅ CLOSED (2026-12-21).** The release signing path now runs on every PR touching the Android shell: `dry-run` generates a throwaway key, signs a real `assembleRelease`, and asserts with `apksigner` that the artifact verifies and that its certificate digest matches the configured key. Nothing is published. See [docs/RELEASE.md](../RELEASE.md).
 
 **TEST-5 — No coverage measurement.** `low`. No number to regress against.
 

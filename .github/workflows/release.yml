@@ -1,0 +1,293 @@
+name: Release
+
+# A release is built only from a tag, only by CI, and only with a key that is not
+# in the repository. This workflow is the M7 answer to "how does a signed
+# artifact come to exist?", and it is written to refuse rather than improvise.
+#
+# Required repository secrets (Settings → Secrets → Actions):
+#   DG_UPLOAD_STORE_BASE64    the upload keystore, base64-encoded
+#   DG_UPLOAD_STORE_PASSWORD
+#   DG_UPLOAD_KEY_ALIAS
+#   DG_UPLOAD_KEY_PASSWORD
+#   DG_UPLOAD_CERT_SHA256     SHA-256 of the upload certificate (apksigner output)
+# See docs/RELEASE.md.
+
+on:
+  push:
+    tags: ['v*']
+  # The dry run exists because a release path that is only ever exercised on a
+  # real release is not tested at all. It signs a build with a throwaway key and
+  # verifies it, so the signing configuration is proven before the first tag.
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'apps/client/android/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Signed release artifact
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/client
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: apps/client/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Locate the preinstalled Android SDK
+        run: |
+          set -euo pipefail
+          SDK=""
+          for candidate in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" /usr/local/lib/android/sdk; do
+            if [ -n "$candidate" ] && [ -d "$candidate" ]; then SDK="$candidate"; break; fi
+          done
+          [ -n "$SDK" ] || { echo "::error::No Android SDK found."; exit 1; }
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+
+      - name: Ensure platform 34 and build-tools
+        run: |
+          set -euo pipefail
+          SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | sort -r | head -1)
+          [ -n "$SDKMANAGER" ] || { echo "::error::sdkmanager not found"; exit 1; }
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" "platform-tools" > /dev/null
+
+      # Refuse to produce an artifact that cannot be trusted. An unsigned or
+      # debug-signed "release" is worse than no release: it installs, it runs,
+      # and it cannot be updated through Play.
+      - name: Require signing material
+        env:
+          STORE_B64: ${{ secrets.DG_UPLOAD_STORE_BASE64 }}
+          STORE_PW: ${{ secrets.DG_UPLOAD_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.DG_UPLOAD_KEY_ALIAS }}
+          KEY_PW: ${{ secrets.DG_UPLOAD_KEY_PASSWORD }}
+          CERT_SHA: ${{ secrets.DG_UPLOAD_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in STORE_B64 STORE_PW KEY_ALIAS KEY_PW CERT_SHA; do
+            eval "value=\${$name:-}"
+            [ -n "$value" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing signing secret(s):$missing — see docs/RELEASE.md. Refusing to build an unsigned release."
+            exit 1
+          fi
+          store="$RUNNER_TEMP/upload-key.jks"
+          printf '%s' "$STORE_B64" | base64 -d > "$store"
+          chmod 600 "$store"
+          echo "DG_UPLOAD_STORE_FILE=$store" >> "$GITHUB_ENV"
+          echo "Upload key materialised from secrets (never from the repository)."
+
+      - name: Check the tag matches versionName
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#v}"
+          declared=$(grep -oP 'versionName\s+"\K[^"]+' android/app/build.gradle)
+          echo "tag=$tag  versionName=$declared"
+          [ "$tag" = "$declared" ] || { echo "::error::Tag $GITHUB_REF_NAME does not match versionName $declared"; exit 1; }
+
+      - run: npm ci
+
+      - name: Sync the shell bundle
+        run: npm run cap:sync
+
+      - name: Assemble release APK
+        env:
+          DG_UPLOAD_STORE_PASSWORD: ${{ secrets.DG_UPLOAD_STORE_PASSWORD }}
+          DG_UPLOAD_KEY_ALIAS: ${{ secrets.DG_UPLOAD_KEY_ALIAS }}
+          DG_UPLOAD_KEY_PASSWORD: ${{ secrets.DG_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -o pipefail
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace --console=plain 2>&1 | tee /tmp/gradle-release.log
+
+      - name: Verify the artifact is what we claim
+        id: verify
+        run: |
+          set -euo pipefail
+          APK=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)
+          [ -n "$APK" ] || { echo "::error::no release APK produced"; exit 1; }
+          AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -r | head -1)
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -r | head -1)
+
+          pkg=$("$AAPT" dump badging "$APK" | head -1)
+          echo "$pkg"
+          echo "$pkg" | grep -q "package: name='com.detectivegenius.online'" \
+            || { echo "::error::wrong package id"; exit 1; }
+
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/certs.txt
+          cert=$(grep -m1 'SHA-256 digest' /tmp/certs.txt | sed 's/.*digest: *//' | tr -d ' ' | tr 'A-Z' 'a-z')
+          [ -n "$cert" ] || { echo "::error::APK is not signed"; exit 1; }
+          grep -q '^Verifies' /tmp/certs.txt || { echo "::error::APK signature does not verify"; exit 1; }
+          echo "cert-sha256=$cert"
+
+          expected="${{ secrets.DG_UPLOAD_CERT_SHA256 }}"
+          if [ "$cert" != "$expected" ]; then
+            echo "::error::Signed by $cert, expected $expected — wrong key"
+            exit 1
+          fi
+
+          sha=$(sha256sum "$APK" | awk '{print $1}')
+          echo "apk-sha256=$sha" >> "$GITHUB_OUTPUT"
+          echo "cert-sha256=$cert" >> "$GITHUB_OUTPUT"
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
+          echo "SHA-256: $sha"
+
+      - name: Publish the release with its hash
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          apk="${{ steps.verify.outputs.apk }}"
+          cp "$apk" "$RUNNER_TEMP/detective-genius-${{ github.ref_name }}.apk"
+          cd "$RUNNER_TEMP"
+          sha256sum "detective-genius-${{ github.ref_name }}.apk" > "detective-genius-${{ github.ref_name }}.apk.sha256"
+
+          cat > notes.md <<NOTES
+          Signed release build, produced only by CI from tag \`${{ github.ref_name }}\`.
+
+          | | |
+          |---|---|
+          | Package | \`com.detectivegenius.online\` |
+          | APK SHA-256 | \`${{ steps.verify.outputs.apk-sha256 }}\` |
+          | Signing cert SHA-256 | \`${{ steps.verify.outputs.cert-sha256 }}\` |
+          | Commit | \`${{ github.sha }}\` |
+
+          Verify the download matches this hash:
+
+          \`\`\`
+          sha256sum detective-genius-${{ github.ref_name }}.apk
+          \`\`\`
+
+          The APK is signed with the V2 upload key, which lives only in CI secrets —
+          never in the repository. Rotation lineage: \`docs/security/KEY_ROTATION.md\`.
+          NOTES
+
+          gh release create "${{ github.ref_name }}" \
+            "detective-genius-${{ github.ref_name }}.apk" \
+            "detective-genius-${{ github.ref_name }}.apk.sha256" \
+            --title "Detective Genius V2 ${{ github.ref_name }}" \
+            --notes-file notes.md
+
+  # Proves the release path works without the owner's key: a throwaway key is
+  # generated inside the runner, used to sign a real release build, and the
+  # result is verified with apksigner. Nothing is published.
+  #
+  # This closes the gap that made TEST-4 a real finding — previously no code path
+  # had ever produced a signed release artifact, so the configuration was a claim.
+  dry-run:
+    name: Release signing dry run
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/client
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: apps/client/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Locate the preinstalled Android SDK
+        run: |
+          set -euo pipefail
+          SDK=""
+          for candidate in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" /usr/local/lib/android/sdk; do
+            if [ -n "$candidate" ] && [ -d "$candidate" ]; then SDK="$candidate"; break; fi
+          done
+          [ -n "$SDK" ] || { echo "::error::No Android SDK found."; exit 1; }
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+
+      - name: Ensure platform 34 and build-tools
+        run: |
+          set -euo pipefail
+          SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | sort -r | head -1)
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" "platform-tools" > /dev/null
+
+      - name: Generate a throwaway upload key
+        run: |
+          set -euo pipefail
+          store="$RUNNER_TEMP/dry-run.jks"
+          keytool -genkeypair -v -keystore "$store" -alias dryrun \
+            -keyalg RSA -keysize 2048 -validity 1 \
+            -storepass dryrun-password -keypass dryrun-password \
+            -dname "CN=Dry Run, O=Detective Genius, C=FI" > /dev/null 2>&1
+          {
+            echo "DG_UPLOAD_STORE_FILE=$store"
+            echo "DG_UPLOAD_STORE_PASSWORD=dryrun-password"
+            echo "DG_UPLOAD_KEY_ALIAS=dryrun"
+            echo "DG_UPLOAD_KEY_PASSWORD=dryrun-password"
+          } >> "$GITHUB_ENV"
+
+      - run: npm ci
+
+      - name: Sync the shell bundle
+        run: npm run cap:sync
+
+      # These are exactly the variables the real release passes from secrets. Using
+      # the same variables is the point: a dry run that configures signing
+      # differently would prove nothing about the release.
+      - name: Assemble release APK
+        run: |
+          set -o pipefail
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --console=plain 2>&1 | tee /tmp/gradle-dryrun.log
+
+      - name: Verify the dry-run artifact is really signed
+        run: |
+          set -euo pipefail
+          APK=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)
+          [ -n "$APK" ] || { echo "::error::no release APK produced"; exit 1; }
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -r | head -1)
+          AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -r | head -1)
+
+          # `apksigner verify` exits non-zero when the signature does not verify,
+          # so the exit code is the check; --verbose adds the human-readable line.
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/certs.txt
+          echo "$APK"
+          "$AAPT" dump badging "$APK" | head -1
+
+          grep -q '^Verifies' /tmp/certs.txt || { echo "::error::APK signature does not verify"; exit 1; }
+          grep -q 'CN=Dry Run' /tmp/certs.txt || { echo "::error::signed by an unexpected certificate"; exit 1; }
+
+          # keytool prints "SHA256: AB:CD:..." (colon-separated, upper case);
+          # apksigner prints lowercase hex without separators. Normalise both.
+          expected=$(keytool -list -v -keystore "$DG_UPLOAD_STORE_FILE" -alias dryrun \
+                       -storepass dryrun-password 2>/dev/null \
+                     | grep -m1 'SHA256:' | sed 's/.*SHA256: *//' | tr -d ':' | tr 'A-Z' 'a-z')
+          actual=$(grep -m1 'SHA-256 digest' /tmp/certs.txt | sed 's/.*digest: *//' | tr -d ' ' | tr 'A-Z' 'a-z')
+          echo "expected cert: $expected"
+          echo "actual cert:   $actual"
+          [ "$expected" = "$actual" ] || { echo "::error::signed with a certificate other than the configured one"; exit 1; }
+          echo "Release signing path verified end to end (throwaway key, nothing published)."
