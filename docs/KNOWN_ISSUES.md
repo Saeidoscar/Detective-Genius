@@ -23,9 +23,9 @@ or future-proofing.
 | Platform coverage | 1 | 0 |
 | **Total** | **32** | **4** |
 
-Fifteen register items closed (thirteen on the first pass, then D-3 and D-5 when
-the owner answered them) (SEC-04, ENG-2, CLI-2, CLI-4, CLI-7,
-CLI-10, I18N-1, I18N-3, I18N-4, REPO-3, REPO-5, TEST-5, PLAT-2); they are marked
+Sixteen register items closed (thirteen on the first pass, then D-3 and D-5 when
+the owner answered them, then ENG-11) (SEC-04, ENG-2, CLI-2, CLI-4, CLI-7,
+CLI-10, I18N-1, I18N-3, I18N-4, REPO-3, REPO-5, TEST-5, PLAT-2, ENG-11); they are marked
 below with their evidence. GitHub carries **38** open issues: these 32 plus the
 six trackers (#30–#34 phase plans, #92 this index). Owner-only work — signing,
 Play Console, a device pass, iOS, money — is collected with exact commands in
@@ -118,6 +118,11 @@ The server now has a guest view (ADR contract §0.1 in `API_CONTRACTS.md`): a ho
 
 **ENG-4 — The phase contract is only half verified.** `medium` · *client half done 2026-12-17*
 The client now renders all four phases in tests (`language.test.tsx` covers `lobby`, `investigation` and `finished`; `parseMatchView` rejects an unknown phase rather than defaulting). What is still unverified is the *host* half: only `lobby` has ever been observed coming out of a real host. Needs a device session.Observed in real payloads: `lobby`. The client accepts `lobby | investigation | answering | finished`; the last three are assumed from the V1 UI, not observed from the host.
+
+**ENG-11 — The HTTP server read request bodies as characters, so Persian requests were dropped.** `high` · ✅ **CLOSED (2026-12-17)**
+`handleClient` wrapped the socket in a `BufferedReader` and then read `Content-Length` **characters**. `Content-Length` is a **byte** count. Persian letters are two bytes each, so the loop waited for characters the client was never going to send, sat on the 8 s `soTimeout`, and the request died with no response at all. Measured one request at a time against the real server, before the fix: `{"nickname":"سارا"}` (39 bytes) → no response, dropped after ~16 s; `{"nickname":"Sara"}` (35 bytes) → `200` in 7 ms. Persian is the app's default language, so this was the ordinary path — a Persian nickname, chat line or deduction never reached the host — and it was invisible to every test because they were all ASCII. The same function had a second, intermittent defect on the same socket: the 1 MB refusal answered `413` and closed *while the client was still uploading*, so the client got a reset mid-write (`IOException: Error writing to server`). That is why `Regression suites` went red on `main` and on #120 while passing on a fast laptop — a race in `testPayloadLimitStillHolds`, not a slow test.
+*Fix:* request line and headers are read as bytes (`ISO-8859-1`, which is what HTTP says headers are), the body is read as exactly `Content-Length` **bytes** and decoded as UTF-8, and a refused body is drained (capped at 4 MB, 2 s) before the socket closes.
+*Evidence:* `scripts/verify-suites.sh --kotlin` → `PASS http-server`, now including `testPersianBodiesAreReadByTheirByteLength` (Persian join and chat answered in under 2 s, text intact) and `testRefusingAHugeBodyDoesNotWaitForIt` (a 10 MB claim with no body still answers `413` promptly), with the over-limit upload repeated three times. Three consecutive full runs of the suite passed here; the same suite failed roughly one run in five before.
 
 **ENG-5 — V1's rules still live in `index.html`.** `high` (duplication risk) → **M8**
 10,678 lines still contain the JS formulas. The M8 gate is `grep -r "ceil(N" apps/ → 0 hits`.
@@ -257,6 +262,7 @@ Scope stated instead of left ambiguous: the PWA happens to run in a desktop brow
 | ENG-3 | [#62](https://github.com/Saeidoscar/Detective-Genius/issues/62) | `high` | The host state has no authoritative elimination or timer fields |
 | ENG-4 | [#63](https://github.com/Saeidoscar/Detective-Genius/issues/63) | `medium` | The phase contract is only half verified |
 | ENG-5 | [#64](https://github.com/Saeidoscar/Detective-Genius/issues/64) | `high` | V1's rules still live in `index.html` |
+| ENG-11 | [#121](https://github.com/Saeidoscar/Detective-Genius/issues/121) | `high` | Persian request bodies were dropped (character vs byte count) |
 | CLI-1 | [#65](https://github.com/Saeidoscar/Detective-Genius/issues/65) | `low` | No routing |
 | CLI-2 | [#66](https://github.com/Saeidoscar/Detective-Genius/issues/66) | `high` | No persistence or resume-after-kill |
 | CLI-3 | [#67](https://github.com/Saeidoscar/Detective-Genius/issues/67) | `high` | Most flows are unbuilt |
