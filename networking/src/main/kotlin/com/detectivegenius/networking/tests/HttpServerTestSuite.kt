@@ -26,13 +26,26 @@ private fun checkEquals(expected: Any?, actual: Any?, message: String) {
     }
 }
 
-private class HttpResult(val status: Int, val body: String)
+private class HttpResult(
+    val status: Int,
+    val body: String,
+    private val headers: Map<String, String> = emptyMap(),
+) {
+    fun header(name: String): String? = headers[name.lowercase()]
+}
 
-private fun request(port: Int, path: String, method: String, body: String? = null): HttpResult {
+private fun request(
+    port: Int,
+    path: String,
+    method: String,
+    body: String? = null,
+    requestHeaders: Map<String, String> = emptyMap(),
+): HttpResult {
     val connection = URL("http://127.0.0.1:$port$path").openConnection() as HttpURLConnection
     connection.requestMethod = method
     connection.connectTimeout = 3000
     connection.readTimeout = 3000
+    for ((name, value) in requestHeaders) connection.setRequestProperty(name, value)
     if (body != null) {
         connection.doOutput = true
         connection.setRequestProperty("Content-Type", "application/json")
@@ -41,8 +54,12 @@ private fun request(port: Int, path: String, method: String, body: String? = nul
     val status = connection.responseCode
     val stream = if (status in 200..299) connection.inputStream else connection.errorStream
     val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+    val headers = connection.headerFields
+        .filterKeys { it != null }
+        .mapKeys { it.key.lowercase() }
+        .mapValues { it.value.joinToString(", ") }
     connection.disconnect()
-    return HttpResult(status, text)
+    return HttpResult(status, text, headers)
 }
 
 private fun field(json: String, name: String): String =
@@ -62,6 +79,12 @@ fun main() {
 
     testPayloadLimitStillHolds()
     println("✓ testPayloadLimitStillHolds passed")
+
+    testGuestsOnlyEverSeeThePublicProjection()
+    println("✓ testGuestsOnlyEverSeeThePublicProjection passed")
+
+    testPollIsConditionalOnTheStateFingerprint()
+    println("✓ testPollIsConditionalOnTheStateFingerprint passed")
 
     println("=== ALL HTTP SERVER TESTS PASSED SUCCESSFULLY! ===")
 }
@@ -129,4 +152,75 @@ private fun testPayloadLimitStillHolds() = withServer { port ->
     val rejected = request(port, "/api/join", "POST", huge)
     checkEquals(413, rejected.status, "a body over 1 MB must be refused")
     check(rejected.body.contains("PAYLOAD_TOO_LARGE"), "and say why: ${rejected.body}")
+}
+
+/**
+ * HOST-01: every guest used to receive the host's whole state, including
+ * `jokerPlayerId` — so every player's bundle knew who the Joker was.
+ *
+ * The server now has a notion of a guest-visible projection. These tests are the
+ * boundary: once a projection is published, the private state must be
+ * unreachable from every endpoint a guest can call, including after the host
+ * syncs again.
+ */
+private fun testGuestsOnlyEverSeeThePublicProjection() = withServer { port ->
+    val privateState = """{"phase":"investigation","jokerPlayerId":"p_joker","realPlayers":[{"id":"p1","nickname":"A"}]}"""
+    val publicState = """{"phase":"investigation","jokerPlayerId":"","publicView":true,"realPlayers":[{"id":"p1","nickname":"A"}]}"""
+
+    // Legacy behaviour: with no projection published, guests see the host state.
+    request(port, "/api/sync", "POST", """{"roomId":"DG-TEST","gameState":$privateState}""")
+    val legacy = request(port, "/api/poll?playerId=p1", "GET")
+    check(legacy.body.contains("p_joker"), "before a projection exists, the legacy state is served")
+
+    val published = request(port, "/api/sync/public", "POST", publicState)
+    checkEquals(200, published.status, "publishing a projection must succeed")
+
+    val polled = request(port, "/api/poll?playerId=p1", "GET")
+    check(!polled.body.contains("p_joker"), "a guest poll must never carry the Joker id: ${polled.body}")
+    check(polled.body.contains("publicView"), "a guest poll must carry the projection")
+
+    // A later private sync must not put the leak back in front of guests.
+    request(port, "/api/sync", "POST", """{"roomId":"DG-TEST","gameState":$privateState}""")
+    val after = request(port, "/api/poll?playerId=p1", "GET")
+    check(!after.body.contains("p_joker"), "the private state must not reappear after a sync")
+
+    // Join and action responses go to guests too, so they get the projection.
+    val joined = request(port, "/api/join", "POST", """{"playerId":"p2","nickname":"B"}""")
+    check(!joined.body.contains("p_joker"), "a join response must not carry the Joker id")
+    val acted = request(port, "/api/action", "POST", """{"playerId":"p2","type":"ready"}""")
+    check(!acted.body.contains("p_joker"), "an action response must not carry the Joker id")
+
+    // An empty projection is refused rather than silently clearing the boundary.
+    val empty = request(port, "/api/sync/public", "POST", "")
+    checkEquals(400, empty.status, "an empty projection must be rejected")
+    val still = request(port, "/api/poll?playerId=p1", "GET")
+    check(!still.body.contains("p_joker"), "and the boundary must survive the rejected call")
+}
+
+/**
+ * V-6, server half: an unchanged state can be answered with 304 instead of
+ * repeating the whole board. It is opt-in, so V1 keeps receiving full responses.
+ */
+private fun testPollIsConditionalOnTheStateFingerprint() = withServer { port ->
+    val state = """{"phase":"lobby","realPlayers":[{"id":"p1","nickname":"A"}]}"""
+    request(port, "/api/sync", "POST", """{"roomId":"DG-TEST","gameState":$state}""")
+
+    // A caller that does not send the header always gets the body (V1's behaviour).
+    val plain = request(port, "/api/poll?playerId=p1", "GET")
+    checkEquals(200, plain.status, "a plain poll is a 200")
+    val etag = plain.header("ETag")
+    check(etag != null && etag.startsWith("\"s-"), "a poll must carry a state ETag, got $etag")
+
+    // The same state with a matching ETag is a 304 with no body.
+    val conditional = request(port, "/api/poll?playerId=p1", "GET", requestHeaders = mapOf("If-None-Match" to etag!!))
+    checkEquals(304, conditional.status, "an unchanged state must answer 304")
+    checkEquals("", conditional.body, "a 304 must carry no body")
+    checkEquals(etag, conditional.header("ETag"), "a 304 must repeat the ETag")
+
+    // A changed state invalidates it.
+    val changed = """{"phase":"investigation","realPlayers":[{"id":"p1","nickname":"A"}]}"""
+    request(port, "/api/room/sync", "POST", """{"roomId":"DG-TEST","gameState":$changed}""")
+    val fresh = request(port, "/api/poll?playerId=p1", "GET", requestHeaders = mapOf("If-None-Match" to etag))
+    checkEquals(200, fresh.status, "a changed state must answer 200")
+    check(fresh.header("ETag") != etag, "a changed state must carry a new ETag")
 }
