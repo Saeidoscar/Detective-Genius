@@ -260,8 +260,8 @@ No source or build file was modified.
 | Item | Location | Consequence |
 |---|---|---|
 | Release keystore | `keystore/detectivegenius-release.jks` (committed) | Anyone can sign an APK that Android accepts as an update to `com.detectivegenius` |
-| Release password | `build-apk.sh:24` `KEY_PASS="DetectiveGeniusRelease2026!"` | …and the key can be unlocked |
-| Gradle fallback | `app/build.gradle.kts:28,30` `?: "DetectiveGeniusRelease2026!"` | Secret also bypasses the "env-var" mitigation |
+| Release password | `build-apk.sh:24` `KEY_PASS="<V1 release password>"` | …and the key can be unlocked |
+| Gradle fallback | `app/build.gradle.kts:28,30` `?: "<V1 release password>"` | Secret also bypasses the "env-var" mitigation |
 | Debug keystore | `keystore/debug.keystore` (committed) | Low impact; still bad hygiene |
 | Branch/repo visibility | Public repository | Password is in **git history forever**, not just HEAD |
 
