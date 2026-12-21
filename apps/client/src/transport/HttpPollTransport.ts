@@ -56,6 +56,8 @@ export class HttpPollTransport implements MatchTransport {
   private closed = false
   private lastKey: string | null = null
   private failures = 0
+  /** Fingerprint of the last state the host sent; sent back as `If-None-Match`. */
+  private etag: string | null = null
   private status: ConnectionState = 'connected'
   private rejoining = false
 
@@ -89,6 +91,9 @@ export class HttpPollTransport implements MatchTransport {
 
     this.closed = false
     this.failures = 0
+    // A new seat means a new view: never reuse a fingerprint across joins.
+    this.etag = null
+    this.lastKey = null
     this.setStatus('connected')
     this.schedulePoll(0)
   }
@@ -197,11 +202,27 @@ export class HttpPollTransport implements MatchTransport {
     if (this.closed || !this.playerId) return
     try {
       const url = `${this.baseUrl}/api/poll?playerId=${encodeURIComponent(this.playerId)}`
-      const response = await this.fetchImpl(url)
+      const response = await this.fetchImpl(
+        url,
+        this.etag === null ? undefined : { headers: { 'If-None-Match': this.etag } },
+      )
+
+      // 304: the host says "nothing has changed since your last poll". That is
+      // the cheapest possible answer (no body) and it proves the link is alive,
+      // which is why it counts as a success rather than a failure.
+      if (response.status === 304) {
+        this.failures = 0
+        this.setStatus('connected')
+        return
+      }
+
       if (!response.ok) {
         this.recordFailure()
         return
       }
+
+      const etag = response.headers.get('ETag')
+      if (etag !== null && etag !== '') this.etag = etag
       const view = parseMatchView(await response.json(), this.playerId)
       if (!view) {
         this.recordFailure()
