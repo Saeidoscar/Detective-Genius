@@ -20,6 +20,15 @@ This document records product intent. A feature shown in a mockup or described b
 | Campaign | Progression and AI opponents | **Planned / prototype** | No campaign service or AI opponent system included |
 | Clue Coins | Cosmetic ledger, catalog, purchases | **Planned / prototype** | No live ledger, billing, or economy backend included |
 | Other platforms | iOS, desktop, PWA distribution | **Not released** | Android is the current packaged target |
+| Desktop | A desktop product | **Out of scope, deliberately** | Register item PLAT-2. The PWA runs in a desktop browser because browsers run it; nothing targets desktop as a product: no installer, no window chrome, no desktop-only feature, no support commitment. Revisit only as a new decision (ADR), not as a bug. |
+
+## Where the work is tracked
+
+Register items, with severity and evidence, live in
+[`docs/KNOWN_ISSUES.md`](../KNOWN_ISSUES.md). Actions that only the repository
+owner can take — signing keys, Play Console, a physical device pass, iOS scope,
+money — live in [`docs/OWNER_ACTIONS.md`](../OWNER_ACTIONS.md) with the exact
+commands.
 
 ## Release verification
 

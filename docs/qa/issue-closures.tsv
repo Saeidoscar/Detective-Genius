@@ -1,0 +1,17 @@
+# Issue closures applied when this merges to main. Format:
+#   <issue number>\t<register id>\t<evidence>
+# Read by .github/scripts/close-issues.sh (the Actions token can close issues; the
+# agent's token cannot). Keep one line per issue, evidence in one sentence.
+51	SEC-04	Dependabot covers apps/client, tests/pwa, tests/local-multiplayer and Actions; the client CI job now runs `npm audit --omit=dev --audit-level=high` against the shipped tree (exit 0 today; one moderate i18next advisory recorded as an owner decision).
+61	ENG-2	/api/join adopts a well-formed client playerId (and V1's player.id), and /api/action answers 409 UNKNOWN_PLAYER with applied:true instead of a silent 200. New suite starts the real server and speaks HTTP: scripts/verify-suites.sh --kotlin -> PASS http-server.
+66	CLI-2	src/state/resume.ts persists address + nickname + playerId (12 h TTL, strict parse, no game state); home offers Rejoin and the join sends the old id back. Tests: resume.test.ts (8 cases), lan-join.test.ts (remember-once, forget-on-leave).
+68	CLI-4	"Create room" is disabled and explained (hosting from V2 does not exist); screens.test.tsx asserts disabled + accessible description + no navigation.
+71	CLI-7	HttpPollTransport reports connected/unstable/offline, backs off 1x-2x-4x-8s, re-joins once on 409; ConnectionBanner is a polite live region. Tests: http-transport.test.ts link-health block, screens.test.tsx, a11y.test.tsx.
+74	CLI-10	ErrorBoundary around the screens (banners stay outside it) with a translated message, retry, reset on screen change and a console report. Tests: error-boundary.test.tsx (5 cases).
+75	I18N-1	Six rule formulas written as code inside copy rewritten in prose in both languages, and a <br> replaced by a separator. locales.test.ts now fails on formula markers, markup, mismatched placeholders and any unallowlisted Latin word in Persian.
+77	I18N-3	src/i18n/format.ts: formatNumber (Persian digits, U+066C grouping) and formatDuration (m:ss), plus useLanguage() reading i18next. Plural policy documented, placeholder parity enforced. Tests: format.test.ts (8 cases).
+78	I18N-4	Language purity now walks nine rendered states in both languages and checks aria-labels as well as text; missing keys are loud in every state. Tests: language.test.tsx (7 tests, 18 render passes), a11y.test.tsx (6 tests).
+81	REPO-3	SYSTEM_OVERVIEW.md rewritten: what runs today with a proof command per component, a trust model, and a table of the claims that do not exist with the tracker for each.
+83	REPO-5	CONTRIBUTING.md added: the five rules, the layout table with what is frozen, every build/test command, how to add a string, how to change a rule, evidence-bearing commit format, PR checklist.
+88	TEST-5	@vitest/coverage-v8 with thresholds in vite.config.ts and a CI step: statements 92.9 / branches 86.7 / functions 81.7 / lines 92.9, floors 90/84/78/90.
+91	PLAT-2	Desktop scoped out explicitly in docs/product/RELEASE_SCOPE.md and docs/architecture/SYSTEM_OVERVIEW.md: no installer, no chrome, no support commitment; revisiting it is an ADR.

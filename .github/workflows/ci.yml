@@ -54,6 +54,17 @@ jobs:
       - name: Tests (language purity + no-rules guard)
         run: npm test
 
+      # Register item TEST-5: the number to regress against. Thresholds live in
+      # vite.config.ts and only ever move up.
+      - name: Tests with coverage
+        run: npm run test:coverage
+
+      # Register item SEC-04. The shipped dependency tree only: a dev-only
+      # advisory in a toolchain package must not block a release, and gating on
+      # it would teach everyone to ignore the gate.
+      - name: Audit shipped dependencies
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Production build
         run: npm run build
 

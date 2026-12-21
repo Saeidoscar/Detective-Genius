@@ -1,9 +1,10 @@
 # Known issues and deferred work
 
-Everything below is **open**, was checked against the repository rather than
-remembered, and is either (a) a real defect, (b) a claim we are not yet entitled
-to make, or (c) work consciously postponed. Closed items are not listed; they live
-in the ADRs and PR history.
+Everything below was checked against the repository rather than remembered, and
+is either (a) a real defect, (b) a claim we are not yet entitled to make, or (c)
+work consciously postponed. Items that a merged change resolved stay listed, marked
+✅ **CLOSED** with the date and the command that proves it — a register that loses
+its history cannot show whether a claim was ever earned.
 
 **Severity** — `blocker`: stops a release claim · `high`: breaks a shipped flow or
 a stated guarantee · `medium`: degrades quality or hides a risk · `low`: cosmetic
@@ -11,16 +12,23 @@ or future-proofing.
 
 | Area | Open | Of which blockers |
 |---|---|---|
-| Security & release | 4 | 1 |
+| Security & release | 3 | 1 |
 | Decisions owed by the owner | 4 | 1 |
 | Verification gaps (claims not yet earned) | 6 | 2 |
-| Engine & protocol | 6 | 0 |
-| Client | 10 | 0 |
-| Language & content | 4 | 0 |
-| Repository hygiene & docs | 5 | 0 |
-| Testing & CI | 6 | 0 |
-| Platform coverage | 2 | 0 |
-| **Total** | **47** | **4** |
+| Engine & protocol | 5 | 0 |
+| Client | 6 | 0 |
+| Language & content | 1 | 0 |
+| Repository hygiene & docs | 3 | 0 |
+| Testing & CI | 5 | 0 |
+| Platform coverage | 1 | 0 |
+| **Total** | **34** | **4** |
+
+Thirteen register items closed on 2026-12-17 (SEC-04, ENG-2, CLI-2, CLI-4, CLI-7,
+CLI-10, I18N-1, I18N-3, I18N-4, REPO-3, REPO-5, TEST-5, PLAT-2); they are marked
+below with their evidence. GitHub carries **40** open issues: these 34 plus the
+six trackers (#30–#34 phase plans, #92 this index). Owner-only work — signing,
+Play Console, a device pass, iOS, money — is collected with exact commands in
+[`docs/OWNER_ACTIONS.md`](OWNER_ACTIONS.md).
 
 **Every entry below has a GitHub issue**, so the register stays the narrative and the
 issues are the work items. Index: [#92](https://github.com/Saeidoscar/Detective-Genius/issues/92) — a snapshot taken when 44 were filed; this register is authoritative and items added later (TEST-7 → [#95](https://github.com/Saeidoscar/Detective-Genius/issues/95), PAR-1 → [#101](https://github.com/Saeidoscar/Detective-Genius/issues/101), D-6 → [#102](https://github.com/Saeidoscar/Detective-Genius/issues/102)) appear here first.
@@ -42,8 +50,9 @@ M7 built and exercised the release path (`release.yml` + a dry-run job that sign
 **SEC-03 — The shell permits cleartext HTTP app-wide.** `medium` · *deliberate*
 `android/app/src/main/res/xml/network_security_config.xml`. Android cannot scope cleartext to private ranges, so a blanket grant is the only mechanism; it is documented in place with its mitigations. Revisit when an online backend exists: pin that domain to `cleartextTrafficPermitted="false"`.
 
-**SEC-04 — No dependency or supply-chain scanning.** `medium`
-`npm audit` is not run in CI, there is no Dependabot/Renovate config, and the secret scan is a bespoke script. A vulnerable transitive dependency would not fail any gate.
+**SEC-04 — No dependency or supply-chain scanning.** `medium` · ✅ **CLOSED (2026-12-17)**
+**.github/dependabot.yml** now watches `apps/client`, `tests/pwa`, `tests/local-multiplayer` and the Actions themselves, and the client CI job runs `npm audit --omit=dev --audit-level=high` against the *shipped* tree (dev-only advisories do not gate: they never reach a phone, and gating on them teaches everyone to ignore the gate).
+*Evidence:* `cd apps/client && npm audit --omit=dev --audit-level=high` → exit 0, with one **moderate** advisory (`i18next < 26.3.4`, deepExtend DoS, fix requires a 23→27 major bump — an owner call, recorded in OWNER_ACTIONS).`npm audit` is not run in CI, there is no Dependabot/Renovate config, and the secret scan is a bespoke script. A vulnerable transitive dependency would not fail any gate.
 
 ---
 
@@ -83,8 +92,8 @@ M4 established that a PWA cannot reach a LAN host, and the relay backend does no
 **PAR-1 — 0 of 21 parity rows have been played on a device.** `blocker` for M8, [#101](https://github.com/Saeidoscar/Detective-Genius/issues/101)
 The checklist is now data (`docs/qa/parity-checklist.json`), the matrix is generated from it, and a CI gate fails if a claim stops being supported — but **no row has been executed on a phone**: 13 missing, 6 partial, 2 verified in CI only. V2 is three screens. The procedure is written (`docs/qa/PARITY_RUNBOOK.md`) and one session closes V-2, M5's device gate and this. Until then nothing may describe V2 as a replacement for V1.
 
-**V-6 — Poll cost is unmeasured.** `medium`
-Every poll is a new TCP connection (`Connection: close` on the host's responses) at 1 Hz per player. For 8 players over a phone hotspot this is unquantified in battery and radio wake-ups. Measure before choosing an interval.
+**V-6 — Poll cost is unmeasured.** `medium` · *half measured 2026-12-17*
+`scripts/measure-poll-cost.mjs` builds the state the host actually sends (fields copied from `initialGameState` in `index.html`) and reports bytes on the wire: at 1 Hz, an 8-player table mid-investigation pulls **252 MB/hour** through the host, 32 MB/hour per guest. See [`docs/qa/NETWORK_COST.md`](qa/NETWORK_COST.md) for the table and the ranked fix (`ETag`/`304` first). Battery, radio wake-ups and TCP setup per poll still need a phone: `dumpsys batterystats` on a device.Every poll is a new TCP connection (`Connection: close` on the host's responses) at 1 Hz per player. For 8 players over a phone hotspot this is unquantified in battery and radio wake-ups. Measure before choosing an interval.
 
 ---
 
@@ -96,14 +105,15 @@ Every poll is a new TCP connection (`Connection: close` on the host's responses)
 **ENG-1 — Temporary JVM shims sit inside `networking`.** `medium`
 `networking/src/main/kotlin/kotlinx/coroutines/flow/StateFlow.kt` and `platform/JvmLock.kt` exist only so `DetectiveClient` compiles off-Android. They shadow real library APIs and must not reach the V2 engine.
 
-**ENG-2 — `/api/join` ignores the client's `playerId`.** `low` · *handled client-side*
-The server assigns `p_<timestamp>`; the client now adopts it. A caller that keeps its own id gets `200 OK` on every action and changes nothing. Worth making the server reject a mismatched id instead of silently accepting it.
+**ENG-2 — `/api/join` ignores the client's `playerId`.** `low` · ✅ **CLOSED (2026-12-17)**
+`/api/join` now adopts a well-formed client `playerId` (still falling back to `id`, which is what V1 sends), which is what makes rejoin-after-kill possible at all. `/api/action` no longer answers a silent 200 to an id the host does not know: it answers `409 UNKNOWN_PLAYER` with `"applied": true`, because the action is still queued for V1's sake — V1's host UI can send before it has polled, and V1 is frozen. What remains impossible is *authenticating* an id: there is no token anywhere in the LAN protocol (HOST-01), so a hostile guest on the same Wi-Fi can still claim a seat by name. That is a security item, not this one.
+*Evidence:* `scripts/verify-suites.sh --kotlin` → `PASS http-server` — a new suite that starts the real `EmbeddedHttpServer` on an ephemeral port and speaks real HTTP: join honours `p_seat1` twice, V1's `player.id` still works, junk ids are replaced, a known id gets 200 and a stranger gets 409 on `/api/action`, and the 1 MB cap still answers 413.The server assigns `p_<timestamp>`; the client now adopts it. A caller that keeps its own id gets `200 OK` on every action and changes nothing. Worth making the server reject a mismatched id instead of silently accepting it.
 
 **ENG-3 — The host state has no authoritative elimination or timer fields.** `high`
 `isEliminated` and `secondsLeft` are not sent. V1 derives elimination from `wrongGuesses` vs `maxMistakes` — a rule — so the client may not compute it. Until the host sends explicit flags, the client cannot render elimination or countdown honestly.
 
-**ENG-4 — The phase contract is only half verified.** `medium`
-Observed in real payloads: `lobby`. The client accepts `lobby | investigation | answering | finished`; the last three are assumed from the V1 UI, not observed from the host.
+**ENG-4 — The phase contract is only half verified.** `medium` · *client half done 2026-12-17*
+The client now renders all four phases in tests (`language.test.tsx` covers `lobby`, `investigation` and `finished`; `parseMatchView` rejects an unknown phase rather than defaulting). What is still unverified is the *host* half: only `lobby` has ever been observed coming out of a real host. Needs a device session.Observed in real payloads: `lobby`. The client accepts `lobby | investigation | answering | finished`; the last three are assumed from the V1 UI, not observed from the host.
 
 **ENG-5 — V1's rules still live in `index.html`.** `high` (duplication risk) → **M8**
 10,678 lines still contain the JS formulas. The M8 gate is `grep -r "ceil(N" apps/ → 0 hits`.
@@ -114,38 +124,51 @@ Observed in real payloads: `lobby`. The client accepts `lobby | investigation | 
 
 **CLI-1 — No routing.** `low`. Three screens switched by a `switch` in `App.tsx`. Acceptable at this size; revisit before deep links.
 
-**CLI-2 — No persistence or resume-after-kill.** `high`. V1 resumes a match; V2 loses everything on app kill, including the assigned `playerId` and room membership.
+**CLI-2 — No persistence or resume-after-kill.** `high` · ✅ **CLOSED (2026-12-17)**
+`src/state/resume.ts` persists only the *connection*: host address, nickname, the host-assigned `playerId` and the room code, 12-hour TTL, strict parsing, no game state. The home screen offers "Rejoin" with that address; the join sends the old `playerId` back, and a host built from this tree (ENG-2) puts the player on the same seat. Everything on screen after a resume comes from a fresh poll — caching a match and re-rendering it would show a game that may no longer exist, which is the M6 rule. Leaving a room forgets the record. A host running V1 1.0.1 ignores the id and assigns a new one: the guest still rejoins the room, with a new seat.
+*Evidence:* `src/test/resume.test.ts` (8 cases), `src/test/lan-join.test.ts` (remember-once-after-first-view, forget-on-leave).
 
 **CLI-3 — Most flows are unbuilt.** `high`. Present: home, lobby, a table stub. Absent: question authoring, answering, handoff gates, mystery board, package viewer, secret accusation, will, elimination, victory, settings.
 
-**CLI-4 — "Create room" is a dead end.** `medium`. `goToLobby('', '')` renders a lobby with no host and no transport. It must either start a host or be disabled until it can.
+**CLI-4 — "Create room" is a dead end.** `medium` · ✅ **CLOSED (2026-12-17)**
+The control is disabled and described: hosting from V2 does not exist yet, and the note says so and points at the LAN join section and the V1 app. A button that opens an empty lobby was worse than one that explains itself.
+*Evidence:* `screens.test.tsx` → "does not offer to host a room this build cannot host" (disabled, `toHaveAccessibleDescription`, click leaves the screen on home).
 
 **CLI-5 — `InMemoryTransport` is only reachable from tests.** `low`. Correct today; note it so it is not mistaken for a production path.
 
 **CLI-6 — Pass-the-phone mode does not exist yet.** `high`. No longer blocked by feasibility (V-1 closed): the engine runs on Wasm. What is missing is the integration — loading the Wasm module in the client, its bundle cost, and the local pass-the-phone flow itself.
 
-**CLI-7 — A dropped poll is silent.** `medium`. `HttpPollTransport.pollOnce` swallows errors and retries; the UI shows nothing. A guest staring at a frozen lobby cannot tell whether the host is gone.
+**CLI-7 — A dropped poll is silent.** `medium` · ✅ **CLOSED (2026-12-17)**
+The transport now reports link health (`connected` / `unstable` / `offline`) on `subscribeStatus`; two consecutive failures show "unstable", five "offline", and a successful poll clears it. Retries back off 1×2×4×8 s (capped at 8 s) so a host that walked out of range is not hammered. A `409` on an action triggers one re-join, which is what a guest expects. `ConnectionBanner` renders it as a polite live region inside a room only.
+*Evidence:* `http-transport.test.ts` (status transitions, backoff counts 3 polls in 60 ms instead of 6, one re-join on 409, previous id offered at join), `screens.test.tsx` + `a11y.test.tsx` for the banner.
 
-**CLI-8 — Bundle budget headroom is finite.** `low`. 96.6 KB gz of 150 KB with three screens and 18 of 541 strings rendered.
+**CLI-8 — Bundle budget headroom is finite.** `low`. 99.6 KB gz of 150 KB with three screens and ~35 of 554 strings rendered (`npm run build && node scripts/check-budget.mjs`). Half the budget is still unspent, but the Wasm engine (CLI-6) and the twelve missing screens are not in it yet.
 
-**CLI-9 — Accessibility and RTL composition unaudited.** `medium`. `document.dir` flips, but no screen reader pass, no focus order, no contrast check, no keyboard path (relevant for web).
+**CLI-9 — Accessibility and RTL composition unaudited.** `medium` · *partially addressed 2026-12-17*
+Now automated: every control has an accessible name, every input a `<label>`, ids are unique and every `aria-*` reference resolves, headings are one h1 then an h2 per screen, `aria-label`s are translated (an English label on a Persian screen was invisible to the purity test and audible to a screen reader), the room-code label no longer hard-codes English, and the link-health banner is a polite live region. A visible `:focus-visible` ring was added for keyboard users on the web build. **Not** done, and not claimable from jsdom: a TalkBack/VoiceOver pass, a real focus-order review, and a contrast measurement — those need a device and an owner session.
 
-**CLI-10 — No error boundary.** `low`. A render exception blanks the app.
+**CLI-10 — No error boundary.** `low` · ✅ **CLOSED (2026-12-17)**
+`ErrorBoundary` wraps the screens inside `App`, below the offline and link-health banners so a crash cannot take the one message that explains the connection with it. The fallback says the screen failed and that the match is *not* lost (the host holds it), logs the error with its component stack to the console, offers a retry, and clears itself when the screen changes. There is no crash reporter behind it, so the console is the only channel — stated rather than implied.
+*Evidence:* `src/test/error-boundary.test.tsx` (5 cases: message + log, translated, retry re-renders, reset on screen change, banner survives).
 
 ---
 
 ## 6. Language & content
 
-**I18N-1 — 29 Persian strings still contain Latin tokens.** `medium`
-Categorised in ADR-0008: legitimate technical terms (`IP`, `JSON`, `VPN`), product data (`DG-4829`, `Poco M5s`), endonyms, and — the real problem — **five strings containing rule formulas** (`ceil(N/2)`, `G = ceil(0.25 × N)`) in user-facing copy. Those must become prose, not formulas. Not rendered by current screens, so not yet visible — triage before those screens ship.
+**I18N-1 — 29 Persian strings still contain Latin tokens.** `medium` · ✅ **CLOSED (2026-12-17)**
+The six offenders were rule formulas written as code inside copy (`G = ceil(0.25 * N)`, `ceil(N/2)`, `ceil(2N/3)`) in both languages, plus a `<br>` inside `victory_summary` that would have rendered literally. All rewritten in prose ("half the players, rounded up"), `<br>` replaced by a separator. The remaining Latin tokens in Persian are twelve declared proper nouns/acronyms (IP, JSON, DG, DET, UDP, VPN, Poco, Detective Genius,……), and the allowlist is now a test, not a habit.
+*Evidence:* `src/test/locales.test.ts` — same key set, no formula markers, no markup, placeholders identical, Persian free of unallowlisted Latin, English free of Persian script except the `فارسی` endonym.Categorised in ADR-0008: legitimate technical terms (`IP`, `JSON`, `VPN`), product data (`DG-4829`, `Poco M5s`), endonyms, and — the real problem — **five strings containing rule formulas** (`ceil(N/2)`, `G = ceil(0.25 × N)`) in user-facing copy. Those must become prose, not formulas. Not rendered by current screens, so not yet visible — triage before those screens ship.
 
-**I18N-2 — 543 keys, 20 rendered.** `medium`
+**I18N-2 — 554 keys, ~35 rendered.** `medium`
 A 30× gap. Unused keys are unverified for tone, accuracy and parity; some may describe V1 flows V2 will implement differently. Prune or prove as screens land.
 
-**I18N-3 — No pluralisation or numeral-formatting policy.** `medium`
-Persian digits, plural rules and date/time formatting are unaddressed; i18next pluralisation is unused. "3 players" will eventually be wrong in one language.
+**I18N-3 — No pluralisation or numeral-formatting policy.** `medium` · ✅ **CLOSED (2026-12-17)**
+`src/i18n/format.ts` is the policy and the implementation: `formatNumber` (Persian digits U+06F0–U+06F9, U+066C as the thousands separator, non-finite → em dash) and `formatDuration` (`m:ss`, hours only when there are hours). `useLanguage()` reads the language from i18next rather than from session state, so digits cannot disagree with the strings around them. Plurality: `Intl.PluralRules` chooses the form and i18next supplies `_one`/`_other` variants — documented in the module, and the placeholder-parity test makes a half-translated plural impossible to merge.
+*Evidence:* `src/test/format.test.ts` (8 cases), applied on the table screen (round + time left).Persian digits, plural rules and date/time formatting are unaddressed; i18next pluralisation is unused. "3 players" will eventually be wrong in one language.
 
-**I18N-4 — Language tests cover a few screens.** `low`. Purity is enforced corpus-wide, but the *rendered* check is narrow.
+**I18N-4 — Language tests cover a few screens.** `low` · ✅ **CLOSED (2026-12-17)**
+The rendered purity check now walks nine states in both languages — home, home with a failed join, home with a resume offer, lobby, lobby unstable, lobby with the host gone, table investigating, table finished, table without state — and asserts `aria-label`s too, not only visible text. A missing key in any of them fails the build.
+*Evidence:* `src/test/language.test.tsx` (7 tests, 18 render passes) + `a11y.test.tsx` (6 tests).
 
 ---
 
@@ -155,11 +178,13 @@ Persian digits, plural rules and date/time formatting are unaddressed; i18next p
 
 **REPO-2 — The `legacy/` move has not happened.** `medium` → **M8**. The plan requires V1 buildable from `legacy/` after `git mv`; until then both live at the root and `build-apk.sh` still points there. The move is now **planned and rehearsed**: `scripts/phase-m8-retire-v1.mjs --plan` prints the six moves, the three executable files whose paths must change (`build-apk.sh` needs a two-root split, `verify-suites.sh`, `ci.yml`, plus the gitleaks allowlist) and the 18 markdown files that need prose edits; `--rehearse` performs it in a throwaway copy and asserts 11 invariants in CI. It is deliberately not performed while PAR-1 is open.
 
-**REPO-3 — `docs/architecture/SYSTEM_OVERVIEW.md` remains aspirational.** `low`. It describes a backend that does not exist. `API_CONTRACTS.md` was corrected in M4; this one has not been.
+**REPO-3 — `docs/architecture/SYSTEM_OVERVIEW.md` remains aspirational.** `low` · ✅ **CLOSED (2026-12-17)**
+Rewritten from scratch: a diagram of what runs today (WebView, bridge, host server, UDP beacon, the V2 client, the canonical engine), a table of every component with the command that proves it exists, and a "what does not exist" table listing the gateway/Postgres/Redis/ledger/AI/moderation claims with the issue that tracks each. The trust model and the environments are stated as they are, including that `/api/sync` is unauthenticated.
 
 **REPO-4 — `prototypes/` is outside CI by design.** `low`. The M4 harness needs a browser and a running host; it is evidence, not a gate. Its README documents reproduction.
 
-**REPO-5 — No CONTRIBUTING/architecture onboarding doc.** `low`. The rules (one rules implementation, no fabricated data, executed evidence) live in ADRs and commit messages.
+**REPO-5 — No CONTRIBUTING/architecture onboarding doc.** `low` · ✅ **CLOSED (2026-12-17)**
+[`CONTRIBUTING.md`](../CONTRIBUTING.md) now holds the five rules (one rules implementation, evidence before claims, V1 frozen, pass-the-phone preserved, one language at a time), the layout table with what may and may not be touched, every build/test command for the client, the Kotlin suites, the APK and the shell build, how to add a string, how to change a rule, how to write an evidence-bearing commit, and the PR checklist.
 
 ---
 
@@ -173,7 +198,9 @@ Persian digits, plural rules and date/time formatting are unaddressed; i18next p
 
 **TEST-4 — ✅ CLOSED (2026-12-21).** The release signing path now runs on every PR touching the Android shell: `dry-run` generates a throwaway key, signs a real `assembleRelease`, and asserts with `apksigner` that the artifact verifies and that its certificate digest matches the configured key. Nothing is published. See [docs/RELEASE.md](../RELEASE.md).
 
-**TEST-5 — No coverage measurement.** `low`. No number to regress against.
+**TEST-5 — No coverage measurement.** `low` · ✅ **CLOSED (2026-12-17)**
+`npm run test:coverage` (`@vitest/coverage-v8`), thresholds in `vite.config.ts` and a CI step. Shipped code only: the locale corpora and `main.tsx` are excluded, because counting 1,100 dictionary entries as uncovered statements hides the number that matters.
+*Evidence:* statements 92.9%, branches 86.7%, functions 81.7%, lines 92.9%; floors 90/84/78/90.
 
 **TEST-7 — The Android shell CI job is flaky.** `medium`
 Run [50817807518](https://github.com/Saeidoscar/Detective-Genius/actions/runs/50817807518) failed at *Assemble debug APK* on `main` with no Android change in the merged PR; the next run ([50818708228](https://github.com/Saeidoscar/Detective-Genius/actions/runs/50818708228)) passed on identical inputs. A gate that fails at random trains people to ignore it — which is how a real failure gets missed. Now retried once and annotated on failure ([#95](https://github.com/Saeidoscar/Detective-Genius/issues/95)).
@@ -186,12 +213,14 @@ Run [50817807518](https://github.com/Saeidoscar/Detective-Genius/actions/runs/50
 
 **PLAT-1 — iOS: nothing exists.** `high`. See V-3 and D-3.
 
-**PLAT-2 — Desktop: not scoped.** `low`. The web build runs in a desktop browser but nothing targets desktop as a product.
+**PLAT-2 — Desktop: not scoped.** `low` · ✅ **CLOSED (2026-12-17)**
+Scope stated instead of left ambiguous: the PWA happens to run in a desktop browser, and nothing targets desktop as a product — no installer, no window chrome, no desktop-only feature, no support commitment. Recorded in `docs/product/RELEASE_SCOPE.md` and `docs/architecture/SYSTEM_OVERVIEW.md`; revisiting it is an ADR, not a bug report.
 
 ---
 
 ## Suggested order of attack
 
+0. **`docs/OWNER_ACTIONS.md`** — every remaining item that cannot be done from a checkout, ordered by severity, with the exact command or console step. Start there if you have a phone in your hand.
 1. **PAR-1 / V-2 / M5-1** — one device session, run from `docs/qa/PARITY_RUNBOOK.md`, closes three claims at once (parity, side-by-side install, native LAN) and is the only thing standing between the project and M8.
 2. **D-2 / SEC-01** — the only blocker with a legal deadline attached (2027-01-31).
 3. **ENG-3** — without authoritative elimination/timers, no real match can be rendered.

@@ -12,7 +12,9 @@ on:
     branches: [main]
     paths:
       - '.github/scripts/apply-triage.sh'
+      - '.github/scripts/close-issues.sh'
       - 'docs/KNOWN_ISSUES.md'
+      - 'docs/qa/issue-closures.tsv'
   workflow_dispatch:
 
 permissions:
@@ -26,7 +28,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Apply
+      - name: Apply labels and milestones
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash .github/scripts/apply-triage.sh
+
+      # Closes only what a merged change resolved, from a reviewed list. The list
+      # is a tab-separated record per issue: number, register id, evidence.
+      - name: Close resolved register items
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/scripts/close-issues.sh
