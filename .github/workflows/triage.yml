@@ -1,0 +1,24 @@
+name: Triage
+
+# One-shot metadata pass for the issue register: labels and milestones onto the
+# 44 issues filed from docs/KNOWN_ISSUES.md, and the duplicate iOS entry closed.
+# Idempotent — re-running only re-applies the same labels.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  triage:
+    name: Apply labels and milestones
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/scripts/apply-triage.sh
