@@ -22,7 +22,10 @@ else
 fi
 
 BUILD_DIR="$ROOT_DIR/build/apk-build"
-RELEASE_DIR="$ROOT_DIR/release"
+RELEASE_DIR="${DG_APK_OUTPUT_DIR:-$ROOT_DIR/build/apk-output}"
+if [[ "$RELEASE_DIR" != /* ]]; then
+    RELEASE_DIR="$ROOT_DIR/$RELEASE_DIR"
+fi
 mkdir -p "$BUILD_DIR/compiled_res" "$BUILD_DIR/classes" "$BUILD_DIR/dex" "$RELEASE_DIR"
 
 AAPT2="$ROOT_DIR/tools/package/prebuilds/linux-x64/aapt2"
@@ -334,4 +337,6 @@ echo " Debug:   $RELEASE_DIR/DetectiveGenius-debug.apk"
 echo " Size:    $(du -h "$RELEASE_DIR/DetectiveGenius-release.apk" | cut -f1)"
 echo " SHA-256: $(sha256sum "$RELEASE_DIR/DetectiveGenius-release.apk" | cut -d' ' -f1)"
 echo "=============================================="
-apkutils info "$RELEASE_DIR/DetectiveGenius-release.apk"
+if command -v apkutils >/dev/null 2>&1; then
+    apkutils info "$RELEASE_DIR/DetectiveGenius-release.apk"
+fi

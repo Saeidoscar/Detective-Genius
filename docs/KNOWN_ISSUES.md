@@ -10,25 +10,33 @@ its history cannot show whether a claim was ever earned.
 a stated guarantee · `medium`: degrades quality or hides a risk · `low`: cosmetic
 or future-proofing.
 
+**Review delta (2026-12-22):** the embedded HTTP server now issues random
+player-session tokens, rejects unauthenticated guest polls/actions, restricts
+host sync routes to loopback, and returns no guest state until a public projection
+is published. The V1 host does not yet publish a per-player projection; therefore
+V1 cross-device play is not considered usable or verified in this source
+snapshot. See [`TODOLISTFINAL.md`](../TODOLISTFINAL.md) for the agent handoff.
+
 | Area | Open | Of which blockers |
 |---|---|---|
-| Security & release | 3 | 1 |
+| Security & release | 3 | 2 |
 | Decisions owed by the owner | 2 | 1 |
 | Verification gaps (claims not yet earned) | 6 | 2 |
-| Engine & protocol | 5 | 0 |
-| Client | 6 | 0 |
+| Engine & protocol | 6 | 0 |
+| Client | 7 | 0 |
 | Language & content | 1 | 0 |
 | Repository hygiene & docs | 3 | 0 |
 | Testing & CI | 5 | 0 |
 | Platform coverage | 1 | 0 |
-| **Total** | **32** | **4** |
+| **Total** | **34** | **5** |
 
-Sixteen register items closed (thirteen on the first pass, then D-3 and D-5 when
-the owner answered them, then ENG-11) (SEC-04, ENG-2, CLI-2, CLI-4, CLI-7,
-CLI-10, I18N-1, I18N-3, I18N-4, REPO-3, REPO-5, TEST-5, PLAT-2, ENG-11); they are marked
-below with their evidence. GitHub carries **38** open issues: these 32 plus the
-six trackers (#30–#34 phase plans, #92 this index). Owner-only work — signing,
-Play Console, a device pass, iOS, money — is collected with exact commands in
+Fourteen register items are marked closed: SEC-04, CLI-4, CLI-7, CLI-10, I18N-1,
+I18N-3, I18N-4, REPO-3, REPO-5, TEST-5, PLAT-2, ENG-11, and owner decisions
+D-3/D-5. GitHub currently carries **38** open issues, while
+this local register now counts 34 open entries after the 2026-12-22 security
+review reopened ENG-2 and CLI-2; reconcile hosted issue status and this register
+before the next release review. Owner-only work — signing, Play Console, a device
+pass, iOS, money — is collected with exact commands in
 [`docs/OWNER_ACTIONS.md`](OWNER_ACTIONS.md).
 
 **Every entry below has a GitHub issue**, so the register stays the narrative and the
@@ -48,12 +56,12 @@ always stated in the issue body too, so the text stands on its own.
 **SEC-02 — V2 has no upload key, so no signed release can be produced.** `high`
 M7 built and exercised the release path (`release.yml` + a dry-run job that signs with a throwaway key and verifies the certificate on every PR touching the shell), so the *mechanism* is proven. What is missing is the key itself: no `DG_UPLOAD_*` secret exists, so the workflow correctly refuses. Owner action — [docs/RELEASE.md](../RELEASE.md) §1–§3.
 
-**SEC-03 — The shell permits cleartext HTTP app-wide.** `medium` · *deliberate*
-`android/app/src/main/res/xml/network_security_config.xml`. Android cannot scope cleartext to private ranges, so a blanket grant is the only mechanism; it is documented in place with its mitigations. Revisit when an online backend exists: pin that domain to `cleartextTrafficPermitted="false"`.
+**SEC-03 — Cleartext LAN HTTP exposes bearer sessions and game data.** `blocker` · *TLS/pairing not implemented*
+The Android network security config permits cleartext for the LAN server. Session credentials now use `Authorization` rather than URLs or request bodies, but HTTP does not encrypt traffic; a peer able to observe the LAN can capture/replay a bearer token and read game data. Implement authenticated TLS or trusted certificate pairing and verify it on physical devices before launch. The app-wide cleartext grant also remains broader than the LAN use case.
 
 **SEC-04 — No dependency or supply-chain scanning.** `medium` · ✅ **CLOSED (2026-12-17)**
 **.github/dependabot.yml** now watches `apps/client`, `tests/pwa`, `tests/local-multiplayer` and the Actions themselves, and the client CI job runs `npm audit --omit=dev --audit-level=high` against the *shipped* tree (dev-only advisories do not gate: they never reach a phone, and gating on them teaches everyone to ignore the gate).
-*Evidence:* `cd apps/client && npm audit --omit=dev --audit-level=high` → exit 0, with one **moderate** advisory (`i18next < 26.3.4`, deepExtend DoS, fix requires a 23→27 major bump — an owner call, recorded in OWNER_ACTIONS).`npm audit` is not run in CI, there is no Dependabot/Renovate config, and the secret scan is a bespoke script. A vulnerable transitive dependency would not fail any gate.
+*Evidence:* `cd apps/client && npm audit --omit=dev --audit-level=high` → exit 0 with one **moderate** advisory (`i18next < 26.3.4`; the major upgrade is tracked in OWNER_ACTIONS). The full audit still reports dev/test dependency advisories; see `TODOLISTFINAL.md` for current counts and triage.
 
 ---
 
@@ -102,16 +110,17 @@ The checklist is now data (`docs/qa/parity-checklist.json`), the matrix is gener
 
 ## 4. Engine & protocol
 
-**HOST-01 — The Joker's identity is broadcast to every player.** `high` · *server boundary closed 2026-12-17; V1's bundle still leaks*
-The server now has a guest view (ADR contract §0.1 in `API_CONTRACTS.md`): a host may `POST /api/sync/public` with the projection guests are allowed to see, and from that moment **every** guest-facing response — join, poll, room state, action — serves the projection and can no longer reach the private state, not even after a later `/api/sync`. `HttpServerTestSuite` proves it with a state containing `jokerPlayerId`. What is *not* closed: V1's host never publishes a projection (it is frozen), so a room hosted by V1 1.0.1 still leaks to V1 guests, whose own bundle reads the id to compute victory. The leak dies with V1 at M8, or earlier if the V2 host publishes a projection — which is the next piece of B1.
-`EmbeddedHttpServer` serves one `roomStateRef` string to `/api/join`, `/api/poll`, `/api/room/state` and `/api/action` with no per-player projection (`EmbeddedHttpServer.kt:406–433`), and V1's state carries `jokerPlayerId` (`index.html:5188`). Any client that polls learns who the Joker is — the game's central secret. Unexploited only because the client does not render the field yet. The fix is server-side projection of state, not a client filter: a filter in the client is a rule. Found while writing the M7 threat model, which is the point of writing it honestly. → [SECURITY_THREAT_MODEL.md](architecture/SECURITY_THREAT_MODEL.md) §2.
+**HOST-01 — Joker identity and private match data require per-player projections.** `high` · *fail-closed server boundary added 2026-12-22; integration remains open*
+Guest endpoints no longer fall back to private host state. Before a projection is published they return `{}`; afterward they serve only the published projection. The regression test proves a private state containing `jokerPlayerId` cannot be read from guest endpoints.
+
+Not complete: V1 does not publish a projection, and a single global projection cannot safely deliver each player's sealed package/private chat. Consequently V1 LAN guests currently have no usable state, and the feature is not verified. Implement per-player projections from the canonical engine and wire them into the host. Do not restore the unsafe full-state fallback. See [API_CONTRACTS.md](architecture/API_CONTRACTS.md) §0 and [TODOLISTFINAL.md](../TODOLISTFINAL.md).
 
 **ENG-1 — Temporary JVM shims sit inside `networking`.** `medium`
 `networking/src/main/kotlin/kotlinx/coroutines/flow/StateFlow.kt` and `platform/JvmLock.kt` exist only so `DetectiveClient` compiles off-Android. They shadow real library APIs and must not reach the V2 engine.
 
-**ENG-2 — `/api/join` ignores the client's `playerId`.** `low` · ✅ **CLOSED (2026-12-17)**
-`/api/join` now adopts a well-formed client `playerId` (still falling back to `id`, which is what V1 sends), which is what makes rejoin-after-kill possible at all. `/api/action` no longer answers a silent 200 to an id the host does not know: it answers `409 UNKNOWN_PLAYER` with `"applied": true`, because the action is still queued for V1's sake — V1's host UI can send before it has polled, and V1 is frozen. What remains impossible is *authenticating* an id: there is no token anywhere in the LAN protocol (HOST-01), so a hostile guest on the same Wi-Fi can still claim a seat by name. That is a security item, not this one.
-*Evidence:* `scripts/verify-suites.sh --kotlin` → `PASS http-server` — a new suite that starts the real `EmbeddedHttpServer` on an ephemeral port and speaks real HTTP: join honours `p_seat1` twice, V1's `player.id` still works, junk ids are replaced, a known id gets 200 and a stranger gets 409 on `/api/action`, and the 1 MB cap still answers 413.The server assigns `p_<timestamp>`; the client now adopts it. A caller that keeps its own id gets `200 OK` on every action and changes nothing. Worth making the server reject a mismatched id instead of silently accepting it.
+**ENG-2 — `/api/join` identity and rejoin contract.** `low` · **token-bound behavior implemented; device verification open**
+The server returns a random `sessionToken`; an existing `playerId` is reusable only when the token matches. `/api/poll` and `/api/action` reject missing or invalid tokens, and rejected actions do not enter the host queue. Clients now send tokens in the `Authorization` header. The V1 client keeps the token in memory for its LAN session. Process-kill resume and physical-device reconnect are not yet verified.
+*Evidence:* `bash scripts/verify-suites.sh --kotlin` → `PASS http-server`, including server-token issuance, occupied-ID impersonation rejection, missing/invalid-token rejection, rejected action queue check, and authenticated poll/action. Physical-device reconnection remains unverified.
 
 **ENG-3 — The host state has no authoritative elimination or timer fields.** `high`
 `isEliminated` and `secondsLeft` are not sent. V1 derives elimination from `wrongGuesses` vs `maxMistakes` — a rule — so the client may not compute it. Until the host sends explicit flags, the client cannot render elimination or countdown honestly.
@@ -133,9 +142,8 @@ The client now renders all four phases in tests (`language.test.tsx` covers `lob
 
 **CLI-1 — No routing.** `low`. Three screens switched by a `switch` in `App.tsx`. Acceptable at this size; revisit before deep links.
 
-**CLI-2 — No persistence or resume-after-kill.** `high` · ✅ **CLOSED (2026-12-17)**
-`src/state/resume.ts` persists only the *connection*: host address, nickname, the host-assigned `playerId` and the room code, 12-hour TTL, strict parsing, no game state. The home screen offers "Rejoin" with that address; the join sends the old `playerId` back, and a host built from this tree (ENG-2) puts the player on the same seat. Everything on screen after a resume comes from a fresh poll — caching a match and re-rendering it would show a game that may no longer exist, which is the M6 rule. Leaving a room forgets the record. A host running V1 1.0.1 ignores the id and assigns a new one: the guest still rejoins the room, with a new seat.
-*Evidence:* `src/test/resume.test.ts` (8 cases), `src/test/lan-join.test.ts` (remember-once-after-first-view, forget-on-leave).
+**CLI-2 — Resume after process kill does not yet resume the authenticated seat.** `high` · *partially implemented*
+`src/state/resume.ts` persists host address, nickname, the player ID and room code, but not the new server-issued session token. The transport therefore cannot prove ownership of the old seat after process death. Do not persist bearer credentials casually; design a safe token storage/rotation flow and verify it on device. No match state is cached.
 
 **CLI-3 — Most flows are unbuilt.** `high`. Present: home, lobby, a table stub. Absent: question authoring, answering, handoff gates, mystery board, package viewer, secret accusation, will, elimination, victory, settings.
 
