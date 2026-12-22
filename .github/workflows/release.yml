@@ -30,7 +30,9 @@ permissions:
 jobs:
   release:
     name: Signed release artifact
-    if: startsWith(github.ref, 'refs/tags/')
+    # A `-test` tag is a sideloadable debug build published by release-assets.yml;
+    # it must never reach this job, which insists on the owner's upload key.
+    if: startsWith(github.ref, 'refs/tags/') && !contains(github.ref_name, '-test')
     runs-on: ubuntu-latest
     defaults:
       run:
