@@ -1,7 +1,19 @@
 # Releasing Detective Genius V2
 
 A signed artifact exists **only** as the output of CI from a tag, with a key that is
-not in the repository. Everything below is the owner's path to the first release;
+not in the repository.
+
+## Where the APKs on the Releases page come from
+
+| Release | Built by | Signed with | What it is |
+|---|---|---|---|
+| `v1.0.1` | already shipped | the V1 key in `keystore/` (leaked — SEC-01) | the installable game; CI attaches the very file in `release/` and refuses if its SHA-256 changed |
+| `v2.0.0-test.*` | `.github/workflows/release-assets.yml` from a `v2.0.0-test*` tag | Android **debug** key | sideloadable test build: package `com.detectivegenius.online`, installs beside V1, cannot host yet |
+
+Nothing in the test path touches the owner's upload key, and `release.yml` refuses
+`-test` tags outright, so a test tag can never masquerade as a production release.
+To publish another test build: push a tag such as `v2.0.0-test.2` on `main`.
+ Everything below is the owner's path to the first release;
 the agent cannot do steps 1–3 because they require credentials and a Play Console
 account.
 

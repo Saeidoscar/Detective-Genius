@@ -100,6 +100,11 @@ The checked-in artifacts are the existing **1.0.1 (versionCode 2)** build. No ne
 | [DetectiveGenius-Testing-1.0.1.apk](release/DetectiveGenius-Testing-1.0.1.apk) | Byte-for-byte copy of the release APK | `43eac3f001c1dd445c1104a369c7e161013b06ba83ebff19138d740c5c4d0519` |
 | [DetectiveGenius-debug.apk](release/DetectiveGenius-debug.apk) | Debug-signed build; not for distribution | `23775fba22c0b7eee3b73992bdd6873c86f5941990ae083e6dd47a3ed5ef49cf` |
 
+**Releases page:** <https://github.com/Saeidoscar/Detective-Genius/releases> — the
+`v1.0.1` release carries the installable APK as a release asset, and the
+`v2.0.0-test.*` prereleases carry the debug-signed V2 test build with its checksum
+and install instructions.
+
 Direct link: **<https://raw.githubusercontent.com/Saeidoscar/Detective-Genius/main/release/DetectiveGenius-release.apk>**
 
 Install the release APK on Android 8.0 (API 26) or newer. Android may ask you to allow installation from your file manager. Verify the downloaded file using the SHA-256 value above before installing.
