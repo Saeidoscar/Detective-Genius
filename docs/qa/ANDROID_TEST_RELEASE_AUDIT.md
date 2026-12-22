@@ -125,6 +125,31 @@ Artifacts: `shell-apk-<sha>` (unchanged, 14 days) and
 `DetectiveGenius-V2-test-<sha>` (APK + checksum + `ANDROID_TEST_INSTRUCTIONS.md`,
 30 days). No release, no tag, no production key: debug signing only.
 
+### First verified CI build (run 51153239998, commit `f3de…`'s branch head)
+
+Read from the job's annotations, not from a local build:
+
+| Field | Value |
+|---|---|
+| artifact | `artifacts/android/DetectiveGenius-V2-test.apk` |
+| size | 4,233,055 bytes |
+| SHA-256 | `bbe9e8d9556a2f6f2e8e7809806ee63e665a5002b7ac297caa50d672392a37d1` |
+| package | `com.detectivegenius.online` (installs beside V1 `com.detectivegenius`) |
+| version | 2.0.0 (versionCode 1) |
+| min / target SDK | 22 / 34 |
+| signing | Android **debug** key, `apksigner verify --print-certs` |
+| assets | `assets/public/index.html` hash-matches the `dist/` built in the same run |
+
+Two traps worth recording for whoever reads this next:
+
+1. The `shell` CI job runs with `working-directory: apps/client`, so any script
+   invoked from it resolves paths relative to that directory. The verifier is
+   therefore called by absolute path and `cd`s to the repository root itself.
+2. The Actions **run log is not reachable from this sandbox** (the log lives on a
+   blob host outside the allowlist). Annotations are, so the verifier prints one
+   per checkpoint and CI echoes the trace when it fails. That is why the numbers
+   above could be read at all.
+
 ## 6. Owner actions
 
 | # | Action | Why it cannot be done here |
