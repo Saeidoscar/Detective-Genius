@@ -274,53 +274,64 @@ jobs:
       # are printed as annotations so they are readable without the run log.
       - name: Verify the V2 test APK
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          # Every branch says where it died: the run log is not always reachable,
+          # so the checkpoints travel as annotations instead.
+          step() { echo "::notice::verify: $1"; }
+          fail() { echo "::error::$1"; exit 1; }
+
           OUT=artifacts/android
           mkdir -p "$OUT"
-          APK=$(find apps/client/android/app/build/outputs/apk/debug -name '*.apk' | head -1)
-          test -n "$APK" || { echo "::error::no APK produced"; exit 1; }
+          APK=$(find apps/client/android/app/build/outputs/apk/debug -name '*.apk' | sort | sed -n 1p)
+          [ -n "$APK" ] || fail "no APK produced by assembleDebug"
           cp "$APK" "$OUT/DetectiveGenius-V2-test.apk"
+          step "copied $(basename "$APK") to $OUT/DetectiveGenius-V2-test.apk"
 
-          AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -r | head -1)
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -r | head -1)
-          test -n "$AAPT" || { echo "::error::aapt not found"; exit 1; }
-          test -n "$APKSIGNER" || { echo "::error::apksigner not found"; exit 1; }
+          AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort | sed -n 1p)
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort | sed -n 1p)
+          [ -n "$AAPT" ] || fail "aapt not found under ANDROID_HOME/build-tools"
+          [ -n "$APKSIGNER" ] || fail "apksigner not found under ANDROID_HOME/build-tools"
+          command -v unzip >/dev/null || fail "unzip is not available on this runner"
 
-          BADGING=$("$AAPT" dump badging "$OUT/DetectiveGenius-V2-test.apk")
-          PKG=$(echo "$BADGING" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
-          VERSION_NAME=$(echo "$BADGING" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
-          VERSION_CODE=$(echo "$BADGING" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p")
-          MIN_SDK=$(echo "$BADGING" | sed -n "s/^sdkVersion:'\([^']*\)'.*/\1/p")
-          TARGET_SDK=$(echo "$BADGING" | sed -n "s/^targetSdkVersion:'\([^']*\)'.*/\1/p")
+          BADGING=$("$AAPT" dump badging "$OUT/DetectiveGenius-V2-test.apk" 2>&1) || fail "aapt dump badging failed: ${BADGING:0:400}"
+          PKG=$(printf '%s\n' "$BADGING" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | sed -n 1p)
+          VERSION_NAME=$(printf '%s\n' "$BADGING" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | sed -n 1p)
+          VERSION_CODE=$(printf '%s\n' "$BADGING" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p" | sed -n 1p)
+          MIN_SDK=$(printf '%s\n' "$BADGING" | sed -n "s/^sdkVersion:'\([^']*\)'.*/\1/p" | sed -n 1p)
+          TARGET_SDK=$(printf '%s\n' "$BADGING" | sed -n "s/^targetSdkVersion:'\([^']*\)'.*/\1/p" | sed -n 1p)
+          step "badging: pkg=$PKG version=$VERSION_NAME/$VERSION_CODE minSdk=$MIN_SDK targetSdk=$TARGET_SDK"
 
-          [ "$PKG" = "com.detectivegenius.online" ] || { echo "::error::package is $PKG, expected com.detectivegenius.online"; exit 1; }
-          [ "$VERSION_NAME" = "2.0.0" ] || { echo "::error::versionName is $VERSION_NAME, expected 2.0.0"; exit 1; }
-          [ "$VERSION_CODE" = "1" ] || { echo "::error::versionCode is $VERSION_CODE, expected 1"; exit 1; }
-          [ -n "$MIN_SDK" ] && [ -n "$TARGET_SDK" ] || { echo "::error::SDK levels missing from badging"; exit 1; }
+          [ "$PKG" = "com.detectivegenius.online" ] || fail "package is '$PKG', expected com.detectivegenius.online"
+          [ "$VERSION_NAME" = "2.0.0" ] || fail "versionName is '$VERSION_NAME', expected 2.0.0"
+          [ "$VERSION_CODE" = "1" ] || fail "versionCode is '$VERSION_CODE', expected 1"
+          [ -n "$MIN_SDK" ] || fail "minSdk missing from the artifact"
+          [ -n "$TARGET_SDK" ] || fail "targetSdk missing from the artifact"
 
-          # Signed at all, by the throwaway Android debug key — never the V1 keystore.
-          "$APKSIGNER" verify --verbose --print-certs "$OUT/DetectiveGenius-V2-test.apk" > /tmp/apksigner.txt \
-            || { echo "::error::APK signature does not verify"; cat /tmp/apksigner.txt; exit 1; }
-          grep -qi "Android Debug" /tmp/apksigner.txt \
-            || { echo "::error::APK is not signed with the Android debug key"; cat /tmp/apksigner.txt; exit 1; }
-          SIGNER=$(sed -n 's/^Signer #1 certificate DN: //p' /tmp/apksigner.txt | head -1)
+          SIGOUT=""
+          if ! SIGOUT=$("$APKSIGNER" verify --verbose --print-certs "$OUT/DetectiveGenius-V2-test.apk" 2>&1); then
+            fail "the APK signature does not verify: ${SIGOUT:0:400}"
+          fi
+          printf '%s\n' "$SIGOUT" > /tmp/apksigner.txt
+          printf '%s' "$SIGOUT" | grep -qi "Android Debug" || fail "the APK is not signed with the Android debug key: ${SIGOUT:0:400}"
+          SIGNER=$(printf '%s\n' "$SIGOUT" | sed -n 's/^Signer #1 certificate DN: //p' | sed -n 1p)
+          step "signature verifies: ${SIGNER:-Android Debug key}"
 
-          # The assets in the APK must be the ones this run just built — a stale
-          # dist/ would make the artifact a lie about the commit it came from.
-          unzip -p "$OUT/DetectiveGenius-V2-test.apk" assets/public/index.html > /tmp/apk-index.html
+          unzip -p "$OUT/DetectiveGenius-V2-test.apk" assets/public/index.html > /tmp/apk-index.html \
+            || fail "could not read assets/public/index.html out of the APK"
           LOCAL=$(sha256sum apps/client/dist/index.html | cut -d' ' -f1)
           IN_APK=$(sha256sum /tmp/apk-index.html | cut -d' ' -f1)
-          [ "$LOCAL" = "$IN_APK" ] || { echo "::error::the APK does not carry the freshly built index.html ($IN_APK != $LOCAL)"; exit 1; }
+          [ "$LOCAL" = "$IN_APK" ] || fail "the APK carries a stale web bundle (index.html $IN_APK != freshly built $LOCAL)"
+          step "the APK carries the bundle this run built"
 
           SHA256=$(sha256sum "$OUT/DetectiveGenius-V2-test.apk" | cut -d' ' -f1)
           SIZE=$(stat -c %s "$OUT/DetectiveGenius-V2-test.apk")
-          echo "$SHA256  DetectiveGenius-V2-test.apk" > "$OUT/DetectiveGenius-V2-test.apk.sha256"
-          cp artifacts/android/ANDROID_TEST_INSTRUCTIONS.md "$OUT/" 2>/dev/null || true
+          printf '%s  %s\n' "$SHA256" "DetectiveGenius-V2-test.apk" > "$OUT/DetectiveGenius-V2-test.apk.sha256"
+          cp artifacts/android/ANDROID_TEST_INSTRUCTIONS.md "$OUT/ANDROID_TEST_INSTRUCTIONS.md" || fail "instructions are missing from the repository"
 
           echo "::notice::V2 test APK — package $PKG, version $VERSION_NAME ($VERSION_CODE), minSdk $MIN_SDK, targetSdk $TARGET_SDK"
-          echo "::notice::V2 test APK — size $SIZE bytes, sha256 $SHA256"
-          echo "::notice::V2 test APK — signer $SIGNER, debug key, assets match the built bundle"
-          sha256sum "$OUT/DetectiveGenius-V2-test.apk"
+          echo "::notice::V2 test APK — $SIZE bytes, sha256 $SHA256"
+          echo "::notice::V2 test APK — signer ${SIGNER:-Android Debug}, debug key, assets match the built bundle"
+          ls -l "$OUT"
 
       - name: Upload shell APK
         uses: actions/upload-artifact@v4
