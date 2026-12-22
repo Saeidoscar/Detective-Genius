@@ -22,6 +22,17 @@ An Android social-deduction party game built around private evidence, a hidden J
 
 The latest repository snapshot is **v1.0.1 (versionCode 2)**. The APK and the Android app source bundle the same game interface. The most recent merged change (PR #36) refreshed the presentation with a noir visual style, sealed-envelope interactions, and evidence dossiers.
 
+**Readiness status (2026-12-22):** this checkout is not a Play-ready release. The
+V2 client remains incomplete and has 0/21 parity flows verified on a device.
+Recent security hardening adds session tokens and fail-closed guest projections;
+the legacy V1 host does not yet publish those projections, so cross-device V1
+play is not considered verified or launch-ready in this source snapshot. See
+[`PROJECT_REVIEW_2026-12-22.md`](PROJECT_REVIEW_2026-12-22.md) for evidence and
+[`TODOLISTFINAL.md`](TODOLISTFINAL.md) for the remaining engineering and owner tasks.
+LAN requests still use cleartext HTTP: the bearer header prevents token leakage
+through URLs, but does not stop a LAN observer from capturing credentials or game
+traffic. Authenticated TLS or trusted pairing remains a launch blocker.
+
 This repository currently provides an **Android app and local-network game**, not a hosted online service. The interface contains Campaign, online multiplayer, and store concepts, but those screens should be treated as prototypes: this repository does not include an online backend, production matchmaking, an AI campaign service, payments, or a live coin economy. The implemented networking modules support host-authoritative local sessions. iOS, desktop, and PWA are not released targets.
 
 ## V2 migration status
@@ -114,6 +125,11 @@ Then see **[docs/operations/HOST_FROM_LAPTOP.md](docs/operations/HOST_FROM_LAPTO
 ./build-apk.sh
 ```
 
+Ordinary builds now write APKs under the ignored `build/apk-output/` directory,
+leaving the checked-in release artifacts untouched. CI explicitly sets
+`DG_APK_OUTPUT_DIR` to `release/` for its reproducibility check. To choose another
+output directory locally, set `DG_APK_OUTPUT_DIR=/absolute/path`.
+
 Toolchain versions are pinned in `scripts/toolchain.env`, and the build is byte-for-byte reproducible given those pins. Full details: [`docs/architecture/BUILD.md`](docs/architecture/BUILD.md).
 
 > The Gradle files describe an intended Compose app that never shipped — the runtime is a WebView — and `gradle/wrapper/` has no wrapper jar, so `gradle :app:assembleDebug` does not work. See `docs/architecture/PHASE_0_AUDIT.md`.
@@ -143,9 +159,12 @@ kotlin -classpath /tmp/dg-network com.detectivegenius.networking.tests.NetworkTe
 
 ```bash
 cd apps/client && npm ci
-npm test          # language purity, screens, no-rules guard
+npm test          # 84 React tests; launcher handles Node 22 localStorage
+npm run test:coverage
 npm run build     # typecheck + production bundle + precache manifest
+npm run check:shell
 npm run check:pwa # manifest, icons, no API caching
+node scripts/check-budget.mjs
 
 cd ../..
 node scripts/check-parity.mjs          # verify the M8 matrix against the repository
@@ -159,6 +178,10 @@ node scripts/phase-m8-retire-v1.mjs --rehearse  # do it in a throwaway copy and 
 claim cites evidence that does not exist, if a V1 screen loses its row, if the two
 language corpora differ, or if V1's frozen `index.html` changes. The matrix it generates
 is committed and compared in CI, so it cannot drift.
+
+`scripts/run-vitest.mjs` sets Node's localStorage backing file for Node 22+ before
+starting Vitest; this avoids depending on how the invoking shell or CI configures
+Node's experimental global storage.
 
 ### Web preview
 

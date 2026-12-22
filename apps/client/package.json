@@ -8,13 +8,13 @@
     "build": "tsc --noEmit && vite build && node scripts/build-precache.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "node scripts/run-vitest.mjs run",
+    "test:watch": "node scripts/run-vitest.mjs",
     "build:shell": "VITE_LAN_JOIN=true vite build && node scripts/build-precache.mjs",
     "cap:sync": "npm run build:shell && cap sync android",
     "check:shell": "node scripts/check-shell.mjs",
     "check:pwa": "node scripts/check-pwa.mjs",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "node scripts/run-vitest.mjs run --coverage"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.4",

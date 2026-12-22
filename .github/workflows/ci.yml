@@ -369,6 +369,7 @@ jobs:
       - name: Build 1
         env:
           DG_FORCE_PINNED_JDK: '1'
+          DG_APK_OUTPUT_DIR: ${{ github.workspace }}/release
         run: |
           ./build-apk.sh | tee /tmp/build-1.log
           sha256sum release/*.apk | tee /tmp/hash-1.txt
@@ -376,6 +377,7 @@ jobs:
       - name: Build 2 (fresh output, same toolchain)
         env:
           DG_FORCE_PINNED_JDK: '1'
+          DG_APK_OUTPUT_DIR: ${{ github.workspace }}/release
         run: |
           rm -rf build
           ./build-apk.sh | tee /tmp/build-2.log
