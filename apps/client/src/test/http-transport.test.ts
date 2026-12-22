@@ -15,6 +15,7 @@ function fakeFetch(responses: Array<() => Response>) {
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+const sessionToken = 'S'.repeat(43)
 
 const hostPollBody = {
   status: 'ok',
@@ -30,7 +31,7 @@ describe('HttpPollTransport', () => {
   it('adopts the server-assigned playerId instead of the one it sent', async () => {
     // The M4 prototype found /api/join ignores the client's id and assigns its own.
     const { impl } = fakeFetch([
-      () => json({ status: 'ok', roomId: 'DG-PROTO', playerId: 'p_ASSIGNED', gameState: {} }),
+      () => json({ status: 'ok', roomId: 'DG-PROTO', playerId: 'p_ASSIGNED', sessionToken, gameState: {} }),
       () => json(hostPollBody),
     ])
     const transport = new HttpPollTransport('http://host:8099', 'Browser', 10_000, impl)
@@ -41,7 +42,7 @@ describe('HttpPollTransport', () => {
 
   it('posts actions with the assigned id', async () => {
     const { impl, calls } = fakeFetch([
-      () => json({ status: 'ok', roomId: 'DG-PROTO', playerId: 'p_ASSIGNED' }),
+      () => json({ status: 'ok', roomId: 'DG-PROTO', playerId: 'p_ASSIGNED', sessionToken }),
       () => json(hostPollBody),
       () => json({ status: 'ok', roomId: 'DG-PROTO', gameState: hostPollBody.gameState }),
     ])
@@ -53,6 +54,8 @@ describe('HttpPollTransport', () => {
     const action = calls.find((c) => c.url.endsWith('/api/action'))
     const payload = JSON.parse(String(action?.init?.body))
     expect(payload.playerId).toBe('p_ASSIGNED')
+    expect(payload.sessionToken).toBeUndefined()
+    expect(new Headers(action?.init?.headers).get('Authorization')).toBe(`Bearer ${sessionToken}`)
     expect(payload.type).toBe('ready')
     expect(payload.payload).toEqual({ isReady: true })
   })
@@ -71,7 +74,7 @@ describe('HttpPollTransport', () => {
   it('polls with the assigned id and emits the parsed view', async () => {
     vi.useFakeTimers()
     const { impl, calls } = fakeFetch([
-      () => json({ status: 'ok', roomId: 'DG-PROTO', playerId: 'p_ASSIGNED' }),
+      () => json({ status: 'ok', roomId: 'DG-PROTO', playerId: 'p_ASSIGNED', sessionToken }),
       () => json(hostPollBody),
     ])
     const transport = new HttpPollTransport('http://host:8099', 'Browser', 50, impl)
@@ -83,7 +86,9 @@ describe('HttpPollTransport', () => {
     transport.close()
     vi.useRealTimers()
 
-    expect(calls.some((c) => c.url.includes('/api/poll?playerId=p_ASSIGNED'))).toBe(true)
+    const poll = calls.find((c) => c.url.includes('/api/poll?playerId=p_ASSIGNED'))
+    expect(poll?.url).not.toContain(sessionToken)
+    expect(new Headers(poll?.init?.headers).get('Authorization')).toBe(`Bearer ${sessionToken}`)
     expect(seen).toContain('lobby:p_ASSIGNED')
   })
 })
@@ -166,7 +171,7 @@ describe('HttpPollTransport link health', () => {
     return { impl, calls, pollCount: () => polls }
   }
 
-  const joinOk = () => json({ status: 'ok', roomId: 'DG-PROTO', playerId: 'p1' })
+  const joinOk = () => json({ status: 'ok', roomId: 'DG-PROTO', playerId: 'p1', sessionToken })
   const pollOk = () => json(hostPollBody)
   const network = () => {
     throw new Error('network down')
@@ -225,12 +230,15 @@ describe('HttpPollTransport link health', () => {
   })
 
   it('re-joins once when the host answers 409', async () => {
-    const joins: number[] = []
-    const impl = (async (input: RequestInfo | URL) => {
+    const joins: Array<{ body: Record<string, unknown>; headers: Headers }> = []
+    const impl = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       if (url.endsWith('/api/join')) {
-        joins.push(1)
-        return json({ status: 'ok', roomId: 'DG', playerId: `p_${joins.length}` })
+        joins.push({
+          body: JSON.parse(String(init?.body)) as Record<string, unknown>,
+          headers: new Headers(init?.headers),
+        })
+        return json({ status: 'ok', roomId: 'DG', playerId: `p_${joins.length}`, sessionToken })
       }
       if (url.includes('/api/poll')) return json(hostPollBody)
       return json({ status: 'error', code: 'UNKNOWN_PLAYER' }, 409)
@@ -239,9 +247,13 @@ describe('HttpPollTransport link health', () => {
     const transport = new HttpPollTransport('http://host:8099', 'B', 10_000, impl)
     await transport.connect()
     expect(joins).toHaveLength(1)
+    expect(joins[0]?.body.sessionToken).toBeUndefined()
+    expect(joins[0]?.headers.get('Authorization')).toBeNull()
 
     transport.send({ type: 'ready', isReady: true })
     await vi.waitFor(() => expect(joins).toHaveLength(2))
+    expect(joins[1]?.body.sessionToken).toBeUndefined()
+    expect(joins[1]?.headers.get('Authorization')).toBe(`Bearer ${sessionToken}`)
     // The new id from the second join is adopted, not the one we started with.
     expect(transport.assignedPlayerId).toBe('p_2')
     transport.close()
@@ -254,7 +266,7 @@ describe('HttpPollTransport link health', () => {
       if (url.endsWith('/api/join')) {
         bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>)
         // An old host ignores the id and assigns its own.
-        return json({ status: 'ok', roomId: 'DG', playerId: 'p_FROM_HOST' })
+        return json({ status: 'ok', roomId: 'DG', playerId: 'p_FROM_HOST', sessionToken })
       }
       return json(hostPollBody)
     }) as unknown as typeof fetch
@@ -276,7 +288,7 @@ describe('HttpPollTransport conditional polling', () => {
     const seen: Array<RequestInit | undefined> = []
     const impl = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
-      if (url.endsWith('/api/join')) return json({ status: 'ok', roomId: 'DG', playerId: 'p1' })
+      if (url.endsWith('/api/join')) return json({ status: 'ok', roomId: 'DG', playerId: 'p1', sessionToken })
       seen.push(init)
       const next = polls.shift()
       if (!next) throw new Error('unexpected poll')
@@ -306,8 +318,10 @@ describe('HttpPollTransport conditional polling', () => {
     await vi.advanceTimersByTimeAsync(1000) // second poll: 304
 
     // The first poll carried no conditional header; the second carried the ETag.
-    expect(seen[0]?.headers).toBeUndefined()
-    expect(seen[1]?.headers).toEqual({ 'If-None-Match': '"s-abc"' })
+    expect(new Headers(seen[0]?.headers).get('Authorization')).toBe(`Bearer ${sessionToken}`)
+    expect(new Headers(seen[0]?.headers).get('If-None-Match')).toBeNull()
+    expect(new Headers(seen[1]?.headers).get('Authorization')).toBe(`Bearer ${sessionToken}`)
+    expect(new Headers(seen[1]?.headers).get('If-None-Match')).toBe('"s-abc"')
 
     // A 304 is not a failure: the link never degrades, and no view is emitted.
     expect(statuses).toEqual(['connected'])

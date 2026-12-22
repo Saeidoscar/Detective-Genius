@@ -5082,6 +5082,7 @@ en: {
     // =========================================================================
     let isHostMode = false;
     let myPlayerId = "p1";
+    let lanSessionToken = "";
     let currentHostPort = 8080;
     let hostSyncInterval = null;
     let clientPollInterval = null;
@@ -5120,6 +5121,15 @@ en: {
 
     // Unified network request helper: uses native HttpURLConnection bridge on Android, fetch() on web
     async function dgNetworkRequest(method, endpoint, body = null) {
+        if (isHostMode && endpoint.includes('/api/action')) {
+            endpoint = endpoint.replace('/api/action', '/api/host/action');
+        }
+        if (isHostMode && endpoint.includes('/api/poll')) {
+            endpoint = endpoint.replace('/api/poll', '/api/host/poll');
+        }
+        const authHeader = !isHostMode && lanSessionToken
+            ? `Bearer ${lanSessionToken}`
+            : null;
         let url = endpoint;
         if (!endpoint.startsWith('http://') && !endpoint.startsWith('https://')) {
             const host = isHostMode ? '127.0.0.1' : (currentHostIp || '192.168.43.1');
@@ -5131,7 +5141,7 @@ en: {
         if (window.DetectiveNative && window.DetectiveNative.httpRequest) {
             try {
                 const bodyStr = body ? JSON.stringify(body) : null;
-                const respStr = window.DetectiveNative.httpRequest(method, url, bodyStr);
+                const respStr = window.DetectiveNative.httpRequest(method, url, bodyStr, authHeader);
                 if (respStr && respStr.trim().length > 0) {
                     const parsed = JSON.parse(respStr);
                     if (parsed.status === 'error' && parsed.code === 'NETWORK_ERROR') {
@@ -5152,7 +5162,10 @@ en: {
         try {
             const opts = {
                 method: method,
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(authHeader ? { Authorization: authHeader } : {})
+                },
                 signal: timer.signal
             };
             if (body) {
@@ -7326,6 +7339,7 @@ en: {
             const joinPayload = {
                 roomId: currentRoomId,
                 password: password,
+                playerId: myPlayerId,
                 player: {
                     id: myPlayerId,
                     nickname: joinNick,
@@ -7344,6 +7358,7 @@ en: {
             if (res && res.status === 'ok') {
                 isHostMode = false;
                 myPlayerId = res.playerId || myPlayerId;
+                lanSessionToken = res.sessionToken || "";
                 if (res.roomName) currentRoomName = res.roomName;
 
                 if (res.gameState) {
@@ -7417,6 +7432,7 @@ en: {
             // ================== HOST FLOW ==================
             isHostMode = true;
             myPlayerId = "p1";
+            lanSessionToken = "";
             currentHostPort = (window.location && window.location.port === '3000') ? 3000 : 8080;
             currentHostIp = detectHostIp();
 
@@ -9263,8 +9279,11 @@ en: {
             bubble.innerHTML = `
                 ${!m.isMe ? `<span style="font-size: 11px; font-weight: 700; color: var(--accent);">${escapeHtml(m.sender)}</span>` : ''}
                 <span>${escapeHtml(m.text)}</span>
-                <span class="chat-time">${m.time}</span>
             `;
+            const time = document.createElement('span');
+            time.className = 'chat-time';
+            time.textContent = String(m.time ?? '');
+            bubble.appendChild(time);
             container.appendChild(bubble);
         });
         container.scrollTop = container.scrollHeight;
