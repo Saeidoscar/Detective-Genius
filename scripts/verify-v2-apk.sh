@@ -10,6 +10,12 @@
 # Exit codes: 0 all checks passed · 1 a check failed · 2 a tool is missing.
 set -uo pipefail
 
+# Run from the repository root, whatever directory the caller used: every path
+# below is repository-relative, and the CI job for the shell sets a
+# working-directory of its own.
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$REPO_ROOT" || { echo "verify: FAILED — cannot enter $REPO_ROOT" >&2; exit 1; }
+
 APK_INPUT="${1:-}"
 OUT_DIR="artifacts/android"
 TARGET="$OUT_DIR/DetectiveGenius-V2-test.apk"
@@ -83,8 +89,10 @@ SIZE=$(stat -c %s "$TARGET")
 printf '%s  %s\n' "$SHA256" "DetectiveGenius-V2-test.apk" > "$TARGET.sha256" || fail "cannot write the checksum sidecar"
 [ -f artifacts/android/ANDROID_TEST_INSTRUCTIONS.md ] \
     || fail "artifacts/android/ANDROID_TEST_INSTRUCTIONS.md is missing"
-cp artifacts/android/ANDROID_TEST_INSTRUCTIONS.md "$OUT_DIR/ANDROID_TEST_INSTRUCTIONS.md" \
-    || fail "cannot copy the instructions next to the artifact"
+if [ ! artifacts/android/ANDROID_TEST_INSTRUCTIONS.md -ef "$OUT_DIR/ANDROID_TEST_INSTRUCTIONS.md" ]; then
+    cp artifacts/android/ANDROID_TEST_INSTRUCTIONS.md "$OUT_DIR/ANDROID_TEST_INSTRUCTIONS.md" \
+        || fail "cannot copy the instructions next to the artifact"
+fi
 
 step "APK: $SIZE bytes, sha256 $SHA256"
 step "V2 test APK verified: installs beside V1, debug-signed, assets current"

@@ -276,8 +276,9 @@ jobs:
         run: |
           # The logic lives in a script so it can be read and run by hand; this
           # wrapper exists only to make sure a silent failure still says where it
-          # died, because the run log is not always reachable.
-          bash -x scripts/verify-v2-apk.sh > /tmp/verify-apk.log 2>&1
+          # died, because the run log is not always reachable. The absolute path
+          # matters: this job's working-directory is apps/client.
+          bash -x "$GITHUB_WORKSPACE/scripts/verify-v2-apk.sh" > /tmp/verify-apk.log 2>&1
           status=$?
           if [ "$status" -ne 0 ]; then
             echo "::error::verify-v2-apk.sh exited $status"
