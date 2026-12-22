@@ -7,6 +7,6 @@
     "test": "node engine.test.js && node smoke.test.js && node toggles.test.js && node language.test.js"
   },
   "devDependencies": {
-    "jsdom": "^24.1.0"
+    "jsdom": "^31.3.0"
   }
 }
