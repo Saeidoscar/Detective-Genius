@@ -11,6 +11,10 @@ All notable changes to Detective Genius are documented here. This changelog foll
 
 ### Added
 
+- **V2's host has a wire.** `HostHttpGateway` (`networking/.../server/HostHttpGateway.kt`) exposes the authoritative host over HTTP — `POST /api/v2/join`, `GET /api/v2/state`, `POST /api/v2/intent`, `GET /api/v2/health` — with the session in a header, an allowlisted per-player projection, and every state change routed through `DetectiveHostServer.processPacket`, so duplicate messages, rate limits and phase rules apply on the wire. Additive: V1's routes are untouched, and a server with no gateway answers `404 NO_HOST`. Contract in `docs/architecture/API_CONTRACTS.md` §0.3; eleven tests over real sockets in the new `host-http` suite.
+- **The Android test build is verified, not assumed.** CI now checks the built APK's package id, version, SDK levels, signer (Android debug key, never the leaked V1 keystore) and whether its `assets/public/index.html` matches the bundle just built, publishes size and SHA-256 as annotations, and uploads `DetectiveGenius-V2-test-<sha>` (APK + `.sha256` + `artifacts/android/ANDROID_TEST_INSTRUCTIONS.md`, 30 days).
+- `docs/qa/ANDROID_TEST_RELEASE_AUDIT.md` — baseline audit for the Android test-release brief: what ran here, what could not (no JDK, SDK, Gradle or device in the agent sandbox), thirteen findings with evidence, and the exact status of every definition-of-done item.
+
 - **M8 parity harness.** `docs/qa/parity-checklist.json` records every flow V1 ships today as 21 parity rows plus one V2-only row, each citing its V1 evidence, its V2 evidence, a status and an open register item. `docs/qa/PARITY_MATRIX.md` is generated from it — no hand-written inventory.
 - `scripts/check-parity.mjs` grades the claims: `parity` needs a recorded device run, `verified-ci` needs a CI job that exists, every cited path must resolve, every V1 screen must be claimed or explicitly exempted, the two language corpora must stay identical, and V1's frozen `index.html` must keep its sha256.
 - `scripts/test-parity-gate.sh` proves the gate rejects nine specific false claims (run in CI).

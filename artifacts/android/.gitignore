@@ -1,0 +1,4 @@
+# Owner test builds land here (CI writes them; nothing here is committed).
+*.apk
+*.apk.sha256
+!ANDROID_TEST_INSTRUCTIONS.md

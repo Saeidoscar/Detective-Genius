@@ -83,6 +83,45 @@ build does not get LAN access. The bearer header avoids exposing tokens in URLs
 but does not provide transport encryption: current local HTTP traffic remains
 visible to LAN observers, and TLS or authenticated pairing is a launch blocker.
 
+### 0.3 The V2 host's wire (implemented 2026-12-22)
+
+`/api/v2/*` is the authoritative host's front door — the first transport that
+reaches `DetectiveHostServer` (rules, sessions, rate limits, projections) from
+another device. It is additive: the V1 relay routes above are untouched, and a
+server with no gateway attached answers `404 NO_HOST`.
+
+| Endpoint | Method | Auth | Body / headers | Answer |
+|---|---|---|---|---|
+| `/api/v2/join` | POST | room pin in the body | `{playerId?, nickname, avatarId?, pin}` | `{session, playerId, hostPlayerId, view}` |
+| `/api/v2/state` | GET | `X-DG-Session` header (`Authorization: Bearer` accepted) | — | `{view, events[]}` |
+| `/api/v2/intent` | POST | `X-DG-Session` header | `{type, messageId?, …}` | `{status, applied, view, events[], result?}` |
+| `/api/v2/health` | GET | none | — | `{protocol, roomPin, hostPlayerId, phase, players, hasJoker}` |
+
+Intent types: `ready`, `start`, `questions`, `answers`, `guess`, `accuseJoker`,
+`chat`, `typing`, `will`, `answerWill`, `skipWill`, `heartbeat`. Each becomes one
+`ClientPacket`, so duplicate `messageId`s, rate limits and phase checks apply on
+the wire exactly as they do in-process.
+
+Rules the wire enforces (all tested in `HostHttpApiTestSuite`):
+
+1. **The session decides identity.** The player acted on comes from the token; a
+   body that claims another player is `403 PLAYER_MISMATCH`.
+2. **Tokens never travel in a URL** — headers only, because URLs are logged.
+3. **Views are allowlisted.** `HostHttpGateway.encodeView` names each field; the
+   engine's DTO is never reflected. Joker-only material (`jokerCompleteDatabase`,
+   `jokerTarget`, `eligibleEliminationCount`, `jokerReveal`) is *omitted* for
+   detectives rather than zeroed, so a detective's payload cannot even show that
+   the fields exist.
+4. **Failures are refusals:** `401` without a session, `403` for another player's
+   session, `404` unknown route, `409` a valid intent the rules refuse, `429`
+   rate-limited, `400` malformed JSON / unknown intent / unknown suspect.
+5. A sealed package names nobody: `receivedPackages` carries question and answer
+   text without `authorId` or `answererId`.
+
+**Still missing around this wire:** nothing in the Android shell starts the host
+yet (register V2-1), so today the gateway is reachable only from a JVM test or a
+desktop host — not from the APK.
+
 ---
 
 ## 1. REST Endpoints

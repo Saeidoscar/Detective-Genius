@@ -106,6 +106,12 @@ if [ "$RUN_KOTLIN" = 1 ]; then
         run_kotlin_suite http-server \
             com.detectivegenius.networking.tests.HttpServerTestSuiteKt \
             packages/engine-core/src/commonMain networking/src/main/kotlin
+        # V2's host over the wire: join, ready, start, questions, answers,
+        # investigation, guesses and private chat, driven over real sockets
+        # against the real server (HostHttpGateway).
+        run_kotlin_suite host-http \
+            com.detectivegenius.networking.tests.HostHttpApiTestSuiteKt \
+            packages/engine-core/src/commonMain networking/src/main/kotlin
     else
         record "kotlin toolchain" FAIL
     fi

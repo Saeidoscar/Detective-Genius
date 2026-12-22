@@ -55,6 +55,15 @@ class EmbeddedHttpServer(
     var activePort: Int = preferredPort
         private set
 
+    /**
+     * The V2 front door, when this server is hosting a real match.
+     *
+     * Null keeps this server exactly what V1 ships: a state relay. Setting it
+     * adds the api/v2 endpoints and leaves every V1 route untouched, so the frozen V1
+     * bundle keeps working while V2 gets an authoritative host.
+     */
+    var hostGateway: HostHttpGateway? = null
+
     var currentRoomId: String = "DG-1842"
     var roomName: String = "اتاق کارآگاهان"
     var roomPassword: String = ""
@@ -443,6 +452,18 @@ class EmbeddedHttpServer(
                 }
                 method == "OPTIONS" -> {
                     HttpResponse(204, "text/plain", "")
+                }
+                // V2's protocol. Separate namespace, separate authority: the
+                // gateway validates sessions and answers with a per-player
+                // projection, never with the room state string below.
+                path.startsWith("/api/v2/") -> {
+                    val gateway = hostGateway
+                    if (gateway == null) {
+                        HttpResponse(404, "application/json", """{"status":"error","code":"NO_HOST","message":"This server is relaying V1 state, not hosting a match."}""")
+                    } else {
+                        val answer = gateway.handle(method, path, headers, queryParams, body)
+                        HttpResponse(answer.code, "application/json", answer.body)
+                    }
                 }
                 path == "/api/ping" || path == "/api/host-info" -> {
                     handlePing()

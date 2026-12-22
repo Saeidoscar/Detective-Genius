@@ -247,6 +247,38 @@ Scope stated instead of left ambiguous: the PWA happens to run in a desktop brow
 
 ---
 
+## V2 test-release findings (2026-12-22)
+
+A separate audit was written for the Android test-release brief:
+[docs/qa/ANDROID_TEST_RELEASE_AUDIT.md](qa/ANDROID_TEST_RELEASE_AUDIT.md). It holds
+thirteen findings with evidence; the ones that matter for a playable V2 are also
+issues: **V2-1** [#125] the shell has no host service, **V2-2** [#126] the client
+has no game loop, **V2-4** [#127] a round clock only advances on heartbeats,
+**V2-5** [#128] a host has no durable state. Two were fixed on the spot and are
+listed here as closed:
+
+**V2-12 — The authoritative host had no wire.** `medium`, P1 · ✅ **CLOSED (2026-12-22)**
+The rules, sessions, rate limits and per-player projections lived in
+`DetectiveHostServer`, reachable only from the same JVM; V1's HTTP server relays a
+state string and has no authority at all. `HostHttpGateway` is now the wire
+(`/api/v2/join|state|intent|health`), additive to V1's routes, with the contract in
+`docs/architecture/API_CONTRACTS.md` §0.3.
+*Evidence:* `scripts/verify-suites.sh --kotlin` → `PASS host-http` — eleven tests
+over real sockets: join, ready, start, three questions each, the answers the host
+assigned, a live investigation with one sealed package per player, a guess the host
+evaluates, a retried message applied once, private chat delivered only to its
+recipient, and only the Joker receiving the complete database.
+
+**V2-13 — A guess naming a player not in the room cost a mistake.** `low` · ✅ **CLOSED (2026-12-22)**
+The engine charges a mistake for any mismatch, so a client typo (`suspectId` for
+somebody who never joined) silently cost a life. The gateway now refuses it:
+`400 UNKNOWN_SUSPECT`, before the engine sees it.
+*Evidence:* `testGuessesAreEvaluatedByTheHost`, which also proves the Joker cannot
+solve mysteries and that a wrong guess decrements the remaining allowance by
+exactly one.
+
+---
+
 ## Tracking on GitHub
 
 | ID | Issue | Severity | Title |

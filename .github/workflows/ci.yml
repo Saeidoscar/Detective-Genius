@@ -267,12 +267,45 @@ jobs:
           fi
           echo "Package identity verified: V2 installs beside V1."
 
+      # The plan's deliverable, verified rather than assumed. Gradle saying
+      # BUILD SUCCESSFUL proves compilation; it does not prove the package id,
+      # the version, the SDK levels, the signer, or that the assets inside are
+      # the ones just built. Every one of those is checked here, and the values
+      # are printed as annotations so they are readable without the run log.
+      - name: Verify the V2 test APK
+        run: |
+          # The logic lives in a script so it can be read and run by hand; this
+          # wrapper exists only to make sure a silent failure still says where it
+          # died, because the run log is not always reachable. The absolute path
+          # matters: this job's working-directory is apps/client.
+          bash -x "$GITHUB_WORKSPACE/scripts/verify-v2-apk.sh" > /tmp/verify-apk.log 2>&1
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "::error::verify-v2-apk.sh exited $status"
+            tail -n 30 /tmp/verify-apk.log | while IFS= read -r line; do
+              echo "::error::${line:0:900}"
+            done
+            exit "$status"
+          fi
+          grep -E '^verify: ' /tmp/verify-apk.log | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+
       - name: Upload shell APK
         uses: actions/upload-artifact@v4
         with:
           name: shell-apk-${{ github.sha }}
           path: apps/client/android/app/build/outputs/apk/debug/*.apk
           retention-days: 14
+
+      # What the owner downloads: the same build, named as the plan asks, with
+      # its checksum and the install/test instructions beside it.
+      - name: Upload the owner test build
+        uses: actions/upload-artifact@v4
+        with:
+          name: DetectiveGenius-V2-test-${{ github.sha }}
+          path: artifacts/android/
+          retention-days: 30
 
   # Decision D-1 depends on this: the canonical rules must be able to leave the
   # JVM before a single line of React is written.
