@@ -11,19 +11,18 @@ import type {
  * The transport the host actually implements (ADR-0009).
  *
  * The host device runs `EmbeddedHttpServer` on 0.0.0.0 with these endpoints:
- *   POST /api/join   -> { playerId, roomId, roomName, gameState }
- *   GET  /api/poll   -> { status, roomId, gameState, ... }
- *   POST /api/action -> { status, gameState }
+ *   POST /api/join   -> { playerId, sessionToken, roomId, roomName, gameState }
+ *   GET  /api/poll   -> { status, roomId, gameState, ... } (session token required)
+ *   POST /api/action -> { status, gameState } (session token required)
  *
  * Three details come straight from the M4 prototype, not from theory:
  *
- *  1. `/api/join` **assigns** the playerId. The server now honours a supplied id
- *     when it is free (register item ENG-2), which is what makes rejoin-after-kill
- *     possible, but an older host still ignores it — so the client always adopts
- *     whatever the response says and never assumes its request won.
- *  2. The server speaks plain HTTP with `Access-Control-Allow-Origin: *`, so
- *     this works from the native shell and from a page the host serves itself —
- *     but not from an HTTPS page (mixed content).
+ *  1. `/api/join` issues a random session token bound to the returned playerId.
+ *     A requested existing id is reusable only with that token; always adopt
+ *     the server's response rather than assuming the request won.
+ *  2. LAN access is enabled only in the native shell (ADR-0009). The host
+ *     restricts browser origins and requires the per-join session token for
+ *     guest polls and actions.
  *  3. `gameState` is opaque JSON. This parser is defensive: it never invents a
  *     field, and a malformed payload is ignored rather than rendered as zeros.
  *
@@ -50,6 +49,7 @@ export const MAX_BACKOFF_MS = 8000
 
 export class HttpPollTransport implements MatchTransport {
   private playerId: string | null = null
+  private sessionToken: string | null = null
   private listeners = new Set<(view: MatchView) => void>()
   private statusListeners = new Set<(status: ConnectionState) => void>()
   private timer: ReturnType<typeof setTimeout> | null = null
@@ -72,22 +72,30 @@ export class HttpPollTransport implements MatchTransport {
 
   async connect(): Promise<void> {
     const payload: Record<string, unknown> = { nickname: this.nickname, avatarId: 'detective' }
-    if (this.desiredPlayerId !== null) payload.playerId = this.desiredPlayerId
+    const requestedPlayerId = this.playerId ?? this.desiredPlayerId
+    if (requestedPlayerId !== null) payload.playerId = requestedPlayerId
 
     const response = await this.fetchImpl(`${this.baseUrl}/api/join`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(this.sessionToken === null ? {} : { Authorization: `Bearer ${this.sessionToken}` }),
+      },
       body: JSON.stringify(payload),
     })
     if (!response.ok) throw new Error(`join failed: HTTP ${response.status}`)
 
-    const body = (await response.json()) as { playerId?: unknown }
+    const body = (await response.json()) as { playerId?: unknown; sessionToken?: unknown }
     // Adopt the server's id, whatever we asked for (see note 1).
     if (typeof body.playerId === 'string' && body.playerId.length > 0) {
       this.playerId = body.playerId
     } else {
       throw new Error('join response did not include a playerId')
     }
+    if (typeof body.sessionToken !== 'string' || body.sessionToken.length < 40) {
+      throw new Error('join response did not include a valid session token')
+    }
+    this.sessionToken = body.sessionToken
 
     this.closed = false
     this.failures = 0
@@ -114,10 +122,13 @@ export class HttpPollTransport implements MatchTransport {
   }
 
   send(intent: MatchIntent): void {
-    if (!this.playerId) throw new Error('send() before connect()')
+    if (!this.playerId || !this.sessionToken) throw new Error('send() before connect()')
     void this.fetchImpl(`${this.baseUrl}/api/action`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.sessionToken}`,
+      },
       body: JSON.stringify({
         playerId: this.playerId,
         type: intent.type,
@@ -160,7 +171,6 @@ export class HttpPollTransport implements MatchTransport {
     if (this.rejoining || this.closed) return
     this.rejoining = true
     try {
-      this.playerId = null
       await this.connect()
     } catch {
       this.recordFailure()
@@ -204,7 +214,12 @@ export class HttpPollTransport implements MatchTransport {
       const url = `${this.baseUrl}/api/poll?playerId=${encodeURIComponent(this.playerId)}`
       const response = await this.fetchImpl(
         url,
-        this.etag === null ? undefined : { headers: { 'If-None-Match': this.etag } },
+        {
+          headers: {
+            Authorization: `Bearer ${this.sessionToken}`,
+            ...(this.etag === null ? {} : { 'If-None-Match': this.etag }),
+          },
+        },
       )
 
       // 304: the host says "nothing has changed since your last poll". That is

@@ -17,35 +17,41 @@
 
 ## 0. The transport that actually exists (implemented & verified)
 
-Served by `EmbeddedHttpServer` on the host device, bound to `0.0.0.0`, every
-response JSON, every response carrying `Access-Control-Allow-Origin: *`.
+Served by `EmbeddedHttpServer` on the host device, bound to `0.0.0.0`. Browser
+origins are allowlisted (`localhost` development/native origins); requests with
+other explicit origins are rejected. Guest sessions use a random server-issued
+bearer token.
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/ping` | liveness + room summary |
 | GET | `/api/host-info` | room id, name, host nickname, port |
-| POST | `/api/join` | join a room; the server adopts a well-formed client `playerId` (or V1's `player.id`) and assigns one otherwise |
-| GET | `/api/poll` | poll for authoritative state; answers `304` when `If-None-Match` matches the state's `ETag` |
-| GET | `/api/room/state` | current state snapshot (same `ETag`/`304` support) |
-| POST | `/api/action` | submit a player intent; `409 UNKNOWN_PLAYER` when the id is not one this host knows |
-| POST | `/api/sync` | host-side state sync (the host's own state) |
-| POST | `/api/sync/public` | host-side **guest-visible projection** (see below) |
+| POST | `/api/join` | join a room; returns a server-assigned `playerId` and random `sessionToken`; reusing an existing ID requires `Authorization: Bearer <sessionToken>` |
+| GET | `/api/poll` | poll for the guest projection; requires `playerId` plus bearer authorization; answers `304` when `If-None-Match` matches |
+| GET | `/api/room/state` | guest projection snapshot (same bearer and `ETag` requirements) |
+| POST | `/api/action` | submit an intent; requires matching `playerId` and bearer authorization, otherwise `409` and no queueing |
+| GET/POST | `/api/host/poll`, `/api/host/action` | host-only routes, accepted from loopback only |
+| POST | `/api/sync` | private host state sync, accepted from loopback only |
+| POST | `/api/sync/public` | host-loopback-only guest projection (see below) |
 
-Verified from inside Chromium 131 (join → poll → action → ping: all 200) and by
-`HttpServerTestSuite`, which starts the real server and speaks real HTTP: id
-adoption, `409` on an unknown player, the 1 MB cap, the projection boundary and
-`ETag`/`304`.
+Verified by `HttpServerTestSuite`, which starts the real server and speaks real
+HTTP: token issuance and rejoin, ID impersonation rejection, unauthenticated
+poll/action rejection, host-only routes, the 1 MB cap, fail-closed projection,
+and `ETag`/`304`. Session tokens are accepted only in the `Authorization`
+header, not in query strings or action bodies.
 
 ### 0.1 The guest view (register item HOST-01)
 
 There are two states: the host's, and the one guests are allowed to see.
 
-- `POST /api/sync` stores the host's state. If no projection has ever been
-  published it is also what guests receive — that keeps V1 (frozen) working.
+- `POST /api/sync` stores the host's private state. Guests never receive it.
 - `POST /api/sync/public` stores the projection. **From that moment the
   projection is the only thing served to guests**, for the rest of the session;
   there is no fallback, because a fallback would be the leak the endpoint exists
   to prevent. An empty body is refused (`400 EMPTY_STATE`).
+- Before a projection is published, guest endpoints return an empty state.
+  The V1 host currently does not publish this projection, so V1 cross-device
+  play is not considered usable or verified until a safe projection is wired.
 - Every guest-facing response uses it: `/api/join`, `/api/poll`,
   `/api/room/state`, `/api/action`. `GET /api/ping` still reports the room, and
   the host-side `getRoomState()`/`drainPending*` APIs still see the private state.
@@ -71,9 +77,11 @@ moves ~9 KB per poll per guest at 1 Hz; with `304` an unchanged state costs a
 header-only response, taking the host from ~252 MB/hour to a few MB/hour between
 changes.
 
-**Who may call it:** the native shell, or a page the host itself serves over plain
-HTTP. **Not** an HTTPS-hosted web app — the browser blocks that as mixed content.
-That is a browser rule, measured in M4, not a limitation of this API.
+**Who may call it:** the host process via loopback for state sync, and an
+authenticated guest via the native shell for polling/actions. The public web
+build does not get LAN access. The bearer header avoids exposing tokens in URLs
+but does not provide transport encryption: current local HTTP traffic remains
+visible to LAN observers, and TLS or authenticated pairing is a launch blocker.
 
 ---
 

@@ -233,10 +233,12 @@ class DetectiveNativeBridge(private val context: Context) {
                             val p = portMatch?.groupValues?.get(1)?.toIntOrNull() ?: 8080
                             val roomIdMatch = Regex("\"roomId\"\\s*:\\s*\"([^\"]+)\"").find(msg)
                             val rId = roomIdMatch?.groupValues?.get(1) ?: "DG-1842"
-
-                            val withIp = if (!msg.contains("\"hostIp\"") || msg.contains("\"hostIp\":\"\"")) {
-                                msg.replaceFirst("{", "{\"hostIp\":\"$senderIp\",")
-                            } else msg
+                            val withIp = Regex("\"hostIp\"\\s*:\\s*\"[^\"]*\"")
+                                .replace(msg, "\"hostIp\":\"$senderIp\"")
+                                .let {
+                                    if (it.contains("\"hostIp\"")) it
+                                    else it.replaceFirst("{", "{\"hostIp\":\"$senderIp\",")
+                                }
 
                             val key = "$rId@$senderIp:$p"
                             cachedDiscoveredRooms[key] = CachedRoom(withIp, System.currentTimeMillis())
@@ -411,6 +413,7 @@ class DetectiveNativeBridge(private val context: Context) {
     }
 
     private fun probeHttpRoom(ip: String, port: Int): String? {
+        if (!isPrivateIpv4(ip)) return null
         var conn: HttpURLConnection? = null
         return try {
             val url = URL("http://$ip:$port/api/ping")
@@ -441,7 +444,7 @@ class DetectiveNativeBridge(private val context: Context) {
      * Connect/read timeouts capped at 1500ms to eliminate UI thread latency.
      */
     @JavascriptInterface
-    fun httpRequest(method: String, urlString: String, body: String?): String {
+    fun httpRequest(method: String, urlString: String, body: String?, authorizationHeader: String?): String {
         var conn: HttpURLConnection? = null
         return try {
             val url = URL(urlString)
@@ -450,9 +453,7 @@ class DetectiveNativeBridge(private val context: Context) {
                 return """{"status":"error","code":"SECURITY_ERROR","message":"Invalid protocol: only HTTP/HTTPS allowed."}"""
             }
             val host = url.host.lowercase()
-            val isLocal = host == "localhost" || host == "127.0.0.1" ||
-                    host.startsWith("192.168.") || host.startsWith("10.") ||
-                    (host.startsWith("172.") && isPrivateClassB(host))
+            val isLocal = host == "localhost" || isPrivateIpv4(host)
             if (!isLocal) {
                 return """{"status":"error","code":"SECURITY_ERROR","message":"Only local network destinations are permitted."}"""
             }
@@ -462,6 +463,11 @@ class DetectiveNativeBridge(private val context: Context) {
             conn.connectTimeout = 1500
             conn.readTimeout = 1500
             conn.setRequestProperty("Accept", "application/json")
+            if (authorizationHeader != null &&
+                Regex("^Bearer [A-Za-z0-9_-]{43}$").matches(authorizationHeader)
+            ) {
+                conn.setRequestProperty("Authorization", authorizationHeader)
+            }
 
             if (body != null && body.isNotEmpty() && (method.equals("POST", ignoreCase = true) || method.equals("PUT", ignoreCase = true))) {
                 conn.doOutput = true
@@ -596,10 +602,16 @@ class DetectiveNativeBridge(private val context: Context) {
                 ((i shr 24) and 0xFF))
     }
 
-    private fun isPrivateClassB(host: String): Boolean {
+    private fun isPrivateIpv4(host: String): Boolean {
         val parts = host.split(".")
         if (parts.size != 4) return false
-        val second = parts[1].toIntOrNull() ?: return false
-        return second in 16..31
+        val octets = parts.map { it.toIntOrNull() ?: return false }
+        if (octets.any { it !in 0..255 }) return false
+        val a = octets[0]
+        val b = octets[1]
+        return a == 10 ||
+            (a == 172 && b in 16..31) ||
+            (a == 192 && b == 168) ||
+            (a == 127)
     }
 }

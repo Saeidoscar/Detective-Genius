@@ -81,7 +81,7 @@ mechanic drops" is kept honest: the exemption is visible, dated by its issue, an
 
 ## V1 screen inventory
 
-Derived from `app/src/main/assets/www/index.html` (sha256 `f16c3424c7fd…`). Every screen is either claimed above or exempt.
+Derived from `app/src/main/assets/www/index.html` (sha256 `2c047ad1639d…`). Every screen is either claimed above or exempt.
 
 | V1 screen | Covered by |
 |---|---|

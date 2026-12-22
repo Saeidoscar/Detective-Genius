@@ -4,6 +4,7 @@ import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.security.MessageDigest
+import java.security.SecureRandom
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -11,6 +12,8 @@ import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
+import java.util.Base64
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
@@ -31,6 +34,7 @@ class EmbeddedHttpServer(
         /** How much of an over-sized body we still read, so the client sees our 413. */
         const val MAX_DRAIN_BYTES = 4 * 1024 * 1024
         const val MAX_PENDING_QUEUE = 200
+        const val MAX_SESSIONS = 19
 
         /**
          * A client-chosen player id is opaque to this server, but it is echoed
@@ -40,6 +44,7 @@ class EmbeddedHttpServer(
          * and must keep working.
          */
         private val PLAYER_ID_PATTERN = Regex("^[A-Za-z0-9_-]{1,64}$")
+        private val SESSION_TOKEN_PATTERN = Regex("^[A-Za-z0-9_-]{40,64}$")
     }
 
     private var serverSocket: ServerSocket? = null
@@ -63,20 +68,17 @@ class EmbeddedHttpServer(
      *
      * The host's full state contains things a guest must never receive — above
      * all `jokerPlayerId`, which V1's guest bundle uses to reason about the game
-     * and which consequently tells every player who the Joker is. Until now the
-     * server served the host's state to everyone, because it had no notion of a
-     * public one.
+     * and which consequently tells every player who the Joker is.
      *
-     * A host may publish a projection here (`POST /api/sync/public`). Once it
-     * has, **only** the projection is served — for the rest of the session it
-     * never falls back to the private state, because a fallback would be exactly
-     * the leak this exists to prevent. Null means "no projection published yet",
-     * in which case the legacy behaviour is kept so that V1 (frozen) still works.
+     * A host may publish a projection here (`POST /api/sync/public`). Until it
+     * has, guest endpoints return an empty, fail-closed state. Once it exists,
+     * only that projection is served and the private state is never a fallback.
      */
     private val publicStateRef = AtomicReference<String?>(null)
     private val pendingJoins = ConcurrentLinkedQueue<String>() // Raw JSON strings
     private val pendingActions = ConcurrentLinkedQueue<String>() // Raw JSON strings
     private val connectedPlayers = ConcurrentHashMap<String, Long>() // playerId -> lastSeen
+    private val playerSessions = ConcurrentHashMap<String, String>() // playerId -> bearer token
 
     fun start(
         roomId: String,
@@ -103,6 +105,7 @@ class EmbeddedHttpServer(
         pendingJoins.clear()
         pendingActions.clear()
         connectedPlayers.clear()
+        playerSessions.clear()
 
         // Try preferred port, fallback to alternatives if busy
         val candidatePorts = listOf(preferredPort, 8081, 8888, 9090, 0)
@@ -255,10 +258,10 @@ class EmbeddedHttpServer(
     /** True once the host has published a projection (guests no longer see the full state). */
     fun hasPublicState(): Boolean = publicStateRef.get() != null
 
-    /** The state a guest receives: the projection when one exists, else the full state. */
+    /** The state a guest receives: projection only; no private-state fallback. */
     fun getGuestState(): String = guestState()
 
-    private fun guestState(): String = publicStateRef.get() ?: roomStateRef.get()
+    private fun guestState(): String = publicStateRef.get() ?: "{}"
 
     fun drainPendingJoins(): String {
         val list = mutableListOf<String>()
@@ -297,6 +300,36 @@ class EmbeddedHttpServer(
         val regex = Regex("\"$field\"\\s*:\\s*\"([^\"]*)\"")
         return regex.find(json)?.groupValues?.get(1) ?: ""
     }
+
+    private fun generatePlayerId(): String {
+        var id: String
+        do {
+            id = "p_${UUID.randomUUID()}"
+        } while (playerSessions.containsKey(id))
+        return id
+    }
+
+    private fun generateSessionToken(): String {
+        val bytes = ByteArray(32)
+        SecureRandom().nextBytes(bytes)
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+    }
+
+    private fun isValidSession(playerId: String?, token: String): Boolean {
+        if (playerId.isNullOrBlank() || !SESSION_TOKEN_PATTERN.matches(token)) return false
+        val expected = playerSessions[playerId] ?: return false
+        if (!MessageDigest.isEqual(expected.toByteArray(Charsets.UTF_8), token.toByteArray(Charsets.UTF_8))) return false
+        return true
+    }
+
+    private fun isAllowedOrigin(origin: String): Boolean =
+        origin in setOf(
+            "http://localhost",
+            "http://localhost:3000",
+            "http://localhost:5173",
+            "http://127.0.0.1",
+            "http://127.0.0.1:3000",
+        )
 
     /** One CRLF-terminated header line, as bytes. Null only at end of stream. */
     private fun readHttpLine(input: InputStream): ByteArray? {
@@ -405,6 +438,9 @@ class EmbeddedHttpServer(
             } else ""
 
             val response = when {
+                headers["origin"]?.let(::isAllowedOrigin) == false -> {
+                    HttpResponse(403, "application/json", """{"status":"error","code":"ORIGIN_DENIED"}""")
+                }
                 method == "OPTIONS" -> {
                     HttpResponse(204, "text/plain", "")
                 }
@@ -412,21 +448,27 @@ class EmbeddedHttpServer(
                     handlePing()
                 }
                 path == "/api/join" && method == "POST" -> {
-                    handleJoin(body)
+                    handleJoin(body, headers)
                 }
                 path == "/api/poll" || path == "/api/room/state" -> {
                     handlePoll(queryParams, headers)
                 }
+                path == "/api/host/poll" && socket.inetAddress.isLoopbackAddress -> {
+                    handleHostPoll()
+                }
                 path == "/api/action" && method == "POST" -> {
-                    handleAction(body)
+                    handleAction(body, false, headers)
+                }
+                path == "/api/host/action" && method == "POST" && socket.inetAddress.isLoopbackAddress -> {
+                    handleAction(body, true, headers)
                 }
                 // The guest-visible projection must be matched before the generic
                 // sync route so `/api/sync/public` can never fall through to it.
                 (path == "/api/sync/public" || path == "/api/room/sync/public") && method == "POST" -> {
-                    handlePublicSync(body)
+                    handlePublicSync(body, socket.inetAddress.isLoopbackAddress)
                 }
                 (path == "/api/sync" || path == "/api/room/sync") && method == "POST" -> {
-                    handleSync(body)
+                    handleSync(body, socket.inetAddress.isLoopbackAddress)
                 }
                 else -> {
                     HttpResponse(404, "application/json", "{\"status\":\"error\",\"message\":\"Not Found\"}")
@@ -448,9 +490,13 @@ class EmbeddedHttpServer(
                 append("Content-Type: ${response.contentType}\r\n")
                 append("Content-Length: ${respBytes.size}\r\n")
                 if (response.etag != null) append("ETag: ${response.etag}\r\n")
-                append("Access-Control-Allow-Origin: *\r\n")
-                append("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n")
-                append("Access-Control-Allow-Headers: *\r\n")
+                val origin = headers["origin"]
+                if (origin != null && isAllowedOrigin(origin)) {
+                    append("Access-Control-Allow-Origin: $origin\r\n")
+                    append("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n")
+                    append("Access-Control-Allow-Headers: Authorization, Content-Type, If-None-Match\r\n")
+                    append("Vary: Origin\r\n")
+                }
                 append("Connection: close\r\n\r\n")
             }
 
@@ -476,7 +522,7 @@ class EmbeddedHttpServer(
         return HttpResponse(200, "application/json", json)
     }
 
-    private fun handleJoin(body: String): HttpResponse {
+    private fun handleJoin(body: String, headers: Map<String, String>): HttpResponse {
         // 1. Password check if room is password protected
         if (roomPassword.isNotEmpty()) {
             val suppliedPw = extractJsonField(body, "password")
@@ -493,19 +539,37 @@ class EmbeddedHttpServer(
             return HttpResponse(400, "application/json", err)
         }
 
-        // The client's own id, when it has one: `playerId` is the V2 transport's
-        // field, `id` is what V1 sends inside its player block. Honouring it is
-        // what makes rejoin-after-kill possible (register items ENG-2 and CLI-2).
-        // A caller that has never been here simply asks for a seat and gets one.
+        // A supplied identity can be reused only with its previously issued
+        // bearer token. This prevents a second LAN client claiming an occupied id.
         val now = System.currentTimeMillis()
         val requestedId = extractJsonField(body, "playerId").ifEmpty { extractJsonField(body, "id") }
-        val playerId = if (PLAYER_ID_PATTERN.matches(requestedId)) requestedId else "p_$now"
-
-        connectedPlayers[playerId] = now
+        val suppliedToken = bearerToken(headers).orEmpty()
+        val (playerId, sessionToken) = synchronized(playerSessions) {
+            val existing = playerSessions[requestedId]
+            val canResume = PLAYER_ID_PATTERN.matches(requestedId) &&
+                existing != null && SESSION_TOKEN_PATTERN.matches(suppliedToken) &&
+                MessageDigest.isEqual(existing.toByteArray(Charsets.UTF_8), suppliedToken.toByteArray(Charsets.UTF_8))
+            if (!canResume && playerSessions.size >= MAX_SESSIONS) {
+                return HttpResponse(429, "application/json", """{"status":"error","code":"ROOM_FULL"}""")
+            }
+            val assignedId = when {
+                canResume -> requestedId
+                PLAYER_ID_PATTERN.matches(requestedId) && existing == null -> requestedId
+                else -> generatePlayerId()
+            }
+            val token = if (canResume) requireNotNull(existing) else generateSessionToken()
+            playerSessions[assignedId] = token
+            connectedPlayers[assignedId] = now
+            assignedId to token
+        }
 
         // Extract player json block
         val playerBlockRegex = Regex("\"player\"\\s*:\\s*(\\{[^}]+\\})")
-        val playerBlock = playerBlockRegex.find(body)?.groupValues?.get(1) ?: body
+        val playerBlock = (playerBlockRegex.find(body)?.groupValues?.get(1) ?: body).let { raw ->
+            Regex("(\"(?:id|playerId)\"\\s*:\\s*\")[^\"]*(\")").replace(raw) { match ->
+                "${match.groupValues[1]}$playerId${match.groupValues[2]}"
+            }
+        }
 
         if (pendingJoins.size >= MAX_PENDING_QUEUE) {
             pendingJoins.poll()
@@ -515,7 +579,7 @@ class EmbeddedHttpServer(
         // The guest view, not the host's: this response goes to the guest (HOST-01).
         val state = guestState()
         val safeName = roomName.replace("\"", "\\\"")
-        val resp = """{"status":"ok","roomId":"$currentRoomId","roomName":"$safeName","hostIp":"$hostIp","playerId":"$playerId","gameState":$state}"""
+        val resp = """{"status":"ok","roomId":"$currentRoomId","roomName":"$safeName","hostIp":"$hostIp","playerId":"$playerId","sessionToken":"$sessionToken","gameState":$state}"""
         return HttpResponse(200, "application/json", resp)
     }
 
@@ -524,9 +588,11 @@ class EmbeddedHttpServer(
         headers: Map<String, String>,
     ): HttpResponse {
         val playerId = queryParams["playerId"]
-        if (playerId != null && playerId.isNotEmpty()) {
-            connectedPlayers[playerId] = System.currentTimeMillis()
+        val token = bearerToken(headers).orEmpty()
+        if (!isValidSession(playerId, token)) {
+            return HttpResponse(409, "application/json", """{"status":"error","code":"INVALID_SESSION"}""")
         }
+        if (playerId != null) connectedPlayers[playerId] = System.currentTimeMillis()
 
         val state = guestState()
         val etag = stateEtag(state)
@@ -558,7 +624,8 @@ class EmbeddedHttpServer(
      * touch room name, password or nickname: those come from the host's own sync,
      * and a guest must not be able to rename the room by publishing "public" state.
      */
-    private fun handlePublicSync(body: String): HttpResponse {
+    private fun handlePublicSync(body: String, isLoopback: Boolean): HttpResponse {
+        if (!isLoopback) return HttpResponse(403, "application/json", """{"status":"error","code":"HOST_ONLY"}""")
         if (body.isBlank()) {
             val err = """{"status":"error","code":"EMPTY_STATE","message":"Public state must not be empty."}"""
             return HttpResponse(400, "application/json", err)
@@ -568,35 +635,40 @@ class EmbeddedHttpServer(
         return HttpResponse(200, "application/json", resp)
     }
 
-    private fun handleAction(body: String): HttpResponse {
-        // Who claims to be acting. An empty claim is V1-era traffic from the host
-        // device itself, which is trusted by construction (it is this process).
+    private fun handleAction(
+        body: String,
+        isAuthorizedHost: Boolean,
+        headers: Map<String, String>,
+    ): HttpResponse {
         val claimed = extractJsonField(body, "playerId")
-        val known = claimed.isEmpty() || connectedPlayers.containsKey(claimed)
+        val token = bearerToken(headers).orEmpty()
+        val known = isAuthorizedHost || isValidSession(claimed, token)
+        val state = guestState()
 
+        if (!known) {
+            val resp = """{"status":"error","code":"UNKNOWN_PLAYER","applied":false,"roomId":"$currentRoomId","gameState":$state}"""
+            return HttpResponse(409, "application/json", resp)
+        }
+
+        if (!isAuthorizedHost) connectedPlayers[claimed] = System.currentTimeMillis()
         if (body.isNotEmpty()) {
             if (pendingActions.size >= MAX_PENDING_QUEUE) {
                 pendingActions.poll()
             }
             pendingActions.add(body)
         }
-        val state = guestState()
-
-        if (!known) {
-            // The action is still queued, because V1's host UI can send one from an
-            // id this server has not seen yet and V1 is frozen. But the answer is
-            // no longer a silent 200: a client that keeps its own id is told that
-            // the host does not know it, and can re-join (ENG-2). `applied: true`
-            // says plainly that the queue did receive it anyway.
-            val resp = """{"status":"error","code":"UNKNOWN_PLAYER","applied":true,"roomId":"$currentRoomId","gameState":$state}"""
-            return HttpResponse(409, "application/json", resp)
-        }
 
         val resp = """{"status":"ok","roomId":"$currentRoomId","gameState":$state}"""
         return HttpResponse(200, "application/json", resp)
     }
 
-    private fun handleSync(body: String): HttpResponse {
+    private fun bearerToken(headers: Map<String, String>): String? =
+        Regex("^Bearer ([A-Za-z0-9_-]{43})$").matchEntire(headers["authorization"].orEmpty())
+            ?.groupValues
+            ?.get(1)
+
+    private fun handleSync(body: String, isLoopback: Boolean): HttpResponse {
+        if (!isLoopback) return HttpResponse(403, "application/json", """{"status":"error","code":"HOST_ONLY"}""")
         if (body.isNotEmpty()) {
             roomStateRef.set(body)
             val newName = extractJsonField(body, "roomName")
@@ -606,8 +678,17 @@ class EmbeddedHttpServer(
             val newNick = extractJsonField(body, "hostNickname")
             if (newNick.isNotEmpty()) hostNickname = newNick
         }
+
         val resp = """{"status":"ok","roomId":"$currentRoomId"}"""
         return HttpResponse(200, "application/json", resp)
+    }
+
+    private fun handleHostPoll(): HttpResponse {
+        val state = roomStateRef.get()
+        val etag = stateEtag(state)
+        val safeName = roomName.replace("\"", "\\\"")
+        val resp = """{"status":"ok","roomId":"$currentRoomId","roomName":"$safeName","hostIp":"$hostIp","gameState":$state}"""
+        return HttpResponse(200, "application/json", resp, etag)
     }
 
     data class HttpResponse(

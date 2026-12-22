@@ -84,6 +84,24 @@ async function test(name, fn) {
         assert.ok(texts.includes('smoke-test-message'));
     });
 
+    await test('Chat: untrusted timestamp renders as text, not markup', async () => {
+        const hostileTime = '<img src=x onerror="window.__chatInjected=true">';
+        page(`
+            window.__chatInjected = false;
+            activeChatTab = 0;
+            groupChatMessages = [{
+                isMe: false,
+                sender: '<script>window.__chatInjected=true</script>',
+                text: '<img src=x onerror="window.__chatInjected=true">',
+                time: ${JSON.stringify(hostileTime)}
+            }];
+            renderChatMessages();
+        `);
+        assert.strictEqual(json("document.querySelector('#chatMessageList img, #chatMessageList script')"), null);
+        assert.strictEqual(json("document.querySelector('#chatMessageList .chat-time').textContent"), hostileTime);
+        assert.strictEqual(json("window.__chatInjected"), false);
+    });
+
     await test('Scenario replay: perspective player resolves and solves stay 1-based', async () => {
         page("loadMatchScenario('scenario_1_detective_win')");
         assert.strictEqual(json('resolveActiveViewingPlayerId()'), 'p1');
