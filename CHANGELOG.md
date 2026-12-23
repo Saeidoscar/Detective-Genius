@@ -11,6 +11,17 @@ All notable changes to Detective Genius are documented here. This changelog foll
 
 ### Added
 
+- **V2 can play a game again.** The client now speaks the host's `/api/v2` wire and renders the whole
+  loop: first-run onboarding (V1's seven rule cards), lobby with ready/start, three-question authoring,
+  anonymous answering, the case board (round, host deadline, remaining mistakes, four mysteries,
+  accusation, last will, dealt package, public evidence), public/private chat, and the game-over screen
+  with the Joker reveal. `apps/client/src/transport/hostApi.ts` is the transport — session token in a
+  header, 1 Hz poll with backoff, event queue for chat — and every screen renders host facts only.
+  57 new tests (131 in the client), coverage 94.99 / 85.18 / 85.98 / 94.99 against floors of
+  90 / 84 / 78 / 90, bundle 106.3 KB gz of a 150 KB budget.
+- **Parity moved from 6 partial / 13 missing to 16 partial / 3 missing** (`docs/qa/PARITY_MATRIX.md`),
+  now with a per-row narrative in `docs/migration/V1_TO_V2_MIGRATION.md`. Still 0 of 21 rows played on a
+  device: `partial` means "implemented and tested against the wire", not "played".
 - **V2's host has a wire.** `HostHttpGateway` (`networking/.../server/HostHttpGateway.kt`) exposes the authoritative host over HTTP — `POST /api/v2/join`, `GET /api/v2/state`, `POST /api/v2/intent`, `GET /api/v2/health` — with the session in a header, an allowlisted per-player projection, and every state change routed through `DetectiveHostServer.processPacket`, so duplicate messages, rate limits and phase rules apply on the wire. Additive: V1's routes are untouched, and a server with no gateway answers `404 NO_HOST`. Contract in `docs/architecture/API_CONTRACTS.md` §0.3; eleven tests over real sockets in the new `host-http` suite.
 - **The Android test build is verified, not assumed.** CI now checks the built APK's package id, version, SDK levels, signer (Android debug key, never the leaked V1 keystore) and whether its `assets/public/index.html` matches the bundle just built, publishes size and SHA-256 as annotations, and uploads `DetectiveGenius-V2-test-<sha>` (APK + `.sha256` + `artifacts/android/ANDROID_TEST_INSTRUCTIONS.md`, 30 days).
 - `docs/qa/ANDROID_TEST_RELEASE_AUDIT.md` — baseline audit for the Android test-release brief: what ran here, what could not (no JDK, SDK, Gradle or device in the agent sandbox), thirteen findings with evidence, and the exact status of every definition-of-done item.

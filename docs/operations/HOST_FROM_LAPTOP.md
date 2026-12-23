@@ -53,7 +53,7 @@ Notes that matter:
   is fine; publishing an update from this repository is not (see
   [`docs/OWNER_ACTIONS.md`](../OWNER_ACTIONS.md) A1–A2).
 - **The V2 preview is a different app** (`com.detectivegenius.online`), so it
-  installs *alongside* this one instead of replacing it. It has three screens and
+  installs *alongside* this one instead of replacing it. It now renders the whole game loop and
   **cannot host** — it can only join a V1 room. Its APK is built by CI
   (`shell-apk-<sha>` artifact under *Actions → CI → Android shell (Capacitor)*,
   kept 7 days). Install it only if you want to see the new client.

@@ -1,8 +1,21 @@
 import { create } from 'zustand'
 import type { ConnectionState, MatchView } from '../transport/types'
+import type { HostChatEvent, HostEvent, HostView } from '../transport/hostApi'
+import { isChatEvent } from '../transport/hostApi'
 import i18n, { setLanguage, type Language } from '../i18n'
+import { initialScreen } from './onboarding'
 
-export type Screen = 'home' | 'lobby' | 'table'
+/**
+ * Which screen is showing.
+ *
+ * `table` is the read-only view used with V1's relay host; the host-driven
+ * screens (`questions`, `answering`, `investigation`, `finished`) are what a V2
+ * host's phases map to.
+ */
+export type Screen =
+  | 'onboarding'
+  | 'home'
+  | 'lobby' | 'questions' | 'answering' | 'investigation' | 'table' | 'finished'
 
 interface SessionState {
   readonly language: Language
@@ -10,6 +23,12 @@ interface SessionState {
   readonly nickname: string
   readonly roomCode: string | null
   readonly match: MatchView | null
+  /** The host's projection, when the connection speaks `/api/v2/*`. */
+  readonly host: HostView | null
+  /** Chat delivered by the host, newest last. Private and public in one list. */
+  readonly chat: readonly HostChatEvent[]
+  /** The last refusal from the host, already translated to a key or sentence. */
+  readonly actionError: string | null
   readonly connectionError: string | null
   /** Link health as reported by the transport, never inferred here. */
   readonly connection: ConnectionState
@@ -18,9 +37,32 @@ interface SessionState {
   goToLobby: (roomCode: string, nickname: string) => void
   goHome: () => void
   setMatch: (match: MatchView) => void
+  setHost: (host: HostView) => void
+  pushEvents: (events: readonly HostEvent[]) => void
+  pushChat: (message: HostChatEvent) => void
+  setActionError: (message: string | null) => void
   setConnectionError: (message: string | null) => void
   setConnection: (connection: ConnectionState) => void
 }
+
+/** Host phase -> screen. A phase this build does not know keeps the current one. */
+export function screenForPhase(phase: HostView['phase']): Screen {
+  switch (phase) {
+    case 'LOBBY':
+      return 'lobby'
+    case 'QUESTION_CREATION':
+      return 'questions'
+    case 'ANSWERING':
+      return 'answering'
+    case 'DISTRIBUTION':
+    case 'INVESTIGATION':
+      return 'investigation'
+    case 'FINISHED':
+      return 'finished'
+  }
+}
+
+const MAX_CHAT = 200
 
 /**
  * UI session state only: which screen is showing and what the host said.
@@ -29,10 +71,13 @@ interface SessionState {
 export const useSession = create<SessionState>()((set) => ({
   // Seeded from i18next so the two cannot start out disagreeing.
   language: i18n.language === 'en' ? 'en' : 'fa',
-  screen: 'home',
+  screen: initialScreen(),
   nickname: '',
   roomCode: null,
   match: null,
+  host: null,
+  chat: [],
+  actionError: null,
   connectionError: null,
   connection: 'connected',
 
@@ -42,13 +87,40 @@ export const useSession = create<SessionState>()((set) => ({
   },
   goToLobby: (roomCode, nickname) => set({ screen: 'lobby', roomCode, nickname }),
   goHome: () =>
-    set({ screen: 'home', roomCode: null, match: null, connectionError: null, connection: 'connected' }),
+    set({
+      screen: 'home',
+      roomCode: null,
+      match: null,
+      host: null,
+      chat: [],
+      actionError: null,
+      connectionError: null,
+      connection: 'connected',
+    }),
   setMatch: (match) =>
     set({
       match,
       roomCode: match.roomCode,
       screen: match.phase === 'lobby' ? 'lobby' : 'table',
     }),
+  setHost: (host) =>
+    set({
+      host,
+      match: null,
+      roomCode: host.roomPin,
+      screen: screenForPhase(host.phase),
+      // A refusal belongs to the action that caused it; a new state clears it.
+      actionError: null,
+    }),
+  pushEvents: (events) =>
+    set((state) => {
+      const chats = events.filter(isChatEvent)
+      if (chats.length === 0) return {}
+      const chat = [...state.chat, ...chats].slice(-MAX_CHAT)
+      return { chat }
+    }),
+  pushChat: (message) => set((state) => ({ chat: [...state.chat, message].slice(-MAX_CHAT) })),
+  setActionError: (actionError) => set({ actionError }),
   setConnectionError: (connectionError) => set({ connectionError }),
   setConnection: (connection) => set({ connection }),
 }))

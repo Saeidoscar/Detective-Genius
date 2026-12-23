@@ -1,14 +1,19 @@
 import { useTranslation } from 'react-i18next'
-import { leaveLan } from '../../state/lanJoin'
+import { leaveLan, sendHostIntent } from '../../state/lanJoin'
 import { useSession } from '../../state/session'
 import { PlayerRow } from '../components/PlayerRow'
 import { LanguageSwitch } from '../components/LanguageSwitch'
 
 export function LobbyScreen() {
   const { t } = useTranslation()
-  const { match, roomCode, connectionError, goHome } = useSession()
+  const { match, roomCode, connectionError, goHome, host, actionError } = useSession()
 
   const players = match?.players ?? []
+  const you = host?.players.find((player) => player.id === host.playerId) ?? null
+  const isHost = host !== null && host.playerId === host.hostPlayerId
+  // The host is the only one who may open the table; the button says so instead
+  // of failing when pressed.
+  const everyoneReady = host !== null && host.players.length > 1 && host.players.every((p) => p.isReady)
 
   return (
     <main className="dg-screen">
@@ -55,6 +60,45 @@ export function LobbyScreen() {
           </ul>
         )}
       </section>
+
+      {host === null ? null : (
+        <section className="dg-panel" aria-labelledby="lobby-actions-heading">
+          <h3 className="dg-heading" id="lobby-actions-heading">
+            {t('v2_lobby_actions')}
+          </h3>
+          {isHost ? (
+            <button
+              type="button"
+              className="dg-btn dg-btn--gold"
+              disabled={!everyoneReady}
+              aria-describedby={everyoneReady ? undefined : 'start-hint'}
+              onClick={() => void sendHostIntent({ type: 'start' })}
+            >
+              {t('v2_start_game')}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="dg-btn dg-btn--gold"
+              onClick={() =>
+                void sendHostIntent({ type: 'ready', isReady: !(you?.isReady ?? false) })
+              }
+            >
+              {you?.isReady ? t('v2_ready_off') : t('v2_ready_on')}
+            </button>
+          )}
+          {isHost && !everyoneReady ? (
+            <p className="dg-muted" id="start-hint">
+              {t('v2_waiting_for_players')}
+            </p>
+          ) : null}
+          {actionError === null ? null : (
+            <p className="dg-error" role="alert">
+              {actionError}
+            </p>
+          )}
+        </section>
+      )}
 
       <div className="dg-spacer" />
 

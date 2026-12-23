@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isLanJoinEnabled } from '../../config'
-import { joinLanRoom } from '../../state/lanJoin'
+import { joinHostRoom } from '../../state/lanJoin'
 import { clearResume, readResume, type ResumeRecord } from '../../state/resume'
 import { useSession } from '../../state/session'
 import { LanguageSwitch } from '../components/LanguageSwitch'
@@ -12,23 +12,25 @@ export function HomeScreen() {
   const setConnectionError = useSession((s) => s.setConnectionError)
   const connectionError = useSession((s) => s.connectionError)
   const [address, setAddress] = useState('')
+  const [pin, setPin] = useState('')
   const [nickname, setNickname] = useState('')
   const [busy, setBusy] = useState(false)
   // Read once, at mount: a resume offer that changes while you look at it is
   // worse than one that is a launch behind.
   const [resume, setResume] = useState<ResumeRecord | null>(() => readResume())
 
-  async function connect(
-    target: string,
-    who: string,
-    desiredPlayerId: string | null = null,
-  ): Promise<void> {
+  /**
+   * Joins a room: the address says where the host is, the pin says which room.
+   * A V2 host refuses a join without its pin, so an empty pin is caught here
+   * rather than sent as a request that is certain to fail.
+   */
+  async function connect(target: string, who: string, roomPin: string): Promise<void> {
     setBusy(true)
     setConnectionError(null)
-    const result = await joinLanRoom(target, who, { desiredPlayerId })
+    const result = await joinHostRoom(target, who, roomPin)
     setBusy(false)
     if (!result.ok) {
-      setConnectionError(result.reason === 'invalid' ? 'v2_join_address_invalid' : 'v2_join_failed')
+      setConnectionError(result.reason === 'invalid' ? 'v2_join_input_invalid' : 'v2_join_failed')
     }
   }
 
@@ -85,7 +87,7 @@ export function HomeScreen() {
             <button
               type="button"
               className="dg-btn"
-              onClick={() => void connect(resume.address, resume.nickname, resume.playerId)}
+              onClick={() => void connect(resume.address, resume.nickname, resume.roomCode ?? '')}
             >
               {t('btn_resume')}
             </button>
@@ -119,6 +121,19 @@ export function HomeScreen() {
             inputMode="numeric"
             aria-describedby={connectionError !== null ? 'join-error' : undefined}
           />
+          {/* The pin is what makes a room a room: the host rejects a join without it. */}
+          <label className="dg-heading" htmlFor="join-pin">
+            {t('v2_join_room_code')}
+          </label>
+          <input
+            id="join-pin"
+            className="dg-input"
+            value={pin}
+            onChange={(event) => setPin(event.target.value)}
+            placeholder="DG-0000"
+            autoComplete="off"
+            spellCheck={false}
+          />
           <label className="dg-heading" htmlFor="join-nickname">
             {t('join_room_nickname')}
           </label>
@@ -133,9 +148,13 @@ export function HomeScreen() {
             type="button"
             className="dg-btn"
             onClick={() =>
-              void connect(address, nickname.trim() === '' ? t('join_room_nickname') : nickname)
+              void connect(
+                address,
+                nickname.trim() === '' ? t('join_room_nickname') : nickname,
+                pin,
+              )
             }
-            disabled={address.trim().length === 0 || busy}
+            disabled={address.trim().length === 0 || pin.trim().length === 0 || busy}
             aria-busy={busy}
           >
             {t('join_room_connect_btn')}

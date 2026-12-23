@@ -1,0 +1,35 @@
+/**
+ * "Has this person seen the rules yet?"
+ *
+ * V1 opens on a seven-card explanation of the game before the home hub. That is
+ * the first-run experience the brief asks V2 to keep, and it is also the only
+ * place a new player learns that one seat is the Joker.
+ *
+ * The flag is deliberately *not* part of the session store: it survives a
+ * process kill, and a reinstall is the only thing that should bring the tour
+ * back. A failed read (private mode, storage disabled) is treated as "seen", so
+ * the app never traps somebody on a card they cannot dismiss.
+ */
+
+export const ONBOARDING_KEY = 'dg:v2:onboarding'
+
+export function hasSeenOnboarding(): boolean {
+  try {
+    return localStorage.getItem(ONBOARDING_KEY) === '1'
+  } catch {
+    return true
+  }
+}
+
+export function markOnboardingSeen(): void {
+  try {
+    localStorage.setItem(ONBOARDING_KEY, '1')
+  } catch {
+    /* storage may be unavailable; the tour simply appears next launch */
+  }
+}
+
+/** The screen a launch starts on. */
+export function initialScreen(): 'onboarding' | 'home' {
+  return hasSeenOnboarding() ? 'home' : 'onboarding'
+}

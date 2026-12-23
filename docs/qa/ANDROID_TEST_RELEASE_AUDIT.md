@@ -50,7 +50,7 @@ brief warns.
 | Track | Where | Identity | State |
 |---|---|---|---|
 | **V1 — shipped** | root `app/` (Kotlin/Compose) + `app/src/main/assets/www/index.html` (frozen) + `web-preview/server.js` | `com.detectivegenius`, 1.0.1 (code 2), targetSdk 34 | the only build that hosts and plays a full match |
-| **V2 — in progress** | `apps/client` (React/TS), `apps/client/android` (Capacitor shell) | `com.detectivegenius.online`, 2.0.0 (code 1), minSdk 22, targetSdk 34 | three screens, guest-only, no host, no game loop |
+| **V2 — in progress** | `apps/client` (React/TS), `apps/client/android` (Capacitor shell) | `com.detectivegenius.online`, 2.0.0 (code 1), minSdk 22, targetSdk 34 | eight screens and the full game loop; no device-side host yet (#125) |
 | **Domain** | `packages/engine-core` (KMP, pure Kotlin, no deps) | — | canonical rules, projections, snapshots |
 | **Wire** | `networking` (JVM) | — | authoritative host + V1 relay + **new** V2 HTTP gateway |
 

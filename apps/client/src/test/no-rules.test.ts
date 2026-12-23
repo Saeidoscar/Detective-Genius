@@ -39,6 +39,22 @@ const FORBIDDEN = [
 const ALLOWED_PREFIXES = ['test/']
 
 /**
+ * Naming a field the host sent is parsing; computing with it is a rule.
+ *
+ * The host's end-of-match projection legitimately includes `jokerTarget` and
+ * `eligibleEliminationCount`. Copying those two numbers into a type, or printing
+ * them, re-derives nothing — but the moment arithmetic appears on the same line
+ * the guard fires again. The distinction is mechanical: a *binding* line names
+ * the field and carries no operator; a rule line does.
+ */
+const OPERATOR = /[+\-*/%<>=]/
+const HOST_FIELD = /jokerTarget|eligibleElimination/i
+
+export function isHostFieldBinding(line: string): boolean {
+  return HOST_FIELD.test(line) && !OPERATOR.test(line.trim().replace(/^readonly /, ''))
+}
+
+/**
  * A comment that says "we must not derive maxMistakes here" is the guard working
  * as intended, not a violation — and explaining *why* a rule is absent normally
  * means naming it. Only executable lines are scanned; a rule on a code line still
@@ -65,6 +81,13 @@ describe('the rule guard itself', () => {
     expect(isCommentLine('const x = Math.ceil(4 * 0.25) // trailing comment')).toBe(false)
   })
 
+  it('lets a host field be named, but not computed with', () => {
+    expect(isHostFieldBinding('  readonly jokerTarget: number')).toBe(true)
+    expect(isHostFieldBinding('    jokerTarget: num(reveal.jokerTarget),')).toBe(true)
+    expect(isHostFieldBinding('  const target = playerCount + jokerTarget')).toBe(false)
+    expect(isHostFieldBinding('  if (eliminations >= eligibleEliminationCount)')).toBe(false)
+  })
+
   it('still catches an injected rule on a code line', () => {
     const injected = 'export const maxMistakes = 3'
     const caught = FORBIDDEN.some((pattern) => pattern.test(injected))
@@ -83,6 +106,7 @@ describe('client contains no game rules', () => {
       const lines = readFileSync(file, 'utf8').split('\n')
       lines.forEach((line, index) => {
         if (isCommentLine(line)) return
+        if (isHostFieldBinding(line)) return
         for (const pattern of FORBIDDEN) {
           if (pattern.test(line)) {
             offenders.push(`${relative}:${index + 1} matches ${pattern} -> ${line.trim()}`)

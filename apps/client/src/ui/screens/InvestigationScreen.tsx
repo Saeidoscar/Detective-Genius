@@ -1,0 +1,350 @@
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { formatDuration, formatNumber } from '../../i18n/format'
+import { useLanguage } from '../../i18n/useLanguage'
+import { sendHostIntent } from '../../state/lanJoin'
+import { useSession } from '../../state/session'
+import { ChatPanel } from '../components/ChatPanel'
+import { LanguageSwitch } from '../components/LanguageSwitch'
+import type { HostView } from '../../transport/hostApi'
+
+/**
+ * The four mysteries, named as the protocol names them.
+ *
+ * These are wire constants, not rules: the host decides whether a guess is right,
+ * how many mistakes a player has left, and when a round ends. The screen only
+ * sends a challenge type and a suspect.
+ */
+const MYSTERIES = [
+  { type: 'Q1_WHO_ANSWERED_MY_QUESTIONS', label: 'v2_mystery_q1' },
+  { type: 'Q2_WHOSE_QUESTIONS_DID_I_ANSWER', label: 'v2_mystery_q2' },
+  { type: 'Q3_WHOSE_QUESTIONS_AM_I_HOLDING', label: 'v2_mystery_q3' },
+  { type: 'Q4_WHOSE_ANSWERS_AM_I_HOLDING', label: 'v2_mystery_q4' },
+] as const
+
+const WILL_TYPES = [
+  { type: 'ACCUSATION', label: 'will_tab_accusation' },
+  { type: 'REVELATION', label: 'v2_will_revelation' },
+  { type: 'QUESTION', label: 'will_tab_question' },
+] as const
+
+function useSecondsLeft(deadline: number | null): number | null {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (deadline === null) return
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [deadline])
+  if (deadline === null) return null
+  return Math.max(0, Math.round((deadline - now) / 1000))
+}
+
+function SuspectPicker({
+  host,
+  onPick,
+  onCancel,
+  titleKey,
+}: {
+  host: HostView
+  onPick: (playerId: string) => void
+  onCancel: () => void
+  titleKey: string
+}) {
+  const { t } = useTranslation()
+  const suspects = host.players.filter((player) => player.id !== host.playerId)
+  return (
+    <section className="dg-panel" aria-labelledby="suspect-picker-heading">
+      <h3 className="dg-heading" id="suspect-picker-heading">
+        {t(titleKey)}
+      </h3>
+      <ul className="dg-list">
+        {suspects.map((player) => (
+          <li key={player.id}>
+            <button type="button" className="dg-btn dg-btn--ghost" onClick={() => onPick(player.id)}>
+              {player.nickname}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="dg-btn dg-btn--ghost" onClick={onCancel}>
+        {t('v2_cancel')}
+      </button>
+    </section>
+  )
+}
+
+export function InvestigationScreen() {
+  const { t } = useTranslation()
+  const language = useLanguage()
+  const host = useSession((state) => state.host)
+  const actionError = useSession((state) => state.actionError)
+  const [picking, setPicking] = useState<string | null>(null)
+  const [accusing, setAccusing] = useState(false)
+  const [willType, setWillType] = useState<'ACCUSATION' | 'REVELATION' | 'QUESTION'>('REVELATION')
+  const [willTarget, setWillTarget] = useState('')
+  const [willText, setWillText] = useState('')
+
+  const secondsLeft = useSecondsLeft(host?.roundState?.deadlineEpochMillis ?? null)
+  if (!host) return null
+
+  const eliminated = host.isEliminated
+  const canGuess = !eliminated && host.phase === 'INVESTIGATION'
+
+  return (
+    <main className="dg-screen">
+      <header className="dg-row">
+        <h2 className="dg-heading">{t('v2_investigation_title')}</h2>
+        <div className="dg-spacer" />
+        <LanguageSwitch />
+      </header>
+
+      {eliminated ? (
+        <p className="dg-error" role="alert">
+          {t('v2_eliminated_banner')}
+        </p>
+      ) : null}
+
+      <section className="dg-panel">
+        <p className="dg-row">
+          <span>{t('v2_round_label')}</span>
+          <span className="dg-tag dg-tag--gold">
+            {formatNumber(Number(host.roundState?.currentRound.slice(-1) ?? 0), language)}
+          </span>
+        </p>
+        {secondsLeft === null ? null : (
+          <p className="dg-muted" role="timer" aria-live="off">
+            {t('ui_time_left_in_round')} {formatDuration(secondsLeft, language)}
+          </p>
+        )}
+        <p className="dg-row">
+          <span>{t('v2_remaining_mistakes')}</span>
+          {/* The host's number, printed. Nothing here counts mistakes. */}
+          <span data-testid="remaining-mistakes">{formatNumber(host.remainingMistakes, language)}</span>
+        </p>
+        {host.bonusMistakeAllowance > 0 ? (
+          <p className="dg-muted">
+            {t('v2_bonus_allowance')} {formatNumber(host.bonusMistakeAllowance, language)}
+          </p>
+        ) : null}
+      </section>
+
+      <section className="dg-panel" aria-labelledby="package-heading">
+        <h3 className="dg-heading" id="package-heading">
+          {t('ui_personal_package')}
+        </h3>
+        {host.receivedPackages.length === 0 ? (
+          <p className="dg-muted">{t('v2_waiting_for_players')}</p>
+        ) : (
+          host.receivedPackages.map((pkg) => (
+            <div key={pkg.id}>
+              {pkg.questions.map((question, index) => (
+                <div key={`${pkg.id}-${index}`} className="dg-panel">
+                  <p className="dg-heading">{t('v2_question_label')}</p>
+                  <p>{question}</p>
+                  <p className="dg-heading">{t('v2_answer_label')}</p>
+                  <p>{pkg.answers[index] ?? '—'}</p>
+                </div>
+              ))}
+            </div>
+          ))
+        )}
+      </section>
+
+      <section aria-labelledby="mysteries-heading">
+        <h3 className="dg-heading" id="mysteries-heading">
+          {t('v2_mysteries_heading')}
+        </h3>
+        <ul className="dg-list">
+          {MYSTERIES.map((mystery) => {
+            const solved = host.solvedChallenges.includes(mystery.type)
+            return (
+              <li key={mystery.type} className="dg-row">
+                <span>{t(mystery.label)}</span>
+                <span className={solved ? 'dg-tag dg-tag--gold' : 'dg-tag'}>
+                  {solved ? t('v2_solved') : t('v2_unsolved')}
+                </span>
+                <button
+                  type="button"
+                  className="dg-btn dg-btn--ghost"
+                  disabled={!canGuess || solved}
+                  onClick={() => setPicking(mystery.type)}
+                >
+                  {t('v2_guess_button')}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+
+      {picking === null ? null : (
+        <SuspectPicker
+          host={host}
+          titleKey="v2_choose_suspect"
+          onCancel={() => setPicking(null)}
+          onPick={(suspectId) => {
+            const challengeType = picking
+            setPicking(null)
+            void sendHostIntent({ type: 'guess', challengeType, suspectId })
+          }}
+        />
+      )}
+
+      <section className="dg-panel" aria-labelledby="accuse-heading">
+        <h3 className="dg-heading" id="accuse-heading">
+          {t('v2_accuse_title')}
+        </h3>
+        <p className="dg-muted">{t('v2_accuse_intro')}</p>
+        {host.hasCorrectlyIdentifiedJoker ? (
+          <p className="dg-tag dg-tag--gold">{t('v2_accusation_confirmed')}</p>
+        ) : (
+          <button
+            type="button"
+            className="dg-btn dg-btn--ghost"
+            disabled={!canGuess || host.isJoker}
+            onClick={() => setAccusing(true)}
+          >
+            {t('v2_accuse_button')}
+          </button>
+        )}
+        {accusing ? (
+          <SuspectPicker
+            host={host}
+            titleKey="v2_accuse_pick"
+            onCancel={() => setAccusing(false)}
+            onPick={(accusedPlayerId) => {
+              setAccusing(false)
+              void sendHostIntent({ type: 'accuseJoker', accusedPlayerId })
+            }}
+          />
+        ) : null}
+      </section>
+
+      {host.isJoker && host.jokerCompleteDatabase !== null ? (
+        <section className="dg-panel" aria-labelledby="joker-db-heading">
+          <h3 className="dg-heading" id="joker-db-heading">
+            {t('v2_joker_database')}
+          </h3>
+          <p className="dg-muted">{t('v2_joker_database_intro')}</p>
+          <ul className="dg-list">
+            {host.jokerCompleteDatabase.allQuestions.map((question) => (
+              <li key={question.id}>
+                {question.authorNickname}: {question.text}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {host.pendingWill === null ? null : (
+        <section className="dg-panel" aria-labelledby="will-heading">
+          <h3 className="dg-heading" id="will-heading">
+            {t('v2_will_title')}
+          </h3>
+          <p className="dg-muted">{t('v2_will_intro')}</p>
+          <label className="dg-heading" htmlFor="will-type">
+            {t('v2_will_type')}
+            <select
+              id="will-type"
+              className="dg-input"
+              value={willType}
+              onChange={(event) =>
+                setWillType(event.target.value as 'ACCUSATION' | 'REVELATION' | 'QUESTION')
+              }
+            >
+              {WILL_TYPES.map((entry) => (
+                <option key={entry.type} value={entry.type}>
+                  {t(entry.label)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {willType === 'ACCUSATION' ? (
+            <label className="dg-heading" htmlFor="will-target">
+              {t('v2_will_target')}
+              <select
+                id="will-target"
+                className="dg-input"
+                value={willTarget}
+                onChange={(event) => setWillTarget(event.target.value)}
+              >
+                <option value="">—</option>
+                {host.players
+                  .filter((player) => player.id !== host.playerId)
+                  .map((player) => (
+                    <option key={player.id} value={player.id}>
+                      {player.nickname}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          ) : null}
+          <label className="dg-heading" htmlFor="will-text">
+            {t('v2_will_payload')}
+            <input
+              id="will-text"
+              className="dg-input"
+              value={willText}
+              onChange={(event) => setWillText(event.target.value)}
+            />
+          </label>
+          <div className="dg-row">
+            <button
+              type="button"
+              className="dg-btn dg-btn--gold"
+              onClick={() =>
+                void sendHostIntent({
+                  type: 'will',
+                  willType,
+                  payloadText: willText,
+                  ...(willType === 'ACCUSATION' && willTarget !== ''
+                    ? { targetPlayerId: willTarget }
+                    : {}),
+                })
+              }
+            >
+              {t('btn_submit_will')}
+            </button>
+            <button
+              type="button"
+              className="dg-btn dg-btn--ghost"
+              onClick={() => void sendHostIntent({ type: 'skipWill' })}
+            >
+              {t('btn_skip_will')}
+            </button>
+          </div>
+        </section>
+      )}
+
+      <section aria-labelledby="evidence-heading">
+        <h3 className="dg-heading" id="evidence-heading">
+          {t('ui_evidence')}
+        </h3>
+        {host.publiclyRevealedPackages.length === 0 ? (
+          <p className="dg-muted">{t('v2_evidence_empty')}</p>
+        ) : (
+          <ul className="dg-list">
+            {host.publiclyRevealedPackages.map((pkg) => (
+              <li key={pkg.packageId} className="dg-panel">
+                <p className="dg-heading">{pkg.eliminatedPlayerNickname}</p>
+                {pkg.questions.map((question, index) => (
+                  <p key={`${pkg.packageId}-${index}`}>
+                    {question} — {pkg.answers[index] ?? '—'}
+                  </p>
+                ))}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {actionError === null ? null : (
+        <p className="dg-error" role="alert">
+          {actionError}
+        </p>
+      )}
+
+      <ChatPanel />
+    </main>
+  )
+}
