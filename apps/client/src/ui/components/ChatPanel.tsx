@@ -7,12 +7,18 @@ import { useSession } from '../../state/session'
 import type { HostChatEvent } from '../../transport/hostApi'
 
 /**
- * Public and private chat.
+ * Two rooms, two objects.
  *
- * The host decides delivery: a private message is only ever sent to its
- * recipient's queue, so this panel can only render what it was given. The
- * sender's own message is echoed locally because the host does not send a
- * broadcast back to its author.
+ * The public room is a wire: quick lines everyone at the table reads. The private
+ * channel is a **letter** — reported from play as "the secret whisper should be a
+ * personal letter, with the look and animation of an Iranian missive". It is
+ * folded paper with a wax seal, it unfolds when it arrives, and its seal changes
+ * colour when the letter is yours.
+ *
+ * Delivery is unchanged and still the host's decision: a private line is only
+ * ever queued for its recipient, so this panel can only render what it was given.
+ * The sender's own line is echoed locally because the host does not broadcast
+ * back to its author.
  */
 export function ChatPanel() {
   const { t } = useTranslation()
@@ -102,21 +108,50 @@ export function ChatPanel() {
         </label>
       ) : null}
 
-      <ul className="dg-list" data-testid="chat-messages">
-        {visible.length === 0 ? (
-          <li className="dg-muted">{t('v2_chat_empty')}</li>
-        ) : (
-          visible.map((message) => (
-            <li key={message.id} className="dg-row">
-              <span className="dg-muted">{message.senderNickname}</span>
-              <span>{message.text}</span>
-              <span className="dg-muted">
-                {message.recipientId === null ? t('chat_public_tab') : t('chat_private_tab')}
-              </span>
-            </li>
-          ))
-        )}
-      </ul>
+      {tab === 'private' ? (
+        <p className="dg-room-label">{t('letters_room_heading')}</p>
+      ) : null}
+
+      {tab === 'private' ? (
+        <ul className="dg-letters" data-testid="chat-messages">
+          {visible.length === 0 ? (
+            <li className="dg-muted">{t('letters_empty')}</li>
+          ) : (
+            visible.map((message) => {
+              const mine = message.senderId === you
+              return (
+                <li
+                  key={message.id}
+                  className={mine ? 'dg-missive dg-missive--mine' : 'dg-missive'}
+                >
+                  <span className="dg-missive__who">
+                    {mine ? t('letters_from_you') : t('letters_from', { name: message.senderNickname })}
+                  </span>
+                  <p className="dg-missive__text">{message.text}</p>
+                </li>
+              )
+            })
+          )}
+        </ul>
+      ) : (
+        <ul className="dg-chat" data-testid="chat-messages">
+          {visible.length === 0 ? (
+            <li className="dg-muted">{t('v2_chat_empty')}</li>
+          ) : (
+            visible.map((message) => (
+              <li
+                key={message.id}
+                className={
+                  message.senderId === you ? 'dg-chat__bubble dg-chat__bubble--mine' : 'dg-chat__bubble'
+                }
+              >
+                <span className="dg-chat__who">{message.senderNickname}</span>
+                {message.text}
+              </li>
+            ))
+          )}
+        </ul>
+      )}
 
       <div className="dg-row">
         <label className="dg-visually-hidden" htmlFor="chat-input">

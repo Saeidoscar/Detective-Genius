@@ -83,6 +83,12 @@ fun main() {
     testJokerReceivesACommissionLetter()
     println("✓ testJokerReceivesACommissionLetter passed")
 
+    testNotebookHandsBackMyOwnPapers()
+    println("✓ testNotebookHandsBackMyOwnPapers passed")
+
+    testSolvedMysteryRemembersTheNameGuessed()
+    println("✓ testSolvedMysteryRemembersTheNameGuessed passed")
+
     testChatLogKeepsPrivateLinesPrivate()
     println("✓ testChatLogKeepsPrivateLinesPrivate passed")
 
@@ -742,6 +748,122 @@ fun testJokerDatabaseCarriesAnswers() {
     val author = "p1"
     val answeredBy = db.allPackages.first { it.authorId == author }.answererId
     assert(db.allAnswers.any { it.answererId == answeredBy && it.text == "Answered by $answeredBy" })
+}
+
+/**
+ * A player must be able to remember what they wrote.
+ *
+ * A case runs for an evening across three rounds; by the second round nobody
+ * remembers which three questions they wrote, or what they replied to the
+ * stranger whose questions they answered — and the answering screen is gone by
+ * then. The notebook hands both back from the engine.
+ *
+ * It must hand back **only their own** words: the answer to their own question
+ * went into somebody else's sealed package, and printing it here would hand a
+ * detective evidence they never earned.
+ */
+fun testNotebookHandsBackMyOwnPapers() {
+    val engine = DetectiveGameEngine(roomPin = "3131", hostPlayerId = "p1", random = Random(3131), lock = Lock.None)
+    val players = (1..6).map { "p$it" }
+    players.forEach { engine.joinPlayer(Player(id = it, nickname = "Det $it", avatarId = "detective", isReady = true)) }
+    engine.assignJoker("p6")
+    engine.startGame("p1")
+
+    val me = "p2"
+    players.forEach { pId ->
+        engine.submitQuestions(
+            pId,
+            listOf("$pId asks first?", "$pId asks second?", "$pId asks third?")
+        )
+    }
+    players.forEach { pId ->
+        val view = engine.createClientView(pId)
+        engine.submitAnswers(pId, view.assignedQuestionsToAnswer.associate { it.id to "$pId replies here" })
+    }
+
+    val view = engine.createClientView(me)
+
+    // Their own three questions, in their own words, and nobody else's.
+    assertEquals(3, view.myQuestions.size, "a notebook holds the three questions I wrote")
+    assertEquals(
+        listOf("$me asks first?", "$me asks second?", "$me asks third?"),
+        view.myQuestions.map { it.text },
+        "the notebook holds my texts, not a neighbour's"
+    )
+
+    // The three they answered, each paired with the reply they gave.
+    assertEquals(3, view.myAnswers.size, "a notebook holds the three answers I gave")
+    assert(
+        view.myAnswers.all { it.answerText == "$me replies here" },
+        "every reply in my notebook is the one I wrote"
+    )
+    assert(
+        view.myAnswers.none { it.questionText.startsWith("$me ") },
+        "answering my own questions is not a thing this game does"
+    )
+
+    // The hard rule: no answer to my own questions anywhere in my projection.
+    val wire = WireEncoding.encodeView(view)
+    val notebook = wire["myQuestions"] as List<*>
+    assert(notebook.isNotEmpty(), "the notebook reaches the wire")
+    val leaked = WireEncoding.encodeView(view).values
+        .filterIsInstance<List<*>>()
+        .flatten()
+        .filterIsInstance<Map<*, *>>()
+        .any { row -> row.values.any { it == "someone else replies here" } }
+    assert(!leaked, "an answer to my own question must never travel to me")
+}
+
+/**
+ * A solved mystery remembers the name the detective guessed.
+ *
+ * Reported from play: "when they guess right, the name they guessed should appear
+ * next to the solved mark". A tick answers *how many*, never *whom* — and a round
+ * later the player cannot tell which of the four they already pinned on somebody.
+ * The engine keeps their own claim; the solution itself stays in the engine.
+ */
+fun testSolvedMysteryRemembersTheNameGuessed() {
+    val engine = DetectiveGameEngine(roomPin = "4141", hostPlayerId = "p1", random = Random(4141), lock = Lock.None)
+    val players = (1..6).map { "p$it" }
+    players.forEach { engine.joinPlayer(Player(id = it, nickname = "Nick$it", avatarId = "detective", isReady = true)) }
+    engine.assignJoker("p6")
+    engine.startGame("p1")
+    players.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+    players.forEach { pId ->
+        val view = engine.createClientView(pId)
+        engine.submitAnswers(pId, view.assignedQuestionsToAnswer.associate { it.id to "A $pId" })
+    }
+
+    val me = "p1"
+    val correct = MysteryValidator().deriveCorrectAnswers(me, engine.packages)
+    val named = correct.q1AnswererOfMyQuestions
+    val guess = engine.submitGuess(me, ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, named, null)
+    assert(guess is GuessValidationResult.Correct, "the derived suspect is the right one")
+
+    val view = engine.createClientView(me)
+    assertEquals(
+        "Nick$named",
+        view.solvedSuspects[ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS.name],
+        "the board must be able to print the name I guessed beside the solved mark"
+    )
+
+    // Their own claim, not a broadcast: nobody else learns whom I named.
+    val other = players.first { it != me && it != "p6" }
+    assert(
+        engine.createClientView(other).solvedSuspects.isEmpty(),
+        "my guess is my own note, not table knowledge"
+    )
+
+    // And it is not the solution: a wrong guess is never recorded as a name.
+    // A name that is certainly not the answer to the second mystery.
+    val q2Correct = correct.q2AuthorOfQuestionsIAnswered
+    val wrong = players.first { it != me && it != "p6" && it != q2Correct }
+    val rejected = engine.submitGuess(me, ChallengeType.Q2_WHOSE_QUESTIONS_DID_I_ANSWER, wrong, null)
+    assert(rejected is GuessValidationResult.Incorrect, "an unrelated name is a mistake")
+    assert(
+        ChallengeType.Q2_WHOSE_QUESTIONS_DID_I_ANSWER.name !in engine.createClientView(me).solvedSuspects,
+        "a wrong guess does not enter the notebook as a solved name"
+    )
 }
 
 /**

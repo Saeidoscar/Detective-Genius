@@ -60,6 +60,16 @@ object WireEncoding {
             "assignedQuestionsToAnswer" to view.assignedQuestionsToAnswer.map {
                 linkedMapOf<String, Any?>("id" to it.id, "text" to it.text)
             },
+            // The player's own notebook: their questions and their replies. Their
+            // own words only — an answer to their question belongs to another
+            // detective's package and never appears here.
+            "myQuestions" to view.myQuestions.map { linkedMapOf<String, Any?>("text" to it.text) },
+            "myAnswers" to view.myAnswers.map {
+                linkedMapOf<String, Any?>("questionText" to it.questionText, "answerText" to it.answerText)
+            },
+            // Challenge -> the name this seat guessed. A tick alone cannot tell a
+            // player which mystery they pinned on whom a round later.
+            "solvedSuspects" to view.solvedSuspects,
             "receivedPackages" to view.receivedPackages.map { pkg ->
                 linkedMapOf<String, Any?>("id" to pkg.id, "questions" to pkg.questions, "answers" to pkg.answers)
             },

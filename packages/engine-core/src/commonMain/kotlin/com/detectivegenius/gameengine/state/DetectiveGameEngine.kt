@@ -601,7 +601,18 @@ class DetectiveGameEngine(
         when (result) {
             is GuessValidationResult.Correct -> {
                 val updatedSolved = currentProgress.solvedChallenges + challengeType
-                val updatedProgress = currentProgress.copy(solvedChallenges = updatedSolved)
+                // Remember the name they gave. The board prints it beside the
+                // solved mark for the rest of the case; it never leaves this seat.
+                val named = singleSuspectId ?: suspectPair?.firstOrNull()
+                val namedNickname = named?.let { id -> _players[id]?.nickname }
+                val updatedProgress = currentProgress.copy(
+                    solvedChallenges = updatedSolved,
+                    solvedSuspects = if (namedNickname == null) {
+                        currentProgress.solvedSuspects
+                    } else {
+                        currentProgress.solvedSuspects + (challengeType to namedNickname)
+                    }
+                )
                 _playerProgress[playerId] = updatedProgress
 
                 // Check Immediate Detective Victory (all 4 challenges solved in any round)
@@ -957,6 +968,20 @@ class DetectiveGameEngine(
             }
         } else emptyList()
 
+        // The player's own papers. Their questions are their words; their answers
+        // are the replies they wrote to somebody else's questions. Neither card
+        // carries the answer to *their own* questions — that answer travels in
+        // another detective's sealed package, and copying it here would leak it.
+        val myQuestions = _questions
+            .filter { it.authorId == playerId }
+            .map { MyQuestionDto(text = it.text) }
+        val myAnswers = _answers
+            .filter { it.answererId == playerId }
+            .mapNotNull { answer ->
+                val question = _questions.find { it.id == answer.questionId } ?: return@mapNotNull null
+                MyAnswerDto(questionText = question.text, answerText = answer.text)
+            }
+
         val progress = _playerProgress[playerId]
         val isCurrentJoker = (playerId == jokerPlayerId)
 
@@ -997,6 +1022,9 @@ class DetectiveGameEngine(
             players = playerSummaries,
             roundState = roundState,
             assignedQuestionsToAnswer = assignedQuestions,
+            myQuestions = myQuestions,
+            myAnswers = myAnswers,
+            solvedSuspects = progress?.solvedSuspects?.mapKeys { it.key.name } ?: emptyMap(),
             receivedPackages = receivedPackages,
             publiclyRevealedPackages = _publiclyRevealedPackages.toList(),
             solvedChallenges = progress?.solvedChallenges ?: emptySet(),

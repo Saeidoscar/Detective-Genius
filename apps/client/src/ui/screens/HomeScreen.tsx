@@ -8,6 +8,7 @@ import { clearResume, readResume, type ResumeRecord } from '../../state/resume'
 import { useSession } from '../../state/session'
 import { BottomNav } from '../components/BottomNav'
 import { LanguageSwitch } from '../components/LanguageSwitch'
+import { ThemeToggle } from '../components/ThemeToggle'
 
 export function HomeScreen() {
   const { t } = useTranslation()
@@ -59,8 +60,10 @@ export function HomeScreen() {
           {t('app_brand')}
         </h1>
         <div className="dg-spacer" />
+        <ThemeToggle />
         <LanguageSwitch />
       </header>
+      <hr className="dg-rule" />
 
       <p className="dg-muted">{t('home_how_to_play')}</p>
 
