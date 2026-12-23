@@ -74,8 +74,11 @@ jobs:
       # scripts/build-local-engine.sh). When the engine sources change without
       # rebuilding it, the offline game would keep enforcing older rules than
       # the host — silently. No JVM needed here: this compares fingerprints.
+      # Absolute path on purpose: this job runs with
+      # `working-directory: apps/client`, so a repo-relative script path would
+      # resolve inside the client package and fail with "cannot find module".
       - name: Offline engine is built from the current rules
-        run: node scripts/check-local-engine.mjs
+        run: node "${{ github.workspace }}/scripts/check-local-engine.mjs"
 
       - name: Typecheck (strict)
         run: npm run typecheck
