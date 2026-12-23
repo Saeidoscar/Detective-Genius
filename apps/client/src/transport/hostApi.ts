@@ -167,6 +167,15 @@ export interface HostView {
   readonly jokerCompleteDatabase: HostDatabaseView | null
   /** The Joker's own commission letter. Present only for the Joker. */
   readonly jokerLetter: HostJokerLetterView | null
+  /**
+   * The stake, public to every seat: how many eliminations the Joker needs, how
+   * many have happened, and whether the one-shot half-wave has been spent.
+   * None of these names him, and a table that cannot see the number cannot be
+   * expected to stop voting him out by acclamation.
+   */
+  readonly jokerTarget: number
+  readonly eligibleEliminationCount: number
+  readonly collectivePenaltyServed: boolean
   /** Every chat line this player may read, oldest first. */
   readonly chatMessages: readonly HostChatMessage[]
   readonly jokerReveal: HostJokerRevealView | null
@@ -451,6 +460,9 @@ export function parseHostView(raw: unknown): HostView | null {
     isJoker: bool(root.isJoker),
     jokerCompleteDatabase: parseDatabase(root.jokerCompleteDatabase),
     jokerLetter: parseJokerLetter(root.jokerLetter),
+    jokerTarget: num(root.jokerTarget),
+    eligibleEliminationCount: num(root.eligibleEliminationCount),
+    collectivePenaltyServed: bool(root.collectivePenaltyServed),
     chatMessages: (Array.isArray(root.chatMessages) ? root.chatMessages : []).flatMap((entry) =>
       parseChatMessage(entry),
     ),

@@ -136,9 +136,13 @@ object WireEncoding {
                 )
             }
         }
+        // The stake is public: how many eliminations the Joker needs, how many he
+        // has, and whether the one-shot half-wave has already been spent. None of
+        // these names him. Only the reveal at the end is gated.
+        out["jokerTarget"] = view.jokerTarget
+        out["eligibleEliminationCount"] = view.eligibleEliminationCount
+        out["collectivePenaltyServed"] = view.collectivePenaltyServed
         if (privateToJoker) {
-            out["jokerTarget"] = view.jokerTarget
-            out["eligibleEliminationCount"] = view.eligibleEliminationCount
             out["jokerReveal"] = view.jokerReveal?.let {
                 linkedMapOf<String, Any?>(
                     "jokerPlayerId" to it.jokerPlayerId,

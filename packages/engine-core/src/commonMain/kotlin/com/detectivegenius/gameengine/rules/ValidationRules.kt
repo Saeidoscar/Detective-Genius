@@ -31,6 +31,22 @@ object ValidationRules {
     }
 
     /**
+     * The Joker's number: how many detectives must leave the case for him to win.
+     *
+     * ceil(2N / 3) of the *whole table*, written as (2N + 2) / 3 so it stays in
+     * integers. It counts seats, not detectives: at four seats he needs three,
+     * which is every detective, and the old "two thirds of the detectives" copy
+     * was simply wrong there.
+     */
+    fun calculateJokerTarget(playerCount: Int): Int = (2 * playerCount + 2) / 3
+
+    /**
+     * The collective accusation wave: ceil(N / 2) of the table, counting the
+     * Joker. That many detectives naming him at once are thrown out together.
+     */
+    fun calculateCollectiveWaveSize(playerCount: Int): Int = (playerCount + 1) / 2
+
+    /**
      * Calculates the threshold of counted mistakes that triggers player elimination (G + 1).
      */
     fun calculateEliminationMistakeThreshold(playerCount: Int, version: RuleSetVersion = RuleSetVersion.V2_PROPORTIONAL): Int {

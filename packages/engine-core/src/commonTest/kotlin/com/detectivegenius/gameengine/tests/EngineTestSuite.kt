@@ -2,6 +2,7 @@ package com.detectivegenius.gameengine.tests
 
 import com.detectivegenius.core.model.*
 import com.detectivegenius.core.protocol.ChatLog
+import com.detectivegenius.core.protocol.WireEncoding
 import com.detectivegenius.gameengine.assignment.AssignmentSolver
 import com.detectivegenius.gameengine.rules.MysteryValidator
 import com.detectivegenius.gameengine.rules.ValidationRules
@@ -70,8 +71,11 @@ fun main() {
     testCollectiveJokerIdentificationPenalty()
     println("✓ testCollectiveJokerIdentificationPenalty passed")
 
-    testCollectivePenaltyRepeatsInWaves()
-    println("✓ testCollectivePenaltyRepeatsInWaves passed")
+    testCollectivePenaltyIsServedOnce()
+    println("✓ testCollectivePenaltyIsServedOnce passed")
+
+    testJokerTargetIsPublicToEveryPlayer()
+    println("✓ testJokerTargetIsPublicToEveryPlayer passed")
 
     testJokerDatabaseCarriesAnswers()
     println("✓ testJokerDatabaseCarriesAnswers passed")
@@ -595,20 +599,19 @@ fun testCollectiveJokerIdentificationPenalty() {
 }
 
 /**
- * The collective penalty is per accusation group, not per match.
+ * The collective penalty fires once per case, and then it is spent.
  *
- * Reported from play: after the first wave of correct Joker accusations, a later
- * detective who named the Joker was not thrown out with the same curse. The cause
- * was a cumulative comparison — `correctJokerIdentifiers.size >= threshold` stays
- * true forever once it has fired once — so the check no longer measured the group
- * standing in front of it.
+ * The rule is a deterrent, not a tax. Half the table — counting the Joker — is
+ * the size of the group that is punished, and the group that reaches it leaves
+ * together. After that the punishment is spent: a detective who works the Joker
+ * out later keeps their seat and their bonus.
  *
- * The rule now: half of the detectives *still hunting* is the wave size, counted
- * from those who have not already paid. In a six-seat game (five detectives) the
- * first wave takes three; the two survivors leave a wave size of one, so the next
- * single correct accusation takes the fourth — and reaches the Joker's target.
+ * This was the owner's decision after playing: the first version fired once and
+ * never again *by accident* (a cumulative counter compared against a threshold
+ * that stayed true); a later version made every later group pay; the ruling is
+ * that the wave happens exactly once and is then over.
  */
-fun testCollectivePenaltyRepeatsInWaves() {
+fun testCollectivePenaltyIsServedOnce() {
     val engine = DetectiveGameEngine(roomPin = "9191", hostPlayerId = "p1", random = Random(9191), lock = Lock.None)
     val players = (1..6).map { "p$it" }
     players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
@@ -620,33 +623,75 @@ fun testCollectivePenaltyRepeatsInWaves() {
         engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
     }
 
-    // Five detectives hunting: half of five is three.
-    assertEquals(3, engine.collectiveEliminationThreshold, "wave size is half of the active detectives")
+    // Six seats, so half the table counting the Joker is three.
+    assertEquals(3, engine.collectiveEliminationThreshold, "the wave is half of the table as dealt")
+    assert(!engine.collectivePenaltyServed, "the wave is armed at the deal")
 
     engine.submitJokerIdentification("p1", "p6")
     engine.submitJokerIdentification("p2", "p6")
-    assert(!engine.players["p1"]!!.isEliminated, "one accuser is not a wave")
-    engine.submitJokerIdentification("p3", "p6")
-    assert(engine.players["p1"]!!.isEliminated, "first wave eliminates p1")
-    assert(engine.players["p2"]!!.isEliminated, "first wave eliminates p2")
-    assert(engine.players["p3"]!!.isEliminated, "first wave eliminates p3")
-    assertEquals(3, engine.eligibleEliminationCount, "the three accusers count toward the Joker's target")
-    assert(engine.phase == GamePhase.INVESTIGATION, "three of a target of four does not end the case")
+    assert(!engine.players["p1"]!!.isEliminated, "two accusers are not half the table")
+    assert(!engine.collectivePenaltyServed, "and the wave is still armed")
 
-    // Two detectives are left, so half of them is one: the next correct
-    // accusation is a wave of its own.
-    assertEquals(1, engine.collectiveEliminationThreshold, "the wave recomputes against the survivors")
-    engine.submitJokerIdentification("p4", "p6")
-    assert(engine.players["p4"]!!.isEliminated, "the second wave eliminates the next correct accuser")
+    engine.submitJokerIdentification("p3", "p6")
+    assert(engine.players["p1"]!!.isEliminated, "the third accuser completes the wave — p1 goes")
+    assert(engine.players["p2"]!!.isEliminated, "p2 goes with them")
+    assert(engine.players["p3"]!!.isEliminated, "p3 goes with them")
     assertEquals(
         EliminationReason.COLLECTIVE_JOKER_IDENTIFICATION_PENALTY,
-        engine.playerProgress["p4"]!!.eliminationReason,
-        "the second wave carries the same reason as the first"
+        engine.playerProgress["p3"]!!.eliminationReason,
+        "the wave has its own reason"
     )
-    assertEquals(4, engine.eligibleEliminationCount, "four eliminations reach the Joker's target")
-    assert(engine.phase == GamePhase.FINISHED, "reaching the target ends the case")
-    assert(engine.gameWinnerType == GameWinnerType.JOKER, "the curse hands the case to the Joker")
-    assert(!engine.players["p6"]!!.isEliminated, "the Joker is never eliminated")
+    assertEquals(3, engine.eligibleEliminationCount, "the wave counts toward the Joker's target")
+    assert(engine.collectivePenaltyServed, "the wave is spent")
+    assert(engine.phase == GamePhase.INVESTIGATION, "three of a target of four does not end the case")
+
+    // The punishment is over. Two detectives are left and one of them works him
+    // out: a bonus, not a death sentence.
+    engine.submitJokerIdentification("p4", "p6")
+    assert(!engine.players["p4"]!!.isEliminated, "after the wave, being right is not punished")
+    assert(engine.playerProgress["p4"]!!.hasCorrectlyIdentifiedJoker, "the accusation still counts as correct")
+    assert(engine.playerProgress["p4"]!!.bonusMistakeAllowance > 0, "and it still pays the Golden Envelope")
+    assertEquals(3, engine.eligibleEliminationCount, "the wave never fires twice")
+    assertEquals(3, engine.collectiveEliminationThreshold, "the threshold does not follow the survivors")
+
+    // The last detective too.
+    engine.submitJokerIdentification("p5", "p6")
+    assert(!engine.players["p5"]!!.isEliminated, "the second later accuser is safe as well")
+    assert(!engine.players["p6"]!!.isEliminated, "the Joker is still immune")
+}
+
+/**
+ * The Joker's number is public from the deal.
+ *
+ * Reported from play: players did not know how many eliminations the Joker needed,
+ * so nothing stopped a table from voting him out by acclamation — which is exactly
+ * what the wave punishes. The number (and how many eliminations are in) is now on
+ * every player's view; only *who* the Joker is stays sealed.
+ */
+fun testJokerTargetIsPublicToEveryPlayer() {
+    val engine = DetectiveGameEngine(roomPin = "6061", hostPlayerId = "p1", random = Random(6061), lock = Lock.None)
+    val players = (1..6).map { "p$it" }
+    players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+    engine.assignJoker("p6")
+    engine.startGame("p1")
+    players.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+    players.forEach {
+        val view = engine.createClientView(it)
+        engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
+    }
+
+    val detective = engine.createClientView("p1")
+    assertEquals(4, detective.jokerTarget, "a detective sees how many eliminations the Joker needs")
+    assertEquals(0, detective.eligibleEliminationCount, "and how many have happened")
+    assert(!detective.collectivePenaltyServed, "and whether the wave is still armed")
+    assert(!detective.isJoker, "without being told who the Joker is")
+
+    val encoded = WireEncoding.encodeView(detective)
+    assertEquals(4, encoded["jokerTarget"], "the number survives the wire's allowlist")
+    assertEquals(0, encoded["eligibleEliminationCount"], "as does the running count")
+    assertEquals(false, encoded["collectivePenaltyServed"], "as does the wave flag")
+    assert(!encoded.containsKey("jokerCompleteDatabase"), "the dossier is still Joker-only")
+    assert(!encoded.containsKey("jokerLetter"), "and so is the letter")
 }
 
 /**
@@ -900,14 +945,13 @@ fun testSnapshotAndRestoreWithNewRules() {
     val snapshot = engine1.createSnapshot()
     assertEquals(4, snapshot.originalPlayerCount)
     assertEquals(GameRound.ROUND_1, snapshot.currentRound)
-    // Two revelations: p2's own package when the third wrong guess threw them
-    // out, and p1's when they named the Joker. Half of the two detectives left
-    // after p2's exit is one, so p1 accusing alone is a wave of its own — the
-    // collective penalty is recomputed against the survivors (see
-    // testCollectivePenaltyRepeatsInWaves).
-    assertEquals(2, snapshot.publiclyRevealedPackages.size)
+    // One revelation: p2's own package when the third wrong guess threw them out.
+    // p1's correct accusation is not a wave — half of a four-seat table is two,
+    // and the one-shot wave has not fired (see testCollectivePenaltyIsServedOnce).
+    assertEquals(1, snapshot.publiclyRevealedPackages.size)
     assert(snapshot.correctJokerIdentifiers.contains("p1"))
-    assert(snapshot.penalisedJokerIdentifiers.contains("p1"))
+    assert(!snapshot.collectivePenaltyServed, "arming state travels with the case")
+    assert(!snapshot.playerProgress.getValue("p1").isEliminated, "p1 is still in the case")
 
     // Restore into fresh engine
     val engine2 = DetectiveGameEngine(roomPin = "0000", hostPlayerId = "other", lock = Lock.None)
@@ -916,10 +960,10 @@ fun testSnapshotAndRestoreWithNewRules() {
     assertEquals(GamePhase.INVESTIGATION, engine2.phase)
     assertEquals(4, engine2.originalPlayerCount)
     assertEquals(GameRound.ROUND_1, engine2.currentRound)
-    assertEquals(2, engine2.publiclyRevealedPackages.size)
+    assertEquals(1, engine2.publiclyRevealedPackages.size)
     assert(engine2.correctJokerIdentifiers.contains("p1"))
-    assert(engine2.penalisedJokerIdentifiers.contains("p1"), "the paid wave must survive a restore")
-    assert(engine2.playerProgress["p1"]!!.isEliminated, "p1 stays thrown out after a restore")
+    assert(!engine2.collectivePenaltyServed, "the wave is still armed after a restore")
+    assert(!engine2.playerProgress["p1"]!!.isEliminated, "p1 stays in the case")
     assertEquals("p4", engine2.jokerPlayerId)
 }
 
@@ -935,12 +979,17 @@ fun testDataPrivacySanitization() {
         engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
     }
 
-    // Active detective view:
+    // Active detective view. The *stake* is public (how many eliminations he
+    // needs, how many have happened, whether the one-shot wave is armed); the
+    // Joker's identity material is not.
     val dView = engine.createClientView("p1")
-    assertEquals(0, dView.jokerTarget, "Non-Joker must not see jokerTarget before game end")
-    assertEquals(0, dView.eligibleEliminationCount, "Non-Joker must not see eligibleEliminationCount before game end")
+    assertEquals(3, dView.jokerTarget, "every detective sees the Joker's number")
+    assertEquals(0, dView.eligibleEliminationCount, "and how many eliminations have happened")
+    assert(!dView.collectivePenaltyServed, "and whether the half-wave is still armed")
+    assert(!dView.isJoker, "without being told who the Joker is")
     assert(dView.jokerReveal == null, "jokerReveal must be null before game end")
     assert(dView.jokerCompleteDatabase == null, "Detective must not receive Joker database")
+    assert(dView.jokerLetter == null, "Detective must not receive the Joker's commission")
     assert(dView.receivedPackages.size == 1, "Detective only receives 1 package")
 
     // Joker view:

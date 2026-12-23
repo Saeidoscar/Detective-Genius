@@ -102,6 +102,19 @@ describe('parseHostView', () => {
     expect(view?.players.map((player) => player.id)).toEqual(['p2'])
   })
 
+  it('reads the public stake every seat receives', () => {
+    // The number the Joker needs, how many have gone, and whether the one-shot
+    // half-wave is spent. Public by design: hiding it is what let a table vote
+    // him out by acclamation without knowing why that was fatal.
+    const view = parseHostView(
+      baseView({ jokerTarget: 4, eligibleEliminationCount: 2, collectivePenaltyServed: true }),
+    )
+    expect(view?.jokerTarget).toBe(4)
+    expect(view?.eligibleEliminationCount).toBe(2)
+    expect(view?.collectivePenaltyServed).toBe(true)
+    expect(view?.isJoker).toBe(false)
+  })
+
   it('only ever gives the Joker the full database, because only the host sends it', () => {
     const detective = parseHostView(baseView({ jokerCompleteDatabase: undefined }))
     expect(detective?.jokerCompleteDatabase).toBeNull()

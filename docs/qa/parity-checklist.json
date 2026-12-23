@@ -62,12 +62,16 @@
             "kind": "ci",
             "path": "apps/client/src/test/onboarding.test.tsx",
             "job": "React client"
+          },
+          {
+            "kind": "code",
+            "path": "packages/engine-core/src/jsMain/kotlin/com/detectivegenius/bridge/Rulebook.kt"
           }
         ]
       },
       "status": "partial",
       "register": "CLI-3",
-      "note": "Seven rule cards before the hub, in V1’s order, dismissed once and remembered across launches. Unreadable storage counts as seen, so nobody is trapped on the tour."
+      "note": "Seven rule cards before the hub, in V1’s order, dismissed once and remembered across launches. Unreadable storage counts as seen, so nobody is trapped on the tour. The copy was corrected after a play-test: card 6 now gives the Joker’s real number for every even table the engine seats (4→3, 6→4, 8→6, 10→7, 12→8, 14→10, 16→11, 18→12, 20→14) and replaces the wrong “2/3 of detectives”; card 7 folds in the accusation, the once-per-case half-wave and the will, which used to live on cards 8–10 that this screen never rendered. The numbers are asked of the compiled engine (`Rulebook`, exported from `ValidationRules`) rather than typed into the client, so they cannot drift from the rule enforced."
     },
     {
       "id": "HOME-1",
@@ -456,7 +460,7 @@
       },
       "status": "partial",
       "register": "ENG-3",
-      "note": "The case board renders round, host deadline, remaining mistakes, solved/open mysteries, the dealt package and public evidence. Nothing is computed client-side (guarded by src/test/no-rules.test.ts). `table` is the read-only fallback used when the host is V1’s relay."
+      "note": "The case board renders round, host deadline, remaining mistakes, solved/open mysteries, the dealt package, public evidence and the Joker’s public stake (eliminations so far / needed, wave armed or spent). Nothing is computed client-side (guarded by src/test/no-rules.test.ts); the stake arrives in the projection like every other fact. `table` is the read-only fallback used when the host is V1’s relay."
     },
     {
       "id": "PKG-1",
@@ -578,7 +582,7 @@
       },
       "status": "partial",
       "register": "HOST-01",
-      "note": "Accusation is a secret intent (`accuseJoker`) sent with the named player; the host alone decides whether it is right, and the reveal is host-driven. The Joker's commission is now a document: the engine issues a `JokerLetter` the moment the role is dealt, the client renders it as a sealed letter on the question, answering and investigation screens, and nobody else receives it (`EngineTestSuite.testJokerReceivesACommissionLetter`, `game-screens.test.tsx`)."
+      "note": "Accusation is a secret intent (`accuseJoker`) sent with the named player; the host alone decides whether it is right, and the reveal is host-driven. The Joker’s commission is a document: the engine issues a `JokerLetter` the moment the role is dealt, the client renders it as a sealed letter on the question, answering and investigation screens, and nobody else receives it. The half-wave fires **once per case** (owner decision 2026-12-17): half the table, rounded up, naming him at the same time is thrown out together, and afterwards a correct accusation is safe. The stake — how many eliminations he needs, how many have happened, whether the wave is spent — is public to every seat."
     },
     {
       "id": "WILL-1",

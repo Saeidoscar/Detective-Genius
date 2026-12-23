@@ -1,21 +1,65 @@
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { formatNumber } from '../../i18n/format'
+import { useLanguage } from '../../i18n/useLanguage'
+import { loadLocalEngine } from '../../engine/localEngine'
 import { markOnboardingSeen } from '../../state/onboarding'
 import { useSession } from '../../state/session'
 import { LanguageSwitch } from '../components/LanguageSwitch'
 
-/** The seven rules V1 taught before the first game, in the same order. */
+/** The seven cards V1 taught before the first game, in the same order. */
 const RULES = [1, 2, 3, 4, 5, 6, 7] as const
+
+/**
+ * The Joker's number for every table the engine will seat.
+ *
+ * Deliberately **not** a table of constants in this file: the client owns no rule,
+ * and a copied table would silently disagree with the engine the first time a
+ * threshold moved. The numbers are asked of the compiled engine (`Rulebook`), and
+ * if that chunk cannot load the card simply shows the prose — it never invents a
+ * number.
+ */
+function useSeatTargets(): readonly { seats: number; target: number }[] {
+  const [rows, setRows] = useState<readonly { seats: number; target: number }[]>([])
+  useEffect(() => {
+    let live = true
+    void loadLocalEngine()
+      .then((module) => {
+        if (!live) return
+        const rulebook = new module.Rulebook()
+        setRows(
+          rulebook.seatCounts().map((seats) => ({ seats, target: rulebook.jokerTarget(seats) })),
+        )
+      })
+      .catch(() => {
+        /* no engine, no numbers: the prose still explains the rule */
+      })
+    return () => {
+      live = false
+    }
+  }, [])
+  return rows
+}
 
 /**
  * First-run onboarding.
  *
- * Copy only: no numbers are computed here, and the rules the cards describe are
- * the ones the engine enforces. Dismissing it records that this person has read
+ * Seven cards, as V1 had — but corrected. The old card 6 claimed the Joker wins
+ * by "2/3 of detectives", which is wrong at the smallest table (four seats need
+ * all three detectives, not two), and the accusation rule lived on cards 8–10
+ * that this screen never rendered, so nobody ever learned the half-wave. Card 6
+ * now carries the real number for every table size, and card 7 folds in the
+ * accusation, the once-per-case wave and the will.
+ *
+ * Copy only: no game state is computed here, and the numbers come from the same
+ * formula the engine enforces. Dismissing it records that this person has read
  * it, so the second launch goes straight to Home.
  */
 export function OnboardingScreen() {
   const { t } = useTranslation()
+  const language = useLanguage()
   const goHome = useSession((state) => state.goHome)
+  const targetRows = useSeatTargets()
 
   return (
     <main className="dg-screen">
@@ -35,6 +79,25 @@ export function OnboardingScreen() {
           <li className="dg-panel" key={index}>
             <h3 className="dg-heading">{t(`onboarding_rule_${index}_title`)}</h3>
             <p className="dg-muted">{t(`onboarding_rule_${index}_desc`)}</p>
+
+            {index === 6 && targetRows.length > 0 ? (
+              <div className="dg-stake" data-testid="onboarding-joker-targets">
+                <p className="dg-eyebrow">{t('onboarding_joker_targets_heading')}</p>
+                {/* A description list, not a nested list: the seven cards are the
+                    only list items on this screen, and the numbers are pairs. */}
+                <dl className="dg-targets">
+                  {targetRows.map((entry) => (
+                    <div key={entry.seats} className="dg-targets__cell">
+                      <dt className="dg-muted">{formatNumber(entry.seats, language)}</dt>
+                      <dd>
+                        <strong>{formatNumber(entry.target, language)}</strong>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="dg-muted">{t('onboarding_joker_targets_note')}</p>
+              </div>
+            ) : null}
           </li>
         ))}
       </ol>

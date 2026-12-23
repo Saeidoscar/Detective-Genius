@@ -224,8 +224,14 @@ private fun testAFullMatchReachesInvestigationOverHttp() = withMatch(4) { match 
 }
 
 /**
- * HOST-01 over the wire. Exactly one player receives the complete database, and
- * no detective's payload contains the words that would reveal it.
+ * HOST-01 over the wire.
+ *
+ * Two disclosures are asserted together, because they pull in opposite
+ * directions. The Joker's *identity* material — the dossier, the commission
+ * letter, the post-game reveal — reaches exactly one player. The Joker's *stake* —
+ * how many eliminations he needs, how many he has, whether the one-shot wave has
+ * been spent — reaches everybody, because a table that cannot see the number
+ * cannot be expected to stop voting him out by acclamation.
  */
 private fun testOnlyTheJokerReceivesTheDatabase() = withMatch(4) { match ->
     match.all.forEach { seat -> call(match.port, "/api/v2/intent", "POST", """{"type":"ready","isReady":true}""", seat.session) }
@@ -237,12 +243,16 @@ private fun testOnlyTheJokerReceivesTheDatabase() = withMatch(4) { match ->
         if (body.contains("\"isJoker\":true")) {
             jokers++
             expect(body.contains("jokerCompleteDatabase"), "the Joker must receive the complete database")
+            expect(body.contains("jokerLetter"), "and their commission letter")
         } else {
             expect(!body.contains("jokerCompleteDatabase"), "a detective must never receive the Joker's database")
-            expect(!body.contains("jokerTarget"), "a detective must never receive the Joker's target")
-            expect(!body.contains("eligibleEliminationCount"), "a detective must never receive the elimination count")
-            expect(!body.contains("jokerReveal"), "a detective must never receive the post-game reveal early")
+            expect(!body.contains("jokerLetter"), "nor the Joker's commission")
+            expect(!body.contains("jokerReveal"), "nor the post-game reveal early")
         }
+        // The stake is public: every seat sees the number and the count.
+        expect(body.contains("\"jokerTarget\""), "every player must see how many eliminations the Joker needs")
+        expect(body.contains("\"eligibleEliminationCount\""), "and how many have happened")
+        expect(body.contains("\"collectivePenaltyServed\""), "and whether the half-wave is still armed")
     }
     expect(jokers == 1, "exactly one player is the Joker, found $jokers")
 }

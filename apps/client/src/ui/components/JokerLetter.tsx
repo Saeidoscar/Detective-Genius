@@ -61,6 +61,7 @@ export function JokerLetter({ host }: { host: HostView }) {
         {t('joker_letter_target', { number: formatNumber(letter.jokerTarget, language) })}
       </p>
       <p className="dg-muted">{t('joker_letter_immunity')}</p>
+      <p className="dg-muted">{t('joker_letter_wave')}</p>
       <p className="dg-muted">{t('joker_letter_dossier')}</p>
       <p className="dg-letter__seal">{t('joker_letter_seal', { pin: letter.roomPin })}</p>
       <button type="button" className="dg-btn dg-btn--gold" onClick={() => setLetterFolded(key, true)}>

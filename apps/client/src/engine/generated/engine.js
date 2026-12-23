@@ -4214,7 +4214,7 @@ class WillRecordDto {
   }
 }
 class ClientPlayerViewDto {
-  constructor(playerId, role, phase, players, roundState, assignedQuestionsToAnswer, receivedPackages, publiclyRevealedPackages, solvedChallenges, mistakes, ordinaryMistakesUsed, baseMistakeAllowance, bonusMistakeAllowance, remainingMistakes, hasCorrectlyIdentifiedJoker, isEliminated, eliminationReason, winnerPlayerId, roomPin, hostPlayerId, isJoker, jokerCompleteDatabase, jokerLetter, jokerTarget, eligibleEliminationCount, jokerStatus, gameWinnerType, gameEndReason, jokerReveal, pendingWill, publishedWills) {
+  constructor(playerId, role, phase, players, roundState, assignedQuestionsToAnswer, receivedPackages, publiclyRevealedPackages, solvedChallenges, mistakes, ordinaryMistakesUsed, baseMistakeAllowance, bonusMistakeAllowance, remainingMistakes, hasCorrectlyIdentifiedJoker, isEliminated, eliminationReason, winnerPlayerId, roomPin, hostPlayerId, isJoker, jokerCompleteDatabase, jokerLetter, jokerTarget, eligibleEliminationCount, collectivePenaltyServed, jokerStatus, gameWinnerType, gameEndReason, jokerReveal, pendingWill, publishedWills) {
     role = role === VOID ? PlayerRole$DETECTIVE$getInstance() : role;
     roundState = roundState === VOID ? null : roundState;
     assignedQuestionsToAnswer = assignedQuestionsToAnswer === VOID ? emptyList() : assignedQuestionsToAnswer;
@@ -4237,6 +4237,7 @@ class ClientPlayerViewDto {
     jokerLetter = jokerLetter === VOID ? null : jokerLetter;
     jokerTarget = jokerTarget === VOID ? 0 : jokerTarget;
     eligibleEliminationCount = eligibleEliminationCount === VOID ? 0 : eligibleEliminationCount;
+    collectivePenaltyServed = collectivePenaltyServed === VOID ? false : collectivePenaltyServed;
     jokerStatus = jokerStatus === VOID ? 'ACTIVE' : jokerStatus;
     gameWinnerType = gameWinnerType === VOID ? 'NONE' : gameWinnerType;
     gameEndReason = gameEndReason === VOID ? null : gameEndReason;
@@ -4268,6 +4269,7 @@ class ClientPlayerViewDto {
     this.jokerLetter_1 = jokerLetter;
     this.jokerTarget_1 = jokerTarget;
     this.eligibleEliminationCount_1 = eligibleEliminationCount;
+    this.collectivePenaltyServed_1 = collectivePenaltyServed;
     this.jokerStatus_1 = jokerStatus;
     this.gameWinnerType_1 = gameWinnerType;
     this.gameEndReason_1 = gameEndReason;
@@ -4276,7 +4278,7 @@ class ClientPlayerViewDto {
     this.publishedWills_1 = publishedWills;
   }
   toString() {
-    return 'ClientPlayerViewDto(' + 'playerId=' + this.playerId_1 + ', ' + 'role=' + this.role_1.toString() + ', ' + 'phase=' + this.phase_1.toString() + ', ' + 'players=' + toString_1(this.players_1) + ', ' + 'roundState=' + toString_0(this.roundState_1) + ', ' + 'assignedQuestionsToAnswer=' + toString_1(this.assignedQuestionsToAnswer_1) + ', ' + 'receivedPackages=' + toString_1(this.receivedPackages_1) + ', ' + 'publiclyRevealedPackages=' + toString_1(this.publiclyRevealedPackages_1) + ', ' + 'solvedChallenges=' + toString_1(this.solvedChallenges_1) + ', ' + 'mistakes=' + this.mistakes_1 + ', ' + 'ordinaryMistakesUsed=' + this.ordinaryMistakesUsed_1 + ', ' + 'baseMistakeAllowance=' + this.baseMistakeAllowance_1 + ', ' + 'bonusMistakeAllowance=' + this.bonusMistakeAllowance_1 + ', ' + 'remainingMistakes=' + this.remainingMistakes_1 + ', ' + 'hasCorrectlyIdentifiedJoker=' + this.hasCorrectlyIdentifiedJoker_1 + ', ' + 'isEliminated=' + this.isEliminated_1 + ', ' + 'eliminationReason=' + toString_0(this.eliminationReason_1) + ', ' + 'winnerPlayerId=' + this.winnerPlayerId_1 + ', ' + 'roomPin=' + this.roomPin_1 + ', ' + 'hostPlayerId=' + this.hostPlayerId_1 + ', ' + 'isJoker=' + this.isJoker_1 + ', ' + 'jokerCompleteDatabase=' + toString_0(this.jokerCompleteDatabase_1) + ', ' + 'jokerLetter=' + toString_0(this.jokerLetter_1) + ', ' + 'jokerTarget=' + this.jokerTarget_1 + ', ' + 'eligibleEliminationCount=' + this.eligibleEliminationCount_1 + ', ' + 'jokerStatus=' + this.jokerStatus_1 + ', ' + 'gameWinnerType=' + this.gameWinnerType_1 + ', ' + 'gameEndReason=' + this.gameEndReason_1 + ', ' + 'jokerReveal=' + toString_0(this.jokerReveal_1) + ', ' + 'pendingWill=' + toString_0(this.pendingWill_1) + ', ' + 'publishedWills=' + toString_1(this.publishedWills_1) + ')';
+    return 'ClientPlayerViewDto(' + 'playerId=' + this.playerId_1 + ', ' + 'role=' + this.role_1.toString() + ', ' + 'phase=' + this.phase_1.toString() + ', ' + 'players=' + toString_1(this.players_1) + ', ' + 'roundState=' + toString_0(this.roundState_1) + ', ' + 'assignedQuestionsToAnswer=' + toString_1(this.assignedQuestionsToAnswer_1) + ', ' + 'receivedPackages=' + toString_1(this.receivedPackages_1) + ', ' + 'publiclyRevealedPackages=' + toString_1(this.publiclyRevealedPackages_1) + ', ' + 'solvedChallenges=' + toString_1(this.solvedChallenges_1) + ', ' + 'mistakes=' + this.mistakes_1 + ', ' + 'ordinaryMistakesUsed=' + this.ordinaryMistakesUsed_1 + ', ' + 'baseMistakeAllowance=' + this.baseMistakeAllowance_1 + ', ' + 'bonusMistakeAllowance=' + this.bonusMistakeAllowance_1 + ', ' + 'remainingMistakes=' + this.remainingMistakes_1 + ', ' + 'hasCorrectlyIdentifiedJoker=' + this.hasCorrectlyIdentifiedJoker_1 + ', ' + 'isEliminated=' + this.isEliminated_1 + ', ' + 'eliminationReason=' + toString_0(this.eliminationReason_1) + ', ' + 'winnerPlayerId=' + this.winnerPlayerId_1 + ', ' + 'roomPin=' + this.roomPin_1 + ', ' + 'hostPlayerId=' + this.hostPlayerId_1 + ', ' + 'isJoker=' + this.isJoker_1 + ', ' + 'jokerCompleteDatabase=' + toString_0(this.jokerCompleteDatabase_1) + ', ' + 'jokerLetter=' + toString_0(this.jokerLetter_1) + ', ' + 'jokerTarget=' + this.jokerTarget_1 + ', ' + 'eligibleEliminationCount=' + this.eligibleEliminationCount_1 + ', ' + 'collectivePenaltyServed=' + this.collectivePenaltyServed_1 + ', ' + 'jokerStatus=' + this.jokerStatus_1 + ', ' + 'gameWinnerType=' + this.gameWinnerType_1 + ', ' + 'gameEndReason=' + this.gameEndReason_1 + ', ' + 'jokerReveal=' + toString_0(this.jokerReveal_1) + ', ' + 'pendingWill=' + toString_0(this.pendingWill_1) + ', ' + 'publishedWills=' + toString_1(this.publishedWills_1) + ')';
   }
   hashCode() {
     var result = getStringHashCode(this.playerId_1);
@@ -4304,6 +4306,7 @@ class ClientPlayerViewDto {
     result = imul_0(result, 31) + (this.jokerLetter_1 == null ? 0 : this.jokerLetter_1.hashCode()) | 0;
     result = imul_0(result, 31) + this.jokerTarget_1 | 0;
     result = imul_0(result, 31) + this.eligibleEliminationCount_1 | 0;
+    result = imul_0(result, 31) + getBooleanHashCode(this.collectivePenaltyServed_1) | 0;
     result = imul_0(result, 31) + getStringHashCode(this.jokerStatus_1) | 0;
     result = imul_0(result, 31) + getStringHashCode(this.gameWinnerType_1) | 0;
     result = imul_0(result, 31) + (this.gameEndReason_1 == null ? 0 : getStringHashCode(this.gameEndReason_1)) | 0;
@@ -4366,6 +4369,8 @@ class ClientPlayerViewDto {
     if (!(this.jokerTarget_1 === other.jokerTarget_1))
       return false;
     if (!(this.eligibleEliminationCount_1 === other.eligibleEliminationCount_1))
+      return false;
+    if (!(this.collectivePenaltyServed_1 === other.collectivePenaltyServed_1))
       return false;
     if (!(this.jokerStatus_1 === other.jokerStatus_1))
       return false;
@@ -4734,16 +4739,20 @@ class WireEncoding {
       var value_0 = tmp_35;
       out.put_4fpzoq_k$(tmp2_0, value_0);
     }
+    var tmp2_1 = 'jokerTarget';
+    // Inline function 'kotlin.collections.set' call
+    var value_1 = view.jokerTarget_1;
+    out.put_4fpzoq_k$(tmp2_1, value_1);
+    var tmp2_2 = 'eligibleEliminationCount';
+    // Inline function 'kotlin.collections.set' call
+    var value_2 = view.eligibleEliminationCount_1;
+    out.put_4fpzoq_k$(tmp2_2, value_2);
+    var tmp2_3 = 'collectivePenaltyServed';
+    // Inline function 'kotlin.collections.set' call
+    var value_3 = view.collectivePenaltyServed_1;
+    out.put_4fpzoq_k$(tmp2_3, value_3);
     if (privateToJoker) {
-      var tmp2_1 = 'jokerTarget';
-      // Inline function 'kotlin.collections.set' call
-      var value_1 = view.jokerTarget_1;
-      out.put_4fpzoq_k$(tmp2_1, value_1);
-      var tmp2_2 = 'eligibleEliminationCount';
-      // Inline function 'kotlin.collections.set' call
-      var value_2 = view.eligibleEliminationCount_1;
-      out.put_4fpzoq_k$(tmp2_2, value_2);
-      var tmp2_3 = 'jokerReveal';
+      var tmp2_4 = 'jokerReveal';
       var tmp5_safe_receiver = view.jokerReveal_1;
       var tmp_38;
       if (tmp5_safe_receiver == null) {
@@ -4753,8 +4762,8 @@ class WireEncoding {
         tmp_38 = linkedMapOf([to('jokerPlayerId', tmp5_safe_receiver.jokerPlayerId_1), to('jokerTarget', tmp5_safe_receiver.jokerTarget_1), to('eligibleEliminationCount', tmp5_safe_receiver.eligibleEliminationCount_1), to('jokerWon', tmp5_safe_receiver.jokerWon_1)]);
       }
       // Inline function 'kotlin.collections.set' call
-      var value_3 = tmp_38;
-      out.put_4fpzoq_k$(tmp2_3, value_3);
+      var value_4 = tmp_38;
+      out.put_4fpzoq_k$(tmp2_4, value_4);
     }
     return out;
   }
@@ -5266,6 +5275,12 @@ class ValidationRules {
     }
     return tmp;
   }
+  calculateJokerTarget_j62b22_k$(playerCount) {
+    return (imul_0(2, playerCount) + 2 | 0) / 3 | 0;
+  }
+  calculateCollectiveWaveSize_hvncly_k$(playerCount) {
+    return (playerCount + 1 | 0) / 2 | 0;
+  }
   validateQuestions_s082zv_k$(questions) {
     if (!(questions.get_size_woubt6_k$() === 3)) {
       return new ValidationRules$QuestionValidationResult$Error('Exactly ' + 3 + ' questions are required, got ' + questions.get_size_woubt6_k$() + '.');
@@ -5393,6 +5408,7 @@ class DetectiveGameEngine {
     this._publishedWills_1 = ArrayList.new_kotlin_collections_ArrayList_ony0vx_k$();
     // Inline function 'kotlin.collections.mutableSetOf' call
     this._penalisedJokerIdentifiers_1 = LinkedHashSet.new_kotlin_collections_LinkedHashSet_ahyf7j_k$();
+    this._collectivePenaltyServed_1 = false;
     // Inline function 'kotlin.collections.mutableSetOf' call
     this._countedEliminations_1 = LinkedHashSet.new_kotlin_collections_LinkedHashSet_ahyf7j_k$();
     this.cachedRawAssignments_1 = null;
@@ -5429,42 +5445,10 @@ class DetectiveGameEngine {
     return tmp$ret$0;
   }
   get_collectiveEliminationThreshold_aopmgz_k$() {
-    var tmp0 = this._playerProgress_1.get_values_ksazhn_k$();
-    var tmp$ret$0;
-    $l$block: {
-      // Inline function 'kotlin.collections.count' call
-      var tmp;
-      if (isInterface(tmp0, Collection)) {
-        tmp = tmp0.isEmpty_y1axqb_k$();
-      } else {
-        tmp = false;
-      }
-      if (tmp) {
-        tmp$ret$0 = 0;
-        break $l$block;
-      }
-      var count = 0;
-      var _iterator__ex2g4s = tmp0.iterator_jk1svi_k$();
-      while (_iterator__ex2g4s.hasNext_bitz1p_k$()) {
-        var element = _iterator__ex2g4s.next_20eer_k$();
-        if (element.role_1.equals(PlayerRole$DETECTIVE$getInstance()) && !element.isEliminated_1) {
-          count = count + 1 | 0;
-          checkCountOverflow(count);
-        }
-      }
-      tmp$ret$0 = count;
-    }
-    var active = tmp$ret$0;
+    var count = this.originalPlayerCount_1 > 0 ? this.originalPlayerCount_1 : this._players_1.get_size_woubt6_k$();
     // Inline function 'kotlin.comparisons.maxOf' call
-    var b = (this.originalPlayerCount_1 > 0 ? this.originalPlayerCount_1 : this._players_1.get_size_woubt6_k$()) - 1 | 0;
-    var fallback = Math.max(1, b);
-    var base = active > 0 ? active : fallback;
-    // Inline function 'kotlin.math.ceil' call
-    var x = base / 2.0;
-    var tmp$ret$3 = Math.ceil(x);
-    // Inline function 'kotlin.comparisons.maxOf' call
-    var b_0 = numberToInt(tmp$ret$3);
-    return Math.max(1, b_0);
+    var b = ValidationRules$instance.calculateCollectiveWaveSize_hvncly_k$(count);
+    return Math.max(1, b);
   }
   assignJoker_m4tb17_k$(playerId, target) {
     var tmp0 = this.lock_1;
@@ -5475,7 +5459,7 @@ class DetectiveGameEngine {
       try {
         this.jokerPlayerId_1 = playerId;
         var count = this.originalPlayerCount_1 > 0 ? this.originalPlayerCount_1 : this._players_1.get_size_woubt6_k$();
-        this.jokerTarget_1 = target == null ? (imul_0(2, count) + 2 | 0) / 3 | 0 : target;
+        this.jokerTarget_1 = target == null ? ValidationRules$instance.calculateJokerTarget_j62b22_k$(count) : target;
         var tmp1_safe_receiver = this._players_1.get_wei43m_k$(playerId);
         if (tmp1_safe_receiver == null)
           null;
@@ -6105,31 +6089,28 @@ class DetectiveGameEngine {
           var updated = detective.copy$default_h3mhif_k$(VOID, VOID, VOID, VOID, VOID, tmp1_bonusMistakeAllowance, VOID, true);
           // Inline function 'kotlin.collections.set' call
           this._playerProgress_1.put_4fpzoq_k$(playerId, updated);
-          // Inline function 'kotlin.collections.filter' call
-          var tmp0_0 = this._correctJokerIdentifiers_1;
-          // Inline function 'kotlin.collections.filterTo' call
-          var destination = ArrayList.new_kotlin_collections_ArrayList_ony0vx_k$();
-          var _iterator__ex2g4s = tmp0_0.iterator_jk1svi_k$();
-          while (_iterator__ex2g4s.hasNext_bitz1p_k$()) {
-            var element = _iterator__ex2g4s.next_20eer_k$();
-            var tmp_0;
-            if (!this._penalisedJokerIdentifiers_1.contains_aljjnj_k$(element)) {
+          if (!this._collectivePenaltyServed_1) {
+            // Inline function 'kotlin.collections.filter' call
+            var tmp0_0 = this._correctJokerIdentifiers_1;
+            // Inline function 'kotlin.collections.filterTo' call
+            var destination = ArrayList.new_kotlin_collections_ArrayList_ony0vx_k$();
+            var _iterator__ex2g4s = tmp0_0.iterator_jk1svi_k$();
+            while (_iterator__ex2g4s.hasNext_bitz1p_k$()) {
+              var element = _iterator__ex2g4s.next_20eer_k$();
               var tmp0_safe_receiver = this._playerProgress_1.get_wei43m_k$(element);
-              tmp_0 = (tmp0_safe_receiver == null ? null : tmp0_safe_receiver.isEliminated_1) === false;
-            } else {
-              tmp_0 = false;
+              if ((tmp0_safe_receiver == null ? null : tmp0_safe_receiver.isEliminated_1) === false) {
+                destination.add_utx5q5_k$(element);
+              }
             }
-            if (tmp_0) {
-              destination.add_utx5q5_k$(element);
-            }
-          }
-          var wave = destination;
-          if (wave.get_size_woubt6_k$() >= this.get_collectiveEliminationThreshold_aopmgz_k$()) {
-            this._penalisedJokerIdentifiers_1.addAll_4lah1e_k$(wave);
-            var _iterator__ex2g4s_0 = wave.iterator_jk1svi_k$();
-            while (_iterator__ex2g4s_0.hasNext_bitz1p_k$()) {
-              var id = _iterator__ex2g4s_0.next_20eer_k$();
-              this.eliminateDetectiveAtomically_ls7yy3_k$(id, EliminationReason$COLLECTIVE_JOKER_IDENTIFICATION_PENALTY$getInstance());
+            var wave = destination;
+            if (wave.get_size_woubt6_k$() >= this.get_collectiveEliminationThreshold_aopmgz_k$()) {
+              this._collectivePenaltyServed_1 = true;
+              this._penalisedJokerIdentifiers_1.addAll_4lah1e_k$(wave);
+              var _iterator__ex2g4s_0 = wave.iterator_jk1svi_k$();
+              while (_iterator__ex2g4s_0.hasNext_bitz1p_k$()) {
+                var id = _iterator__ex2g4s_0.next_20eer_k$();
+                this.eliminateDetectiveAtomically_ls7yy3_k$(id, EliminationReason$COLLECTIVE_JOKER_IDENTIFICATION_PENALTY$getInstance());
+              }
             }
           }
           return new JokerIdentificationResult$Correct(bonusMistakes);
@@ -6714,7 +6695,7 @@ class DetectiveGameEngine {
         var tmp_19 = tmp14_elvis_lhs == null ? false : tmp14_elvis_lhs;
         var tmp16_elvis_lhs = progress == null ? null : progress.isEliminated_1;
         var tmp_20 = tmp16_elvis_lhs == null ? false : tmp16_elvis_lhs;
-        tmp$ret$0 = new ClientPlayerViewDto(playerId, tmp_9, tmp_10, playerSummaries, tmp_11, assignedQuestions, receivedPackages, tmp_12, tmp_13, tmp_14, tmp_15, tmp_16, tmp_17, tmp_18, tmp_19, tmp_20, progress == null ? null : progress.eliminationReason_1, this.winnerPlayerId_1, this.roomPin_1, this.hostPlayerId_1, isCurrentJoker, isCurrentJoker ? this._jokerCompleteDatabase_1 : null, isCurrentJoker ? this._jokerLetter_1 : null, isCurrentJoker || this.phase_1.equals(GamePhase$FINISHED$getInstance()) ? this.jokerTarget_1 : 0, isCurrentJoker || this.phase_1.equals(GamePhase$FINISHED$getInstance()) ? this.eligibleEliminationCount_1 : 0, this.jokerStatus_1.name_1, this.gameWinnerType_1.name_1, this.gameEndReason_1, jokerRevealDto, pendingWillDto, publishedWillsDto);
+        tmp$ret$0 = new ClientPlayerViewDto(playerId, tmp_9, tmp_10, playerSummaries, tmp_11, assignedQuestions, receivedPackages, tmp_12, tmp_13, tmp_14, tmp_15, tmp_16, tmp_17, tmp_18, tmp_19, tmp_20, progress == null ? null : progress.eliminationReason_1, this.winnerPlayerId_1, this.roomPin_1, this.hostPlayerId_1, isCurrentJoker, isCurrentJoker ? this._jokerCompleteDatabase_1 : null, isCurrentJoker ? this._jokerLetter_1 : null, this.jokerTarget_1, this.eligibleEliminationCount_1, this._collectivePenaltyServed_1, this.jokerStatus_1.name_1, this.gameWinnerType_1.name_1, this.gameEndReason_1, jokerRevealDto, pendingWillDto, publishedWillsDto);
         break $l$block_3;
       }finally {
         tmp0.exit_v7dhv6_k$();
@@ -6992,6 +6973,33 @@ class Json {
     var out = StringBuilder.new_kotlin_text_StringBuilder_u46mrb_k$();
     Json$writeValue(this, out, value);
     return out.toString();
+  }
+}
+class Rulebook {
+  jokerTarget(playerCount) {
+    return ValidationRules$instance.calculateJokerTarget_j62b22_k$(playerCount);
+  }
+  collectiveWave(playerCount) {
+    return ValidationRules$instance.calculateCollectiveWaveSize_hvncly_k$(playerCount);
+  }
+  minPlayers() {
+    return 4;
+  }
+  maxPlayers() {
+    return 20;
+  }
+  seatCounts() {
+    // Inline function 'kotlin.collections.mutableListOf' call
+    var counts = ArrayList.new_kotlin_collections_ArrayList_ony0vx_k$();
+    var seats = 4;
+    while (seats <= 20) {
+      if ((seats % 2 | 0) === 0) {
+        counts.add_utx5q5_k$(seats);
+      }
+      seats = seats + 1 | 0;
+    }
+    // Inline function 'kotlin.collections.toTypedArray' call
+    return copyToArray(counts);
   }
 }
 //endregion
@@ -8505,12 +8513,6 @@ function mapOf(pair) {
 function setOf(element) {
   return hashSetOf([element]);
 }
-function checkCountOverflow(count) {
-  if (count < 0) {
-    throwCountOverflow();
-  }
-  return count;
-}
 function listOf(element) {
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
@@ -9378,9 +9380,6 @@ function optimizeReadOnlyList(_this__u8e3s4) {
     default:
       return _this__u8e3s4;
   }
-}
-function throwCountOverflow() {
-  throw ArithmeticException.new_kotlin_ArithmeticException_y2sjkx_k$('Count overflow has happened.');
 }
 function collectionSizeOrDefault(_this__u8e3s4, default_0) {
   var tmp;
@@ -11445,6 +11444,7 @@ initMetadataForClass(DetectiveGameEngine, 'DetectiveGameEngine');
 initMetadataForObject(Lock$None, 'None');
 initMetadataForClass(LocalTable, 'LocalTable');
 initMetadataForObject(Json, 'Json');
+initMetadataForClass(Rulebook, 'Rulebook', Rulebook);
 //endregion
 //region block: init
 Char$static_init_state = 1;
@@ -11502,5 +11502,6 @@ VOID = void 0;
 //region block: exports
 export {
   LocalTable as LocalTable,
+  Rulebook as Rulebook,
 };
 //endregion

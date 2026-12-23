@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -39,6 +39,39 @@ describe('first-run onboarding', () => {
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/rules/i)
     expect(screen.getAllByRole('listitem')).toHaveLength(7)
     expect(screen.getAllByText(/joker/i).length).toBeGreaterThan(0)
+  })
+
+  it("prints the Joker's real number for every table size, straight from the engine", async () => {
+    // Not a table of constants in the client: the card asks the compiled engine
+    // (`Rulebook`) and prints what it is given, so the numbers cannot drift from
+    // the rule that is actually enforced.
+    render(
+      <I18nextProvider i18n={i18n}>
+        <OnboardingScreen />
+      </I18nextProvider>,
+    )
+
+    const table = await screen.findByTestId('onboarding-joker-targets')
+    expect(within(table).getAllByRole('term')).toHaveLength(9)
+
+    // Four seats need every detective; six need four; twenty need fourteen.
+    const pairs = within(table)
+      .getAllByRole('term')
+      .map((term) => {
+        const row = term.parentElement as HTMLElement
+        return [term.textContent, within(row).getByRole('definition').textContent]
+      })
+    expect(pairs).toEqual([
+      ['4', '3'],
+      ['6', '4'],
+      ['8', '6'],
+      ['10', '7'],
+      ['12', '8'],
+      ['14', '10'],
+      ['16', '11'],
+      ['18', '12'],
+      ['20', '14'],
+    ])
   })
 
   it('records that it was read, so the next launch goes home', async () => {

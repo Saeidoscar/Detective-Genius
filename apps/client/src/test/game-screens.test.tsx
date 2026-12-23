@@ -389,6 +389,28 @@ describe('InvestigationScreen', () => {
     expect(screen.queryByRole('heading', { name: /you are the joker/i })).not.toBeInTheDocument()
   })
 
+  it('shows every detective how many eliminations the Joker needs, and how many are in', async () => {
+    await renderScreen(
+      <InvestigationScreen />,
+      base({ jokerTarget: 4, eligibleEliminationCount: 2, collectivePenaltyServed: false }),
+    )
+
+    const stake = screen.getByTestId('joker-stake')
+    expect(within(stake).getByText(/the joker needs/i)).toBeInTheDocument()
+    expect(within(stake).getByText('2 / 4')).toBeInTheDocument()
+    expect(within(stake).getByText(/half the table naming him at once/i)).toBeInTheDocument()
+  })
+
+  it('says when the one-shot half-wave has already been spent', async () => {
+    await renderScreen(
+      <InvestigationScreen />,
+      base({ jokerTarget: 4, eligibleEliminationCount: 3, collectivePenaltyServed: true }),
+    )
+    const stake = screen.getByTestId('joker-stake')
+    expect(within(stake).getByText(/half-wave has been spent/i)).toBeInTheDocument()
+    expect(within(stake).queryByText(/half the table naming him at once/i)).not.toBeInTheDocument()
+  })
+
   it('sends public and private chat through the host', async () => {
     const user = userEvent.setup()
     const { intents } = await renderScreen(<InvestigationScreen />, base())

@@ -207,6 +207,9 @@ describe('the cover and the turn bar in isolation', () => {
     isJoker: false,
     jokerCompleteDatabase: null,
     jokerLetter: null,
+    jokerTarget: 3,
+    eligibleEliminationCount: 0,
+    collectivePenaltyServed: false,
     chatMessages: [],
     jokerReveal: null,
   }

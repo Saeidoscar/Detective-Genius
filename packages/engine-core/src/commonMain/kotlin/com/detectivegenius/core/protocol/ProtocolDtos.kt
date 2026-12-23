@@ -98,6 +98,8 @@ data class ClientPlayerViewDto(
     val jokerLetter: JokerLetter? = null, // the Joker's commission — ONLY for the Joker
     val jokerTarget: Int = 0,
     val eligibleEliminationCount: Int = 0,
+    /** True once the collective accusation wave has fired. Public: it is spent. */
+    val collectivePenaltyServed: Boolean = false,
     val jokerStatus: String = "ACTIVE",
     val gameWinnerType: String = "NONE",
     val gameEndReason: String? = null,
