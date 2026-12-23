@@ -7,6 +7,25 @@ not be run says so and says why. Nothing here is copied from an earlier report.
 Branch `arena/04651666-detective-genius`, HEAD `ef6afd7` (merge of #120), working
 tree clean at the time of the baseline.
 
+## Update — 2026-12-23 (PR #135)
+
+The snapshot below is left as written: it is what this checkout could prove on
+2026-12-22, and rewriting it would make the record look better than it was. What
+has changed since, all re-run in this sandbox on the current branch:
+
+| Claim in this audit | Now |
+|---|---|
+| Client tests: 11 files, 84 tests | **20 files, 182 tests** (+1 skipped) |
+| Parity rows played on a device: 0 of 21 | still **0 device runs**, now **26 rows**: 21 partial, **2 verified in CI**, 1 missing (`RESUME-1`), 0 exempt |
+| "no in-app game loop" (V2-11's framing) | **The pass-the-phone mode plays a whole case offline.** `packages/engine-core` is compiled to JavaScript and driven by `LocalPassAndPlayHost`; the LAN host and the device host share one projection allowlist (`WireEncoding`), so there is still exactly one rules implementation. Verified by `local-game.test.ts` (six seats to a detective victory) and `local-ui.test.tsx` (the real screens). |
+| Client coverage | 94.16 / 84.47 / 87.96 / 94.16 against 90/84/78/90 |
+| Bundle | 117.6 KB gz initial of 150 KB, plus the offline engine as a 42.2 KB gz lazy chunk with its own 60 KB budget |
+| Kotlin suites | engine, network, http-server, **host-http 12/12** — unchanged by the encoder move |
+| Stale-artifact risk for the committed engine build | closed by `scripts/check-local-engine.mjs` in the `React client` job |
+
+Still true, and still the gate: **nothing has been played on a physical phone.**
+The device session (A4) remains the owner's, and V2-11 stands.
+
 ## 1. What could be run here, and what could not
 
 | Command | Result | Note |

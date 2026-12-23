@@ -30,6 +30,13 @@ kotlin {
      */
     compilerOptions {
         optIn.add("kotlin.time.ExperimentalTime")
+        /*
+         * `jsMain` exports the pass-the-phone host to JavaScript
+         * (`com.detectivegenius.bridge.LocalTable`). `@JsExport` is still an
+         * experimental annotation, so the whole module opts in rather than each
+         * file carrying the same opt-in line.
+         */
+        optIn.add("kotlin.js.ExperimentalJsExport")
     }
 
     jvm {

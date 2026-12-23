@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { formatDuration, formatNumber } from '../../i18n/format'
 import { useLanguage } from '../../i18n/useLanguage'
 import { sendHostIntent } from '../../state/lanJoin'
+import { isLocalTable } from '../../state/localGame'
 import { useSession } from '../../state/session'
 import { ChatPanel } from '../components/ChatPanel'
 import { LanguageSwitch } from '../components/LanguageSwitch'
+import { LocalTurnBar } from '../components/LocalTurn'
 import type { HostView } from '../../transport/hostApi'
 
 /**
@@ -344,7 +346,11 @@ export function InvestigationScreen() {
         </p>
       )}
 
-      <ChatPanel />
+      {/*
+        A local table has nobody to message — everyone is holding the same
+        phone — so the chat panel is replaced by the hand-over control.
+      */}
+      {isLocalTable() ? <LocalTurnBar /> : <ChatPanel />}
     </main>
   )
 }

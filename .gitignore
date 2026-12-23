@@ -25,3 +25,6 @@ apps/client/dist/
 apps/client/coverage/
 tests/pwa/playwright-report/
 tests/pwa/test-results/
+
+# Pinned Kotlin/JS compiler fetched by scripts/build-local-engine.sh
+.engine-toolchain/

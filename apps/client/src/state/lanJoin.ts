@@ -1,6 +1,6 @@
 import { HttpPollTransport } from '../transport/HttpPollTransport'
 import { HostApiTransport } from '../transport/hostApi'
-import type { HostIntent } from '../transport/hostApi'
+import type { HostIntent, HostLink } from '../transport/hostApi'
 import type { MatchTransport } from '../transport/types'
 import { recordMatch } from './history'
 import { clearResume, saveResume } from './resume'
@@ -63,8 +63,13 @@ export function normaliseHostAddress(raw: string): string | null {
 }
 
 let active: MatchTransport | null = null
-/** The V2 transport, when the room speaks `/api/v2/*` instead of V1's relay. */
-let activeHost: HostApiTransport | null = null
+/**
+ * The authoritative host this device is talking to.
+ *
+ * Two implementations, one protocol: the LAN host over HTTP, and the on-device
+ * pass-the-phone host. Screens only ever see this interface.
+ */
+let activeHost: HostLink | null = null
 
 export interface LanJoinDeps {
   /** Injection seam for tests; production uses the real HTTP transport. */
@@ -244,7 +249,22 @@ export async function sendHostIntent(intent: HostIntent): Promise<boolean> {
   }
 }
 
-/** The active V2 transport, for the chat panel to learn its own identity. */
-export function activeHostTransport(): HostApiTransport | null {
+/** The active host link, for the chat panel to learn its own identity. */
+export function activeHostTransport(): HostLink | null {
   return activeHost
+}
+
+/**
+ * Installs a host that was not built here — currently the local table.
+ *
+ * It closes whatever was active first: two hosts at once would mean two answers
+ * to `sendHostIntent`, and the loser would be whichever finished last.
+ */
+export function setActiveHostLink(link: HostLink | null): void {
+  if (active !== null) {
+    active.close()
+    active = null
+  }
+  activeHost?.close()
+  activeHost = link
 }

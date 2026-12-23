@@ -20,7 +20,10 @@ export function OnboardingScreen() {
   return (
     <main className="dg-screen">
       <header className="dg-row">
-        <h1 className="dg-brand">{t('app_brand')}</h1>
+        <h1 className="dg-brand">
+          <img className="dg-logo" src="logo-192.png" alt="" aria-hidden="true" />
+          {t('app_brand')}
+        </h1>
         <div className="dg-spacer" />
         <LanguageSwitch />
       </header>

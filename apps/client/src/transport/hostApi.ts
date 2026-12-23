@@ -437,6 +437,26 @@ export interface HostTransportEvents {
 }
 
 /**
+ * What the game screens need from whichever host is authoritative.
+ *
+ * Two very different hosts answer this: the LAN host over HTTP
+ * (`HostApiTransport`) and the on-device pass-the-phone host running the same
+ * Kotlin engine compiled to JavaScript (`LocalPassAndPlayHost`). The screens
+ * cannot tell them apart, which is the point — a rule cannot end up implemented
+ * once per transport if the transports have no rules between them.
+ */
+export interface HostLink {
+  /** Who this device is acting as. Moves when the phone is handed over. */
+  readonly playerId: string | null
+  connect(): Promise<void>
+  subscribe(onView: (view: MatchView) => void): () => void
+  subscribeStatus(onStatus: (status: ConnectionState) => void): () => void
+  subscribeHost(handlers: HostTransportEvents): () => void
+  sendIntent(intent: HostIntent): Promise<HostView | null>
+  close(): void
+}
+
+/**
  * Speaks `/api/v2/*` to a host on the LAN.
  *
  * Polling model: one request per second for the projection, and the same request
@@ -445,7 +465,7 @@ export interface HostTransportEvents {
  * take it offline, and the interval backs off so a host that walked out of range
  * is not hammered (CLI-7).
  */
-export class HostApiTransport implements MatchTransport {
+export class HostApiTransport implements MatchTransport, HostLink {
   readonly baseUrl: string
   readonly nickname: string
   readonly avatarId: string

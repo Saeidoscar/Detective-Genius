@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isLanJoinEnabled } from '../../config'
 import { joinHostRoom } from '../../state/lanJoin'
+import { leaveLocalGame } from '../../state/localGame'
 import { readProfile } from '../../state/profile'
 import { clearResume, readResume, type ResumeRecord } from '../../state/resume'
 import { useSession } from '../../state/session'
@@ -11,6 +12,7 @@ import { LanguageSwitch } from '../components/LanguageSwitch'
 export function HomeScreen() {
   const { t } = useTranslation()
   const goToLobby = useSession((s) => s.goToLobby)
+  const startLocal = useSession((s) => s.startLocal)
   const setConnectionError = useSession((s) => s.setConnectionError)
   const connectionError = useSession((s) => s.connectionError)
   // The profile is where a call-sign is chosen once; the join form starts there.
@@ -22,6 +24,12 @@ export function HomeScreen() {
   // Read once, at mount: a resume offer that changes while you look at it is
   // worse than one that is a launch behind.
   const [resume, setResume] = useState<ResumeRecord | null>(() => readResume())
+
+  // Reaching the hub ends a case played on this device. Doing it here rather
+  // than in the store keeps the store free of transport imports.
+  useEffect(() => {
+    leaveLocalGame()
+  }, [])
 
   /**
    * Joins a room: the address says where the host is, the pin says which room.
@@ -46,7 +54,10 @@ export function HomeScreen() {
   return (
     <main className="dg-screen">
       <header className="dg-row">
-        <h1 className="dg-brand">{t('app_brand')}</h1>
+        <h1 className="dg-brand">
+          <img className="dg-logo" src="logo-192.png" alt="" aria-hidden="true" />
+          {t('app_brand')}
+        </h1>
         <div className="dg-spacer" />
         <LanguageSwitch />
       </header>
@@ -78,7 +89,13 @@ export function HomeScreen() {
           <li className="dg-panel">
             <h3 className="dg-heading">{t('mode_local_title')}</h3>
             <p className="dg-muted">{t('v2_mode_local_desc')}</p>
-            <span className="dg-tag">{t('v2_mode_local_status')}</span>
+            {/*
+              A full case on this one device: the canonical engine is compiled
+              into the app, so this works with no host and no network.
+            */}
+            <button type="button" className="dg-btn" onClick={startLocal}>
+              {t('v2_mode_local_cta')}
+            </button>
           </li>
         </ul>
       </section>
