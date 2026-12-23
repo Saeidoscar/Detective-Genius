@@ -759,12 +759,34 @@
         ]
       },
       "v2": {
-        "screens": [],
-        "evidence": []
+        "screens": [
+          "lobby",
+          "investigation",
+          "finished"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "networking/src/main/kotlin/com/detectivegenius/networking/server/HostMain.kt"
+          },
+          {
+            "kind": "code",
+            "path": "scripts/run-v2-host.sh"
+          },
+          {
+            "kind": "code",
+            "path": "networking/src/main/kotlin/com/detectivegenius/networking/server/HostHttpGateway.kt"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/live-host-integration.test.ts",
+            "job": "React client"
+          }
+        ]
       },
-      "status": "missing",
+      "status": "partial",
       "register": "HOST-01",
-      "note": "V2 has no host server. The M4 browser-host prototype was a NO-GO (ADR-0009). V1's own host leaks the Joker to every caller, so V1 is not a parity target here — it is a defect to not reproduce."
+      "note": "The authoritative host runs: `scripts/run-v2-host.sh` starts DetectiveHostServer + HostHttpGateway + EmbeddedHttpServer, and the shipped client transport played a round against it on one socket (join, ready, start, questions, answers, board, guess verdict, private chat). One state, projected per player; only the Joker receives the database. Still missing: hosting inside the APK (#125) and a device run."
     },
     {
       "id": "PWA-1",
