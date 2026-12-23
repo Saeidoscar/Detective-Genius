@@ -157,7 +157,7 @@ describe('pass-the-phone, as played', () => {
     // The table is now in the investigation, and the cover is up for its first
     // detective until they say they are holding the phone.
     await screen.findByRole('heading', { name: /pass the phone to \w+/i })
-    await user.click(screen.getByRole('button', { name: /i am \w+/i }))
+    await user.click(screen.getByRole('button', { name: /^i am .+ — show my hand$/i }))
 
     const turnbar = await screen.findByRole('region', { name: /whose turn it is/i })
     expect(within(turnbar).getByText(/holding the phone/i)).toBeInTheDocument()
@@ -206,6 +206,8 @@ describe('the cover and the turn bar in isolation', () => {
     pendingWill: null,
     isJoker: false,
     jokerCompleteDatabase: null,
+    jokerLetter: null,
+    chatMessages: [],
     jokerReveal: null,
   }
 
@@ -236,7 +238,10 @@ describe('the cover and the turn bar in isolation', () => {
     expect(screen.queryByRole('region')).not.toBeInTheDocument()
   })
 
-  it('offers no "pass on" control outside an investigation', async () => {
+  it('lets the holder pass the phone in every stage, not only the investigation', async () => {
+    // The phone used to be offered a hand-over control only while the table was
+    // investigating; between question writing and answering the holder had no
+    // say in who got it next.
     useSession.setState({
       local: { playerId: 's2', nickname: 'Ben', awaitingHandover: false },
       host: { ...eliminatedHost, phase: 'QUESTION_CREATION', isEliminated: false },
@@ -247,6 +252,7 @@ describe('the cover and the turn bar in isolation', () => {
       </I18nextProvider>,
     )
     expect(screen.getByText('Ben')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /pass the phone on/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /pass the phone on/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /choose who takes it/i })).toBeInTheDocument()
   })
 })

@@ -6,6 +6,7 @@ import com.detectivegenius.core.model.GuessValidationResult
 import com.detectivegenius.core.model.JokerIdentificationResult
 import com.detectivegenius.core.model.Player
 import com.detectivegenius.core.model.WillType
+import com.detectivegenius.core.protocol.ChatLog
 import com.detectivegenius.core.protocol.ServerPacket
 import com.detectivegenius.core.protocol.WireEncoding
 import com.detectivegenius.gameengine.state.DetectiveGameEngine
@@ -55,6 +56,14 @@ class LocalTable(pin: String, hostId: String, seed: Int) {
     private val pending = mutableListOf<ServerPacket>()
 
     private var lastRoundName: String = "ROUND_1"
+
+    /**
+     * The room's chat. One phone, several detectives: a public line is the whole
+     * table, a private line is sealed to two seats. `ChatLog` decides who may
+     * read a line, and it is the same object the LAN host uses, so the audience
+     * rule cannot drift between a networked room and a case on one device.
+     */
+    private val chatLog = ChatLog()
 
     // ------------------------------------------------------------------ lobby
 
@@ -204,6 +213,34 @@ class LocalTable(pin: String, hostId: String, seed: Int) {
     fun skipWill(playerId: String): String? =
         engine.skipWill(playerId).exceptionOrNull()?.message
 
+    // -------------------------------------------------------------------- chat
+
+    /**
+     * Sends a chat line as one seat.
+     *
+     * `recipientId == null` is the public room; a player id makes it private to
+     * that seat. Returns null on success or the reason it was refused.
+     */
+    fun chat(senderId: String, recipientId: String?, text: String): String? {
+        val sender = engine.players[senderId] ?: return "That player is not in this room"
+        if (recipientId != null && recipientId == senderId) {
+            return "A private line needs somebody else to read it"
+        }
+        if (recipientId != null && engine.players[recipientId] == null) {
+            return "That player is not in this room"
+        }
+        chatLog.post(
+            id = messageId(),
+            senderId = sender.id,
+            senderNickname = sender.nickname,
+            senderAvatarId = sender.avatarId,
+            recipientId = recipientId,
+            text = text,
+            timestamp = now()
+        ) ?: return if (text.trim().isEmpty()) "A chat line cannot be empty" else "That chat line is too long"
+        return null
+    }
+
     // ------------------------------------------------------------------- clock
 
     /**
@@ -225,7 +262,12 @@ class LocalTable(pin: String, hostId: String, seed: Int) {
 
     /** The per-player projection, encoded by the shared allowlist. */
     fun view(playerId: String): String =
-        Json.write(WireEncoding.encodeView(engine.createClientView(playerId)))
+        Json.write(
+            WireEncoding.encodeView(
+                engine.createClientView(playerId),
+                chat = chatLog.visibleTo(playerId)
+            )
+        )
 
     /** Events queued since the last drain, as a JSON array string. */
     fun drainEvents(): String {

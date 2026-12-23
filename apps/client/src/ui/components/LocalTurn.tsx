@@ -1,6 +1,52 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { revealHand, passThePhone } from '../../state/localGame'
+import { revealHand, passThePhone, passThePhoneTo } from '../../state/localGame'
 import { useSession } from '../../state/session'
+
+/**
+ * Who takes the phone next.
+ *
+ * The old behaviour was strict hand-to-hand: after every turn the phone went to
+ * the next detective in seating order, whether or not that detective had
+ * anything to do. Reported from play: "sometimes a player doesn't need to get the
+ * phone". So the holder chooses. The list shows every other seat, marks the ones
+ * who are out of the case, and passes the phone to whichever name is tapped.
+ */
+function SeatChooser({ currentId, onBack }: { readonly currentId: string; readonly onBack?: () => void }) {
+  const { t } = useTranslation()
+  const host = useSession((state) => state.host)
+  if (host === null) return null
+
+  const others = host.players.filter((player) => player.id !== currentId)
+
+  return (
+    <section className="dg-panel" aria-labelledby="pass-to-heading">
+      <h3 className="dg-heading" id="pass-to-heading">
+        {t('local_pass_choose')}
+      </h3>
+      <ul className="dg-list">
+        {others.map((player) => (
+          <li key={player.id} className="dg-row">
+            <span>{player.nickname}</span>
+            {player.isEliminated ? <span className="dg-tag">{t('local_pass_cant_act')}</span> : null}
+            <button
+              type="button"
+              className="dg-btn dg-btn--ghost"
+              onClick={() => passThePhoneTo(player.id)}
+            >
+              {t('local_pass_to', { name: player.nickname })}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {onBack === undefined ? null : (
+        <button type="button" className="dg-btn dg-btn--ghost" onClick={onBack}>
+          {t('v2_cancel')}
+        </button>
+      )}
+    </section>
+  )
+}
 
 /**
  * The cover over the pass-the-phone game.
@@ -16,6 +62,7 @@ export function HandoverCover() {
   const { t } = useTranslation()
   const local = useSession((state) => state.local)
   const host = useSession((state) => state.host)
+  const [choosing, setChoosing] = useState(false)
 
   if (local === null || !local.awaitingHandover) return null
 
@@ -55,6 +102,19 @@ export function HandoverCover() {
       <button type="button" className="dg-btn dg-btn--gold" onClick={revealHand}>
         {t('local_cover_cta', { name: local.nickname })}
       </button>
+
+      {/*
+        The name on the cover is a guess by the host, not a rule. If the phone
+        was handed to somebody else — or to somebody who is done for this round —
+        this is where that is corrected, without revealing anybody's board.
+      */}
+      {choosing ? (
+        <SeatChooser currentId={local.playerId} onBack={() => setChoosing(false)} />
+      ) : (
+        <button type="button" className="dg-btn dg-btn--ghost" onClick={() => setChoosing(true)}>
+          {t('local_cover_not_me', { name: local.nickname })}
+        </button>
+      )}
       <p className="dg-muted dg-cover__hint">{t('local_cover_hint')}</p>
     </main>
   )
@@ -69,7 +129,7 @@ export function HandoverCover() {
 export function LocalTurnBar() {
   const { t } = useTranslation()
   const local = useSession((state) => state.local)
-  const host = useSession((state) => state.host)
+  const [choosing, setChoosing] = useState(false)
 
   if (local === null || local.awaitingHandover) return null
 
@@ -79,11 +139,20 @@ export function LocalTurnBar() {
         <span className="dg-eyebrow">{t('local_holding')}</span>
         <strong>{local.nickname}</strong>
       </p>
-      {host?.phase === 'INVESTIGATION' ? (
-        <button type="button" className="dg-btn dg-btn--ghost" onClick={passThePhone}>
-          {t('local_pass_phone')}
-        </button>
-      ) : null}
+      {choosing ? (
+        <SeatChooser currentId={local.playerId} onBack={() => setChoosing(false)} />
+      ) : (
+        <div className="dg-row">
+          {/* The quick path: hand it to the next detective who can still play. */}
+          <button type="button" className="dg-btn dg-btn--gold" onClick={passThePhone}>
+            {t('local_pass_phone')}
+          </button>
+          {/* The holder's path: name the next pair of hands. */}
+          <button type="button" className="dg-btn dg-btn--ghost" onClick={() => setChoosing(true)}>
+            {t('local_pass_choose_cta')}
+          </button>
+        </div>
+      )}
     </section>
   )
 }

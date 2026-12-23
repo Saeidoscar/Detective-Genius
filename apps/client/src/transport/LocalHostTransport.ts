@@ -161,20 +161,31 @@ export class LocalPassAndPlayHost implements HostLink {
   }
 
   /**
-   * Passes the phone to the next detective who can still play.
+   * Hands the phone to a chosen detective.
    *
-   * Eliminated players are skipped: handing the phone to somebody who cannot
-   * act would be a cover with nothing behind it.
+   * The holder picks the next pair of hands — that is the whole point of a phone
+   * passed around a table. Round-robin was the old behaviour and it was wrong:
+   * two detectives who have already agreed on something do not both need a turn,
+   * and a detective who is thinking gets the phone back before they are ready.
+   *
+   * With no argument it falls back to the next detective who can still play, so
+   * a bare "pass on" still moves the game forward. Eliminated seats are skipped
+   * by that default (handing the phone to somebody who cannot act is a cover
+   * with nothing behind it), but the caller may name any seat in the room.
    */
-  passPhone(): void {
+  passPhone(targetId?: string): void {
+    if (targetId !== undefined) {
+      if (this.seats.some((seat) => seat.id === targetId)) this.moveTo(targetId)
+      return
+    }
+
     const view = this.currentView()
     if (view === null) return
     const playable = view.players.filter((player) => !player.isEliminated).map((player) => player.id)
     if (playable.length === 0) return
-    const order = playable.length > 0 ? playable : this.seats.map((seat) => seat.id)
     const current = this.playerId
-    const position = current === null ? -1 : order.indexOf(current)
-    const nextId = order[(position + 1) % order.length]
+    const position = current === null ? -1 : playable.indexOf(current)
+    const nextId = playable[(position + 1) % playable.length]
     if (nextId === undefined) return
     this.moveTo(nextId)
   }
@@ -242,10 +253,11 @@ export class LocalPassAndPlayHost implements HostLink {
         require(table.skipWill(seatId))
         break
       case 'chat':
-        // Everyone at a pass-the-phone table is in the same room; there is
-        // nobody to chat to. The panel is not rendered for a local game, and
-        // this refuses rather than pretending a message was delivered.
-        throw new Error('This table is in one room — there is no chat to send.')
+        // A local table has chat, and the same two rooms a LAN table has: the
+        // public one, and a private line to one seat. `ChatLog` (engine-core)
+        // decides who reads it; this only forwards.
+        require(table.chat(seatId, intent.to ?? null, intent.text))
+        break
       case 'heartbeat':
         break
     }

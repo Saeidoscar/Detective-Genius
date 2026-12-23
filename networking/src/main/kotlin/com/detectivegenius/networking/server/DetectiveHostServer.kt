@@ -46,8 +46,16 @@ class DetectiveHostServer(
         return tracker!!.count <= maxPerWindow
     }
 
-    private val _chatHistory = mutableListOf<ChatMessageDto>()
-    val chatHistory: List<ChatMessageDto> get() = synchronized(_chatHistory) { _chatHistory.toList() }
+    /**
+     * The room's chat. The audience rule lives in `ChatLog` (engine-core) so the
+     * LAN room and the pass-the-phone table cannot disagree about who may read a
+     * private line.
+     */
+    private val chatLog = ChatLog()
+    val chatHistory: List<ChatMessageDto> get() = chatLog.history
+
+    /** The lines one player is allowed to read — served inside their view. */
+    fun chatVisibleTo(playerId: String): List<ChatMessageDto> = chatLog.visibleTo(playerId)
 
     private val _isServerRunning = MutableStateFlow(false)
     val isServerRunning: StateFlow<Boolean> get() = _isServerRunning
@@ -352,19 +360,20 @@ class DetectiveHostServer(
                 }
 
                 val sender = engine.players[packet.playerId] ?: return null
-                val chatMsg = ChatMessageDto(
+                val chatMsg = chatLog.post(
                     id = UUID.randomUUID().toString(),
                     senderId = sender.id,
                     senderNickname = sender.nickname,
                     senderAvatarId = sender.avatarId,
                     recipientId = packet.recipientId,
-                    text = packet.text.trim(),
+                    text = packet.text,
                     timestamp = now
+                ) ?: return ServerPacket.Error(
+                    messageId = UUID.randomUUID().toString(),
+                    timestamp = now,
+                    code = "INVALID_CHAT",
+                    message = "A chat line must be between 1 and ${ChatLog.MAX_LENGTH} characters."
                 )
-
-                synchronized(_chatHistory) {
-                    _chatHistory.add(chatMsg)
-                }
 
                 if (packet.recipientId == null) {
                     // Group chat: broadcast to all connected players

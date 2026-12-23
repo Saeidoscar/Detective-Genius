@@ -1,6 +1,7 @@
 package com.detectivegenius.gameengine.tests
 
 import com.detectivegenius.core.model.*
+import com.detectivegenius.core.protocol.ChatLog
 import com.detectivegenius.gameengine.assignment.AssignmentSolver
 import com.detectivegenius.gameengine.rules.MysteryValidator
 import com.detectivegenius.gameengine.rules.ValidationRules
@@ -68,6 +69,18 @@ fun main() {
 
     testCollectiveJokerIdentificationPenalty()
     println("✓ testCollectiveJokerIdentificationPenalty passed")
+
+    testCollectivePenaltyRepeatsInWaves()
+    println("✓ testCollectivePenaltyRepeatsInWaves passed")
+
+    testJokerDatabaseCarriesAnswers()
+    println("✓ testJokerDatabaseCarriesAnswers passed")
+
+    testJokerReceivesACommissionLetter()
+    println("✓ testJokerReceivesACommissionLetter passed")
+
+    testChatLogKeepsPrivateLinesPrivate()
+    println("✓ testChatLogKeepsPrivateLinesPrivate passed")
 
     testJokerVictoryByEliminationTarget()
     println("✓ testJokerVictoryByEliminationTarget passed")
@@ -581,6 +594,175 @@ fun testCollectiveJokerIdentificationPenalty() {
     assertEquals(3, engine6.publiclyRevealedPackages.size)
 }
 
+/**
+ * The collective penalty is per accusation group, not per match.
+ *
+ * Reported from play: after the first wave of correct Joker accusations, a later
+ * detective who named the Joker was not thrown out with the same curse. The cause
+ * was a cumulative comparison — `correctJokerIdentifiers.size >= threshold` stays
+ * true forever once it has fired once — so the check no longer measured the group
+ * standing in front of it.
+ *
+ * The rule now: half of the detectives *still hunting* is the wave size, counted
+ * from those who have not already paid. In a six-seat game (five detectives) the
+ * first wave takes three; the two survivors leave a wave size of one, so the next
+ * single correct accusation takes the fourth — and reaches the Joker's target.
+ */
+fun testCollectivePenaltyRepeatsInWaves() {
+    val engine = DetectiveGameEngine(roomPin = "9191", hostPlayerId = "p1", random = Random(9191), lock = Lock.None)
+    val players = (1..6).map { "p$it" }
+    players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+    engine.assignJoker("p6")
+    engine.startGame("p1")
+    players.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+    players.forEach {
+        val view = engine.createClientView(it)
+        engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
+    }
+
+    // Five detectives hunting: half of five is three.
+    assertEquals(3, engine.collectiveEliminationThreshold, "wave size is half of the active detectives")
+
+    engine.submitJokerIdentification("p1", "p6")
+    engine.submitJokerIdentification("p2", "p6")
+    assert(!engine.players["p1"]!!.isEliminated, "one accuser is not a wave")
+    engine.submitJokerIdentification("p3", "p6")
+    assert(engine.players["p1"]!!.isEliminated, "first wave eliminates p1")
+    assert(engine.players["p2"]!!.isEliminated, "first wave eliminates p2")
+    assert(engine.players["p3"]!!.isEliminated, "first wave eliminates p3")
+    assertEquals(3, engine.eligibleEliminationCount, "the three accusers count toward the Joker's target")
+    assert(engine.phase == GamePhase.INVESTIGATION, "three of a target of four does not end the case")
+
+    // Two detectives are left, so half of them is one: the next correct
+    // accusation is a wave of its own.
+    assertEquals(1, engine.collectiveEliminationThreshold, "the wave recomputes against the survivors")
+    engine.submitJokerIdentification("p4", "p6")
+    assert(engine.players["p4"]!!.isEliminated, "the second wave eliminates the next correct accuser")
+    assertEquals(
+        EliminationReason.COLLECTIVE_JOKER_IDENTIFICATION_PENALTY,
+        engine.playerProgress["p4"]!!.eliminationReason,
+        "the second wave carries the same reason as the first"
+    )
+    assertEquals(4, engine.eligibleEliminationCount, "four eliminations reach the Joker's target")
+    assert(engine.phase == GamePhase.FINISHED, "reaching the target ends the case")
+    assert(engine.gameWinnerType == GameWinnerType.JOKER, "the curse hands the case to the Joker")
+    assert(!engine.players["p6"]!!.isEliminated, "the Joker is never eliminated")
+}
+
+/**
+ * "The Joker should know everything."
+ *
+ * The database is the Joker's compensation for having no mysteries of their own:
+ * every question, every answer, and every package with both texts attached. A
+ * version that shipped only the questions looked like a redacted dossier.
+ */
+fun testJokerDatabaseCarriesAnswers() {
+    val engine = DetectiveGameEngine(roomPin = "9292", hostPlayerId = "p1", random = Random(9292), lock = Lock.None)
+    // An even table: startGame rejects an odd player count, and a rejected start
+    // is exactly the kind of silent no-op that hides a broken database.
+    val players = (1..6).map { "p$it" }
+    players.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+    engine.assignJoker("p6")
+    engine.startGame("p1")
+    players.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+    players.forEach {
+        val view = engine.createClientView(it)
+        engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Answered by $it" })
+    }
+
+    val database = engine.jokerCompleteDatabase
+    assert(database != null, "the Joker must receive a database")
+    val db = database!!
+
+    assertEquals(players.size * 3, db.allQuestions.size, "every question is in the database")
+    assertEquals(players.size * 3, db.allAnswers.size, "every answer is in the database")
+    assertEquals(players.size, db.allPackages.size, "every package is in the database")
+
+    assert(db.allAnswers.all { it.text.isNotBlank() }, "no answer may arrive blank")
+    assert(
+        db.allPackages.all { it.answers.size == 3 && it.questions.size == 3 },
+        "each package pairs all three questions with all three answers"
+    )
+    assert(
+        db.allPackages.all { pkg -> pkg.answers.all { it.isNotBlank() } },
+        "package answers must carry their texts"
+    )
+    assert(
+        db.allPackages.all { it.authorId.isNotBlank() && it.answererId.isNotBlank() },
+        "the Joker sees who wrote and who answered, not just the texts"
+    )
+
+    // And the answers are the real ones, not placeholders: a detective's own
+    // answer text must appear in the package it belongs to.
+    val author = "p1"
+    val answeredBy = db.allPackages.first { it.authorId == author }.answererId
+    assert(db.allAnswers.any { it.answererId == answeredBy && it.text == "Answered by $answeredBy" })
+}
+
+/**
+ * The role is dealt with a document, not with an empty screen.
+ *
+ * Reported from play: "the Joker doesn't get an official letter on becoming the
+ * Joker". The commission must exist from the moment the role does, name the
+ * player it is for, carry the Joker's own number, and be invisible to everyone
+ * else — including after a restore, because a case is restored mid-investigation
+ * and the letter is part of it.
+ */
+fun testJokerReceivesACommissionLetter() {
+    val engine = DetectiveGameEngine(roomPin = "6060", hostPlayerId = "p1", random = Random(6060), lock = Lock.None)
+    val players = (1..6).map { "p$it" }
+    players.forEach { engine.joinPlayer(Player(id = it, nickname = "Det $it", avatarId = "detective", isReady = true)) }
+
+    assertEquals(null, engine.jokerLetter, "no role, no commission")
+
+    engine.assignJoker("p2")
+
+    val letter = engine.jokerLetter
+    assert(letter != null, "assigning the Joker must issue the commission")
+    assertEquals("p2", letter!!.recipientId, "the letter is addressed to the Joker")
+    assertEquals("Det p2", letter.recipientNickname, "and to their name, not their id")
+    assertEquals("6060", letter.roomPin, "the letter names the case it belongs to")
+    assertEquals(engine.jokerTarget, letter.jokerTarget, "the Joker's number is on their own letter")
+    assert(letter.jokerTarget > 0, "a commission without a goal is not a commission")
+
+    val jokerView = engine.createClientView("p2")
+    assert(jokerView.jokerLetter != null, "the Joker must receive their letter")
+    assert(engine.createClientView("p1").jokerLetter == null, "nobody else receives the Joker's letter")
+
+    val restored = DetectiveGameEngine(roomPin = "0000", hostPlayerId = "other", lock = Lock.None)
+    restored.restoreFromSnapshot(engine.createSnapshot())
+    assertEquals(letter, restored.jokerLetter, "the letter is part of the saved case")
+    assert(restored.createClientView("p2").jokerLetter != null, "and still reaches the Joker after a restore")
+}
+
+/**
+ * Chat has one audience rule, whichever host is running.
+ *
+ * With no network there is no server to filter messages, so this rule is the
+ * only thing standing between a private line and the next person holding the
+ * phone. It is asserted here, in the canonical engine package, because both
+ * hosts use it.
+ */
+fun testChatLogKeepsPrivateLinesPrivate() {
+    val log = ChatLog()
+    val public = log.post("c1", "p1", "Sara", "owl", null, "  the clock in the hall is wrong  ", 1L)
+    assertEquals("the clock in the hall is wrong", public?.text, "a line is stored trimmed")
+    assertEquals(null, log.post("c2", "p1", "Sara", "owl", null, "   ", 2L), "an empty line is refused")
+    assertEquals(
+        null,
+        log.post("c3", "p1", "Sara", "owl", null, "x".repeat(ChatLog.MAX_LENGTH + 1), 3L),
+        "an over-long line is refused"
+    )
+    assertEquals(null, log.post("c4", "p1", "Sara", "owl", "p1", "talking to myself", 4L), "no private line to yourself")
+
+    assert(log.post("c5", "p1", "Sara", "owl", "p3", "meet me by the piano", 5L) != null, "a private line is accepted")
+
+    assertEquals(listOf("c1", "c5"), log.visibleTo("p1").map { it.id }, "the sender keeps their own private line")
+    assertEquals(listOf("c1", "c5"), log.visibleTo("p3").map { it.id }, "the recipient reads it")
+    assertEquals(listOf("c1"), log.visibleTo("p2").map { it.id }, "a third detective never sees a private line")
+    assertEquals(2, log.history.size, "the host still holds both lines")
+}
+
 fun testJokerVictoryByEliminationTarget() {
     // For N = 6, jokerTarget = (2*6 + 2)/3 = 4
     val engine = DetectiveGameEngine(roomPin = "8888", hostPlayerId = "p1", random = Random(789), lock = Lock.None)
@@ -718,8 +900,14 @@ fun testSnapshotAndRestoreWithNewRules() {
     val snapshot = engine1.createSnapshot()
     assertEquals(4, snapshot.originalPlayerCount)
     assertEquals(GameRound.ROUND_1, snapshot.currentRound)
-    assertEquals(1, snapshot.publiclyRevealedPackages.size)
+    // Two revelations: p2's own package when the third wrong guess threw them
+    // out, and p1's when they named the Joker. Half of the two detectives left
+    // after p2's exit is one, so p1 accusing alone is a wave of its own — the
+    // collective penalty is recomputed against the survivors (see
+    // testCollectivePenaltyRepeatsInWaves).
+    assertEquals(2, snapshot.publiclyRevealedPackages.size)
     assert(snapshot.correctJokerIdentifiers.contains("p1"))
+    assert(snapshot.penalisedJokerIdentifiers.contains("p1"))
 
     // Restore into fresh engine
     val engine2 = DetectiveGameEngine(roomPin = "0000", hostPlayerId = "other", lock = Lock.None)
@@ -728,8 +916,10 @@ fun testSnapshotAndRestoreWithNewRules() {
     assertEquals(GamePhase.INVESTIGATION, engine2.phase)
     assertEquals(4, engine2.originalPlayerCount)
     assertEquals(GameRound.ROUND_1, engine2.currentRound)
-    assertEquals(1, engine2.publiclyRevealedPackages.size)
+    assertEquals(2, engine2.publiclyRevealedPackages.size)
     assert(engine2.correctJokerIdentifiers.contains("p1"))
+    assert(engine2.penalisedJokerIdentifiers.contains("p1"), "the paid wave must survive a restore")
+    assert(engine2.playerProgress["p1"]!!.isEliminated, "p1 stays thrown out after a restore")
     assertEquals("p4", engine2.jokerPlayerId)
 }
 

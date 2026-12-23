@@ -305,6 +305,90 @@ describe('InvestigationScreen', () => {
     expect(screen.getByText(/who moved the body\?/i)).toBeInTheDocument()
   })
 
+  it('prints every answer under the question it belongs to', async () => {
+    // Reported from play: the dossier listed questions only, so the Joker knew
+    // what was asked and not what was answered.
+    await renderScreen(
+      <InvestigationScreen />,
+      base({
+        isJoker: true,
+        jokerCompleteDatabase: {
+          allQuestions: [
+            { id: 'q1', authorNickname: 'Moriarty', text: 'Who moved the body?' },
+            { id: 'q2', authorNickname: 'Sherlock', text: 'Why the warm lamp?' },
+          ],
+          allAnswers: [
+            { id: 'a1', questionId: 'q1', answererNickname: 'Watson', text: 'The gardener, before midnight.' },
+            { id: 'a2', questionId: 'q2', answererNickname: 'Moriarty', text: 'Because the window was open.' },
+          ],
+          allPackages: [
+            {
+              id: 'k1',
+              authorNickname: 'Moriarty',
+              answererNickname: 'Watson',
+              recipientIds: ['p1'],
+              questions: ['Who moved the body?'],
+              answers: ['The gardener, before midnight.'],
+            },
+          ],
+        },
+      }),
+    )
+
+    const questions = screen.getByTestId('joker-dossier-questions')
+    expect(within(questions).getByText(/the gardener, before midnight/i)).toBeInTheDocument()
+    expect(within(questions).getByText(/because the window was open/i)).toBeInTheDocument()
+    expect(within(questions).getAllByText(/answered by/i)).toHaveLength(2)
+
+    const packages = screen.getByTestId('joker-dossier-packages')
+    expect(within(packages).getByText(/moriarty's questions, answered by watson/i)).toBeInTheDocument()
+    expect(within(packages).getByText(/the gardener, before midnight/i)).toBeInTheDocument()
+  })
+
+  it('hands the Joker their commission letter, and folds it away on request', async () => {
+    const user = userEvent.setup()
+    await renderScreen(
+      <InvestigationScreen />,
+      base({
+        isJoker: true,
+        jokerLetter: {
+          recipientId: 'p1',
+          recipientNickname: 'Sherlock',
+          roomPin: 'DG-0042',
+          jokerTarget: 3,
+          issuedAtEpochMillis: 1,
+        },
+      }),
+    )
+
+    expect(screen.getByRole('heading', { name: /you are the joker/i })).toBeInTheDocument()
+    expect(screen.getByText(/to Sherlock, and to nobody else/i)).toBeInTheDocument()
+    expect(screen.getByText(/your number is 3/i)).toBeInTheDocument()
+    expect(screen.getByText(/sealed for case DG-0042/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /fold the letter/i }))
+    expect(screen.queryByRole('heading', { name: /you are the joker/i })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /read the letter again/i }))
+    expect(screen.getByRole('heading', { name: /you are the joker/i })).toBeInTheDocument()
+  })
+
+  it('never shows the Joker\'s letter to a detective', async () => {
+    await renderScreen(
+      <InvestigationScreen />,
+      base({
+        jokerLetter: {
+          recipientId: 'p3',
+          recipientNickname: 'Moriarty',
+          roomPin: 'DG-0042',
+          jokerTarget: 3,
+          issuedAtEpochMillis: 1,
+        },
+      }),
+    )
+    expect(screen.queryByRole('heading', { name: /you are the joker/i })).not.toBeInTheDocument()
+  })
+
   it('sends public and private chat through the host', async () => {
     const user = userEvent.setup()
     const { intents } = await renderScreen(<InvestigationScreen />, base())

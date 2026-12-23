@@ -199,6 +199,27 @@ data class PublicRevealedPackage(
     val revealedAtEpochMillis: Long = Clock.System.now().toEpochMilliseconds()
 )
 
+/**
+ * The Joker's commission.
+ *
+ * The role used to be announced by nothing but the database appearing on the
+ * screen: no document, no moment, no fiction. This is the letter the case hands
+ * the Joker — written by the engine, addressed to one player, and private to
+ * them the same way the database is.
+ *
+ * The text itself is not stored here. A letter is prose, and prose is the
+ * client's job (it is the only layer that knows whether this table reads
+ * Persian or English). What the engine owns are the facts the letter must not
+ * get wrong: who it is for, in which case, and what the Joker's number is.
+ */
+data class JokerLetter(
+    val recipientId: String,
+    val recipientNickname: String,
+    val roomPin: String,
+    val jokerTarget: Int,
+    val issuedAtEpochMillis: Long
+)
+
 data class JokerCompleteDatabase(
     val allQuestions: List<QuestionSummary>,
     val allAnswers: List<AnswerSummary>,

@@ -95,6 +95,10 @@ export async function startLocalGame(
   table.subscribeHost({
     onView: (view) => {
       useSession.getState().setHost(view)
+      // The host says which lines this seat may read. Replacing (not appending)
+      // is what keeps a private message between two other detectives off this
+      // screen when the phone changes hands.
+      useSession.getState().setChat(view.chatMessages)
       if (view.phase !== 'FINISHED' || recorded) return
       recorded = true
       // Counted, not invented: the host says who won, this only writes it down.
@@ -123,9 +127,19 @@ export function revealHand(): void {
   host?.revealTurn()
 }
 
-/** Hands the phone to the next detective who can still play. */
+/**
+ * Hands the phone to the next detective who can still play.
+ *
+ * Kept for the "pass it on" shortcut; the turn bar offers an explicit recipient
+ * list through [passThePhoneTo].
+ */
 export function passThePhone(): void {
   host?.passPhone()
+}
+
+/** Hands the phone to a named seat — the holder's choice, not a fixed order. */
+export function passThePhoneTo(playerId: string): void {
+  host?.passPhone(playerId)
 }
 
 /** Ends the local case and forgets it. */

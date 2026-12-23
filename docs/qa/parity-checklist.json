@@ -378,7 +378,7 @@
       },
       "status": "verified-ci",
       "register": "CLI-6",
-      "note": "The cover replaces the screen rather than dimming it — a hand-over is inches from three other pairs of eyes — and the next board is not mounted until its owner says they are holding the phone. Questions and answers advance the phone on their own; an investigation turn is passed on explicitly."
+      "note": "The cover replaces the screen rather than dimming it — a hand-over is inches from three other pairs of eyes — and the next board is not mounted until its owner says they are holding the phone. The holder also names the next recipient: \"pass the phone on\" takes the next detective who can still play, \"choose who takes it\" lists every other seat (marking the ones out of the case), and the cover offers \"I am not ⟨name⟩\" in case the phone was handed to somebody else. `local-game.test.ts` proves a seat is skipped entirely."
     },
     {
       "id": "DIST-1",
@@ -414,7 +414,7 @@
       },
       "status": "partial",
       "register": "CLI-3",
-      "note": "Distribution is a host phase (`DISTRIBUTION`) and deals packages; the client shows what it received. A device run has not exercised the deal yet."
+      "note": "Distribution is a host phase (`DISTRIBUTION`) and deals packages; the client shows what it received. The Joker's dossier now prints every question with the answers it received and every package with both texts and both names — a version that listed questions only was reported from play. Covered by `EngineTestSuite.testJokerDatabaseCarriesAnswers` and `game-screens.test.tsx`. A device run has not exercised the deal yet."
     },
     {
       "id": "BOARD-1",
@@ -523,12 +523,20 @@
             "kind": "ci",
             "path": "apps/client/src/test/game-screens.test.tsx",
             "job": "React client"
+          },
+          {
+            "kind": "code",
+            "path": "packages/engine-core/src/commonMain/kotlin/com/detectivegenius/core/protocol/ChatLog.kt"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/test/local-game.test.ts"
           }
         ]
       },
       "status": "partial",
       "register": "CLI-3",
-      "note": "Public and private chat through `/api/v2/intent`; the host decides delivery and the sender echoes locally because a broadcast never returns to its author."
+      "note": "Public and private chat through `/api/v2/intent` — and, since the pass-the-phone defect, in a local case as well. The audience rule lives in `ChatLog` (`packages/engine-core/src/commonMain/kotlin/com/detectivegenius/core/protocol/ChatLog.kt`) and the lines travel inside the per-player projection, so on one phone a sealed line is visible only to its two seats. `local-game.test.ts` walks the phone round the table and proves a third detective never sees it."
     },
     {
       "id": "ACC-1",
@@ -561,12 +569,16 @@
             "kind": "ci",
             "path": "apps/client/src/test/game-screens.test.tsx",
             "job": "React client"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/components/JokerLetter.tsx"
           }
         ]
       },
       "status": "partial",
       "register": "HOST-01",
-      "note": "Accusation is a secret intent (`accuseJoker`) sent with the named player; the host alone decides whether it is right, and the reveal is host-driven."
+      "note": "Accusation is a secret intent (`accuseJoker`) sent with the named player; the host alone decides whether it is right, and the reveal is host-driven. The Joker's commission is now a document: the engine issues a `JokerLetter` the moment the role is dealt, the client renders it as a sealed letter on the question, answering and investigation screens, and nobody else receives it (`EngineTestSuite.testJokerReceivesACommissionLetter`, `game-screens.test.tsx`)."
     },
     {
       "id": "WILL-1",
@@ -1005,12 +1017,16 @@
             "kind": "ci",
             "path": ".github/workflows/ci.yml",
             "job": "Engine executes on JS + Wasm"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/components/JokerLetter.tsx"
           }
         ]
       },
       "status": "verified-ci",
       "register": "CLI-6",
-      "note": "A whole case plays on one device with no network. The host is `LocalPassAndPlayHost`, which drives `packages/engine-core` compiled to JavaScript (the canonical rules, not a second engine) and answers in the same per-player projection `WireEncoding` gives the LAN host. `local-game.test.ts` plays a six-seat case to a detective victory, including the Joker's database and the accusation rules. Not yet played on a physical phone — PAR-1."
+      "note": "A whole case plays on one device with no network. The host is `LocalPassAndPlayHost`, which drives `packages/engine-core` compiled to JavaScript (the canonical rules, not a second engine) and answers in the same per-player projection `WireEncoding` gives the LAN host. `local-game.test.ts` plays a six-seat case to a detective victory, including the Joker's database, the Joker's commission letter, chat (public room and sealed line) and the accusation rules. Not yet played on a physical phone — PAR-1."
     },
     {
       "id": "NAV-1",

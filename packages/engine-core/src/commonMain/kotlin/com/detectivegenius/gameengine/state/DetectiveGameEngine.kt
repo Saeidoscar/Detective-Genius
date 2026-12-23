@@ -36,10 +36,14 @@ data class GameSessionSnapshot(
     val gameWinnerType: GameWinnerType = GameWinnerType.NONE,
     val gameEndReason: String? = null,
     val correctJokerIdentifiers: Set<String> = emptySet(),
+    /** Detectives who have already served the collective accusation penalty. */
+    val penalisedJokerIdentifiers: Set<String> = emptySet(),
     val playerWillStatus: Map<String, WillStatus> = emptyMap(),
     val publishedWills: List<WillRecord> = emptyList(),
     val countedEliminations: Set<String> = emptySet(),
     val jokerCompleteDatabase: JokerCompleteDatabase? = null,
+    /** The commission handed to the Joker when the role was dealt. */
+    val jokerLetter: JokerLetter? = null,
     val cachedRawAssignments: List<RawAssignment>? = null
 )
 
@@ -107,22 +111,51 @@ class DetectiveGameEngine(
     private val _correctJokerIdentifiers = mutableSetOf<String>()
     val correctJokerIdentifiers: Set<String> get() = lock.locked { _correctJokerIdentifiers.toSet() }
 
+    /** Detectives who have already served the collective accusation penalty. */
+    val penalisedJokerIdentifiers: Set<String> get() = lock.locked { _penalisedJokerIdentifiers.toSet() }
+
     /**
-     * Collective elimination threshold: ceil(N / 2) where N is the total number of players, INCLUDING the Joker.
-     * When the count of distinct ordinary detectives who submitted correct Joker accusations reaches this threshold,
-     * all players who submitted correct accusations are eliminated atomically.
-     * For example, in a 6-player game (N = 6; 5 detectives + 1 Joker), ceil(6 / 2) = 3 correct Joker accusations
-     * trigger the elimination of all players who submitted correct accusations.
+     * Collective elimination threshold: half of the detectives still hunting.
+     *
+     * The rule is that naming the Joker is contagious: when enough detectives
+     * point at him at once, everyone who pointed is thrown out together. "Enough"
+     * is half of the detectives who are still in the case — not half of the table
+     * as it was at the deal.
+     *
+     * It used to be half of the original player count, which made the penalty a
+     * single event per match: after the first wave the counter could never be
+     * reached again, and a later correct accuser walked away untouched. Recomputed
+     * against the survivors, the penalty keeps its teeth as the case empties — in a
+     * six-seat game the first wave takes three, and the next single correct
+     * accusation takes the fourth.
+     *
+     * Minimum of one: when a single detective is left, one correct accusation is
+     * already half of them.
      */
     val collectiveEliminationThreshold: Int
         get() {
-            val count = if (originalPlayerCount > 0) originalPlayerCount else _players.size
-            return ceil(count / 2.0).toInt()
+            val active = _playerProgress.values.count {
+                it.role == PlayerRole.DETECTIVE && !it.isEliminated
+            }
+            val fallback = maxOf(1, (if (originalPlayerCount > 0) originalPlayerCount else _players.size) - 1)
+            val base = if (active > 0) active else fallback
+            return maxOf(1, ceil(base / 2.0).toInt())
         }
 
     // Complete read-only database generated for the Joker
     private var _jokerCompleteDatabase: JokerCompleteDatabase? = null
     val jokerCompleteDatabase: JokerCompleteDatabase? get() = lock.locked { _jokerCompleteDatabase }
+
+    /**
+     * The Joker's commission, sealed when the role is dealt.
+     *
+     * A letter is not a game fact, but *having* one is: the Joker used to learn
+     * the role only from a database appearing on screen. Writing it here means
+     * both hosts hand over the same document, and a restored case keeps the
+     * letter it was dealt.
+     */
+    private var _jokerLetter: JokerLetter? = null
+    val jokerLetter: JokerLetter? get() = lock.locked { _jokerLetter }
 
     // --- WILL STATE ---
     private val _playerWillStatus = mutableMapOf<String, WillStatus>()
@@ -130,6 +163,9 @@ class DetectiveGameEngine(
 
     private val _publishedWills = mutableListOf<WillRecord>()
     val publishedWills: List<WillRecord> get() = lock.locked { _publishedWills.toList() }
+
+    /** Detectives who have already been eliminated by the collective penalty. */
+    private val _penalisedJokerIdentifiers = mutableSetOf<String>()
 
     private val _countedEliminations = mutableSetOf<String>()
     val countedEliminations: Set<String> get() = lock.locked { _countedEliminations.toSet() }
@@ -142,6 +178,16 @@ class DetectiveGameEngine(
         // Mark player role
         _players[playerId]?.let { _players[playerId] = it.copy(role = PlayerRole.JOKER) }
         _playerProgress[playerId]?.let { _playerProgress[playerId] = it.copy(role = PlayerRole.JOKER) }
+
+        // Seal the commission. This is the only moment the Joker becomes the
+        // Joker, so it is the only moment the letter can be issued.
+        _jokerLetter = JokerLetter(
+            recipientId = playerId,
+            recipientNickname = _players[playerId]?.nickname ?: playerId,
+            roomPin = roomPin,
+            jokerTarget = jokerTarget,
+            issuedAtEpochMillis = Clock.System.now().toEpochMilliseconds()
+        )
     }
 
     fun joinPlayer(player: Player): Result<Unit> = lock.locked {
@@ -630,15 +676,24 @@ class DetectiveGameEngine(
             )
             _playerProgress[playerId] = updated
 
-            // Check collective penalty threshold: ceil(N / 2) where N is total players INCLUDING the Joker.
-            // For example, in a 6-player game, 3 correct Joker accusations trigger the elimination of all players who submitted correct accusations.
-            val collectiveThreshold = collectiveEliminationThreshold
-            if (_correctJokerIdentifiers.size >= collectiveThreshold) {
-                // Batch eliminate ALL correct identifiers atomically!
-                val identifiersToEliminate = _correctJokerIdentifiers.filter { id ->
-                    _playerProgress[id]?.isEliminated == false
-                }
-                for (id in identifiersToEliminate) {
+            /*
+             * The wave is per accusation group, not per match.
+             *
+             * `_correctJokerIdentifiers` is the permanent record (who has ever
+             * named the Joker); `_penalisedJokerIdentifiers` is who has already
+             * paid for it. Comparing the whole record against the threshold — as
+             * this used to — leaves the condition true forever after the first
+             * wave, so later accusers are judged against a settled score instead
+             * of their own group.
+             */
+            val wave = _correctJokerIdentifiers.filter { id ->
+                id !in _penalisedJokerIdentifiers && _playerProgress[id]?.isEliminated == false
+            }
+            if (wave.size >= collectiveEliminationThreshold) {
+                // Mark first, so an elimination that ends the match cannot leave
+                // half a wave recorded as unpaid.
+                _penalisedJokerIdentifiers.addAll(wave)
+                for (id in wave) {
                     eliminateDetectiveAtomically(id, EliminationReason.COLLECTIVE_JOKER_IDENTIFICATION_PENALTY)
                 }
             }
@@ -957,6 +1012,7 @@ class DetectiveGameEngine(
             hostPlayerId = hostPlayerId,
             isJoker = isCurrentJoker,
             jokerCompleteDatabase = if (isCurrentJoker) _jokerCompleteDatabase else null,
+            jokerLetter = if (isCurrentJoker) _jokerLetter else null,
             jokerTarget = if (isCurrentJoker || phase == GamePhase.FINISHED) jokerTarget else 0,
             eligibleEliminationCount = if (isCurrentJoker || phase == GamePhase.FINISHED) eligibleEliminationCount else 0,
             jokerStatus = jokerStatus.name,
@@ -991,10 +1047,12 @@ class DetectiveGameEngine(
             gameWinnerType = gameWinnerType,
             gameEndReason = gameEndReason,
             correctJokerIdentifiers = _correctJokerIdentifiers.toSet(),
+            penalisedJokerIdentifiers = _penalisedJokerIdentifiers.toSet(),
             playerWillStatus = _playerWillStatus.toMap(),
             publishedWills = _publishedWills.toList(),
             countedEliminations = _countedEliminations.toSet(),
             jokerCompleteDatabase = _jokerCompleteDatabase,
+            jokerLetter = _jokerLetter,
             cachedRawAssignments = cachedRawAssignments
         )
     }
@@ -1029,6 +1087,8 @@ class DetectiveGameEngine(
         gameEndReason = snapshot.gameEndReason
         _correctJokerIdentifiers.clear()
         _correctJokerIdentifiers.addAll(snapshot.correctJokerIdentifiers)
+        _penalisedJokerIdentifiers.clear()
+        _penalisedJokerIdentifiers.addAll(snapshot.penalisedJokerIdentifiers)
         _playerWillStatus.clear()
         _playerWillStatus.putAll(snapshot.playerWillStatus)
         _publishedWills.clear()
@@ -1036,6 +1096,7 @@ class DetectiveGameEngine(
         _countedEliminations.clear()
         _countedEliminations.addAll(snapshot.countedEliminations)
         _jokerCompleteDatabase = snapshot.jokerCompleteDatabase
+        _jokerLetter = snapshot.jokerLetter
         cachedRawAssignments = snapshot.cachedRawAssignments
     }
 }

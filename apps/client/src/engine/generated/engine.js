@@ -490,6 +490,9 @@ class AbstractMutableList extends AbstractMutableCollection {
   listIterator_70e65o_k$(index) {
     return new AbstractMutableList$ListIteratorImpl(this, index);
   }
+  subList_xle3r2_k$(fromIndex, toIndex) {
+    return AbstractMutableList$SubList.new_kotlin_collections_AbstractMutableList_SubList_jn63x8_k$(this, fromIndex, toIndex);
+  }
   removeRange_sm1kzt_k$(fromIndex, toIndex) {
     var iterator = this.listIterator_70e65o_k$(fromIndex);
     // Inline function 'kotlin.repeat' call
@@ -513,6 +516,49 @@ class AbstractMutableList extends AbstractMutableCollection {
   }
   hashCode() {
     return AbstractList$Companion$instance.orderedHashCode_bw6kwp_k$(this);
+  }
+}
+class AbstractMutableList$SubList extends AbstractMutableList {
+  constructor(list, fromIndex, toIndex) {
+    return new.target.new_kotlin_collections_AbstractMutableList_SubList_jn63x8_k$(list, fromIndex, toIndex);
+  }
+  static new_kotlin_collections_AbstractMutableList_SubList_jn63x8_k$(list, fromIndex, toIndex) {
+    var $this = this.new_kotlin_collections_AbstractMutableList_ddn594_k$();
+    $this.list_1 = list;
+    $this.fromIndex_1 = fromIndex;
+    $this._size_1 = 0;
+    AbstractList$Companion$instance.checkRangeIndexes_mmy49x_k$($this.fromIndex_1, toIndex, $this.list_1.get_size_woubt6_k$());
+    $this._size_1 = toIndex - $this.fromIndex_1 | 0;
+    return $this;
+  }
+  add_dl6gt3_k$(index, element) {
+    AbstractList$Companion$instance.checkPositionIndex_w4k0on_k$(index, this._size_1);
+    this.list_1.add_dl6gt3_k$(this.fromIndex_1 + index | 0, element);
+    this._size_1 = this._size_1 + 1 | 0;
+  }
+  get_c1px32_k$(index) {
+    AbstractList$Companion$instance.checkElementIndex_s0yg86_k$(index, this._size_1);
+    return this.list_1.get_c1px32_k$(this.fromIndex_1 + index | 0);
+  }
+  removeAt_6niowx_k$(index) {
+    AbstractList$Companion$instance.checkElementIndex_s0yg86_k$(index, this._size_1);
+    var result = this.list_1.removeAt_6niowx_k$(this.fromIndex_1 + index | 0);
+    this._size_1 = this._size_1 - 1 | 0;
+    return result;
+  }
+  set_82063s_k$(index, element) {
+    AbstractList$Companion$instance.checkElementIndex_s0yg86_k$(index, this._size_1);
+    return this.list_1.set_82063s_k$(this.fromIndex_1 + index | 0, element);
+  }
+  removeRange_sm1kzt_k$(fromIndex, toIndex) {
+    this.list_1.removeRange_sm1kzt_k$(this.fromIndex_1 + fromIndex | 0, this.fromIndex_1 + toIndex | 0);
+    this._size_1 = this._size_1 - (toIndex - fromIndex | 0) | 0;
+  }
+  get_size_woubt6_k$() {
+    return this._size_1;
+  }
+  checkIsMutable_jn1ih0_k$() {
+    return this.list_1.checkIsMutable_jn1ih0_k$();
   }
 }
 class AbstractMap {
@@ -859,6 +905,9 @@ class HashMap extends AbstractMutableMap {
   get_size_woubt6_k$() {
     return this.internalMap_1.get_size_woubt6_k$();
   }
+  putAll_wgg6cj_k$(from) {
+    return this.internalMap_1.putAll_wgg6cj_k$(from);
+  }
 }
 class HashMapKeys extends AbstractMutableSet {
   constructor(backing) {
@@ -879,6 +928,9 @@ class HashMapKeys extends AbstractMutableSet {
     return this.backing_1.contains_vbgn2f_k$(element);
   }
   add_utx5q5_k$(element) {
+    throw UnsupportedOperationException.new_kotlin_UnsupportedOperationException_cv3bvm_k$();
+  }
+  addAll_4lah1e_k$(elements) {
     throw UnsupportedOperationException.new_kotlin_UnsupportedOperationException_cv3bvm_k$();
   }
   iterator_jk1svi_k$() {
@@ -951,6 +1003,9 @@ class HashMapEntrySetBase extends AbstractMutableSet {
   add_utx5q5_k$(element) {
     var tmp = ensureNotNull(element);
     return this.add_k8z7xs_k$(isInterface(tmp, Map$Entry) ? tmp : THROW_CCE());
+  }
+  addAll_4lah1e_k$(elements) {
+    throw UnsupportedOperationException.new_kotlin_UnsupportedOperationException_cv3bvm_k$();
   }
   containsAll_xk45fg_k$(elements) {
     return this.backing_1.containsAllEntries_5fw10l_k$(elements);
@@ -2006,6 +2061,14 @@ class AbstractList$Companion {
   checkPositionIndex_w4k0on_k$(index, size) {
     if (index < 0 || index > size) {
       throw IndexOutOfBoundsException.new_kotlin_IndexOutOfBoundsException_ddr8db_k$('index: ' + index + ', size: ' + size);
+    }
+  }
+  checkRangeIndexes_mmy49x_k$(fromIndex, toIndex, size) {
+    if (fromIndex < 0 || toIndex > size) {
+      throw IndexOutOfBoundsException.new_kotlin_IndexOutOfBoundsException_ddr8db_k$('fromIndex: ' + fromIndex + ', toIndex: ' + toIndex + ', size: ' + size);
+    }
+    if (fromIndex > toIndex) {
+      throw IllegalArgumentException.new_kotlin_IllegalArgumentException_sfqr8_k$('fromIndex: ' + fromIndex + ' > toIndex: ' + toIndex);
     }
   }
   checkBoundsIndexes_tsopv1_k$(startIndex, endIndex, size) {
@@ -3669,6 +3732,43 @@ class PublicRevealedPackage {
     return true;
   }
 }
+class JokerLetter {
+  constructor(recipientId, recipientNickname, roomPin, jokerTarget, issuedAtEpochMillis) {
+    this.recipientId_1 = recipientId;
+    this.recipientNickname_1 = recipientNickname;
+    this.roomPin_1 = roomPin;
+    this.jokerTarget_1 = jokerTarget;
+    this.issuedAtEpochMillis_1 = issuedAtEpochMillis;
+  }
+  toString() {
+    return 'JokerLetter(' + 'recipientId=' + this.recipientId_1 + ', ' + 'recipientNickname=' + this.recipientNickname_1 + ', ' + 'roomPin=' + this.roomPin_1 + ', ' + 'jokerTarget=' + this.jokerTarget_1 + ', ' + 'issuedAtEpochMillis=' + this.issuedAtEpochMillis_1.toString() + ')';
+  }
+  hashCode() {
+    var result = getStringHashCode(this.recipientId_1);
+    result = imul_0(result, 31) + getStringHashCode(this.recipientNickname_1) | 0;
+    result = imul_0(result, 31) + getStringHashCode(this.roomPin_1) | 0;
+    result = imul_0(result, 31) + this.jokerTarget_1 | 0;
+    result = imul_0(result, 31) + getBigIntHashCode(this.issuedAtEpochMillis_1) | 0;
+    return result;
+  }
+  equals(other) {
+    if (this === other)
+      return true;
+    if (!(other instanceof JokerLetter))
+      return false;
+    if (!(this.recipientId_1 === other.recipientId_1))
+      return false;
+    if (!(this.recipientNickname_1 === other.recipientNickname_1))
+      return false;
+    if (!(this.roomPin_1 === other.roomPin_1))
+      return false;
+    if (!(this.jokerTarget_1 === other.jokerTarget_1))
+      return false;
+    if (!(this.issuedAtEpochMillis_1 === other.issuedAtEpochMillis_1))
+      return false;
+    return true;
+  }
+}
 class JokerCompleteDatabase$QuestionSummary {
   constructor(id, authorId, authorNickname, text) {
     this.id_1 = id;
@@ -3815,6 +3915,59 @@ class JokerCompleteDatabase {
     if (!equals(this.allPackages_1, other.allPackages_1))
       return false;
     return true;
+  }
+}
+class ChatLog$Companion {
+  constructor() {
+    this.MAX_LENGTH_1 = 500;
+    this.MAX_MESSAGES_1 = 200;
+  }
+  isVisibleTo_ur295x_k$(message, playerId) {
+    var recipient = message.recipientId_1;
+    return recipient == null || recipient === playerId || message.senderId_1 === playerId;
+  }
+}
+class ChatLog {
+  constructor(limit) {
+    limit = limit === VOID ? 200 : limit;
+    this.limit_1 = limit;
+    // Inline function 'kotlin.collections.mutableListOf' call
+    this.messages_1 = ArrayList.new_kotlin_collections_ArrayList_ony0vx_k$();
+  }
+  post_3g48lb_k$(id, senderId, senderNickname, senderAvatarId, recipientId, text, timestamp) {
+    // Inline function 'kotlin.text.trim' call
+    var body = toString_1(trim(isCharSequence(text) ? text : THROW_CCE()));
+    var tmp;
+    // Inline function 'kotlin.text.isEmpty' call
+    if (charSequenceLength(body) === 0) {
+      tmp = true;
+    } else {
+      tmp = body.length > 500;
+    }
+    if (tmp)
+      return null;
+    if (!(recipientId == null) && recipientId === senderId)
+      return null;
+    var message = new ChatMessageDto(id, senderId, senderNickname, senderAvatarId, recipientId, body, timestamp);
+    this.messages_1.add_utx5q5_k$(message);
+    if (this.messages_1.get_size_woubt6_k$() > this.limit_1) {
+      this.messages_1.subList_xle3r2_k$(0, this.messages_1.get_size_woubt6_k$() - this.limit_1 | 0).clear_j9egeb_k$();
+    }
+    return message;
+  }
+  visibleTo_wja6kt_k$(playerId) {
+    // Inline function 'kotlin.collections.filter' call
+    var tmp0 = this.messages_1;
+    // Inline function 'kotlin.collections.filterTo' call
+    var destination = ArrayList.new_kotlin_collections_ArrayList_ony0vx_k$();
+    var _iterator__ex2g4s = tmp0.iterator_jk1svi_k$();
+    while (_iterator__ex2g4s.hasNext_bitz1p_k$()) {
+      var element = _iterator__ex2g4s.next_20eer_k$();
+      if (ChatLog$Companion$instance.isVisibleTo_ur295x_k$(element, playerId)) {
+        destination.add_utx5q5_k$(element);
+      }
+    }
+    return destination;
   }
 }
 class ClientPackageDto {
@@ -4061,7 +4214,7 @@ class WillRecordDto {
   }
 }
 class ClientPlayerViewDto {
-  constructor(playerId, role, phase, players, roundState, assignedQuestionsToAnswer, receivedPackages, publiclyRevealedPackages, solvedChallenges, mistakes, ordinaryMistakesUsed, baseMistakeAllowance, bonusMistakeAllowance, remainingMistakes, hasCorrectlyIdentifiedJoker, isEliminated, eliminationReason, winnerPlayerId, roomPin, hostPlayerId, isJoker, jokerCompleteDatabase, jokerTarget, eligibleEliminationCount, jokerStatus, gameWinnerType, gameEndReason, jokerReveal, pendingWill, publishedWills) {
+  constructor(playerId, role, phase, players, roundState, assignedQuestionsToAnswer, receivedPackages, publiclyRevealedPackages, solvedChallenges, mistakes, ordinaryMistakesUsed, baseMistakeAllowance, bonusMistakeAllowance, remainingMistakes, hasCorrectlyIdentifiedJoker, isEliminated, eliminationReason, winnerPlayerId, roomPin, hostPlayerId, isJoker, jokerCompleteDatabase, jokerLetter, jokerTarget, eligibleEliminationCount, jokerStatus, gameWinnerType, gameEndReason, jokerReveal, pendingWill, publishedWills) {
     role = role === VOID ? PlayerRole$DETECTIVE$getInstance() : role;
     roundState = roundState === VOID ? null : roundState;
     assignedQuestionsToAnswer = assignedQuestionsToAnswer === VOID ? emptyList() : assignedQuestionsToAnswer;
@@ -4081,6 +4234,7 @@ class ClientPlayerViewDto {
     hostPlayerId = hostPlayerId === VOID ? '' : hostPlayerId;
     isJoker = isJoker === VOID ? false : isJoker;
     jokerCompleteDatabase = jokerCompleteDatabase === VOID ? null : jokerCompleteDatabase;
+    jokerLetter = jokerLetter === VOID ? null : jokerLetter;
     jokerTarget = jokerTarget === VOID ? 0 : jokerTarget;
     eligibleEliminationCount = eligibleEliminationCount === VOID ? 0 : eligibleEliminationCount;
     jokerStatus = jokerStatus === VOID ? 'ACTIVE' : jokerStatus;
@@ -4111,6 +4265,7 @@ class ClientPlayerViewDto {
     this.hostPlayerId_1 = hostPlayerId;
     this.isJoker_1 = isJoker;
     this.jokerCompleteDatabase_1 = jokerCompleteDatabase;
+    this.jokerLetter_1 = jokerLetter;
     this.jokerTarget_1 = jokerTarget;
     this.eligibleEliminationCount_1 = eligibleEliminationCount;
     this.jokerStatus_1 = jokerStatus;
@@ -4121,7 +4276,7 @@ class ClientPlayerViewDto {
     this.publishedWills_1 = publishedWills;
   }
   toString() {
-    return 'ClientPlayerViewDto(' + 'playerId=' + this.playerId_1 + ', ' + 'role=' + this.role_1.toString() + ', ' + 'phase=' + this.phase_1.toString() + ', ' + 'players=' + toString_1(this.players_1) + ', ' + 'roundState=' + toString_0(this.roundState_1) + ', ' + 'assignedQuestionsToAnswer=' + toString_1(this.assignedQuestionsToAnswer_1) + ', ' + 'receivedPackages=' + toString_1(this.receivedPackages_1) + ', ' + 'publiclyRevealedPackages=' + toString_1(this.publiclyRevealedPackages_1) + ', ' + 'solvedChallenges=' + toString_1(this.solvedChallenges_1) + ', ' + 'mistakes=' + this.mistakes_1 + ', ' + 'ordinaryMistakesUsed=' + this.ordinaryMistakesUsed_1 + ', ' + 'baseMistakeAllowance=' + this.baseMistakeAllowance_1 + ', ' + 'bonusMistakeAllowance=' + this.bonusMistakeAllowance_1 + ', ' + 'remainingMistakes=' + this.remainingMistakes_1 + ', ' + 'hasCorrectlyIdentifiedJoker=' + this.hasCorrectlyIdentifiedJoker_1 + ', ' + 'isEliminated=' + this.isEliminated_1 + ', ' + 'eliminationReason=' + toString_0(this.eliminationReason_1) + ', ' + 'winnerPlayerId=' + this.winnerPlayerId_1 + ', ' + 'roomPin=' + this.roomPin_1 + ', ' + 'hostPlayerId=' + this.hostPlayerId_1 + ', ' + 'isJoker=' + this.isJoker_1 + ', ' + 'jokerCompleteDatabase=' + toString_0(this.jokerCompleteDatabase_1) + ', ' + 'jokerTarget=' + this.jokerTarget_1 + ', ' + 'eligibleEliminationCount=' + this.eligibleEliminationCount_1 + ', ' + 'jokerStatus=' + this.jokerStatus_1 + ', ' + 'gameWinnerType=' + this.gameWinnerType_1 + ', ' + 'gameEndReason=' + this.gameEndReason_1 + ', ' + 'jokerReveal=' + toString_0(this.jokerReveal_1) + ', ' + 'pendingWill=' + toString_0(this.pendingWill_1) + ', ' + 'publishedWills=' + toString_1(this.publishedWills_1) + ')';
+    return 'ClientPlayerViewDto(' + 'playerId=' + this.playerId_1 + ', ' + 'role=' + this.role_1.toString() + ', ' + 'phase=' + this.phase_1.toString() + ', ' + 'players=' + toString_1(this.players_1) + ', ' + 'roundState=' + toString_0(this.roundState_1) + ', ' + 'assignedQuestionsToAnswer=' + toString_1(this.assignedQuestionsToAnswer_1) + ', ' + 'receivedPackages=' + toString_1(this.receivedPackages_1) + ', ' + 'publiclyRevealedPackages=' + toString_1(this.publiclyRevealedPackages_1) + ', ' + 'solvedChallenges=' + toString_1(this.solvedChallenges_1) + ', ' + 'mistakes=' + this.mistakes_1 + ', ' + 'ordinaryMistakesUsed=' + this.ordinaryMistakesUsed_1 + ', ' + 'baseMistakeAllowance=' + this.baseMistakeAllowance_1 + ', ' + 'bonusMistakeAllowance=' + this.bonusMistakeAllowance_1 + ', ' + 'remainingMistakes=' + this.remainingMistakes_1 + ', ' + 'hasCorrectlyIdentifiedJoker=' + this.hasCorrectlyIdentifiedJoker_1 + ', ' + 'isEliminated=' + this.isEliminated_1 + ', ' + 'eliminationReason=' + toString_0(this.eliminationReason_1) + ', ' + 'winnerPlayerId=' + this.winnerPlayerId_1 + ', ' + 'roomPin=' + this.roomPin_1 + ', ' + 'hostPlayerId=' + this.hostPlayerId_1 + ', ' + 'isJoker=' + this.isJoker_1 + ', ' + 'jokerCompleteDatabase=' + toString_0(this.jokerCompleteDatabase_1) + ', ' + 'jokerLetter=' + toString_0(this.jokerLetter_1) + ', ' + 'jokerTarget=' + this.jokerTarget_1 + ', ' + 'eligibleEliminationCount=' + this.eligibleEliminationCount_1 + ', ' + 'jokerStatus=' + this.jokerStatus_1 + ', ' + 'gameWinnerType=' + this.gameWinnerType_1 + ', ' + 'gameEndReason=' + this.gameEndReason_1 + ', ' + 'jokerReveal=' + toString_0(this.jokerReveal_1) + ', ' + 'pendingWill=' + toString_0(this.pendingWill_1) + ', ' + 'publishedWills=' + toString_1(this.publishedWills_1) + ')';
   }
   hashCode() {
     var result = getStringHashCode(this.playerId_1);
@@ -4146,6 +4301,7 @@ class ClientPlayerViewDto {
     result = imul_0(result, 31) + getStringHashCode(this.hostPlayerId_1) | 0;
     result = imul_0(result, 31) + getBooleanHashCode(this.isJoker_1) | 0;
     result = imul_0(result, 31) + (this.jokerCompleteDatabase_1 == null ? 0 : this.jokerCompleteDatabase_1.hashCode()) | 0;
+    result = imul_0(result, 31) + (this.jokerLetter_1 == null ? 0 : this.jokerLetter_1.hashCode()) | 0;
     result = imul_0(result, 31) + this.jokerTarget_1 | 0;
     result = imul_0(result, 31) + this.eligibleEliminationCount_1 | 0;
     result = imul_0(result, 31) + getStringHashCode(this.jokerStatus_1) | 0;
@@ -4205,6 +4361,8 @@ class ClientPlayerViewDto {
       return false;
     if (!equals(this.jokerCompleteDatabase_1, other.jokerCompleteDatabase_1))
       return false;
+    if (!equals(this.jokerLetter_1, other.jokerLetter_1))
+      return false;
     if (!(this.jokerTarget_1 === other.jokerTarget_1))
       return false;
     if (!(this.eligibleEliminationCount_1 === other.eligibleEliminationCount_1))
@@ -4220,6 +4378,52 @@ class ClientPlayerViewDto {
     if (!equals(this.pendingWill_1, other.pendingWill_1))
       return false;
     if (!equals(this.publishedWills_1, other.publishedWills_1))
+      return false;
+    return true;
+  }
+}
+class ChatMessageDto {
+  constructor(id, senderId, senderNickname, senderAvatarId, recipientId, text, timestamp) {
+    recipientId = recipientId === VOID ? null : recipientId;
+    this.id_1 = id;
+    this.senderId_1 = senderId;
+    this.senderNickname_1 = senderNickname;
+    this.senderAvatarId_1 = senderAvatarId;
+    this.recipientId_1 = recipientId;
+    this.text_1 = text;
+    this.timestamp_1 = timestamp;
+  }
+  toString() {
+    return 'ChatMessageDto(' + 'id=' + this.id_1 + ', ' + 'senderId=' + this.senderId_1 + ', ' + 'senderNickname=' + this.senderNickname_1 + ', ' + 'senderAvatarId=' + this.senderAvatarId_1 + ', ' + 'recipientId=' + this.recipientId_1 + ', ' + 'text=' + this.text_1 + ', ' + 'timestamp=' + this.timestamp_1.toString() + ')';
+  }
+  hashCode() {
+    var result = getStringHashCode(this.id_1);
+    result = imul_0(result, 31) + getStringHashCode(this.senderId_1) | 0;
+    result = imul_0(result, 31) + getStringHashCode(this.senderNickname_1) | 0;
+    result = imul_0(result, 31) + getStringHashCode(this.senderAvatarId_1) | 0;
+    result = imul_0(result, 31) + (this.recipientId_1 == null ? 0 : getStringHashCode(this.recipientId_1)) | 0;
+    result = imul_0(result, 31) + getStringHashCode(this.text_1) | 0;
+    result = imul_0(result, 31) + getBigIntHashCode(this.timestamp_1) | 0;
+    return result;
+  }
+  equals(other) {
+    if (this === other)
+      return true;
+    if (!(other instanceof ChatMessageDto))
+      return false;
+    if (!(this.id_1 === other.id_1))
+      return false;
+    if (!(this.senderId_1 === other.senderId_1))
+      return false;
+    if (!(this.senderNickname_1 === other.senderNickname_1))
+      return false;
+    if (!(this.senderAvatarId_1 === other.senderAvatarId_1))
+      return false;
+    if (!(this.recipientId_1 == other.recipientId_1))
+      return false;
+    if (!(this.text_1 === other.text_1))
+      return false;
+    if (!(this.timestamp_1 === other.timestamp_1))
       return false;
     return true;
   }
@@ -4349,7 +4553,7 @@ class ServerPacket$TypingDelivered extends ServerPacket {}
 class ServerPacket$Error extends ServerPacket {}
 class ServerPacket$HeartbeatAck extends ServerPacket {}
 class WireEncoding {
-  encodeView_xwizz_k$(view) {
+  encodeView_egqj4v_k$(view, chat) {
     var privateToJoker = view.isJoker_1 || view.phase_1.equals(GamePhase$FINISHED$getInstance());
     var tmp = to('playerId', view.playerId_1);
     var tmp_0 = to('phase', view.phase_1.name_1);
@@ -4460,76 +4664,102 @@ class WireEncoding {
       // Inline function 'kotlin.let' call
       tmp_31 = linkedMapOf([to('playerId', tmp2_safe_receiver.playerId_1), to('deadlineSeconds', tmp2_safe_receiver.deadlineSeconds_1)]);
     }
-    var out = linkedMapOf([tmp, tmp_0, tmp_1, tmp_2, tmp_12, tmp_14, tmp_15, tmp_16, tmp_17, tmp_18, tmp_19, tmp_20, tmp_21, tmp_22, tmp_23, tmp_24, tmp_25, tmp_26, tmp_27, tmp_28, tmp_29, tmp_30, to('pendingWill', tmp_31), to('isJoker', view.isJoker_1)]);
+    var tmp_32 = to('pendingWill', tmp_31);
+    var tmp_33 = to('isJoker', view.isJoker_1);
+    // Inline function 'kotlin.collections.map' call
+    // Inline function 'kotlin.collections.mapTo' call
+    var destination_5 = ArrayList.new_kotlin_collections_ArrayList_tdd6ob_k$(collectionSizeOrDefault(chat, 10));
+    var _iterator__ex2g4s_5 = chat.iterator_jk1svi_k$();
+    while (_iterator__ex2g4s_5.hasNext_bitz1p_k$()) {
+      var item_5 = _iterator__ex2g4s_5.next_20eer_k$();
+      var tmp$ret$24 = WireEncoding$instance.encodeChat_a4tj0q_k$(item_5);
+      destination_5.add_utx5q5_k$(tmp$ret$24);
+    }
+    var out = linkedMapOf([tmp, tmp_0, tmp_1, tmp_2, tmp_12, tmp_14, tmp_15, tmp_16, tmp_17, tmp_18, tmp_19, tmp_20, tmp_21, tmp_22, tmp_23, tmp_24, tmp_25, tmp_26, tmp_27, tmp_28, tmp_29, tmp_30, tmp_32, tmp_33, to('chatMessages', destination_5)]);
     if (view.isJoker_1) {
-      var tmp2 = 'jokerCompleteDatabase';
-      var tmp3_safe_receiver = view.jokerCompleteDatabase_1;
-      var tmp_32;
-      if (tmp3_safe_receiver == null) {
-        tmp_32 = null;
+      var letter = view.jokerLetter_1;
+      var tmp2 = 'jokerLetter';
+      var tmp_34;
+      if (letter == null) {
+        tmp_34 = null;
       } else {
         // Inline function 'kotlin.let' call
-        // Inline function 'kotlin.collections.map' call
-        var this_6 = tmp3_safe_receiver.allQuestions_1;
-        // Inline function 'kotlin.collections.mapTo' call
-        var destination_5 = ArrayList.new_kotlin_collections_ArrayList_tdd6ob_k$(collectionSizeOrDefault(this_6, 10));
-        var _iterator__ex2g4s_5 = this_6.iterator_jk1svi_k$();
-        while (_iterator__ex2g4s_5.hasNext_bitz1p_k$()) {
-          var item_5 = _iterator__ex2g4s_5.next_20eer_k$();
-          var tmp$ret$26 = linkedMapOf([to('id', item_5.id_1), to('authorId', item_5.authorId_1), to('authorNickname', item_5.authorNickname_1), to('text', item_5.text_1)]);
-          destination_5.add_utx5q5_k$(tmp$ret$26);
-        }
-        var tmp_33 = to('allQuestions', destination_5);
-        // Inline function 'kotlin.collections.map' call
-        var this_7 = tmp3_safe_receiver.allAnswers_1;
-        // Inline function 'kotlin.collections.mapTo' call
-        var destination_6 = ArrayList.new_kotlin_collections_ArrayList_tdd6ob_k$(collectionSizeOrDefault(this_7, 10));
-        var _iterator__ex2g4s_6 = this_7.iterator_jk1svi_k$();
-        while (_iterator__ex2g4s_6.hasNext_bitz1p_k$()) {
-          var item_6 = _iterator__ex2g4s_6.next_20eer_k$();
-          var tmp$ret$29 = linkedMapOf([to('id', item_6.id_1), to('questionId', item_6.questionId_1), to('answererId', item_6.answererId_1), to('answererNickname', item_6.answererNickname_1), to('text', item_6.text_1)]);
-          destination_6.add_utx5q5_k$(tmp$ret$29);
-        }
-        var tmp_34 = to('allAnswers', destination_6);
-        // Inline function 'kotlin.collections.map' call
-        var this_8 = tmp3_safe_receiver.allPackages_1;
-        // Inline function 'kotlin.collections.mapTo' call
-        var destination_7 = ArrayList.new_kotlin_collections_ArrayList_tdd6ob_k$(collectionSizeOrDefault(this_8, 10));
-        var _iterator__ex2g4s_7 = this_8.iterator_jk1svi_k$();
-        while (_iterator__ex2g4s_7.hasNext_bitz1p_k$()) {
-          var item_7 = _iterator__ex2g4s_7.next_20eer_k$();
-          var tmp$ret$32 = linkedMapOf([to('id', item_7.id_1), to('authorId', item_7.authorId_1), to('authorNickname', item_7.authorNickname_1), to('answererId', item_7.answererId_1), to('answererNickname', item_7.answererNickname_1), to('recipientIds', toList_0(item_7.recipientIds_1)), to('questions', item_7.questions_1), to('answers', item_7.answers_1)]);
-          destination_7.add_utx5q5_k$(tmp$ret$32);
-        }
-        tmp_32 = linkedMapOf([tmp_33, tmp_34, to('allPackages', destination_7)]);
+        tmp_34 = linkedMapOf([to('recipientId', letter.recipientId_1), to('recipientNickname', letter.recipientNickname_1), to('roomPin', letter.roomPin_1), to('jokerTarget', letter.jokerTarget_1), to('issuedAtEpochMillis', letter.issuedAtEpochMillis_1)]);
       }
       // Inline function 'kotlin.collections.set' call
-      var value = tmp_32;
+      var value = tmp_34;
       out.put_4fpzoq_k$(tmp2, value);
-    }
-    if (privateToJoker) {
-      var tmp2_0 = 'jokerTarget';
-      // Inline function 'kotlin.collections.set' call
-      var value_0 = view.jokerTarget_1;
-      out.put_4fpzoq_k$(tmp2_0, value_0);
-      var tmp2_1 = 'eligibleEliminationCount';
-      // Inline function 'kotlin.collections.set' call
-      var value_1 = view.eligibleEliminationCount_1;
-      out.put_4fpzoq_k$(tmp2_1, value_1);
-      var tmp2_2 = 'jokerReveal';
-      var tmp4_safe_receiver = view.jokerReveal_1;
+      var tmp2_0 = 'jokerCompleteDatabase';
+      var tmp4_safe_receiver = view.jokerCompleteDatabase_1;
       var tmp_35;
       if (tmp4_safe_receiver == null) {
         tmp_35 = null;
       } else {
         // Inline function 'kotlin.let' call
-        tmp_35 = linkedMapOf([to('jokerPlayerId', tmp4_safe_receiver.jokerPlayerId_1), to('jokerTarget', tmp4_safe_receiver.jokerTarget_1), to('eligibleEliminationCount', tmp4_safe_receiver.eligibleEliminationCount_1), to('jokerWon', tmp4_safe_receiver.jokerWon_1)]);
+        // Inline function 'kotlin.collections.map' call
+        var this_6 = tmp4_safe_receiver.allQuestions_1;
+        // Inline function 'kotlin.collections.mapTo' call
+        var destination_6 = ArrayList.new_kotlin_collections_ArrayList_tdd6ob_k$(collectionSizeOrDefault(this_6, 10));
+        var _iterator__ex2g4s_6 = this_6.iterator_jk1svi_k$();
+        while (_iterator__ex2g4s_6.hasNext_bitz1p_k$()) {
+          var item_6 = _iterator__ex2g4s_6.next_20eer_k$();
+          var tmp$ret$32 = linkedMapOf([to('id', item_6.id_1), to('authorId', item_6.authorId_1), to('authorNickname', item_6.authorNickname_1), to('text', item_6.text_1)]);
+          destination_6.add_utx5q5_k$(tmp$ret$32);
+        }
+        var tmp_36 = to('allQuestions', destination_6);
+        // Inline function 'kotlin.collections.map' call
+        var this_7 = tmp4_safe_receiver.allAnswers_1;
+        // Inline function 'kotlin.collections.mapTo' call
+        var destination_7 = ArrayList.new_kotlin_collections_ArrayList_tdd6ob_k$(collectionSizeOrDefault(this_7, 10));
+        var _iterator__ex2g4s_7 = this_7.iterator_jk1svi_k$();
+        while (_iterator__ex2g4s_7.hasNext_bitz1p_k$()) {
+          var item_7 = _iterator__ex2g4s_7.next_20eer_k$();
+          var tmp$ret$35 = linkedMapOf([to('id', item_7.id_1), to('questionId', item_7.questionId_1), to('answererId', item_7.answererId_1), to('answererNickname', item_7.answererNickname_1), to('text', item_7.text_1)]);
+          destination_7.add_utx5q5_k$(tmp$ret$35);
+        }
+        var tmp_37 = to('allAnswers', destination_7);
+        // Inline function 'kotlin.collections.map' call
+        var this_8 = tmp4_safe_receiver.allPackages_1;
+        // Inline function 'kotlin.collections.mapTo' call
+        var destination_8 = ArrayList.new_kotlin_collections_ArrayList_tdd6ob_k$(collectionSizeOrDefault(this_8, 10));
+        var _iterator__ex2g4s_8 = this_8.iterator_jk1svi_k$();
+        while (_iterator__ex2g4s_8.hasNext_bitz1p_k$()) {
+          var item_8 = _iterator__ex2g4s_8.next_20eer_k$();
+          var tmp$ret$38 = linkedMapOf([to('id', item_8.id_1), to('authorId', item_8.authorId_1), to('authorNickname', item_8.authorNickname_1), to('answererId', item_8.answererId_1), to('answererNickname', item_8.answererNickname_1), to('recipientIds', toList_0(item_8.recipientIds_1)), to('questions', item_8.questions_1), to('answers', item_8.answers_1)]);
+          destination_8.add_utx5q5_k$(tmp$ret$38);
+        }
+        tmp_35 = linkedMapOf([tmp_36, tmp_37, to('allPackages', destination_8)]);
       }
       // Inline function 'kotlin.collections.set' call
-      var value_2 = tmp_35;
+      var value_0 = tmp_35;
+      out.put_4fpzoq_k$(tmp2_0, value_0);
+    }
+    if (privateToJoker) {
+      var tmp2_1 = 'jokerTarget';
+      // Inline function 'kotlin.collections.set' call
+      var value_1 = view.jokerTarget_1;
+      out.put_4fpzoq_k$(tmp2_1, value_1);
+      var tmp2_2 = 'eligibleEliminationCount';
+      // Inline function 'kotlin.collections.set' call
+      var value_2 = view.eligibleEliminationCount_1;
       out.put_4fpzoq_k$(tmp2_2, value_2);
+      var tmp2_3 = 'jokerReveal';
+      var tmp5_safe_receiver = view.jokerReveal_1;
+      var tmp_38;
+      if (tmp5_safe_receiver == null) {
+        tmp_38 = null;
+      } else {
+        // Inline function 'kotlin.let' call
+        tmp_38 = linkedMapOf([to('jokerPlayerId', tmp5_safe_receiver.jokerPlayerId_1), to('jokerTarget', tmp5_safe_receiver.jokerTarget_1), to('eligibleEliminationCount', tmp5_safe_receiver.eligibleEliminationCount_1), to('jokerWon', tmp5_safe_receiver.jokerWon_1)]);
+      }
+      // Inline function 'kotlin.collections.set' call
+      var value_3 = tmp_38;
+      out.put_4fpzoq_k$(tmp2_3, value_3);
     }
     return out;
+  }
+  encodeChat_a4tj0q_k$(message) {
+    return linkedMapOf([to('id', message.id_1), to('senderId', message.senderId_1), to('senderNickname', message.senderNickname_1), to('recipientId', message.recipientId_1), to('text', message.text_1), to('timestamp', message.timestamp_1)]);
   }
   encodePublicPackage_siv23l_k$(pkg) {
     return linkedMapOf([to('packageId', pkg.packageId_1), to('eliminatedPlayerId', pkg.eliminatedPlayerId_1), to('eliminatedPlayerNickname', pkg.eliminatedPlayerNickname_1), to('authorNickname', pkg.authorNickname_1), to('answererNickname', pkg.answererNickname_1), to('questions', pkg.questions_1), to('answers', pkg.answers_1), to('revealedAtEpochMillis', pkg.revealedAtEpochMillis_1)]);
@@ -4578,7 +4808,7 @@ class WireEncoding {
                   tmp = linkedMapOf([to('type', 'willPublished'), to('willId', packet.will_1.id_1), to('playerId', packet.will_1.playerId_1), to('willType', packet.will_1.willType_1)]);
                 } else {
                   if (packet instanceof ServerPacket$ChatDelivered) {
-                    tmp = linkedMapOf([to('type', 'chat'), to('id', packet.message_1.id_1), to('senderId', packet.message_1.senderId_1), to('senderNickname', packet.message_1.senderNickname_1), to('recipientId', packet.message_1.recipientId_1), to('text', packet.message_1.text_1), to('timestamp', packet.message_1.timestamp_1)]);
+                    tmp = plus_0(this.encodeChat_a4tj0q_k$(packet.message_1), mapOf(to('type', 'chat')));
                   } else {
                     if (packet instanceof ServerPacket$TypingDelivered) {
                       tmp = linkedMapOf([to('type', 'typing'), to('senderId', packet.typing_1.senderId_1), to('recipientId', packet.typing_1.recipientId_1), to('isTyping', packet.typing_1.isTyping_1)]);
@@ -5156,10 +5386,13 @@ class DetectiveGameEngine {
     // Inline function 'kotlin.collections.mutableSetOf' call
     this._correctJokerIdentifiers_1 = LinkedHashSet.new_kotlin_collections_LinkedHashSet_ahyf7j_k$();
     this._jokerCompleteDatabase_1 = null;
+    this._jokerLetter_1 = null;
     // Inline function 'kotlin.collections.mutableMapOf' call
     this._playerWillStatus_1 = LinkedHashMap.new_kotlin_collections_LinkedHashMap_ga0any_k$();
     // Inline function 'kotlin.collections.mutableListOf' call
     this._publishedWills_1 = ArrayList.new_kotlin_collections_ArrayList_ony0vx_k$();
+    // Inline function 'kotlin.collections.mutableSetOf' call
+    this._penalisedJokerIdentifiers_1 = LinkedHashSet.new_kotlin_collections_LinkedHashSet_ahyf7j_k$();
     // Inline function 'kotlin.collections.mutableSetOf' call
     this._countedEliminations_1 = LinkedHashSet.new_kotlin_collections_LinkedHashSet_ahyf7j_k$();
     this.cachedRawAssignments_1 = null;
@@ -5196,13 +5429,44 @@ class DetectiveGameEngine {
     return tmp$ret$0;
   }
   get_collectiveEliminationThreshold_aopmgz_k$() {
-    var count = this.originalPlayerCount_1 > 0 ? this.originalPlayerCount_1 : this._players_1.get_size_woubt6_k$();
+    var tmp0 = this._playerProgress_1.get_values_ksazhn_k$();
+    var tmp$ret$0;
+    $l$block: {
+      // Inline function 'kotlin.collections.count' call
+      var tmp;
+      if (isInterface(tmp0, Collection)) {
+        tmp = tmp0.isEmpty_y1axqb_k$();
+      } else {
+        tmp = false;
+      }
+      if (tmp) {
+        tmp$ret$0 = 0;
+        break $l$block;
+      }
+      var count = 0;
+      var _iterator__ex2g4s = tmp0.iterator_jk1svi_k$();
+      while (_iterator__ex2g4s.hasNext_bitz1p_k$()) {
+        var element = _iterator__ex2g4s.next_20eer_k$();
+        if (element.role_1.equals(PlayerRole$DETECTIVE$getInstance()) && !element.isEliminated_1) {
+          count = count + 1 | 0;
+          checkCountOverflow(count);
+        }
+      }
+      tmp$ret$0 = count;
+    }
+    var active = tmp$ret$0;
+    // Inline function 'kotlin.comparisons.maxOf' call
+    var b = (this.originalPlayerCount_1 > 0 ? this.originalPlayerCount_1 : this._players_1.get_size_woubt6_k$()) - 1 | 0;
+    var fallback = Math.max(1, b);
+    var base = active > 0 ? active : fallback;
     // Inline function 'kotlin.math.ceil' call
-    var x = count / 2.0;
-    var tmp$ret$0 = Math.ceil(x);
-    return numberToInt(tmp$ret$0);
+    var x = base / 2.0;
+    var tmp$ret$3 = Math.ceil(x);
+    // Inline function 'kotlin.comparisons.maxOf' call
+    var b_0 = numberToInt(tmp$ret$3);
+    return Math.max(1, b_0);
   }
-  assignJoker_huqm8l_k$(playerId, target) {
+  assignJoker_m4tb17_k$(playerId, target) {
     var tmp0 = this.lock_1;
     var tmp$ret$0;
     $l$block: {
@@ -5223,18 +5487,19 @@ class DetectiveGameEngine {
           tmp0_0.put_4fpzoq_k$(playerId, value);
         }
         var tmp2_safe_receiver = this._playerProgress_1.get_wei43m_k$(playerId);
-        var tmp;
-        if (tmp2_safe_receiver == null) {
-          tmp = null;
-        } else {
+        if (tmp2_safe_receiver == null)
+          null;
+        else {
           // Inline function 'kotlin.let' call
           var tmp0_1 = this._playerProgress_1;
           // Inline function 'kotlin.collections.set' call
           var value_0 = tmp2_safe_receiver.copy$default_h3mhif_k$(VOID, PlayerRole$JOKER$getInstance());
           tmp0_1.put_4fpzoq_k$(playerId, value_0);
-          tmp = Unit$instance;
         }
-        tmp$ret$0 = tmp;
+        var tmp3_safe_receiver = this._players_1.get_wei43m_k$(playerId);
+        var tmp4_elvis_lhs = tmp3_safe_receiver == null ? null : tmp3_safe_receiver.nickname_1;
+        this._jokerLetter_1 = new JokerLetter(playerId, tmp4_elvis_lhs == null ? playerId : tmp4_elvis_lhs, this.roomPin_1, this.jokerTarget_1, Clock$System$instance.now_2cba_k$().toEpochMilliseconds_82cfls_k$());
+        tmp$ret$0 = Unit$instance;
         break $l$block;
       }finally {
         tmp0.exit_v7dhv6_k$();
@@ -5242,9 +5507,16 @@ class DetectiveGameEngine {
     }
     return tmp$ret$0;
   }
-  assignJoker$default_4f68tp_k$(playerId, target, $super) {
+  assignJoker$default_83xlab_k$(playerId, target, $super) {
     target = target === VOID ? null : target;
-    return $super === VOID ? this.assignJoker_huqm8l_k$(playerId, target) : $super.assignJoker_huqm8l_k$.call(this, playerId, target);
+    var tmp;
+    if ($super === VOID) {
+      this.assignJoker_m4tb17_k$(playerId, target);
+      tmp = Unit$instance;
+    } else {
+      tmp = $super.assignJoker_m4tb17_k$.call(this, playerId, target);
+    }
+    return tmp;
   }
   joinPlayer_piu7pu_k$(player) {
     var tmp0 = this.lock_1;
@@ -5391,7 +5663,7 @@ class DetectiveGameEngine {
         if (tmp_1) {
           var playerIds = toList_0(this._players_1.get_keys_wop4xp_k$());
           var chosenJoker = random(playerIds, this.random_1);
-          this.assignJoker$default_4f68tp_k$(chosenJoker);
+          this.assignJoker$default_83xlab_k$(chosenJoker);
         }
         this.phase_1 = GamePhase$QUESTION_CREATION$getInstance();
         // Inline function 'kotlin.Result$Companion.success' call
@@ -5833,22 +6105,28 @@ class DetectiveGameEngine {
           var updated = detective.copy$default_h3mhif_k$(VOID, VOID, VOID, VOID, VOID, tmp1_bonusMistakeAllowance, VOID, true);
           // Inline function 'kotlin.collections.set' call
           this._playerProgress_1.put_4fpzoq_k$(playerId, updated);
-          var collectiveThreshold = this.get_collectiveEliminationThreshold_aopmgz_k$();
-          if (this._correctJokerIdentifiers_1.get_size_woubt6_k$() >= collectiveThreshold) {
-            // Inline function 'kotlin.collections.filter' call
-            var tmp0_0 = this._correctJokerIdentifiers_1;
-            // Inline function 'kotlin.collections.filterTo' call
-            var destination = ArrayList.new_kotlin_collections_ArrayList_ony0vx_k$();
-            var _iterator__ex2g4s = tmp0_0.iterator_jk1svi_k$();
-            while (_iterator__ex2g4s.hasNext_bitz1p_k$()) {
-              var element = _iterator__ex2g4s.next_20eer_k$();
+          // Inline function 'kotlin.collections.filter' call
+          var tmp0_0 = this._correctJokerIdentifiers_1;
+          // Inline function 'kotlin.collections.filterTo' call
+          var destination = ArrayList.new_kotlin_collections_ArrayList_ony0vx_k$();
+          var _iterator__ex2g4s = tmp0_0.iterator_jk1svi_k$();
+          while (_iterator__ex2g4s.hasNext_bitz1p_k$()) {
+            var element = _iterator__ex2g4s.next_20eer_k$();
+            var tmp_0;
+            if (!this._penalisedJokerIdentifiers_1.contains_aljjnj_k$(element)) {
               var tmp0_safe_receiver = this._playerProgress_1.get_wei43m_k$(element);
-              if ((tmp0_safe_receiver == null ? null : tmp0_safe_receiver.isEliminated_1) === false) {
-                destination.add_utx5q5_k$(element);
-              }
+              tmp_0 = (tmp0_safe_receiver == null ? null : tmp0_safe_receiver.isEliminated_1) === false;
+            } else {
+              tmp_0 = false;
             }
-            var identifiersToEliminate = destination;
-            var _iterator__ex2g4s_0 = identifiersToEliminate.iterator_jk1svi_k$();
+            if (tmp_0) {
+              destination.add_utx5q5_k$(element);
+            }
+          }
+          var wave = destination;
+          if (wave.get_size_woubt6_k$() >= this.get_collectiveEliminationThreshold_aopmgz_k$()) {
+            this._penalisedJokerIdentifiers_1.addAll_4lah1e_k$(wave);
+            var _iterator__ex2g4s_0 = wave.iterator_jk1svi_k$();
             while (_iterator__ex2g4s_0.hasNext_bitz1p_k$()) {
               var id = _iterator__ex2g4s_0.next_20eer_k$();
               this.eliminateDetectiveAtomically_ls7yy3_k$(id, EliminationReason$COLLECTIVE_JOKER_IDENTIFICATION_PENALTY$getInstance());
@@ -6436,7 +6714,7 @@ class DetectiveGameEngine {
         var tmp_19 = tmp14_elvis_lhs == null ? false : tmp14_elvis_lhs;
         var tmp16_elvis_lhs = progress == null ? null : progress.isEliminated_1;
         var tmp_20 = tmp16_elvis_lhs == null ? false : tmp16_elvis_lhs;
-        tmp$ret$0 = new ClientPlayerViewDto(playerId, tmp_9, tmp_10, playerSummaries, tmp_11, assignedQuestions, receivedPackages, tmp_12, tmp_13, tmp_14, tmp_15, tmp_16, tmp_17, tmp_18, tmp_19, tmp_20, progress == null ? null : progress.eliminationReason_1, this.winnerPlayerId_1, this.roomPin_1, this.hostPlayerId_1, isCurrentJoker, isCurrentJoker ? this._jokerCompleteDatabase_1 : null, isCurrentJoker || this.phase_1.equals(GamePhase$FINISHED$getInstance()) ? this.jokerTarget_1 : 0, isCurrentJoker || this.phase_1.equals(GamePhase$FINISHED$getInstance()) ? this.eligibleEliminationCount_1 : 0, this.jokerStatus_1.name_1, this.gameWinnerType_1.name_1, this.gameEndReason_1, jokerRevealDto, pendingWillDto, publishedWillsDto);
+        tmp$ret$0 = new ClientPlayerViewDto(playerId, tmp_9, tmp_10, playerSummaries, tmp_11, assignedQuestions, receivedPackages, tmp_12, tmp_13, tmp_14, tmp_15, tmp_16, tmp_17, tmp_18, tmp_19, tmp_20, progress == null ? null : progress.eliminationReason_1, this.winnerPlayerId_1, this.roomPin_1, this.hostPlayerId_1, isCurrentJoker, isCurrentJoker ? this._jokerCompleteDatabase_1 : null, isCurrentJoker ? this._jokerLetter_1 : null, isCurrentJoker || this.phase_1.equals(GamePhase$FINISHED$getInstance()) ? this.jokerTarget_1 : 0, isCurrentJoker || this.phase_1.equals(GamePhase$FINISHED$getInstance()) ? this.eligibleEliminationCount_1 : 0, this.jokerStatus_1.name_1, this.gameWinnerType_1.name_1, this.gameEndReason_1, jokerRevealDto, pendingWillDto, publishedWillsDto);
         break $l$block_3;
       }finally {
         tmp0.exit_v7dhv6_k$();
@@ -6457,6 +6735,7 @@ class LocalTable {
     // Inline function 'kotlin.collections.mutableListOf' call
     this.pending_1 = ArrayList.new_kotlin_collections_ArrayList_ony0vx_k$();
     this.lastRoundName_1 = 'ROUND_1';
+    this.chatLog_1 = new ChatLog();
     this.counter_1 = 0;
   }
   addPlayer(playerId, nickname, avatarId) {
@@ -6644,6 +6923,35 @@ class LocalTable {
     var tmp0_safe_receiver = Result$exceptionOrNull_impl_zaq091(this.engine_1.skipWill_hfc6i_k$(playerId));
     return tmp0_safe_receiver == null ? null : tmp0_safe_receiver.message;
   }
+  chat(senderId, recipientId, text) {
+    var tmp0_elvis_lhs = this.engine_1.get_players_6wax4n_k$().get_wei43m_k$(senderId);
+    var tmp;
+    if (tmp0_elvis_lhs == null) {
+      return 'That player is not in this room';
+    } else {
+      tmp = tmp0_elvis_lhs;
+    }
+    var sender = tmp;
+    if (!(recipientId == null) && recipientId === senderId) {
+      return 'A private line needs somebody else to read it';
+    }
+    if (!(recipientId == null) && this.engine_1.get_players_6wax4n_k$().get_wei43m_k$(recipientId) == null) {
+      return 'That player is not in this room';
+    }
+    if (this.chatLog_1.post_3g48lb_k$(LocalTable$messageId(this), sender.id_1, sender.nickname_1, sender.avatarId_1, recipientId, text, LocalTable$now(this)) == null) {
+      var tmp_0;
+      // Inline function 'kotlin.text.trim' call
+      // Inline function 'kotlin.text.isEmpty' call
+      var this_0 = toString_1(trim(isCharSequence(text) ? text : THROW_CCE()));
+      if (charSequenceLength(this_0) === 0) {
+        tmp_0 = 'A chat line cannot be empty';
+      } else {
+        tmp_0 = 'That chat line is too long';
+      }
+      return tmp_0;
+    }
+    return null;
+  }
   tick(nowEpochMillis) {
     if (!this.engine_1.phase_1.equals(GamePhase$INVESTIGATION$getInstance()))
       return '0';
@@ -6655,7 +6963,7 @@ class LocalTable {
     return eliminated.get_size_woubt6_k$().toString();
   }
   view(playerId) {
-    return Json$instance.write_l0kvc0_k$(WireEncoding$instance.encodeView_xwizz_k$(this.engine_1.createClientView_lgmzm6_k$(playerId)));
+    return Json$instance.write_l0kvc0_k$(WireEncoding$instance.encodeView_egqj4v_k$(this.engine_1.createClientView_lgmzm6_k$(playerId), this.chatLog_1.visibleTo_wja6kt_k$(playerId)));
   }
   drainEvents() {
     // Inline function 'kotlin.collections.map' call
@@ -8191,14 +8499,17 @@ function checkIndexOverflow(index) {
 function collectionToArray(collection) {
   return collectionToArrayCommonImpl(collection);
 }
+function mapOf(pair) {
+  return hashMapOf([pair]);
+}
 function setOf(element) {
   return hashSetOf([element]);
 }
-function mapCapacity(expectedSize) {
-  return expectedSize;
-}
-function mapOf(pair) {
-  return hashMapOf([pair]);
+function checkCountOverflow(count) {
+  if (count < 0) {
+    throwCountOverflow();
+  }
+  return count;
 }
 function listOf(element) {
   // Inline function 'kotlin.arrayOf' call
@@ -8206,6 +8517,9 @@ function listOf(element) {
   // Inline function 'kotlin.js.asDynamic' call
   var tmp$ret$0 = [element];
   return ArrayList.new_kotlin_collections_ArrayList_qfbsh5_k$(tmp$ret$0);
+}
+function mapCapacity(expectedSize) {
+  return expectedSize;
 }
 function arrayOfUninitializedElements(capacity) {
   // Inline function 'kotlin.require' call
@@ -9065,6 +9379,9 @@ function optimizeReadOnlyList(_this__u8e3s4) {
       return _this__u8e3s4;
   }
 }
+function throwCountOverflow() {
+  throw ArithmeticException.new_kotlin_ArithmeticException_y2sjkx_k$('Count overflow has happened.');
+}
 function collectionSizeOrDefault(_this__u8e3s4, default_0) {
   var tmp;
   if (isInterface(_this__u8e3s4, Collection)) {
@@ -9076,6 +9393,12 @@ function collectionSizeOrDefault(_this__u8e3s4, default_0) {
 }
 function linkedMapOf(pairs) {
   return toMap_1(pairs, LinkedHashMap.new_kotlin_collections_LinkedHashMap_31p40q_k$(mapCapacity(pairs.length)));
+}
+function plus_0(_this__u8e3s4, map) {
+  // Inline function 'kotlin.apply' call
+  var this_0 = LinkedHashMap.new_kotlin_collections_LinkedHashMap_40dkn3_k$(_this__u8e3s4);
+  this_0.putAll_wgg6cj_k$(map);
+  return this_0;
 }
 function emptyMap() {
   return isInterface(EmptyMap$instance, KtMap) ? EmptyMap$instance : THROW_CCE();
@@ -9341,23 +9664,6 @@ function appendElement(_this__u8e3s4, element, transform) {
     }
   }
 }
-function isBlank(_this__u8e3s4) {
-  var tmp$ret$0;
-  $l$block: {
-    // Inline function 'kotlin.text.all' call
-    var inductionVariable = 0;
-    while (inductionVariable < charSequenceLength(_this__u8e3s4)) {
-      var element = charSequenceGet(_this__u8e3s4, inductionVariable);
-      inductionVariable = inductionVariable + 1 | 0;
-      if (!isWhitespace(element)) {
-        tmp$ret$0 = false;
-        break $l$block;
-      }
-    }
-    tmp$ret$0 = true;
-  }
-  return tmp$ret$0;
-}
 function trim(_this__u8e3s4) {
   // Inline function 'kotlin.text.trim' call
   var startIndex = 0;
@@ -9380,6 +9686,23 @@ function trim(_this__u8e3s4) {
     }
   }
   return charSequenceSubSequence(_this__u8e3s4, startIndex, endIndex + 1 | 0);
+}
+function isBlank(_this__u8e3s4) {
+  var tmp$ret$0;
+  $l$block: {
+    // Inline function 'kotlin.text.all' call
+    var inductionVariable = 0;
+    while (inductionVariable < charSequenceLength(_this__u8e3s4)) {
+      var element = charSequenceGet(_this__u8e3s4, inductionVariable);
+      inductionVariable = inductionVariable + 1 | 0;
+      if (!isWhitespace(element)) {
+        tmp$ret$0 = false;
+        break $l$block;
+      }
+    }
+    tmp$ret$0 = true;
+  }
+  return tmp$ret$0;
 }
 function padStart(_this__u8e3s4, length, padChar) {
   padChar = padChar === VOID ? Char$__init__impl__fq95zl(32) : padChar;
@@ -10366,6 +10689,8 @@ function JokerIdentificationResult$IncorrectSecondEliminated$getInstance() {
     new JokerIdentificationResult$IncorrectSecondEliminated();
   return JokerIdentificationResult$IncorrectSecondEliminated$instance;
 }
+var ChatLog$Companion$instance;
+var ChatLog$static_init_state;
 var WireEncoding$instance;
 function AssignmentSolver$generateDerangement($this, players, random) {
   var n = players.get_size_woubt6_k$();
@@ -10967,6 +11292,7 @@ initMetadataForClass(AbstractMutableCollection, 'AbstractMutableCollection', VOI
 initMetadataForClass(AbstractMutableList$IteratorImpl, 'IteratorImpl');
 initMetadataForClass(AbstractMutableList$ListIteratorImpl, 'ListIteratorImpl');
 initMetadataForClass(AbstractMutableList, 'AbstractMutableList', VOID, VOID, [KtList, Collection, Iterable]);
+initMetadataForClass(AbstractMutableList$SubList, 'SubList');
 initMetadataForClass(AbstractMap, 'AbstractMap', VOID, VOID, [KtMap]);
 initMetadataForClass(AbstractMutableMap, 'AbstractMutableMap', VOID, VOID, [KtMap]);
 initMetadataForClass(AbstractMutableSet, 'AbstractMutableSet', VOID, VOID, [KtSet, Collection, Iterable]);
@@ -11075,10 +11401,13 @@ initMetadataForClass(JokerIdentificationResult$IncorrectFirst, 'IncorrectFirst')
 initMetadataForObject(JokerIdentificationResult$IncorrectSecondEliminated, 'IncorrectSecondEliminated');
 initMetadataForClass(JokerIdentificationResult$InvalidSubmission, 'InvalidSubmission');
 initMetadataForClass(PublicRevealedPackage, 'PublicRevealedPackage');
+initMetadataForClass(JokerLetter, 'JokerLetter');
 initMetadataForClass(JokerCompleteDatabase$QuestionSummary, 'QuestionSummary');
 initMetadataForClass(JokerCompleteDatabase$AnswerSummary, 'AnswerSummary');
 initMetadataForClass(JokerCompleteDatabase$PackageSummary, 'PackageSummary');
 initMetadataForClass(JokerCompleteDatabase, 'JokerCompleteDatabase');
+initMetadataForCompanion(ChatLog$Companion);
+initMetadataForClass(ChatLog, 'ChatLog', ChatLog);
 initMetadataForClass(ClientPackageDto, 'ClientPackageDto');
 initMetadataForClass(AssignedQuestionDto, 'AssignedQuestionDto');
 initMetadataForClass(PlayerSummaryDto, 'PlayerSummaryDto');
@@ -11086,6 +11415,7 @@ initMetadataForClass(JokerRevealDto, 'JokerRevealDto');
 initMetadataForClass(PendingWillDto, 'PendingWillDto');
 initMetadataForClass(WillRecordDto, 'WillRecordDto');
 initMetadataForClass(ClientPlayerViewDto, 'ClientPlayerViewDto');
+initMetadataForClass(ChatMessageDto, 'ChatMessageDto');
 initMetadataForClass(ServerPacket, 'ServerPacket');
 initMetadataForClass(ServerPacket$RoomJoined, 'RoomJoined');
 initMetadataForClass(ServerPacket$StateSync, 'StateSync');
@@ -11156,6 +11486,8 @@ JokerStatus$static_init_state = 1;
 GameWinnerType$static_init_state = 1;
 WillStatus$static_init_state = 1;
 WillType$static_init_state = 1;
+ChatLog$Companion$instance = new ChatLog$Companion();
+ChatLog$static_init_state = 1;
 WireEncoding$instance = new WireEncoding();
 RuleSetVersion$static_init_state = 1;
 ValidationRules$instance = new ValidationRules();
