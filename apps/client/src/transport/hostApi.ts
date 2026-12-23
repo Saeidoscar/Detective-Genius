@@ -448,6 +448,7 @@ export interface HostTransportEvents {
 export class HostApiTransport implements MatchTransport {
   readonly baseUrl: string
   readonly nickname: string
+  readonly avatarId: string
   readonly desiredPlayerId: string | null
   playerId: string | null = null
   sessionToken: string | null = null
@@ -470,9 +471,11 @@ export class HostApiTransport implements MatchTransport {
     pin: string,
     desiredPlayerId: string | null = null,
     fetchImpl: typeof fetch | null = null,
+    avatarId = 'detective',
   ) {
     this.baseUrl = baseUrl.replace(/\/+$/, '')
     this.nickname = nickname
+    this.avatarId = avatarId
     this.pin = pin
     this.desiredPlayerId = desiredPlayerId
     this.fetchImpl = fetchImpl ?? fetch
@@ -480,7 +483,11 @@ export class HostApiTransport implements MatchTransport {
 
   /** Joins the room and starts the poll loop. Throws when the host refuses. */
   async connect(): Promise<void> {
-    const body: Record<string, unknown> = { nickname: this.nickname, pin: this.pin }
+    const body: Record<string, unknown> = {
+      nickname: this.nickname,
+      avatarId: this.avatarId,
+      pin: this.pin,
+    }
     if (this.desiredPlayerId !== null) body.playerId = this.desiredPlayerId
 
     const response = await this.request('POST', '/api/v2/join', body)

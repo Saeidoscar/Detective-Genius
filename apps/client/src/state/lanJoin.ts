@@ -2,6 +2,7 @@ import { HttpPollTransport } from '../transport/HttpPollTransport'
 import { HostApiTransport } from '../transport/hostApi'
 import type { HostIntent } from '../transport/hostApi'
 import type { MatchTransport } from '../transport/types'
+import { recordMatch } from './history'
 import { clearResume, saveResume } from './resume'
 import { useSession } from './session'
 
@@ -197,6 +198,16 @@ export async function joinHostRoom(
   transport.subscribeHost({
     onView: (view) => {
       useSession.getState().setHost(view)
+      // A finished match is a fact about this device's history, not about the
+      // rules: record it once per room so the profile's stats are counted, not
+      // invented. The host replays FINISHED on every poll; `recordMatch` dedupes.
+      if (view.phase === 'FINISHED') {
+        recordMatch({
+          roomPin: view.roomPin,
+          at: Date.now(),
+          won: view.winnerPlayerId !== null && view.winnerPlayerId === view.playerId,
+        })
+      }
       if (remembered) return
       remembered = true
       saveResume({

@@ -17,13 +17,13 @@ A row can say `partial` while the *whole flow* exists in code: `partial` means *
 which is the project's own definition (a row reaches `parity` only with a recorded device run in
 `docs/qa/parity-runs.jsonl`). No row here claims otherwise.
 
-## The twenty-two rows
+## The twenty-seven rows
 
 | Row | Flow (from V1) | V2 surfaces | Status | What exists, what is missing |
 |---|---|---|---|---|
 | **ONB-1** | First-run onboarding before the home hub | `onboarding` | 🟨 partial | Seven rule cards before the hub, in V1’s order, dismissed once and remembered across launches. Unreadable storage counts as seen, so nobody is trapped on the tour. |
 | **HOME-1** | Home hub: host a room, join by host IP, language switch | `home` | 🟨 partial | The three V2 affordances exist and are tested in jsdom. V1 also embeds campaign/store/profile entry points; those are prototype surfaces (see exemptions) but their buttons are still part of the V1 home screen. |
-| **LANG-1** | Language switch, RTL layout, and 100% single-language rendering | — | 🟦 verified in CI | Purity is asserted in both directions on every screen V2 actually has, and the two corpora have identical key sets (543/543). It cannot be full parity while most of V1's screens do not exist in V2 — purity of absent text is not a claim worth making. |
+| **LANG-1** | Language switch, RTL layout, and 100% single-language rendering | — | 🟦 verified in CI | Purity is asserted in both directions on every screen V2 actually has (eight), and the two corpora have identical key sets (611/611). The new gameplay screens are covered by the Persian render test, including RTL direction and Persian digits. |
 | **ROOM-1** | Host a room: create, optional password, scenario picker | `lobby` | 🟨 partial | A guest now joins a real V2 host by address + room pin, over `/api/v2/join`, and holds a per-player session token. Still missing: the device-side host service (#125), so a phone cannot open a room yet; and no device run. |
 | **ROOM-2** | Join a room by typing the host device's address | — | 🟨 partial | Native shell only (ADR-0009) and asserted against a fake HTTP server in jsdom. It has never talked to a real V1 or V2 host on a real network — that is the M5 device gate. |
 | **LOBBY-1** | Lobby roster, room code, start the match | `lobby` | 🟨 partial | Roster, room code, host-only start (disabled until every player is ready) and a ready toggle for guests, all host-decided. Not yet reachable on a device without the host service (#125). |
@@ -38,13 +38,18 @@ which is the project's own definition (a row reaches `parity` only with a record
 | **WILL-1** | Final will on elimination: accusation, revelation, last question | `investigation` | 🟨 partial | The will form appears only while the host reports one pending, with accusation/revelation/question types, a 45 s host deadline and a skip path. |
 | **ELIM-1** | Elimination, mistake thresholds, Joker victory at the cumulative limit | `investigation` | 🟨 partial | An eliminated player keeps watching: the banner states the host’s verdict, the board stays readable, chat and the will remain available. |
 | **WIN-1** | Victory screen and Joker reveal | `finished` | 🟨 partial | Victory screen: winner, winner type, Joker reveal with the host’s target/elimination counts, published wills and the whole evidence archive. |
-| **SET-1** | Settings: sound and haptic switches, remembered across launches | — | ⬜ missing | V2 has no settings screen and no audio/haptics layer, so there is nothing to switch yet. |
+| **SET-1** | Settings: sound and haptic switches, remembered across launches | `settings` | 🟨 partial | All four V1 switches exist and do something: language, dark/light theme (document attribute, applied before first paint), sound cues and haptics — the latter two are read on every cue and persisted. V1’s developer card (fast-forward clock, force Joker) is deliberately not ported: it wrote game state from the client. |
 | **RESUME-1** | Resume an in-progress case after the app is killed | — | ⬜ missing | V2 has no persistence of any kind: a reload loses the session, the room and the match. |
 | **INSTALL-1** | V2 installs beside V1 and never overwrites it | — | 🟦 verified in CI | Static proof only: the package id, namespace and Capacitor appId are com.detectivegenius.online and CI rejects com.detectivegenius. Nobody has yet installed both APKs on one handset. |
-| **HOST-1** | Host authority: one state, projected per player, no Joker leak | — | ⬜ missing | V2 has no host server. The M4 browser-host prototype was a NO-GO (ADR-0009). V1's own host leaks the Joker to every caller, so V1 is not a parity target here — it is a defect to not reproduce. |
+| **HOST-1** | Host authority: one state, projected per player, no Joker leak | `lobby`, `investigation`, `finished` | 🟨 partial | The authoritative host runs: `scripts/run-v2-host.sh` starts DetectiveHostServer + HostHttpGateway + EmbeddedHttpServer, and the shipped client transport played a round against it on one socket (join, ready, start, questions, answers, board, guess verdict, private chat). One state, projected per player; only the Joker receives the database. Still missing: hosting inside the APK (#125) and a device run. |
 | **PWA-1** | Web build is installable and opens with no network | — | 🟦 verified in CI | V1 never had this. The shell opens offline; offline *play* does not exist (CLI-6), and the web build has no multiplayer at all (V-4). |
+| **PROF-1** | Profile: call-sign, avatar, saved questions, own stats | `profile` | 🟨 partial | Identity is real and used by the game: the call-sign is what the host shows, the avatar id is the protocol avatar (same 22 as V1), and the three saved questions pre-fill authoring. Stats are counted from matches this device actually finished, not constants. V1’s badge/friends/clubs/trophy/backup tiles had no service behind them (toasts to nobody, a literal recovery key), so they are listed with that status instead of being faked. |
+| **CAMPAIGN-1** | Story campaign card and its three scenario chapters | `home` | 🟨 partial | V1’s Start-case button calls `openScenarioSimulation`, which is defined nowhere in the frozen bundle — the campaign had no engine. V2 ships the mode card with its real status rather than a button that throws. Making it playable needs a scenario/AI engine that does not exist in either version. |
+| **ONLINE-1** | Online multiplayer entry: private room by code | `home` | 🟨 partial | In V1, “online” is a modal whose quick-join fills the PIN field and goes to the same LAN join — there is no internet backend in the bundle. V2 keeps the card, points it at the room join, and the room is authoritative. A real internet mode is a new backend, not a port. |
+| **LOCAL-1** | Local play: pass-the-phone on one device | `home` | 🟨 partial | V1’s pass-the-phone path is a mode card that opens the create-room modal. V2 shows the card with its status; the flow itself needs the offline engine (Wasm) in the client, tracked as CLI-6. |
+| **NAV-1** | Persistent hub navigation (home, profile, store) | `home`, `profile`, `settings` | 🟨 partial | The bar is back on the hub screens and hidden during a match, as in V1. V1’s third tab was the Clue Coin store, which is exempt (#33) and has no economy; V2 puts Settings there instead, so no tab is dead. |
 
-**Gate output:** 0 of 21 rows played on a device · 16 partial · 3 missing · 0 exempt.
+**Gate output:** 0 of 26 rows played on a device · 23 partial · 1 missing · 0 exempt.
 
 ## What landed in this slice
 

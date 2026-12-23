@@ -43,7 +43,7 @@ did not line up:
 
 1. **331 markup nodes** got keys (43 of them by wrapping a text run inside a
    mixed-content element in a `<span data-i18n>`), plus the 13 missing keys —
-   the dictionary now holds **611 keys per language, with exact parity**.
+   the dictionary now holds **648 keys per language, with exact parity** (the 22 avatar names and V2's mode-card copy included).
 2. **`data-i18n-placeholder`** was added and wired into `setLanguage()`, with
    21 field hints translated.
 3. **`t()` / `tr()`** were introduced for script-built text, and the renderers

@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isLanJoinEnabled } from '../../config'
 import { joinHostRoom } from '../../state/lanJoin'
+import { readProfile } from '../../state/profile'
 import { clearResume, readResume, type ResumeRecord } from '../../state/resume'
 import { useSession } from '../../state/session'
+import { BottomNav } from '../components/BottomNav'
 import { LanguageSwitch } from '../components/LanguageSwitch'
 
 export function HomeScreen() {
@@ -11,9 +13,11 @@ export function HomeScreen() {
   const goToLobby = useSession((s) => s.goToLobby)
   const setConnectionError = useSession((s) => s.setConnectionError)
   const connectionError = useSession((s) => s.connectionError)
+  // The profile is where a call-sign is chosen once; the join form starts there.
+  const [profile] = useState(() => readProfile())
   const [address, setAddress] = useState('')
   const [pin, setPin] = useState('')
-  const [nickname, setNickname] = useState('')
+  const [nickname, setNickname] = useState(profile.nickname)
   const [busy, setBusy] = useState(false)
   // Read once, at mount: a resume offer that changes while you look at it is
   // worse than one that is a launch behind.
@@ -48,6 +52,36 @@ export function HomeScreen() {
       </header>
 
       <p className="dg-muted">{t('home_how_to_play')}</p>
+
+      {/*
+        V1's three mode cards, kept as the hub's shape. What each one can honestly
+        do today differs, so each says so instead of leading somewhere empty.
+      */}
+      <section aria-labelledby="modes-heading">
+        <h2 className="dg-heading" id="modes-heading">
+          {t('v2_modes_heading')}
+        </h2>
+        <ul className="dg-list">
+          <li className="dg-panel">
+            <h3 className="dg-heading">{t('mode_campaign_title')}</h3>
+            <p className="dg-muted">{t('v2_mode_campaign_desc')}</p>
+            <span className="dg-tag">{t('v2_mode_campaign_status')}</span>
+          </li>
+          <li className="dg-panel">
+            <h3 className="dg-heading">{t('mode_multiplayer_title')}</h3>
+            <p className="dg-muted">{t('v2_mode_online_desc')}</p>
+            {/* Online play in this build *is* the LAN room: the pin field below. */}
+            <a className="dg-btn dg-btn--ghost" href="#host-address">
+              {t('v2_mode_online_cta')}
+            </a>
+          </li>
+          <li className="dg-panel">
+            <h3 className="dg-heading">{t('mode_local_title')}</h3>
+            <p className="dg-muted">{t('v2_mode_local_desc')}</p>
+            <span className="dg-tag">{t('v2_mode_local_status')}</span>
+          </li>
+        </ul>
+      </section>
 
       {/*
         Hosting from V2 does not exist yet: there is no client-side host, and the
@@ -166,6 +200,8 @@ export function HomeScreen() {
           ) : null}
         </section>
       ) : null}
+
+      <BottomNav />
     </main>
   )
 }

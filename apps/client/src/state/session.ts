@@ -15,6 +15,8 @@ import { initialScreen } from './onboarding'
 export type Screen =
   | 'onboarding'
   | 'home'
+  | 'profile'
+  | 'settings'
   | 'lobby' | 'questions' | 'answering' | 'investigation' | 'table' | 'finished'
 
 interface SessionState {
@@ -36,6 +38,8 @@ interface SessionState {
   setLanguageChoice: (language: Language) => void
   goToLobby: (roomCode: string, nickname: string) => void
   goHome: () => void
+  /** Hub navigation (bottom bar). Never used to leave a live match. */
+  goTo: (screen: 'home' | 'profile' | 'settings') => void
   setMatch: (match: MatchView) => void
   setHost: (host: HostView) => void
   pushEvents: (events: readonly HostEvent[]) => void
@@ -86,6 +90,7 @@ export const useSession = create<SessionState>()((set) => ({
     void setLanguage(language)
   },
   goToLobby: (roomCode, nickname) => set({ screen: 'lobby', roomCode, nickname }),
+  goTo: (screen) => set({ screen }),
   goHome: () =>
     set({
       screen: 'home',

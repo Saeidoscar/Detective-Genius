@@ -8,6 +8,8 @@ import { HomeScreen } from './ui/screens/HomeScreen'
 import { InvestigationScreen } from './ui/screens/InvestigationScreen'
 import { LobbyScreen } from './ui/screens/LobbyScreen'
 import { OnboardingScreen } from './ui/screens/OnboardingScreen'
+import { ProfileScreen } from './ui/screens/ProfileScreen'
+import { SettingsScreen } from './ui/screens/SettingsScreen'
 import { QuestionsScreen } from './ui/screens/QuestionsScreen'
 import { TableScreen } from './ui/screens/TableScreen'
 
@@ -23,6 +25,8 @@ export function App() {
       <ErrorBoundary resetKey={screen}>
         {screen === 'onboarding' ? <OnboardingScreen /> : null}
         {screen === 'home' ? <HomeScreen /> : null}
+        {screen === 'profile' ? <ProfileScreen /> : null}
+        {screen === 'settings' ? <SettingsScreen /> : null}
         {screen === 'lobby' ? <LobbyScreen /> : null}
         {screen === 'questions' ? <QuestionsScreen /> : null}
         {screen === 'answering' ? <AnsweringScreen /> : null}

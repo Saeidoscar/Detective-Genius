@@ -11,6 +11,17 @@ All notable changes to Detective Genius are documented here. This changelog foll
 
 ### Added
 
+- **The hub V1 had, with switches that switch.** A settings screen with V1's four real controls — language,
+  dark/light theme, sound cues, haptics — each applied immediately and remembered (`state/settings.ts`,
+  `ui/feedback.ts`: two-tone WebAudio cues and `navigator.vibrate`, both read from the stored settings on every
+  call). A profile screen with V1's identity: call-sign, the same 22 avatars (same ids, so a player keeps their
+  face in a V1 room) and a three-question bank that pre-fills authoring. Games/wins/win-rate are counted from
+  matches this device actually finished (`state/history.ts`, deduped by room pin) — V1's were constants. The
+  bottom bar is back (home / profile / settings, hidden during a match).
+- **V1's three mode cards, labelled instead of dead.** Campaign and local play are shown with their real status;
+  V1's campaign *start* button calls `openScenarioSimulation`, a function defined nowhere in the frozen bundle,
+  so that flow never existed. “Online multiplayer” in V1 filled the PIN field and used the same LAN join; V2
+  keeps the card and points it at the room join.
 - **A host you can run.** `scripts/run-v2-host.sh` compiles `HostMain` (the same
   `DetectiveHostServer` + `HostHttpGateway` + `EmbeddedHttpServer` the suites drive) and prints
   `DG_HOST_READY pin=… port=… ip=…`. Phones join it with the V2 client, so a full match is playable
