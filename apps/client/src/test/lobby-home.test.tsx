@@ -160,6 +160,7 @@ describe('HomeScreen', () => {
       </I18nextProvider>,
     )
     expect(screen.getByRole('button', { name: /host a fresh case/i })).toBeDisabled()
-    expect(screen.getByText(/not built yet/i)).toBeInTheDocument()
+    // Two honest notes now say it: the host card and the local-play mode card.
+    expect(screen.getAllByText(/not built yet|not in this build/i).length).toBeGreaterThan(0)
   })
 })

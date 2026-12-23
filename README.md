@@ -51,12 +51,12 @@ not pretend otherwise until a device run says so.**
 | **M5** | Capacitor Android shell, installs beside V1 | ✅ merged — device gate **open** |
 | **M6** | PWA: installable, honest offline shell | ✅ merged |
 | **M7** | Release readiness and the signing decision | ✅ merged — upload key is owner action |
-| **M8** | Parity on devices, then retire V1 | 🟨 **16 of 21 rows implemented; 0 played on a device** |
+| **M8** | Parity on devices, then retire V1 | 🟨 **23 of 26 rows implemented; 0 played on a device** |
 
-**Where V2 actually is:** eight screens (onboarding, home, lobby, questions, answering,
-the case board, the finished screen, and the read-only table for a V1-relay host) and 611
-translation keys per language. Against the 21 flows V1 ships today, the checklist records
-**0 parity, 2 verified in CI, 16 partial and 3 missing** — every gameplay flow is
+**Where V2 actually is:** ten screens (onboarding, home, profile, settings, lobby, questions,
+answering, the case board, the finished screen, and the read-only table for a V1-relay host)
+and 648 translation keys per language. Against the 26 flows V1 ships today, the checklist
+records **0 parity, 2 verified in CI, 23 partial and 1 missing** — every gameplay flow is
 implemented and tested over the host wire, but none has been played on a phone, and a phone
 still cannot host a room (#125) — a laptop can, with `./scripts/run-v2-host.sh`, so a
 full match is playable today. Settings/audio and resume of a live match are the two rows

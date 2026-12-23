@@ -8,13 +8,13 @@
 
 | | Count |
 |---|---|
-| Parity rows (V1 flows V2 must reproduce) | **21** |
+| Parity rows (V1 flows V2 must reproduce) | **26** |
 | Of those, recorded as parity on a real device | **0** |
 | V2-only rows (no V1 equivalent) | 1 |
 | Of those, verified | 1 |
 | Integrity errors | 0 |
 
-**Gate: OPEN.** 21 of 21 parity rows have no recorded device run. The V1 tree is **not** retired while this is open — see `scripts/phase-m8-retire-v1.sh`.
+**Gate: OPEN.** 26 of 26 parity rows have no recorded device run. The V1 tree is **not** retired while this is open — see `scripts/phase-m8-retire-v1.sh`.
 
 How a row turns green: follow [`PARITY_RUNBOOK.md`](PARITY_RUNBOOK.md), record the run with
 `scripts/record-parity-run.mjs`, then regenerate this file.
@@ -43,11 +43,16 @@ Status key: ✅ parity (device run recorded) · 🟦 verified in CI (an executed
 | 15. `WILL-1` | Final will on elimination: accusation, revelation, last question | `#willCreationModal`<br>`#publishedWillsModal`<br>`submitPlayerWill()`<br>`skipPlayerWill()`<br>`switchWillTab()`<br>[`index.html`](../../app/src/main/assets/www/index.html) | `investigation`<br>[`InvestigationScreen.tsx`](../../apps/client/src/ui/screens/InvestigationScreen.tsx)<br>[`game-screens.test.tsx`](../../apps/client/src/test/game-screens.test.tsx) <sub>CI: React client</sub> | 🟨 partial | CLI-3 |
 | 16. `ELIM-1` | Elimination, mistake thresholds, Joker victory at the cumulative limit | `screen-elimination`<br>[`index.html`](../../app/src/main/assets/www/index.html) | `investigation`<br>[`InvestigationScreen.tsx`](../../apps/client/src/ui/screens/InvestigationScreen.tsx)<br>[`game-screens.test.tsx`](../../apps/client/src/test/game-screens.test.tsx) <sub>CI: React client</sub> | 🟨 partial | ENG-3 |
 | 17. `WIN-1` | Victory screen and Joker reveal | `screen-victory`<br>[`index.html`](../../app/src/main/assets/www/index.html) | `finished`<br>[`FinishedScreen.tsx`](../../apps/client/src/ui/screens/FinishedScreen.tsx)<br>[`game-screens.test.tsx`](../../apps/client/src/test/game-screens.test.tsx) <sub>CI: React client</sub> | 🟨 partial | CLI-3 |
-| 18. `SET-1` | Settings: sound and haptic switches, remembered across launches | `screen-settings`<br>[`index.html`](../../app/src/main/assets/www/index.html)<br>[`SETTINGS_SWITCHES.md`](../SETTINGS_SWITCHES.md) | — | ⬜ missing | CLI-3 |
+| 18. `SET-1` | Settings: sound and haptic switches, remembered across launches | `screen-settings`<br>[`index.html`](../../app/src/main/assets/www/index.html)<br>[`SETTINGS_SWITCHES.md`](../SETTINGS_SWITCHES.md) | `settings`<br>[`SettingsScreen.tsx`](../../apps/client/src/ui/screens/SettingsScreen.tsx)<br>[`settings.ts`](../../apps/client/src/state/settings.ts)<br>[`feedback.ts`](../../apps/client/src/ui/feedback.ts)<br>[`profile-settings.test.tsx`](../../apps/client/src/test/profile-settings.test.tsx) <sub>CI: React client</sub> | 🟨 partial | CLI-3 |
 | 19. `RESUME-1` | Resume an in-progress case after the app is killed | `#loadSavedModal`<br>`resumeActiveCase()`<br>`saveActiveCaseState()`<br>[`index.html`](../../app/src/main/assets/www/index.html) | — | ⬜ missing | CLI-2 |
 | 20. `INSTALL-1` | V2 installs beside V1 and never overwrites it | [`build.gradle.kts`](../../app/build.gradle.kts)<br>[`build-apk.sh`](../../build-apk.sh) | [`check-shell.mjs`](../../apps/client/scripts/check-shell.mjs) <sub>CI: Android shell (Capacitor)</sub><br>[`build.gradle`](../../apps/client/android/app/build.gradle) | 🟦 verified in CI | V-2 |
 | 21. `HOST-1` | Host authority: one state, projected per player, no Joker leak | `syncRoomStateToNetwork()`<br>`handleIncomingActionOnHost()`<br>[`index.html`](../../app/src/main/assets/www/index.html) | `lobby`<br>`investigation`<br>`finished`<br>[`HostMain.kt`](../../networking/src/main/kotlin/com/detectivegenius/networking/server/HostMain.kt)<br>[`run-v2-host.sh`](../../scripts/run-v2-host.sh)<br>[`HostHttpGateway.kt`](../../networking/src/main/kotlin/com/detectivegenius/networking/server/HostHttpGateway.kt)<br>[`live-host-integration.test.ts`](../../apps/client/src/test/live-host-integration.test.ts) <sub>CI: React client</sub> | 🟨 partial | HOST-01 |
 | 22. `PWA-1` | Web build is installable and opens with no network | — | [`e2e.mjs`](../../tests/pwa/e2e.mjs) <sub>CI: PWA behaviour (real Chromium)</sub><br>[`check-pwa.mjs`](../../apps/client/scripts/check-pwa.mjs) <sub>CI: React client</sub><br>[`sw.js`](../../apps/client/public/sw.js) | 🟦 verified in CI | V-4 |
+| 23. `PROF-1` | Profile: call-sign, avatar, saved questions, own stats | `screen-profile`<br>[`index.html`](../../app/src/main/assets/www/index.html) | `profile`<br>[`ProfileScreen.tsx`](../../apps/client/src/ui/screens/ProfileScreen.tsx)<br>[`profile.ts`](../../apps/client/src/state/profile.ts)<br>[`history.ts`](../../apps/client/src/state/history.ts)<br>[`profile-settings.test.tsx`](../../apps/client/src/test/profile-settings.test.tsx) <sub>CI: React client</sub> | 🟨 partial | CLI-3 |
+| 24. `CAMPAIGN-1` | Story campaign card and its three scenario chapters | `screen-home`<br>[`index.html`](../../app/src/main/assets/www/index.html) | `home`<br>[`HomeScreen.tsx`](../../apps/client/src/ui/screens/HomeScreen.tsx)<br>[`lobby-home.test.tsx`](../../apps/client/src/test/lobby-home.test.tsx) <sub>CI: React client</sub> | 🟨 partial | CLI-3 |
+| 25. `ONLINE-1` | Online multiplayer entry: private room by code | `screen-home`<br>`screen-join-room`<br>[`index.html`](../../app/src/main/assets/www/index.html) | `home`<br>[`HomeScreen.tsx`](../../apps/client/src/ui/screens/HomeScreen.tsx)<br>[`lanJoin.ts`](../../apps/client/src/state/lanJoin.ts)<br>[`lobby-home.test.tsx`](../../apps/client/src/test/lobby-home.test.tsx) <sub>CI: React client</sub> | 🟨 partial | CLI-3 |
+| 26. `LOCAL-1` | Local play: pass-the-phone on one device | `screen-home`<br>`screen-distribution`<br>[`index.html`](../../app/src/main/assets/www/index.html) | `home`<br>[`HomeScreen.tsx`](../../apps/client/src/ui/screens/HomeScreen.tsx) | 🟨 partial | CLI-6 |
+| 27. `NAV-1` | Persistent hub navigation (home, profile, store) | `screen-home`<br>`screen-profile`<br>`screen-store`<br>[`index.html`](../../app/src/main/assets/www/index.html) | `home`<br>`profile`<br>`settings`<br>[`BottomNav.tsx`](../../apps/client/src/ui/components/BottomNav.tsx)<br>[`profile-settings.test.tsx`](../../apps/client/src/test/profile-settings.test.tsx) <sub>CI: React client</sub> | 🟨 partial | CLI-3 |
 
 ## Notes
 
@@ -68,11 +73,16 @@ Status key: ✅ parity (device run recorded) · 🟦 verified in CI (an executed
 - **WILL-1** — The will form appears only while the host reports one pending, with accusation/revelation/question types, a 45 s host deadline and a skip path.
 - **ELIM-1** — An eliminated player keeps watching: the banner states the host’s verdict, the board stays readable, chat and the will remain available.
 - **WIN-1** — Victory screen: winner, winner type, Joker reveal with the host’s target/elimination counts, published wills and the whole evidence archive.
-- **SET-1** — V2 has no settings screen and no audio/haptics layer, so there is nothing to switch yet.
+- **SET-1** — All four V1 switches exist and do something: language, dark/light theme (document attribute, applied before first paint), sound cues and haptics — the latter two are read on every cue and persisted. V1’s developer card (fast-forward clock, force Joker) is deliberately not ported: it wrote game state from the client.
 - **RESUME-1** — V2 has no persistence of any kind: a reload loses the session, the room and the match.
 - **INSTALL-1** — Static proof only: the package id, namespace and Capacitor appId are com.detectivegenius.online and CI rejects com.detectivegenius. Nobody has yet installed both APKs on one handset.
 - **HOST-1** — The authoritative host runs: `scripts/run-v2-host.sh` starts DetectiveHostServer + HostHttpGateway + EmbeddedHttpServer, and the shipped client transport played a round against it on one socket (join, ready, start, questions, answers, board, guess verdict, private chat). One state, projected per player; only the Joker receives the database. Still missing: hosting inside the APK (#125) and a device run.
 - **PWA-1** — V1 never had this. The shell opens offline; offline *play* does not exist (CLI-6), and the web build has no multiplayer at all (V-4).
+- **PROF-1** — Identity is real and used by the game: the call-sign is what the host shows, the avatar id is the protocol avatar (same 22 as V1), and the three saved questions pre-fill authoring. Stats are counted from matches this device actually finished, not constants. V1’s badge/friends/clubs/trophy/backup tiles had no service behind them (toasts to nobody, a literal recovery key), so they are listed with that status instead of being faked.
+- **CAMPAIGN-1** — V1’s Start-case button calls `openScenarioSimulation`, which is defined nowhere in the frozen bundle — the campaign had no engine. V2 ships the mode card with its real status rather than a button that throws. Making it playable needs a scenario/AI engine that does not exist in either version.
+- **ONLINE-1** — In V1, “online” is a modal whose quick-join fills the PIN field and goes to the same LAN join — there is no internet backend in the bundle. V2 keeps the card, points it at the room join, and the room is authoritative. A real internet mode is a new backend, not a port.
+- **LOCAL-1** — V1’s pass-the-phone path is a mode card that opens the create-room modal. V2 shows the card with its status; the flow itself needs the offline engine (Wasm) in the client, tracked as CLI-6.
+- **NAV-1** — The bar is back on the hub screens and hidden during a match, as in V1. V1’s third tab was the Clue Coin store, which is exempt (#33) and has no economy; V2 puts Settings there instead, so no tab is dead.
 
 ## Exempt surfaces
 
@@ -82,7 +92,6 @@ mechanic drops" is kept honest: the exemption is visible, dated by its issue, an
 | V1 surface | Why it is exempt | Tracked by |
 |---|---|---|
 | `screen-store` | The Clue Coin store is a prototype surface with no implemented economy, payments or ledger. It is declared out of scope in the V2 plan §4 and tracked as #33. | #33 |
-| `screen-profile` | The profile page renders cosmetic counters from local state only; no profile service exists. Campaign/profile scope is declared out of scope in the V2 plan §4 and tracked as #31. | #31 |
 
 ## V1 screen inventory
 
@@ -92,18 +101,18 @@ Derived from `app/src/main/assets/www/index.html` (sha256 `2c047ad1639d…`). Ev
 |---|---|
 | `screen-answering` | Q-2 |
 | `screen-chat` | CHAT-1 |
-| `screen-distribution` | DIST-1 |
+| `screen-distribution` | DIST-1, LOCAL-1 |
 | `screen-elimination` | ELIM-1 |
-| `screen-home` | HOME-1 |
-| `screen-join-room` | ROOM-2 |
+| `screen-home` | HOME-1, CAMPAIGN-1, ONLINE-1, LOCAL-1, NAV-1 |
+| `screen-join-room` | ROOM-2, ONLINE-1 |
 | `screen-lobby` | ROOM-1, LOBBY-1 |
 | `screen-mystery-board` | BOARD-1 |
 | `screen-onboarding` | ONB-1 |
 | `screen-package-viewer` | PKG-1 |
-| `screen-profile` | exempt (#31) |
+| `screen-profile` | PROF-1, NAV-1 |
 | `screen-question-creation` | Q-1 |
 | `screen-settings` | LANG-1, SET-1 |
-| `screen-store` | exempt (#33) |
+| `screen-store` | NAV-1 |
 | `screen-victory` | WIN-1 |
 
 ## Device runs
@@ -137,7 +146,7 @@ node scripts/check-parity.mjs --write
 - No phantom screen: every V2 screen in `App.tsx` has a component and a row.
 - No phantom evidence: every cited path and CI job exists.
 - No unsupported claim: "parity" requires a recorded device run; "verified-ci" requires a CI job.
-- Both corpora identical: 611 keys in en, 611 in fa.
+- Both corpora identical: 648 keys in en, 648 in fa.
 - Rules implementations: 2 (packages/engine-core (canonical); app/src/main/assets/www/index.html (V1, frozen)).
   The V1 copy is counted debt: it disappears with the legacy move, and this number must become 1.
 

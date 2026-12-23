@@ -30,11 +30,6 @@
       "surface": "screen-store",
       "reason": "The Clue Coin store is a prototype surface with no implemented economy, payments or ledger. It is declared out of scope in the V2 plan §4 and tracked as #33.",
       "issue": 33
-    },
-    {
-      "surface": "screen-profile",
-      "reason": "The profile page renders cosmetic counters from local state only; no profile service exists. Campaign/profile scope is declared out of scope in the V2 plan §4 and tracked as #31.",
-      "issue": 31
     }
   ],
   "rows": [
@@ -683,12 +678,32 @@
         ]
       },
       "v2": {
-        "screens": [],
-        "evidence": []
+        "screens": [
+          "settings"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/SettingsScreen.tsx"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/state/settings.ts"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/feedback.ts"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/profile-settings.test.tsx",
+            "job": "React client"
+          }
+        ]
       },
-      "status": "missing",
+      "status": "partial",
       "register": "CLI-3",
-      "note": "V2 has no settings screen and no audio/haptics layer, so there is nothing to switch yet."
+      "note": "All four V1 switches exist and do something: language, dark/light theme (document attribute, applied before first paint), sound cues and haptics — the latter two are read on every cue and persisted. V1’s developer card (fast-forward clock, force Joker) is deliberately not ported: it wrote game state from the client."
     },
     {
       "id": "RESUME-1",
@@ -818,6 +833,179 @@
       "status": "verified-ci",
       "register": "V-4",
       "note": "V1 never had this. The shell opens offline; offline *play* does not exist (CLI-6), and the web build has no multiplayer at all (V-4)."
+    },
+    {
+      "id": "PROF-1",
+      "flow": "Profile: call-sign, avatar, saved questions, own stats",
+      "kind": "parity",
+      "v1": {
+        "screens": [
+          "screen-profile"
+        ],
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ]
+      },
+      "v2": {
+        "screens": [
+          "profile"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/ProfileScreen.tsx"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/state/profile.ts"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/state/history.ts"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/profile-settings.test.tsx",
+            "job": "React client"
+          }
+        ]
+      },
+      "status": "partial",
+      "register": "CLI-3",
+      "note": "Identity is real and used by the game: the call-sign is what the host shows, the avatar id is the protocol avatar (same 22 as V1), and the three saved questions pre-fill authoring. Stats are counted from matches this device actually finished, not constants. V1’s badge/friends/clubs/trophy/backup tiles had no service behind them (toasts to nobody, a literal recovery key), so they are listed with that status instead of being faked."
+    },
+    {
+      "id": "CAMPAIGN-1",
+      "flow": "Story campaign card and its three scenario chapters",
+      "kind": "parity",
+      "v1": {
+        "screens": [
+          "screen-home"
+        ],
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ]
+      },
+      "v2": {
+        "screens": [
+          "home"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/HomeScreen.tsx"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/lobby-home.test.tsx",
+            "job": "React client"
+          }
+        ]
+      },
+      "status": "partial",
+      "register": "CLI-3",
+      "note": "V1’s Start-case button calls `openScenarioSimulation`, which is defined nowhere in the frozen bundle — the campaign had no engine. V2 ships the mode card with its real status rather than a button that throws. Making it playable needs a scenario/AI engine that does not exist in either version."
+    },
+    {
+      "id": "ONLINE-1",
+      "flow": "Online multiplayer entry: private room by code",
+      "kind": "parity",
+      "v1": {
+        "screens": [
+          "screen-home",
+          "screen-join-room"
+        ],
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ]
+      },
+      "v2": {
+        "screens": [
+          "home"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/HomeScreen.tsx"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/state/lanJoin.ts"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/lobby-home.test.tsx",
+            "job": "React client"
+          }
+        ]
+      },
+      "status": "partial",
+      "register": "CLI-3",
+      "note": "In V1, “online” is a modal whose quick-join fills the PIN field and goes to the same LAN join — there is no internet backend in the bundle. V2 keeps the card, points it at the room join, and the room is authoritative. A real internet mode is a new backend, not a port."
+    },
+    {
+      "id": "LOCAL-1",
+      "flow": "Local play: pass-the-phone on one device",
+      "kind": "parity",
+      "v1": {
+        "screens": [
+          "screen-home",
+          "screen-distribution"
+        ],
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ]
+      },
+      "v2": {
+        "screens": [
+          "home"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/HomeScreen.tsx"
+          }
+        ]
+      },
+      "status": "partial",
+      "register": "CLI-6",
+      "note": "V1’s pass-the-phone path is a mode card that opens the create-room modal. V2 shows the card with its status; the flow itself needs the offline engine (Wasm) in the client, tracked as CLI-6."
+    },
+    {
+      "id": "NAV-1",
+      "flow": "Persistent hub navigation (home, profile, store)",
+      "kind": "parity",
+      "v1": {
+        "screens": [
+          "screen-home",
+          "screen-profile",
+          "screen-store"
+        ],
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ]
+      },
+      "v2": {
+        "screens": [
+          "home",
+          "profile",
+          "settings"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/components/BottomNav.tsx"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/profile-settings.test.tsx",
+            "job": "React client"
+          }
+        ]
+      },
+      "status": "partial",
+      "register": "CLI-3",
+      "note": "The bar is back on the hub screens and hidden during a match, as in V1. V1’s third tab was the Clue Coin store, which is exempt (#33) and has no economy; V2 puts Settings there instead, so no tab is dead."
     }
   ]
 }
