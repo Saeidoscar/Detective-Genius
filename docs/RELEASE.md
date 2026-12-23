@@ -8,7 +8,7 @@ not in the repository.
 | Release | Built by | Signed with | What it is |
 |---|---|---|---|
 | `v1.0.1` | already shipped | the V1 key in `keystore/` (leaked — SEC-01) | the installable game; CI attaches the very file in `release/` and refuses if its SHA-256 changed |
-| `v2.0.0-test.*` | `.github/workflows/release-assets.yml` from a `v2.0.0-test*` tag | Android **debug** key | sideloadable test build: package `com.detectivegenius.online`, installs beside V1, cannot host yet |
+| `v2.0.0-test.*` | `.github/workflows/release-assets.yml` from a `v2.0.0-test*` tag | Android **debug** key | sideloadable test build: package `com.detectivegenius.online`, installs beside V1, plays a full match against a laptop host, cannot host by itself |
 
 Nothing in the test path touches the owner's upload key, and `release.yml` refuses
 `-test` tags outright, so a test tag can never masquerade as a production release.

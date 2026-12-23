@@ -140,6 +140,16 @@ Read from the job's annotations, not from a local build:
 | signing | Android **debug** key, `apksigner verify --print-certs` |
 | assets | `assets/public/index.html` hash-matches the `dist/` built in the same run |
 
+### Published test builds
+
+| Release | Tag | Size | SHA-256 | Contains |
+|---|---|---|---|---|
+| `v2.0.0-test.1` | `2165c20` | 4,233,058 B | `3a8a11ab…eda6927` | verified shell: join + read-only table |
+| `v2.0.0-test.2` | `67f6b8d` | 4,262,493 B | `f77bd29ec88de4beb12f9710c7b16bc71df11995fd306564cd889a1822c8b32a` | **full game loop** (onboarding → victory) + a laptop host (`scripts/run-v2-host.sh`) |
+
+Both are GitHub **prereleases**, debug-signed, and install beside V1. Neither can
+host from the phone; that is #125.
+
 Two traps worth recording for whoever reads this next:
 
 1. The `shell` CI job runs with `working-directory: apps/client`, so any script
