@@ -351,27 +351,34 @@
       },
       "v2": {
         "screens": [
-          "answering"
+          "local",
+          "questions",
+          "answering",
+          "investigation"
         ],
         "evidence": [
           {
             "kind": "code",
-            "path": "apps/client/src/transport/hostApi.ts"
+            "path": "apps/client/src/ui/components/LocalTurn.tsx"
           },
           {
             "kind": "code",
-            "path": "networking/src/main/kotlin/com/detectivegenius/networking/server/HostHttpGateway.kt"
+            "path": "apps/client/src/transport/LocalHostTransport.ts"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/test/local-game.test.ts"
           },
           {
             "kind": "ci",
-            "path": "apps/client/src/test/host-api.test.ts",
+            "path": ".github/workflows/ci.yml",
             "job": "React client"
           }
         ]
       },
-      "status": "partial",
+      "status": "verified-ci",
       "register": "CLI-6",
-      "note": "Sealed handoff is host-side: packages carry no author or answerer id in any guest projection (host-http suite asserts it). Client shows only the questions it was dealt."
+      "note": "The cover replaces the screen rather than dimming it — a hand-over is inches from three other pairs of eyes — and the next board is not mounted until its owner says they are holding the phone. Questions and answers advance the phone on their own; an investigation turn is passed on explicitly."
     },
     {
       "id": "DIST-1",
@@ -958,18 +965,52 @@
       },
       "v2": {
         "screens": [
-          "home"
+          "local",
+          "questions",
+          "answering",
+          "investigation",
+          "finished"
         ],
         "evidence": [
           {
             "kind": "code",
-            "path": "apps/client/src/ui/screens/HomeScreen.tsx"
+            "path": "apps/client/src/transport/LocalHostTransport.ts"
+          },
+          {
+            "kind": "code",
+            "path": "packages/engine-core/src/jsMain/kotlin/com/detectivegenius/bridge/LocalTable.kt"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/engine/generated/engine.js"
+          },
+          {
+            "kind": "code",
+            "path": "scripts/build-local-engine.sh"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/LocalScreen.tsx"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/test/local-game.test.ts"
+          },
+          {
+            "kind": "ci",
+            "path": ".github/workflows/ci.yml",
+            "job": "React client"
+          },
+          {
+            "kind": "ci",
+            "path": ".github/workflows/ci.yml",
+            "job": "Engine executes on JS + Wasm"
           }
         ]
       },
-      "status": "partial",
+      "status": "verified-ci",
       "register": "CLI-6",
-      "note": "V1’s pass-the-phone path is a mode card that opens the create-room modal. V2 shows the card with its status; the flow itself needs the offline engine (Wasm) in the client, tracked as CLI-6."
+      "note": "A whole case plays on one device with no network. The host is `LocalPassAndPlayHost`, which drives `packages/engine-core` compiled to JavaScript (the canonical rules, not a second engine) and answers in the same per-player projection `WireEncoding` gives the LAN host. `local-game.test.ts` plays a six-seat case to a detective victory, including the Joker's database and the accusation rules. Not yet played on a physical phone — PAR-1."
     },
     {
       "id": "NAV-1",

@@ -11,6 +11,29 @@ All notable changes to Detective Genius are documented here. This changelog foll
 
 ### Added
 
+- **Pass-the-phone: a whole case on one phone, offline, with every rule.** The mode V1 had and V2
+  was missing now plays: seat four to eight detectives on one device, deal the case, and the phone
+  travels round the table for question writing, anonymous answering, the four mysteries, the Joker
+  accusation and the last wills. It is not a demo path — it runs the canonical
+  `packages/engine-core`, compiled to JavaScript (`apps/client/src/engine/generated/engine.js`,
+  rebuilt by `scripts/build-local-engine.sh`, whose output CI checks for staleness). The client's
+  screens did not change to support it: `LocalPassAndPlayHost` speaks the same intents and returns
+  the same per-player projections as the LAN host, and both encode them with the one `WireEncoding`
+  allowlist — so V2 still has exactly one rules implementation, and offline cannot drift from
+  online. `local-game.test.ts` plays a six-seat case to a detective victory, including the Joker's
+  private database and a refused Joker deduction.
+- **A hand-over that actually hides the hand.** Between turns the board is not dimmed, it is not
+  mounted: `HandoverCover` replaces the screen, names who should take the phone, and states the
+  stage and seat so the waiting players are not guessing. During an investigation a sticky bar
+  carries "pass the phone on" so a detective can sit on one hand for several deductions.
+- **The old logo, everywhere it is seen.** V1's mark is now the Android launcher icon (all densities,
+  round and adaptive foreground), every splash screen, and the in-app brand on the hub, the
+  onboarding flow and the hand-over cover. The launcher background is the noir field rather than
+  Capacitor's white placeholder.
+- **A visual pass over every screen.** One token-driven stylesheet: a single type scale, colour only
+  through tokens, three elevation steps, pill-shaped bottom navigation with a blurred backdrop, an
+  accent panel for the memorable moment on each screen, a timer treatment for the round clock, chat
+  bubbles, and a reduced-motion guard. Light theme is a token swap rather than a second sheet.
 - **The hub V1 had, with switches that switch.** A settings screen with V1's four real controls — language,
   dark/light theme, sound cues, haptics — each applied immediately and remembered (`state/settings.ts`,
   `ui/feedback.ts`: two-tone WebAudio cues and `navigator.vibrate`, both read from the stored settings on every

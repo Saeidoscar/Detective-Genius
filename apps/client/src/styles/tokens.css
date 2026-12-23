@@ -25,11 +25,17 @@
   --dg-font-display: 'Vazirmatn', Georgia, 'Times New Roman', serif;
 
   --dg-radius: 14px;
+  --dg-radius-lg: 18px;
   --dg-space-1: 4px;
   --dg-space-2: 8px;
   --dg-space-3: 16px;
   --dg-space-4: 24px;
   --dg-space-5: 32px;
+
+  /* Elevation: three steps, used as depth, never as decoration. */
+  --dg-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --dg-shadow-md: 0 12px 28px rgba(0, 0, 0, 0.5);
+  --dg-shadow-lg: 0 24px 48px rgba(0, 0, 0, 0.55);
 
   color-scheme: dark;
 }

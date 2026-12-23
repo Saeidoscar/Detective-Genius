@@ -2,8 +2,13 @@
 
 This file ships beside every CI build. The APK it describes is **built and
 statically verified by CI**, not by a phone: nobody has run this build on a real
-device yet, and the parity matrix still says 0 of 21 rows played. Please treat it
+device yet, and the parity matrix still says 0 of 26 rows played. Please treat it
 as a test build and report what you see.
+
+**What is new in this build:** the pass-the-phone mode now plays a whole case on
+one phone with no host and no network — the canonical engine (the same Kotlin
+source the online host runs) is compiled into the app. That is the check worth
+doing first; everything else on this device already existed.
 
 ---
 
@@ -58,14 +63,19 @@ in **Files → Downloads**, and allow installation from that app when Android as
 | 3 | Layout | Nothing clipped in portrait; keyboard does not cover the input |
 | 4 | Back button | Android back returns from lobby/table to home, and exits from home |
 | 5 | Offline | Airplane mode, then launch: an offline banner appears, nothing hangs |
-| 6 | Join by IP | With a **V1 host** on the same Wi-Fi: type `ip:port` + room code → lobby appears |
-| 7 | Lobby roster | Players joining on V1 appear in V2's lobby, readiness included |
-| 8 | Reconnect | Leave the app in the background 1 minute, come back: state returns |
-| 9 | Process death | Swipe the app away, relaunch: it offers the resume path, not a blank table |
+| 6 | **Local play: deal a case** | Home → *Local play* → *Play on this phone*. Four call-signs → *Deal the case*. The screen becomes a cover naming the first detective, not a board with a sheet over it |
+| 7 | **Local play: questions** | Tap *I am …* → three question fields. Write three, submit. The cover returns naming the **next** person, and nothing typed by the first is visible |
+| 8 | **Local play: answers** | Each person answers three questions they did not write; after the last, the cover opens onto the investigation |
+| 9 | **Local play: investigation** | Round, timer, remaining mistakes, the dealt package, the four mysteries. A wrong deduction is charged by the host; the bar at the bottom says who is holding the phone and passes it on |
+| 10 | **Local play: ending** | Solve four mysteries as one detective → verdict screen with the Joker revealed. Or accuse the Joker and watch the Golden Envelope rule |
+| 11 | **Local play: no network** | The whole of rows 6–10 in airplane mode. Nothing may hang or ask for a server |
+| 12 | LAN join (optional) | With a **V2 laptop host** (`./scripts/run-v2-host.sh --pin DG-1234`): type `ip:8099`, pin, call-sign → lobby appears |
+| 13 | Process death | Swipe the app away, relaunch: the hub returns cleanly (a *live* LAN room still cannot be resumed — RESUME-1) |
 
-Rows 6–7 need a real V1 host on the same network. V2 **cannot host** yet: there is
-no native host service in the shell, so the "Host a room" path is unavailable by
-design and must not appear to work.
+Rows 6–11 need **no** host, no Wi-Fi and no second device: that is the point of
+this build. Row 12 needs a computer on the same network running the V2 host. V2
+**cannot host from the phone** yet (no native host service in the shell), so
+"Host a room" is disabled and says why; it must not appear to work.
 
 ## 4. Capture evidence
 
@@ -83,6 +93,8 @@ beats a description for layout and RTL problems.
 ## 5. What this build is not
 
 - It is **not** a release: debug key, no signing secrets, never published.
-- It is **not** a V1 replacement: 0 of 21 parity rows have been played on a device.
-- It has **no host** and **no in-app game loop** yet — see
-  `docs/qa/ANDROID_TEST_RELEASE_AUDIT.md` for exactly what is real and what is not.
+- It is **not** a V1 replacement: 0 of 26 parity rows have been played on a device.
+- It **has** a complete offline game loop (pass-the-phone, every rule), and a LAN
+  client; it does **not** host from the phone, and the campaign has no engine in
+  either version. See `docs/qa/ANDROID_TEST_RELEASE_AUDIT.md` for exactly what is
+  real and what is not.

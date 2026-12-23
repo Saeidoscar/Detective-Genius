@@ -22,7 +22,18 @@ export default defineConfig({
       // dictionary entries as "uncovered statements" would hide the number that
       // matters. `main.tsx` is the bootstrap and runs outside any test.
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['src/test/**', 'src/i18n/locales/**', 'src/main.tsx', 'src/**/*.d.ts'],
+      // `src/engine/generated/**` is a build artifact — the canonical Kotlin engine
+      // compiled to JavaScript. It is covered by behaviour instead: the
+      // pass-the-phone suite plays a whole case through it. Measuring a 15k-line
+      // machine translation as uncovered statements would say nothing about our
+      // code and would hide the number that does.
+      exclude: [
+        'src/test/**',
+        'src/i18n/locales/**',
+        'src/main.tsx',
+        'src/**/*.d.ts',
+        'src/engine/generated/**',
+      ],
       // A floor, not a target: register item TEST-5 asks for a number to regress
       // against. Raise these when coverage rises; never lower them to go green.
       // Measured 2026-12-17: 92.9 / 86.7 / 81.7 / 92.9. The floor sits a few

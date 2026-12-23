@@ -17,7 +17,21 @@ export type Screen =
   | 'home'
   | 'profile'
   | 'settings'
+  | 'local'
   | 'lobby' | 'questions' | 'answering' | 'investigation' | 'table' | 'finished'
+
+/**
+ * Whose hand the phone is in, for a pass-the-phone game.
+ *
+ * `awaitingHandover` is the cover: while it is true the game board is not on
+ * screen at all, so nobody sees the previous detective's questions, answers or
+ * evidence. This is UI state, not a rule — the host decides who *may* act.
+ */
+export interface LocalTurn {
+  readonly playerId: string
+  readonly nickname: string
+  readonly awaitingHandover: boolean
+}
 
 interface SessionState {
   readonly language: Language
@@ -34,6 +48,8 @@ interface SessionState {
   readonly connectionError: string | null
   /** Link health as reported by the transport, never inferred here. */
   readonly connection: ConnectionState
+  /** Set while a pass-the-phone case is open; null for any other game. */
+  readonly local: LocalTurn | null
 
   setLanguageChoice: (language: Language) => void
   goToLobby: (roomCode: string, nickname: string) => void
@@ -47,6 +63,9 @@ interface SessionState {
   setActionError: (message: string | null) => void
   setConnectionError: (message: string | null) => void
   setConnection: (connection: ConnectionState) => void
+  /** Opens the setup screen for a game on this one device. */
+  startLocal: () => void
+  setLocalTurn: (turn: LocalTurn | null) => void
 }
 
 /** Host phase -> screen. A phase this build does not know keeps the current one. */
@@ -84,6 +103,7 @@ export const useSession = create<SessionState>()((set) => ({
   actionError: null,
   connectionError: null,
   connection: 'connected',
+  local: null,
 
   setLanguageChoice: (language) => {
     set({ language })
@@ -91,6 +111,18 @@ export const useSession = create<SessionState>()((set) => ({
   },
   goToLobby: (roomCode, nickname) => set({ screen: 'lobby', roomCode, nickname }),
   goTo: (screen) => set({ screen }),
+  startLocal: () =>
+    set({
+      screen: 'local',
+      roomCode: null,
+      match: null,
+      host: null,
+      chat: [],
+      actionError: null,
+      connectionError: null,
+      connection: 'connected',
+    }),
+  setLocalTurn: (local) => set({ local }),
   goHome: () =>
     set({
       screen: 'home',
@@ -101,6 +133,7 @@ export const useSession = create<SessionState>()((set) => ({
       actionError: null,
       connectionError: null,
       connection: 'connected',
+      local: null,
     }),
   setMatch: (match) =>
     set({

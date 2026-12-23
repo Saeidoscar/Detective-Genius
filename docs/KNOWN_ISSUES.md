@@ -86,8 +86,10 @@ The behaviour stays as implemented: default `fa`, a stored choice wins, an `en*`
 Node, running the JVM suite's own 23 test groups on both. See
 [ADR-0010](architecture/decisions/ADR-0010-engine-executes-off-jvm.md). It found a real
 defect on the way (`kotlin.assert` is JVM-only; eight call sites relied on it).
-What remains is *integration*, not feasibility: nothing in the React client calls the
-engine yet, and the bundle cost of shipping Wasm is unmeasured — see **CLI-6**.
+Integration is now done for the offline mode: the React client loads the engine built for
+JavaScript and runs a whole pass-the-phone case on it (**CLI-6**). Kotlin/Wasm remains the
+unused half of the decision — nothing in the client calls it — so the Wasm path is proven
+to execute but carries no product surface yet.
 
 **V-2 — The shell has never run on a device.** `blocker` for M5's gate
 Verified in CI: package identity, compilation, APK production. **Not** verified: both APKs installing side by side, V1 data surviving an install/uninstall of V2, and native HTTP actually reaching a host phone on a real Wi-Fi. Tracked as **M5-1**.
@@ -145,7 +147,7 @@ The client now renders all four phases in tests (`language.test.tsx` covers `lob
 **CLI-2 — Resume after process kill does not yet resume the authenticated seat.** `high` · *partially implemented*
 `src/state/resume.ts` persists host address, nickname, the player ID and room code, but not the new server-issued session token. The transport therefore cannot prove ownership of the old seat after process death. Do not persist bearer credentials casually; design a safe token storage/rotation flow and verify it on device. No match state is cached.
 
-**CLI-3 — One flow is unbuilt, and everything else is unplayed.** `high` · *narrowed (2026-12-23)*. Present: onboarding, home hub (V1's three mode cards), profile (call-sign, avatars, question bank, counted stats), settings (language, theme, sound, haptics), lobby, question authoring, answering, the case board, chat, victory, and a runnable host. Absent: resume of a live match (RESUME-1); pass-the-phone needs the offline engine (CLI-6); the campaign has no engine in either version. Nothing on this list has been played on a phone (PAR-1).
+**CLI-3 — One flow is unbuilt, and everything else is unplayed.** `high` · *narrowed (2026-12-23, again 2026-12-23)*. Present: onboarding, home hub (V1's three mode cards), profile (call-sign, avatars, question bank, counted stats), settings (language, theme, sound, haptics), lobby, question authoring, answering, the case board, chat, victory, a runnable host, **and a complete pass-the-phone case on one device**. Absent: resume of a live match (RESUME-1); the campaign has no engine in either version. Nothing on this list has been played on a phone (PAR-1).
 
 **CLI-4 — "Create room" is a dead end.** `medium` · ✅ **CLOSED (2026-12-17)**
 The control is disabled and described: hosting *from this device* does not exist yet. A button that opens an empty lobby was worse than one that explains itself. Since 2026-12-17 a room can be hosted from a computer (`scripts/run-v2-host.sh`), and the note can point there while the in-app host (#125) is built.
@@ -153,13 +155,29 @@ The control is disabled and described: hosting *from this device* does not exist
 
 **CLI-5 — `InMemoryTransport` is only reachable from tests.** `low`. Correct today; note it so it is not mistaken for a production path.
 
-**CLI-6 — Pass-the-phone mode does not exist yet.** `high`. No longer blocked by feasibility (V-1 closed): the engine runs on Wasm. What is missing is the integration — loading the Wasm module in the client, its bundle cost, and the local pass-the-phone flow itself.
+**CLI-6 — Pass-the-phone mode.** `high` · ✅ **CLOSED (2026-12-23)**
+A whole case plays on one phone with no host and no network. `packages/engine-core` is built for
+JavaScript into `apps/client/src/engine/generated/engine.js` (committed, reproducible, and checked
+for staleness in CI by `scripts/build-local-engine.sh --check`); `LocalTable` is the host side of
+that build and `LocalPassAndPlayHost` drives it from the client. The screens did not change: the
+local host speaks the same intents and returns the same projections as `HostHttpGateway`, both
+encoded by the one `WireEncoding` allowlist in `commonMain` — so V2 still has exactly one
+implementation of its rules, and the offline game cannot drift from the online one.
+`local-game.test.ts` plays six seats through questions, anonymous answers, the dealt packages, four
+deductions, the Joker's database and a detective victory. Budget: the engine is a lazy chunk of
+42.2 KB gz with its own allowance, so the initial payload stays at 117.6 KB of 150 KB.
+*Not claimed:* played on a physical phone (PAR-1).
 
 **CLI-7 — A dropped poll is silent.** `medium` · ✅ **CLOSED (2026-12-17)**
 The transport now reports link health (`connected` / `unstable` / `offline`) on `subscribeStatus`; two consecutive failures show "unstable", five "offline", and a successful poll clears it. Retries back off 1×2×4×8 s (capped at 8 s) so a host that walked out of range is not hammered. A `409` on an action triggers one re-join, which is what a guest expects. `ConnectionBanner` renders it as a polite live region inside a room only.
 *Evidence:* `http-transport.test.ts` (status transitions, backoff counts 3 polls in 60 ms instead of 6, one re-join on 409, previous id offered at join), `screens.test.tsx` + `a11y.test.tsx` for the banner.
 
-**CLI-8 — Bundle budget headroom is finite.** `low`. 106.3 KB gz of 150 KB with eight screens and the game loop rendered (`npm run build && node scripts/check-budget.mjs`). Half the budget is still unspent, but the Wasm engine (CLI-6) and the twelve missing screens are not in it yet.
+**CLI-8 — Bundle budget headroom is finite.** `low` · *re-measured (2026-12-23)*. 117.6 KB gz of the
+150 KB initial budget, plus the pass-the-phone engine as a separate lazy chunk of 42.2 KB gz against
+its own 60 KB allowance (`npm run build && node scripts/check-budget.mjs`). Splitting the two numbers
+was deliberate: the engine is the one thing that is allowed to be large, and it may not borrow the
+launch budget to hide in. What is still not in either number: the campaign scenarios (no engine
+exists in either version) and the remaining V1 screens.
 
 **CLI-9 — Accessibility and RTL composition unaudited.** `medium` · *partially addressed 2026-12-17*
 Now automated: every control has an accessible name, every input a `<label>`, ids are unique and every `aria-*` reference resolves, headings are one h1 then an h2 per screen, `aria-label`s are translated (an English label on a Persian screen was invisible to the purity test and audible to a screen reader), the room-code label no longer hard-codes English, and the link-health banner is a polite live region. A visible `:focus-visible` ring was added for keyboard users on the web build. **Not** done, and not claimable from jsdom: a TalkBack/VoiceOver pass, a real focus-order review, and a contrast measurement — those need a device and an owner session.
@@ -241,7 +259,8 @@ Scope stated instead of left ambiguous: the PWA happens to run in a desktop brow
 1. **PAR-1 / V-2 / M5-1** — one device session, run from `docs/qa/PARITY_RUNBOOK.md`, closes three claims at once (parity, side-by-side install, native LAN) and is the only thing standing between the project and M8.
 2. **D-2 / SEC-01** — the only blocker with a legal deadline attached (2027-01-31).
 3. **ENG-3** — without authoritative elimination/timers, no real match can be rendered.
-4. **CLI-6 / Wasm integration** — the engine runs; the client still does not use it.
+4. ~~CLI-6 / Wasm integration~~ — **closed 2026-12-23**: the client runs the engine in the
+   pass-the-phone mode. Kotlin/Wasm is proven to execute and still has no consumer.
 5. **V-4 / relay** — the web client has no multiplayer story until a backend exists.
 6. **D-6** — settle the deletion list before anyone runs the retirement, so it cannot destroy the shipped app.
 
@@ -308,7 +327,7 @@ exactly one.
 | CLI-3 | [#67](https://github.com/Saeidoscar/Detective-Genius/issues/67) | `high` | Most flows are unbuilt |
 | CLI-4 | [#68](https://github.com/Saeidoscar/Detective-Genius/issues/68) | `medium` | "Create room" is a dead end |
 | CLI-5 | [#69](https://github.com/Saeidoscar/Detective-Genius/issues/69) | `low` | `InMemoryTransport` is only reachable from tests |
-| CLI-6 | [#70](https://github.com/Saeidoscar/Detective-Genius/issues/70) | `high` | Pass-the-phone mode does not exist yet |
+| CLI-6 | [#70](https://github.com/Saeidoscar/Detective-Genius/issues/70) | `high` | ✅ Pass-the-phone mode ships (closed 2026-12-23) |
 | CLI-7 | [#71](https://github.com/Saeidoscar/Detective-Genius/issues/71) | `medium` | A dropped poll is silent |
 | CLI-8 | [#72](https://github.com/Saeidoscar/Detective-Genius/issues/72) | `low` | Bundle budget headroom is finite |
 | CLI-9 | [#73](https://github.com/Saeidoscar/Detective-Genius/issues/73) | `medium` | Accessibility and RTL composition unaudited |
