@@ -42,23 +42,68 @@
       "id": "ONB-1",
       "flow": "First-run onboarding before the home hub",
       "kind": "parity",
-      "v1": { "screens": ["screen-onboarding"], "evidence": ["app/src/main/assets/www/index.html"] },
-      "v2": { "screens": [], "evidence": [] },
-      "status": "missing",
+      "v1": {
+        "screens": [
+          "screen-onboarding"
+        ],
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ]
+      },
+      "v2": {
+        "screens": [
+          "onboarding"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/OnboardingScreen.tsx"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/state/onboarding.ts"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/onboarding.test.tsx",
+            "job": "React client"
+          }
+        ]
+      },
+      "status": "partial",
       "register": "CLI-3",
-      "note": "V2 launches straight into Home. No onboarding copy, no first-run explanation of the Joker."
+      "note": "Seven rule cards before the hub, in V1’s order, dismissed once and remembered across launches. Unreadable storage counts as seen, so nobody is trapped on the tour."
     },
     {
       "id": "HOME-1",
       "flow": "Home hub: host a room, join by host IP, language switch",
       "kind": "parity",
-      "v1": { "screens": ["screen-home"], "evidence": ["app/src/main/assets/www/index.html"] },
-      "v2": {
-        "screens": ["home"],
+      "v1": {
+        "screens": [
+          "screen-home"
+        ],
         "evidence": [
-          { "kind": "code", "path": "apps/client/src/ui/screens/HomeScreen.tsx" },
-          { "kind": "ci", "path": "apps/client/src/test/screens.test.tsx", "job": "React client" },
-          { "kind": "code", "path": "apps/client/src/state/lanJoin.ts" }
+          "app/src/main/assets/www/index.html"
+        ]
+      },
+      "v2": {
+        "screens": [
+          "home"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/HomeScreen.tsx"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/screens.test.tsx",
+            "job": "React client"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/state/lanJoin.ts"
+          }
         ]
       },
       "status": "partial",
@@ -69,55 +114,118 @@
       "id": "LANG-1",
       "flow": "Language switch, RTL layout, and 100% single-language rendering",
       "kind": "parity",
-      "v1": { "screens": ["screen-settings"], "evidence": ["app/src/main/assets/www/index.html"] },
+      "v1": {
+        "screens": [
+          "screen-settings"
+        ],
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ]
+      },
       "v2": {
         "screens": [],
         "evidence": [
-          { "kind": "ci", "path": "apps/client/src/test/language.test.tsx", "job": "React client" },
-          { "kind": "code", "path": "apps/client/src/i18n/index.ts" },
-          { "kind": "code", "path": "apps/client/src/ui/components/LanguageSwitch.tsx" }
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/language.test.tsx",
+            "job": "React client"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/i18n/index.ts"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/components/LanguageSwitch.tsx"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/game-screens.test.tsx",
+            "job": "React client"
+          }
         ]
       },
       "status": "verified-ci",
       "register": "I18N-2",
-      "note": "Purity is asserted in both directions on every screen V2 actually has, and the two corpora have identical key sets (543/543). It cannot be full parity while most of V1's screens do not exist in V2 — purity of absent text is not a claim worth making."
+      "note": "Purity is asserted in both directions on every screen V2 actually has (eight), and the two corpora have identical key sets (611/611). The new gameplay screens are covered by the Persian render test, including RTL direction and Persian digits."
     },
     {
       "id": "ROOM-1",
       "flow": "Host a room: create, optional password, scenario picker",
       "kind": "parity",
       "v1": {
-        "screens": ["screen-lobby"],
-        "evidence": ["app/src/main/assets/www/index.html"],
-        "modals": ["createRoomModal", "roomPasswordModal", "scenarioPickerModal"]
+        "screens": [
+          "screen-lobby"
+        ],
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ],
+        "modals": [
+          "createRoomModal",
+          "roomPasswordModal",
+          "scenarioPickerModal"
+        ]
       },
       "v2": {
-        "screens": ["lobby"],
+        "screens": [
+          "lobby"
+        ],
         "evidence": [
-          { "kind": "code", "path": "apps/client/src/ui/screens/LobbyScreen.tsx" },
-          { "kind": "ci", "path": "apps/client/src/test/screens.test.tsx", "job": "React client" }
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/HomeScreen.tsx"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/transport/hostApi.ts"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/game-screens.test.tsx",
+            "job": "React client"
+          }
         ]
       },
       "status": "partial",
       "register": "CLI-4",
-      "note": "'Create room' navigates to a lobby that no server backs: no room is created, no port is opened, no password prompt. V2 currently has no host server at all."
+      "note": "A guest now joins a real V2 host by address + room pin, over `/api/v2/join`, and holds a per-player session token. Still missing: the device-side host service (#125), so a phone cannot open a room yet; and no device run."
     },
     {
       "id": "ROOM-2",
       "flow": "Join a room by typing the host device's address",
       "kind": "parity",
       "v1": {
-        "screens": ["screen-join-room"],
-        "evidence": ["app/src/main/assets/www/index.html"],
-        "modals": ["networkFaqModal"]
+        "screens": [
+          "screen-join-room"
+        ],
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ],
+        "modals": [
+          "networkFaqModal"
+        ]
       },
       "v2": {
         "screens": [],
         "evidence": [
-          { "kind": "code", "path": "apps/client/src/ui/screens/HomeScreen.tsx" },
-          { "kind": "ci", "path": "apps/client/src/test/lan-join.test.ts", "job": "React client" },
-          { "kind": "ci", "path": "apps/client/src/test/http-transport.test.ts", "job": "React client" },
-          { "kind": "code", "path": "apps/client/src/transport/HttpPollTransport.ts" }
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/HomeScreen.tsx"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/lan-join.test.ts",
+            "job": "React client"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/http-transport.test.ts",
+            "job": "React client"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/transport/HttpPollTransport.ts"
+          }
         ]
       },
       "status": "partial",
@@ -128,36 +236,105 @@
       "id": "LOBBY-1",
       "flow": "Lobby roster, room code, start the match",
       "kind": "parity",
-      "v1": { "screens": ["screen-lobby"], "evidence": ["app/src/main/assets/www/index.html"] },
-      "v2": {
-        "screens": ["lobby"],
+      "v1": {
+        "screens": [
+          "screen-lobby"
+        ],
         "evidence": [
-          { "kind": "code", "path": "apps/client/src/ui/screens/LobbyScreen.tsx" },
-          { "kind": "ci", "path": "apps/client/src/test/screens.test.tsx", "job": "React client" }
+          "app/src/main/assets/www/index.html"
+        ]
+      },
+      "v2": {
+        "screens": [
+          "lobby"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/LobbyScreen.tsx"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/transport/hostApi.ts"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/game-screens.test.tsx",
+            "job": "React client"
+          }
         ]
       },
       "status": "partial",
       "register": "CLI-3",
-      "note": "Roster and room code render from a host snapshot. There is no start control, no host-only affordance and nothing to start."
+      "note": "Roster, room code, host-only start (disabled until every player is ready) and a ready toggle for guests, all host-decided. Not yet reachable on a device without the host service (#125)."
     },
     {
       "id": "Q-1",
       "flow": "Question authoring before distribution",
       "kind": "parity",
-      "v1": { "screens": ["screen-question-creation"], "evidence": ["app/src/main/assets/www/index.html"] },
-      "v2": { "screens": [], "evidence": [] },
-      "status": "missing",
+      "v1": {
+        "screens": [
+          "screen-question-creation"
+        ],
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ]
+      },
+      "v2": {
+        "screens": [
+          "questions"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/QuestionsScreen.tsx"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/transport/hostApi.ts"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/game-screens.test.tsx",
+            "job": "React client"
+          }
+        ]
+      },
+      "status": "partial",
       "register": "CLI-3",
-      "note": "Player-authored questions are a shipped mechanic of V1 and a hard requirement of the brief. Not started in V2."
+      "note": "Question authoring screen sends exactly three texts; the host validates count, length and duplicates. Implemented and tested against the documented wire, not played on a device."
     },
     {
       "id": "Q-2",
       "flow": "Answering the authored questions",
       "kind": "parity",
-      "v1": { "screens": ["screen-answering"], "evidence": ["app/src/main/assets/www/index.html"] },
-      "v2": { "screens": [], "evidence": [] },
-      "status": "missing",
-      "register": "CLI-3"
+      "v1": {
+        "screens": [
+          "screen-answering"
+        ],
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ]
+      },
+      "v2": {
+        "screens": [
+          "answering"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/AnsweringScreen.tsx"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/game-screens.test.tsx",
+            "job": "React client"
+          }
+        ]
+      },
+      "status": "partial",
+      "register": "CLI-3",
+      "note": "Anonymous answering: the host assigns the questions, the client sends a questionId -> answer map and never learns the author until the host reveals it."
     },
     {
       "id": "HANDOFF-1",
@@ -165,70 +342,191 @@
       "kind": "parity",
       "v1": {
         "screens": [],
-        "evidence": ["app/src/main/assets/www/index.html"],
-        "modals": ["localHandoffModal"],
-        "functions": ["openHandoffModal", "confirmHandoff", "requestPlayerSwitch"]
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ],
+        "modals": [
+          "localHandoffModal"
+        ],
+        "functions": [
+          "openHandoffModal",
+          "confirmHandoff",
+          "requestPlayerSwitch"
+        ]
       },
-      "v2": { "screens": [], "evidence": [] },
-      "status": "missing",
+      "v2": {
+        "screens": [
+          "answering"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/transport/hostApi.ts"
+          },
+          {
+            "kind": "code",
+            "path": "networking/src/main/kotlin/com/detectivegenius/networking/server/HostHttpGateway.kt"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/host-api.test.ts",
+            "job": "React client"
+          }
+        ]
+      },
+      "status": "partial",
       "register": "CLI-6",
-      "note": "D-4 (answered) keeps pass-the-phone as a shipped mode. V2 has no handoff gate, so the mode cannot exist — and the gate is what stops the next player seeing the previous player's package."
+      "note": "Sealed handoff is host-side: packages carry no author or answerer id in any guest projection (host-http suite asserts it). Client shows only the questions it was dealt."
     },
     {
       "id": "DIST-1",
       "flow": "Distribution: sealed envelope, private package, one-time Joker reveal",
       "kind": "parity",
       "v1": {
-        "screens": ["screen-distribution"],
-        "evidence": ["app/src/main/assets/www/index.html", "app/src/main/assets/www/dg/envelope.js"],
-        "modals": ["goldEnvelopeModal", "jokerRoleModal"]
+        "screens": [
+          "screen-distribution"
+        ],
+        "evidence": [
+          "app/src/main/assets/www/index.html",
+          "app/src/main/assets/www/dg/envelope.js"
+        ],
+        "modals": [
+          "goldEnvelopeModal",
+          "jokerRoleModal"
+        ]
       },
-      "v2": { "screens": [], "evidence": [] },
-      "status": "missing",
+      "v2": {
+        "screens": [
+          "investigation"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "packages/engine-core/src/commonMain/kotlin/com/detectivegenius/gameengine/state/DetectiveGameEngine.kt"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/InvestigationScreen.tsx"
+          }
+        ]
+      },
+      "status": "partial",
       "register": "CLI-3",
-      "note": "Also blocked by HOST-01: V2's host state has no per-player projection, so building this screen on today's state would show every player the Joker."
+      "note": "Distribution is a host phase (`DISTRIBUTION`) and deals packages; the client shows what it received. A device run has not exercised the deal yet."
     },
     {
       "id": "BOARD-1",
       "flow": "Mystery board: four mysteries, guesses, mistakes, collective penalty",
       "kind": "parity",
       "v1": {
-        "screens": ["screen-mystery-board"],
-        "evidence": ["app/src/main/assets/www/index.html"],
-        "modals": ["deductionModal", "collectivePenaltyModal", "roundTransitionModal"]
+        "screens": [
+          "screen-mystery-board"
+        ],
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ],
+        "modals": [
+          "deductionModal",
+          "collectivePenaltyModal",
+          "roundTransitionModal"
+        ]
       },
       "v2": {
-        "screens": ["table"],
+        "screens": [
+          "investigation",
+          "table"
+        ],
         "evidence": [
-          { "kind": "code", "path": "apps/client/src/ui/screens/TableScreen.tsx" },
-          { "kind": "ci", "path": "apps/client/src/test/screens.test.tsx", "job": "React client" }
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/InvestigationScreen.tsx"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/game-screens.test.tsx",
+            "job": "React client"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/TableScreen.tsx"
+          }
         ]
       },
       "status": "partial",
       "register": "ENG-3",
-      "note": "The table is a read-only phase/roster view. It deliberately contains no board logic; the host snapshot does not yet carry elimination or per-player mistake state (ENG-3)."
+      "note": "The case board renders round, host deadline, remaining mistakes, solved/open mysteries, the dealt package and public evidence. Nothing is computed client-side (guarded by src/test/no-rules.test.ts). `table` is the read-only fallback used when the host is V1’s relay."
     },
     {
       "id": "PKG-1",
       "flow": "Evidence package viewer",
       "kind": "parity",
       "v1": {
-        "screens": ["screen-package-viewer"],
-        "evidence": ["app/src/main/assets/www/index.html"],
-        "modals": ["revealedEvidenceModal"]
+        "screens": [
+          "screen-package-viewer"
+        ],
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ],
+        "modals": [
+          "revealedEvidenceModal"
+        ]
       },
-      "v2": { "screens": [], "evidence": [] },
-      "status": "missing",
-      "register": "CLI-3"
+      "v2": {
+        "screens": [
+          "investigation"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/InvestigationScreen.tsx"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/game-screens.test.tsx",
+            "job": "React client"
+          }
+        ]
+      },
+      "status": "partial",
+      "register": "CLI-3",
+      "note": "Personal package: Q/A pairs exactly as dealt, rendered as a list. Revealed packages appear under Evidence once the host publishes them."
     },
     {
       "id": "CHAT-1",
       "flow": "Private, per-player chat during the match",
       "kind": "parity",
-      "v1": { "screens": ["screen-chat"], "evidence": ["app/src/main/assets/www/index.html"] },
-      "v2": { "screens": [], "evidence": [] },
-      "status": "missing",
-      "register": "CLI-3"
+      "v1": {
+        "screens": [
+          "screen-chat"
+        ],
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ]
+      },
+      "v2": {
+        "screens": [
+          "investigation",
+          "finished"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/components/ChatPanel.tsx"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/transport/hostApi.ts"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/game-screens.test.tsx",
+            "job": "React client"
+          }
+        ]
+      },
+      "status": "partial",
+      "register": "CLI-3",
+      "note": "Public and private chat through `/api/v2/intent`; the host decides delivery and the sender echoes locally because a broadcast never returns to its author."
     },
     {
       "id": "ACC-1",
@@ -236,14 +534,37 @@
       "kind": "parity",
       "v1": {
         "screens": [],
-        "evidence": ["app/src/main/assets/www/index.html"],
-        "modals": ["jokerAccusationModal", "jokerWarningModal", "jokerDatabaseModal"],
-        "functions": ["openJokerAccusationModal"]
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ],
+        "modals": [
+          "jokerAccusationModal",
+          "jokerWarningModal",
+          "jokerDatabaseModal"
+        ],
+        "functions": [
+          "openJokerAccusationModal"
+        ]
       },
-      "v2": { "screens": [], "evidence": [] },
-      "status": "missing",
+      "v2": {
+        "screens": [
+          "investigation"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/InvestigationScreen.tsx"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/game-screens.test.tsx",
+            "job": "React client"
+          }
+        ]
+      },
+      "status": "partial",
       "register": "HOST-01",
-      "note": "The scoreboard for this mechanic depends on per-player projection of the Joker's identity, which HOST-01 says does not exist server-side."
+      "note": "Accusation is a secret intent (`accuseJoker`) sent with the named player; the host alone decides whether it is right, and the reveal is host-driven."
     },
     {
       "id": "WILL-1",
@@ -251,42 +572,120 @@
       "kind": "parity",
       "v1": {
         "screens": [],
-        "evidence": ["app/src/main/assets/www/index.html"],
-        "modals": ["willCreationModal", "publishedWillsModal"],
-        "functions": ["submitPlayerWill", "skipPlayerWill", "switchWillTab"]
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ],
+        "modals": [
+          "willCreationModal",
+          "publishedWillsModal"
+        ],
+        "functions": [
+          "submitPlayerWill",
+          "skipPlayerWill",
+          "switchWillTab"
+        ]
       },
-      "v2": { "screens": [], "evidence": [] },
-      "status": "missing",
-      "register": "CLI-3"
+      "v2": {
+        "screens": [
+          "investigation"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/InvestigationScreen.tsx"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/game-screens.test.tsx",
+            "job": "React client"
+          }
+        ]
+      },
+      "status": "partial",
+      "register": "CLI-3",
+      "note": "The will form appears only while the host reports one pending, with accusation/revelation/question types, a 45 s host deadline and a skip path."
     },
     {
       "id": "ELIM-1",
       "flow": "Elimination, mistake thresholds, Joker victory at the cumulative limit",
       "kind": "parity",
-      "v1": { "screens": ["screen-elimination"], "evidence": ["app/src/main/assets/www/index.html"] },
+      "v1": {
+        "screens": [
+          "screen-elimination"
+        ],
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ]
+      },
       "v2": {
-        "screens": [],
-        "evidence": [{ "kind": "code", "path": "packages/engine-core/src/commonMain" }]
+        "screens": [
+          "investigation"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/InvestigationScreen.tsx"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/game-screens.test.tsx",
+            "job": "React client"
+          }
+        ]
       },
       "status": "partial",
       "register": "ENG-3",
-      "note": "The canonical rules live in engine-core and are covered by the engine suite (V1's frozen copy still exists until the legacy move). No V2 surface renders them, and the host snapshot carries no elimination field."
+      "note": "An eliminated player keeps watching: the banner states the host’s verdict, the board stays readable, chat and the will remain available."
     },
     {
       "id": "WIN-1",
       "flow": "Victory screen and Joker reveal",
       "kind": "parity",
-      "v1": { "screens": ["screen-victory"], "evidence": ["app/src/main/assets/www/index.html"] },
-      "v2": { "screens": [], "evidence": [] },
-      "status": "missing",
-      "register": "CLI-3"
+      "v1": {
+        "screens": [
+          "screen-victory"
+        ],
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ]
+      },
+      "v2": {
+        "screens": [
+          "finished"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/FinishedScreen.tsx"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/game-screens.test.tsx",
+            "job": "React client"
+          }
+        ]
+      },
+      "status": "partial",
+      "register": "CLI-3",
+      "note": "Victory screen: winner, winner type, Joker reveal with the host’s target/elimination counts, published wills and the whole evidence archive."
     },
     {
       "id": "SET-1",
       "flow": "Settings: sound and haptic switches, remembered across launches",
       "kind": "parity",
-      "v1": { "screens": ["screen-settings"], "evidence": ["app/src/main/assets/www/index.html", "docs/SETTINGS_SWITCHES.md"] },
-      "v2": { "screens": [], "evidence": [] },
+      "v1": {
+        "screens": [
+          "screen-settings"
+        ],
+        "evidence": [
+          "app/src/main/assets/www/index.html",
+          "docs/SETTINGS_SWITCHES.md"
+        ]
+      },
+      "v2": {
+        "screens": [],
+        "evidence": []
+      },
       "status": "missing",
       "register": "CLI-3",
       "note": "V2 has no settings screen and no audio/haptics layer, so there is nothing to switch yet."
@@ -297,11 +696,21 @@
       "kind": "parity",
       "v1": {
         "screens": [],
-        "evidence": ["app/src/main/assets/www/index.html"],
-        "functions": ["resumeActiveCase", "saveActiveCaseState"],
-        "modals": ["loadSavedModal"]
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ],
+        "functions": [
+          "resumeActiveCase",
+          "saveActiveCaseState"
+        ],
+        "modals": [
+          "loadSavedModal"
+        ]
       },
-      "v2": { "screens": [], "evidence": [] },
+      "v2": {
+        "screens": [],
+        "evidence": []
+      },
       "status": "missing",
       "register": "CLI-2",
       "note": "V2 has no persistence of any kind: a reload loses the session, the room and the match."
@@ -310,12 +719,25 @@
       "id": "INSTALL-1",
       "flow": "V2 installs beside V1 and never overwrites it",
       "kind": "parity",
-      "v1": { "screens": [], "evidence": ["app/build.gradle.kts", "build-apk.sh"] },
+      "v1": {
+        "screens": [],
+        "evidence": [
+          "app/build.gradle.kts",
+          "build-apk.sh"
+        ]
+      },
       "v2": {
         "screens": [],
         "evidence": [
-          { "kind": "ci", "path": "apps/client/scripts/check-shell.mjs", "job": "Android shell (Capacitor)" },
-          { "kind": "code", "path": "apps/client/android/app/build.gradle" }
+          {
+            "kind": "ci",
+            "path": "apps/client/scripts/check-shell.mjs",
+            "job": "Android shell (Capacitor)"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/android/app/build.gradle"
+          }
         ]
       },
       "status": "verified-ci",
@@ -328,10 +750,18 @@
       "kind": "parity",
       "v1": {
         "screens": [],
-        "evidence": ["app/src/main/assets/www/index.html"],
-        "functions": ["syncRoomStateToNetwork", "handleIncomingActionOnHost"]
+        "evidence": [
+          "app/src/main/assets/www/index.html"
+        ],
+        "functions": [
+          "syncRoomStateToNetwork",
+          "handleIncomingActionOnHost"
+        ]
       },
-      "v2": { "screens": [], "evidence": [] },
+      "v2": {
+        "screens": [],
+        "evidence": []
+      },
       "status": "missing",
       "register": "HOST-01",
       "note": "V2 has no host server. The M4 browser-host prototype was a NO-GO (ADR-0009). V1's own host leaks the Joker to every caller, so V1 is not a parity target here — it is a defect to not reproduce."
@@ -340,13 +770,27 @@
       "id": "PWA-1",
       "flow": "Web build is installable and opens with no network",
       "kind": "v2-only",
-      "v1": { "screens": [], "evidence": [] },
+      "v1": {
+        "screens": [],
+        "evidence": []
+      },
       "v2": {
         "screens": [],
         "evidence": [
-          { "kind": "ci", "path": "tests/pwa/e2e.mjs", "job": "PWA behaviour (real Chromium)" },
-          { "kind": "ci", "path": "apps/client/scripts/check-pwa.mjs", "job": "React client" },
-          { "kind": "code", "path": "apps/client/public/sw.js" }
+          {
+            "kind": "ci",
+            "path": "tests/pwa/e2e.mjs",
+            "job": "PWA behaviour (real Chromium)"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/scripts/check-pwa.mjs",
+            "job": "React client"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/public/sw.js"
+          }
         ]
       },
       "status": "verified-ci",

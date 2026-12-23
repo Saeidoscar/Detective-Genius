@@ -2,8 +2,13 @@ import { useSession } from './state/session'
 import { ConnectionBanner } from './ui/components/ConnectionBanner'
 import { ErrorBoundary } from './ui/components/ErrorBoundary'
 import { OfflineBanner } from './ui/components/OfflineBanner'
+import { AnsweringScreen } from './ui/screens/AnsweringScreen'
+import { FinishedScreen } from './ui/screens/FinishedScreen'
 import { HomeScreen } from './ui/screens/HomeScreen'
+import { InvestigationScreen } from './ui/screens/InvestigationScreen'
 import { LobbyScreen } from './ui/screens/LobbyScreen'
+import { OnboardingScreen } from './ui/screens/OnboardingScreen'
+import { QuestionsScreen } from './ui/screens/QuestionsScreen'
 import { TableScreen } from './ui/screens/TableScreen'
 
 export function App() {
@@ -16,9 +21,14 @@ export function App() {
       <OfflineBanner />
       <ConnectionBanner />
       <ErrorBoundary resetKey={screen}>
+        {screen === 'onboarding' ? <OnboardingScreen /> : null}
         {screen === 'home' ? <HomeScreen /> : null}
         {screen === 'lobby' ? <LobbyScreen /> : null}
+        {screen === 'questions' ? <QuestionsScreen /> : null}
+        {screen === 'answering' ? <AnsweringScreen /> : null}
+        {screen === 'investigation' ? <InvestigationScreen /> : null}
         {screen === 'table' ? <TableScreen /> : null}
+        {screen === 'finished' ? <FinishedScreen /> : null}
       </ErrorBoundary>
     </>
   )

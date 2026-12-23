@@ -51,19 +51,22 @@ not pretend otherwise until a device run says so.**
 | **M5** | Capacitor Android shell, installs beside V1 | ✅ merged — device gate **open** |
 | **M6** | PWA: installable, honest offline shell | ✅ merged |
 | **M7** | Release readiness and the signing decision | ✅ merged — upload key is owner action |
-| **M8** | Parity on devices, then retire V1 | ⬜ **harness landed; 0 of 21 rows played** |
+| **M8** | Parity on devices, then retire V1 | 🟨 **16 of 21 rows implemented; 0 played on a device** |
 
-**Where V2 actually is:** three screens (home, lobby, a read-only table) and 543
+**Where V2 actually is:** eight screens (onboarding, home, lobby, questions, answering,
+the case board, the finished screen, and the read-only table for a V1-relay host) and 611
 translation keys per language. Against the 21 flows V1 ships today, the checklist records
-**0 parity, 2 verified in CI, 6 partial and 13 missing** — question authoring, answering,
-the pass-the-phone handoff, distribution, the board, the package viewer, chat, the Joker
-accusation, the will, elimination, victory, settings and resume-after-kill are not built.
+**0 parity, 2 verified in CI, 16 partial and 3 missing** — every gameplay flow is
+implemented and tested over the host wire, but none has been played on a phone, and a phone
+still cannot host a room (#125). Settings/audio, resume of a live match, and the
+device-side host are the three rows still missing.
 
 That inventory is not prose; it is generated and graded:
 
 - [`docs/qa/PARITY_MATRIX.md`](docs/qa/PARITY_MATRIX.md) — the generated matrix
 - [`docs/qa/parity-checklist.json`](docs/qa/parity-checklist.json) — the checklist as data
 - [`docs/qa/PARITY_RUNBOOK.md`](docs/qa/PARITY_RUNBOOK.md) — the device session procedure
+- [`docs/migration/V1_TO_V2_MIGRATION.md`](docs/migration/V1_TO_V2_MIGRATION.md) — what was migrated, where, and what is left
 - [`docs/migration/V2_IMPLEMENTATION_PLAN.md`](docs/migration/V2_IMPLEMENTATION_PLAN.md) — the plan and the gates
 
 V1 remains the shipped product: same package (`com.detectivegenius`), same APK, same

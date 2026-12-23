@@ -1,4 +1,6 @@
 import { HttpPollTransport } from '../transport/HttpPollTransport'
+import { HostApiTransport } from '../transport/hostApi'
+import type { HostIntent } from '../transport/hostApi'
 import type { MatchTransport } from '../transport/types'
 import { clearResume, saveResume } from './resume'
 import { useSession } from './session'
@@ -60,6 +62,8 @@ export function normaliseHostAddress(raw: string): string | null {
 }
 
 let active: MatchTransport | null = null
+/** The V2 transport, when the room speaks `/api/v2/*` instead of V1's relay. */
+let activeHost: HostApiTransport | null = null
 
 export interface LanJoinDeps {
   /** Injection seam for tests; production uses the real HTTP transport. */
@@ -145,5 +149,91 @@ export function leaveLan(): void {
     active.close()
     active = null
   }
+  activeHost = null
   clearResume()
+}
+
+/** Injection seam for tests; production builds the real transport. */
+export interface HostJoinDeps {
+  readonly createTransport?: (baseUrl: string, nickname: string, pin: string) => HostApiTransport
+}
+
+/**
+ * Joins a V2 host: the room that runs the canonical engine and answers with a
+ * per-player projection.
+ *
+ * A room needs its pin as well as its address — the address is where the host is,
+ * the pin is which room it is. The host refuses a join without it, and the client
+ * shows that refusal instead of pretending to be in a lobby.
+ */
+export async function joinHostRoom(
+  address: string,
+  nickname: string,
+  pin: string,
+  deps: HostJoinDeps = {},
+): Promise<JoinResult> {
+  const baseUrl = normaliseHostAddress(address)
+  if (baseUrl === null || pin.trim() === '') return { ok: false, reason: 'invalid' }
+
+  leaveLan()
+  const transport =
+    deps.createTransport?.(baseUrl, nickname, pin.trim()) ??
+    new HostApiTransport(baseUrl, nickname, pin.trim())
+  try {
+    await transport.connect()
+  } catch {
+    transport.close()
+    return { ok: false, reason: 'unreachable' }
+  }
+
+  active = transport
+  activeHost = transport
+
+  transport.subscribeStatus((status) => {
+    useSession.getState().setConnection(status)
+  })
+
+  let remembered = false
+  transport.subscribeHost({
+    onView: (view) => {
+      useSession.getState().setHost(view)
+      if (remembered) return
+      remembered = true
+      saveResume({
+        address: displayAddress(baseUrl),
+        nickname,
+        playerId: transport.playerId,
+        roomCode: view.roomPin,
+      })
+    },
+    onEvents: (events) => {
+      useSession.getState().pushEvents(events)
+    },
+    onStatus: (status) => {
+      useSession.getState().setConnection(status)
+    },
+  })
+
+  useSession.getState().setConnectionError(null)
+  useSession.getState().goToLobby('', nickname)
+  return { ok: true }
+}
+
+/** Sends a game intent to the active V2 host, translating a refusal into state. */
+export async function sendHostIntent(intent: HostIntent): Promise<boolean> {
+  if (activeHost === null) return false
+  try {
+    await activeHost.sendIntent(intent)
+    return true
+  } catch (error) {
+    useSession
+      .getState()
+      .setActionError(error instanceof Error ? error.message : 'intent refused')
+    return false
+  }
+}
+
+/** The active V2 transport, for the chat panel to learn its own identity. */
+export function activeHostTransport(): HostApiTransport | null {
+  return activeHost
 }
