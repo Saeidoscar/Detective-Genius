@@ -11,6 +11,16 @@ All notable changes to Detective Genius are documented here. This changelog foll
 
 ### Added
 
+- **A host you can run.** `scripts/run-v2-host.sh` compiles `HostMain` (the same
+  `DetectiveHostServer` + `HostHttpGateway` + `EmbeddedHttpServer` the suites drive) and prints
+  `DG_HOST_READY pin=… port=… ip=…`. Phones join it with the V2 client, so a full match is playable
+  today with a laptop as the host — every flow from questions to the Joker reveal.
+- **Cross-language integration proof.** `apps/client/src/test/live-host-integration.test.ts` drives the
+  *shipped* `HostApiTransport` against a real `HostMain` process over sockets: four seats, ready, start,
+  sealed questions, anonymous answers, the board, a guess the host settles, and a private chat that
+  reaches only its recipient. Skipped unless `DG_HOST_URL` is set; run recorded in
+  `docs/operations/HOST_FROM_LAPTOP.md` §3. `host-http` grew a twelfth test for `HostMain`'s argument
+  handling (a typo must refuse, not host on the wrong port).
 - **V2 can play a game again.** The client now speaks the host's `/api/v2` wire and renders the whole
   loop: first-run onboarding (V1's seven rule cards), lobby with ready/start, three-question authoring,
   anonymous answering, the case board (round, host deadline, remaining mistakes, four mysteries,

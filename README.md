@@ -58,8 +58,9 @@ the case board, the finished screen, and the read-only table for a V1-relay host
 translation keys per language. Against the 21 flows V1 ships today, the checklist records
 **0 parity, 2 verified in CI, 16 partial and 3 missing** — every gameplay flow is
 implemented and tested over the host wire, but none has been played on a phone, and a phone
-still cannot host a room (#125). Settings/audio, resume of a live match, and the
-device-side host are the three rows still missing.
+still cannot host a room (#125) — a laptop can, with `./scripts/run-v2-host.sh`, so a
+full match is playable today. Settings/audio and resume of a live match are the two rows
+still missing.
 
 That inventory is not prose; it is generated and graded:
 

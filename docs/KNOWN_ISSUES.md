@@ -145,10 +145,10 @@ The client now renders all four phases in tests (`language.test.tsx` covers `lob
 **CLI-2 — Resume after process kill does not yet resume the authenticated seat.** `high` · *partially implemented*
 `src/state/resume.ts` persists host address, nickname, the player ID and room code, but not the new server-issued session token. The transport therefore cannot prove ownership of the old seat after process death. Do not persist bearer credentials casually; design a safe token storage/rotation flow and verify it on device. No match state is cached.
 
-**CLI-3 — Most flows are unbuilt.** `high`. Present: home, lobby, a table stub. Absent: question authoring, answering, handoff gates, mystery board, package viewer, secret accusation, will, elimination, victory, settings.
+**CLI-3 — Two flows are unbuilt, and the rest are unplayed.** `high` · *narrowed (2026-12-17)*. Present: onboarding, home, lobby, question authoring, answering, the case board (four mysteries, accusation, will, package, evidence), chat, victory, and a runnable host. Absent: settings/audio (SET-1) and resume of a live match (RESUME-1). Nothing on this list has been played on a phone (PAR-1).
 
 **CLI-4 — "Create room" is a dead end.** `medium` · ✅ **CLOSED (2026-12-17)**
-The control is disabled and described: hosting from V2 does not exist yet, and the note says so and points at the LAN join section and the V1 app. A button that opens an empty lobby was worse than one that explains itself.
+The control is disabled and described: hosting *from this device* does not exist yet. A button that opens an empty lobby was worse than one that explains itself. Since 2026-12-17 a room can be hosted from a computer (`scripts/run-v2-host.sh`), and the note can point there while the in-app host (#125) is built.
 *Evidence:* `screens.test.tsx` → "does not offer to host a room this build cannot host" (disabled, `toHaveAccessibleDescription`, click leaves the screen on home).
 
 **CLI-5 — `InMemoryTransport` is only reachable from tests.** `low`. Correct today; note it so it is not mistaken for a production path.

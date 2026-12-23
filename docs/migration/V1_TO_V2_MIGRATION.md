@@ -59,16 +59,19 @@ which is the project's own definition (a row reaches `parity` only with a record
 | Public/private chat with the host deciding delivery | `ui/components/ChatPanel.tsx` | `src/test/game-screens.test.tsx` |
 | Game over: winner, Joker reveal, wills, full evidence | `ui/screens/FinishedScreen.tsx` | `src/test/game-screens.test.tsx` |
 | Join by address + room pin | `ui/screens/HomeScreen.tsx`, `state/lanJoin.ts` | `src/test/lobby-home.test.tsx` |
+| A runnable host (laptop) + ready line | `networking/.../server/HostMain.kt`, `scripts/run-v2-host.sh` | `host-http` suite (12), `live-host-integration.test.ts` |
 
 Every assertion in `game-screens.test.tsx` reads the **JSON body the client sent**, not the text it
 rendered: a button that looks right and sends nothing would fail.
 
 ## What is still missing, and why it is not hidden
 
-1. **HOST-1 — a device can host.** The client speaks to a V2 host; the JVM host (`DetectiveHostServer`)
-   exists and its HTTP gateway is tested over real sockets, but nothing on Android opens that server yet
-   (issue #125). Until a foreground service does, a phone can join a host that runs on a computer, and
-   cannot open a room itself. This is the single largest remaining gap, and the next slice.
+1. **HOST-1 — a phone can host.** The authoritative host now runs: `./scripts/run-v2-host.sh` starts
+   `DetectiveHostServer` + `HostHttpGateway` + `EmbeddedHttpServer` on a computer, prints the address and
+   pin, and the shipped client played a full round against it over one socket
+   (`apps/client/src/test/live-host-integration.test.ts`). **A match is playable today** — with a laptop
+   as the host. What is missing is a foreground service inside the APK that starts the same three
+   objects on the phone itself (issue #125), so a match needs no computer.
 2. **SET-1 — settings (sound, haptics).** No audio/haptics layer exists in V2, so there is nothing to
    switch. A screen of dead switches would be worse than none.
 3. **RESUME-1 — resume a live match.** The address, nickname and host-assigned `playerId` are remembered

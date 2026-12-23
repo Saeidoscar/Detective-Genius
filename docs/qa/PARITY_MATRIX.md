@@ -46,7 +46,7 @@ Status key: ✅ parity (device run recorded) · 🟦 verified in CI (an executed
 | 18. `SET-1` | Settings: sound and haptic switches, remembered across launches | `screen-settings`<br>[`index.html`](../../app/src/main/assets/www/index.html)<br>[`SETTINGS_SWITCHES.md`](../SETTINGS_SWITCHES.md) | — | ⬜ missing | CLI-3 |
 | 19. `RESUME-1` | Resume an in-progress case after the app is killed | `#loadSavedModal`<br>`resumeActiveCase()`<br>`saveActiveCaseState()`<br>[`index.html`](../../app/src/main/assets/www/index.html) | — | ⬜ missing | CLI-2 |
 | 20. `INSTALL-1` | V2 installs beside V1 and never overwrites it | [`build.gradle.kts`](../../app/build.gradle.kts)<br>[`build-apk.sh`](../../build-apk.sh) | [`check-shell.mjs`](../../apps/client/scripts/check-shell.mjs) <sub>CI: Android shell (Capacitor)</sub><br>[`build.gradle`](../../apps/client/android/app/build.gradle) | 🟦 verified in CI | V-2 |
-| 21. `HOST-1` | Host authority: one state, projected per player, no Joker leak | `syncRoomStateToNetwork()`<br>`handleIncomingActionOnHost()`<br>[`index.html`](../../app/src/main/assets/www/index.html) | — | ⬜ missing | HOST-01 |
+| 21. `HOST-1` | Host authority: one state, projected per player, no Joker leak | `syncRoomStateToNetwork()`<br>`handleIncomingActionOnHost()`<br>[`index.html`](../../app/src/main/assets/www/index.html) | `lobby`<br>`investigation`<br>`finished`<br>[`HostMain.kt`](../../networking/src/main/kotlin/com/detectivegenius/networking/server/HostMain.kt)<br>[`run-v2-host.sh`](../../scripts/run-v2-host.sh)<br>[`HostHttpGateway.kt`](../../networking/src/main/kotlin/com/detectivegenius/networking/server/HostHttpGateway.kt)<br>[`live-host-integration.test.ts`](../../apps/client/src/test/live-host-integration.test.ts) <sub>CI: React client</sub> | 🟨 partial | HOST-01 |
 | 22. `PWA-1` | Web build is installable and opens with no network | — | [`e2e.mjs`](../../tests/pwa/e2e.mjs) <sub>CI: PWA behaviour (real Chromium)</sub><br>[`check-pwa.mjs`](../../apps/client/scripts/check-pwa.mjs) <sub>CI: React client</sub><br>[`sw.js`](../../apps/client/public/sw.js) | 🟦 verified in CI | V-4 |
 
 ## Notes
@@ -71,7 +71,7 @@ Status key: ✅ parity (device run recorded) · 🟦 verified in CI (an executed
 - **SET-1** — V2 has no settings screen and no audio/haptics layer, so there is nothing to switch yet.
 - **RESUME-1** — V2 has no persistence of any kind: a reload loses the session, the room and the match.
 - **INSTALL-1** — Static proof only: the package id, namespace and Capacitor appId are com.detectivegenius.online and CI rejects com.detectivegenius. Nobody has yet installed both APKs on one handset.
-- **HOST-1** — V2 has no host server. The M4 browser-host prototype was a NO-GO (ADR-0009). V1's own host leaks the Joker to every caller, so V1 is not a parity target here — it is a defect to not reproduce.
+- **HOST-1** — The authoritative host runs: `scripts/run-v2-host.sh` starts DetectiveHostServer + HostHttpGateway + EmbeddedHttpServer, and the shipped client transport played a round against it on one socket (join, ready, start, questions, answers, board, guess verdict, private chat). One state, projected per player; only the Joker receives the database. Still missing: hosting inside the APK (#125) and a device run.
 - **PWA-1** — V1 never had this. The shell opens offline; offline *play* does not exist (CLI-6), and the web build has no multiplayer at all (V-4).
 
 ## Exempt surfaces

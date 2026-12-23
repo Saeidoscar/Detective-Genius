@@ -393,6 +393,40 @@ private fun testServerWithoutAGatewaySaysSo() {
     }
 }
 
+/**
+ * `HostMain` is the only way a human starts a host, so its argument handling is
+ * tested too: a typo that silently hosts on the wrong port is a support ticket.
+ */
+private fun testHostMainParsesItsArguments() {
+    val defaults = com.detectivegenius.networking.server.HostMain.parseArgs(emptyArray())
+    expect(defaults.port == 8099, "the default port is 8099, got ${defaults.port}")
+    expect(defaults.pin == null, "no pin means 'pick one', got ${defaults.pin}")
+
+    val explicit = com.detectivegenius.networking.server.HostMain.parseArgs(
+        arrayOf("--pin", "DG-1234", "--port", "0", "--nick", "Ana", "--room", "The Attic")
+    )
+    expect(explicit.pin == "DG-1234", "the pin must be kept verbatim")
+    expect(explicit.port == 0, "port 0 means 'let the OS pick'")
+    expect(explicit.hostNick == "Ana", "the host's name is theirs")
+    expect(explicit.roomName == "The Attic", "the room name is theirs")
+
+    expect(
+        runCatching { com.detectivegenius.networking.server.HostMain.parseArgs(arrayOf("--port", "nope")) }.isFailure,
+        "a non-numeric port is refused, not defaulted"
+    )
+    expect(
+        runCatching { com.detectivegenius.networking.server.HostMain.parseArgs(arrayOf("--nonsense")) }.isFailure,
+        "an unknown argument is refused"
+    )
+    expect(
+        runCatching { com.detectivegenius.networking.server.HostMain.parseArgs(arrayOf("--pin")) }.isFailure,
+        "a flag with no value is refused"
+    )
+
+    val pin = com.detectivegenius.networking.server.HostMain.randomPin()
+    expect(Regex("^DG-[0-9]{4}$").matches(pin), "a generated pin looks like V1's, got $pin")
+}
+
 fun main() {
     println("=== STARTING V2 HOST-HTTP SUITE ===")
 
@@ -428,6 +462,9 @@ fun main() {
 
     testServerWithoutAGatewaySaysSo()
     println("✓ testServerWithoutAGatewaySaysSo passed")
+
+    testHostMainParsesItsArguments()
+    println("✓ testHostMainParsesItsArguments passed")
 
     println("=== ALL V2 HOST-HTTP TESTS PASSED ===")
 }

@@ -53,8 +53,8 @@ Notes that matter:
   is fine; publishing an update from this repository is not (see
   [`docs/OWNER_ACTIONS.md`](../OWNER_ACTIONS.md) A1–A2).
 - **The V2 preview is a different app** (`com.detectivegenius.online`), so it
-  installs *alongside* this one instead of replacing it. It now renders the whole game loop and
-  **cannot host** — it can only join a V1 room. Its APK is built by CI
+  installs *alongside* this one instead of replacing it. It renders the whole game loop and
+  **cannot host by itself** — host from a laptop (§3) and join from the phones. Its APK is built by CI
   (`shell-apk-<sha>` artifact under *Actions → CI → Android shell (Capacitor)*,
   kept 7 days). Install it only if you want to see the new client.
 
@@ -86,97 +86,69 @@ the usual causes are listed in [§4](#4-troubleshooting).
 
 ---
 
-## 3. Host from the laptop (what works, and what does not)
+## 3. Host from the laptop (a V2 room, with the real engine)
 
-Short version: **a laptop can host a room today, but not a whole game.** The
-lobby, joining and chat work; guest questions and answers do not reach a
-browser-based host. That is measured, not assumed — see the table below.
-
-### 3.1 Start the host server
-
-The repository ships a small Node server that serves the V1 UI and speaks the
-room protocol (`web-preview/server.js`, port 3000):
+**A laptop can now host a full V2 match.** `scripts/run-v2-host.sh` starts the same
+authoritative host the tests drive — `DetectiveHostServer` (rules), `HostHttpGateway`
+(per-player projections) and `EmbeddedHttpServer` (sockets) — and prints the address
+and pin your phones need.
 
 ```bash
-cd ~/Detective-Genius          # wherever you cloned it
-node web-preview/server.js
-# Detective Genius Portrait Preview Server running on http://0.0.0.0:3000
+cd ~/Detective-Genius
+./scripts/run-v2-host.sh --pin DG-1234
+# ==> compiling the host (first run takes ~30 s)
+# Detective Genius host
+#   join address : 192.168.1.20
+#   port         : 8099
+#   room pin     : DG-1234
+# DG_HOST_READY pin=DG-1234 port=8099 ip=192.168.1.20
 ```
 
-Find the laptop's LAN address (PowerShell): `ipconfig | findstr /i "IPv4"` →
-e.g. `192.168.1.20`.
+On each phone: install the V2 test APK (release page, `v2.0.0-test.*`), enter the
+address and the pin, and join. The laptop's own player joins like anyone else —
+open the same address from the laptop with a browser? No: the V2 **web build**
+cannot reach a plain-HTTP host (ADR-0009), so the laptop is the host and the phones
+are the players.
 
-Now — **on the laptop** — open `http://192.168.1.20:3000` (your own LAN address,
-not `localhost`: the app writes the address it is loaded from into the room card,
-and `localhost` would show a useless one). Create a room there
-(**«ساخت پرونده جدید (میزبانی)»** / *Host a new case*). The lobby shows the room
-id, and the network card shows the address the phones should type. Leave the
-terminal running; it is the server.
+What this gives you today:
 
-### 3.2 Make the laptop reachable from the phones (WSL2)
-
-WSL2 has its own NAT address that phones cannot route to, so forward the port
-from Windows. **In PowerShell as Administrator:**
-
-```powershell
-# 1. WSL's current address (it changes after `wsl --shutdown`)
-wsl hostname -I          # e.g. 172.28.145.33  -> take the FIRST address
-
-# 2. Forward Windows:3000 to WSL:3000
-netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=3000 `
-      connectaddress=172.28.145.33 connectport=3000
-
-# 3. Let the LAN in (Private profile only — do not open this on public Wi-Fi)
-New-NetFirewallRule -DisplayName "Detective Genius 3000" -Direction Inbound `
-  -Protocol TCP -LocalPort 3000 -Action Allow -Profile Private -RemoteAddress LocalSubnet
-
-# 4. Your laptop's LAN address — this is what guests type
-ipconfig | findstr /i "IPv4"
-```
-
-Then on each guest phone, in the V1 app's join screen, enter
-`LAPTOP_IP:3000` (for example `192.168.1.20:3000`) and the room id.
-
-To undo the forwarding later:
-
-```powershell
-netsh interface portproxy delete v4tov4 listenaddress=0.0.0.0 listenport=3000
-Remove-NetFirewallRule -DisplayName "Detective Genius 3000"
-```
-
-*Alternative:* Windows 11 22H2+ can use **mirrored networking**
-(`%UserProfile%\.wslconfig` → `[wsl2] networkingMode=mirrored`, then
-`wsl --shutdown`). With that, WSL shares the laptop's interfaces and step 2 is
-unnecessary — the phone reaches the laptop's IP directly. If port forwarding
-misbehaves, this is the cleaner path.
-
-### 3.3 What actually works
-
-Measured on 2026-12-17 against `web-preview/server.js` (join → poll → action):
-
-| Action | Result |
+| Flow | Works from a laptop-hosted room |
 | --- | --- |
-| Host publishes its state (`POST /api/sync`) | ✅ 200 |
-| Guest joins (`POST /api/join`) | ✅ 200, and the guest appears in the host's poll |
-| Guest sends chat | ✅ appears in the room state for everyone |
-| Guest reveals a package / advances a round | ✅ applied by the server |
-| **Guest submits a question or an answer** | ❌ accepted with 200 but **never appears in the state** — silently dropped |
+| Join, lobby, ready, start | ✅ |
+| Three sealed questions each | ✅ validated by the engine |
+| Anonymous answering | ✅ dealt by the engine |
+| The case board, four mysteries, guesses | ✅ the host decides right/wrong |
+| Joker accusation, elimination, wills | ✅ engine rules, 45 s will window |
+| Public and private chat | ✅ host-delivered, private only to its recipient |
+| Victory and the Joker reveal | ✅ |
 
-Why: the browser host drains guest actions through the *native* bridge
-(`window.DetectiveNative.drainPendingActions`), which does not exist in a
-browser, and the Node preview keeps no pending-action queue for question/answer
-payloads. So a laptop-hosted room is good for **join flow, lobby, chat and UI
-testing**, and will stall when the game needs questions and answers.
+Measured on 2026-12-17 in this repository: the shipped client transport
+(`apps/client/src/transport/hostApi.ts`) joined a `HostMain` process, took four
+seats through questions, answers, the board, a guess verdict and a private chat —
+`apps/client/src/test/live-host-integration.test.ts`, run with
+`DG_HOST_URL=http://127.0.0.1:8099 DG_HOST_PIN=DG-1234 npx vitest run src/test/live-host`.
 
-This file (`web-preview/server.js`) is scheduled for deletion at M8 (REPO-1,
-SEC-07): it is a third implementation of the room protocol. The fix is not to
-extend it, it is the V2 host — see [§5](#5-what-is-coming).
+Both machines must be on the same Wi-Fi (or the phone's hotspot), and the laptop
+must allow inbound TCP on the port it printed. On WSL2, forward the port first —
+the same `netsh` recipe as before, with your port instead of 3000:
 
-### 3.4 Can a laptop join a phone-hosted room instead?
+```powershell
+wsl hostname -I          # e.g. 172.28.145.33 — take the FIRST address
+netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=8099 `
+      connectaddress=172.28.145.33 connectport=8099
+New-NetFirewallRule -DisplayName "Detective Genius 8099" -Direction Inbound `
+  -Protocol TCP -LocalPort 8099 -Action Allow -Profile Private -RemoteAddress LocalSubnet
+```
 
-No. The phone's host server (`EmbeddedHttpServer`) serves only the API, not the
-app's files, and its UI lives inside the app. A laptop browser has nothing to
-load. Use the phone app, or the V2 preview (which can join but not host).
+### 3.1 Limits, stated plainly
+
+- **The host does not survive a reboot of whoever started it.** Ctrl-C ends the room;
+  the match is in memory only.
+- **The V1 preview server (`web-preview/server.js`, port 3000) is not this.** It is a
+  state relay with no rules, it drops guest questions and answers, and it is
+  scheduled for deletion at M8. Use `run-v2-host.sh` for V2 clients.
+- **A phone still cannot host** (`#125`): the client speaks the wire, the laptop runs
+  the engine. Hosting from the phone needs a foreground service inside the APK.
 
 ---
 
@@ -196,11 +168,10 @@ load. Use the phone app, or the V2 preview (which can join but not host).
 
 ## 5. What is coming
 
-The laptop story becomes first-class when the **V2 host** lands (register item
-B1, in progress): an engine-backed host on the same HTTP contract, publishing a
-guest-visible projection, with authoritative elimination and timers. At that
-point "host from a laptop" is a supported role rather than a preview, and the V2
-client already speaks the protocol today — it can join a V1 room right now.
+The remaining gap is **hosting from the phone** (`#125`): a foreground service that
+starts the same `DetectiveHostServer` inside the APK, so a match needs no laptop at
+all. Everything the laptop host does today will move into the app unchanged —
+the client, the wire and the rules are already the same code.
 
 Until then: **the phone is the host.** That is not a limitation of the network,
 it is where the authoritative server lives in the shipped version.
