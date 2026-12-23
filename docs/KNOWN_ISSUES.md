@@ -298,6 +298,65 @@ exactly one.
 
 ---
 
+## V2 play-test defects fixed (2026-12-17)
+
+Five defects came back from playing the V2 test build rather than from a suite.
+All five are fixed in the offline (pass-the-phone) build first and are shared with
+the LAN host where the fix is a rule.
+
+**V2-14 — The Joker's dossier listed questions and not answers.** `high` · ✅ **CLOSED (2026-12-17)**
+Played report: "the joker database does not include answers. Which is wrong … Joker
+should know everything." The engine had been building `allAnswers` and
+`WireEncoding` had been sending it; the investigation screen rendered
+`allQuestions` only, so the Joker held a list of mysteries instead of a dossier.
+The screen now pairs every question with the answers it received, names their
+authors and answerers, and prints every package with both texts.
+*Evidence:* `bash scripts/verify-suites.sh --kotlin` → `testJokerDatabaseCarriesAnswers` (six seats, twelve questions, twelve answers, four packages, no blank text); `npm test --prefix apps/client` → `game-screens.test.tsx` ("prints every answer under the question it belongs to").
+
+**V2-15 — The Joker got no official letter on becoming the Joker.** `medium` · ✅ **CLOSED (2026-12-17)**
+The role was announced by nothing at all: a database section appearing halfway down
+the board. The engine now issues a `JokerLetter` at `assignJoker` — recipient,
+nickname, room pin, the Joker's own number, issue time — and `WireEncoding` sends
+it only to the Joker. The client renders it as a sealed, foldable letter on the
+question, answering and investigation screens; the words are translated, the facts
+come from the host.
+*Evidence:* `EngineTestSuite.testJokerReceivesACommissionLetter` (issued with the role, addressed by name, equal to the Joker's target, absent from a detective's view, survives `restoreFromSnapshot`); `game-screens.test.tsx` (letter renders, folds, reopens, never shown to a detective).
+
+**V2-16 — The collective accusation penalty fired once per match.** `high` · ✅ **CLOSED (2026-12-17)**
+Played report: "the half elimination system after accusing the right joker only
+happens once … the next right joker accuser does not get eliminated." The check
+compared the lifetime set of correct accusers with `ceil(original players / 2)`,
+which stays true forever once it has fired, so later accusers were never judged.
+The threshold is now half of the detectives still hunting
+(`max(1, ceil(active detectives / 2))`) and the comparison is against the current
+*wave* — correct accusers who have neither already paid nor been eliminated.
+Six seats: the first wave of three is eliminated, then the two survivors leave a
+wave size of one, so the next correct accusation takes the fourth and reaches the
+Joker's target. The paid set is in the snapshot, so a restore cannot re-charge
+anybody.
+*Evidence:* `EngineTestSuite.testCollectivePenaltyRepeatsInWaves` (second wave in the same match, same elimination reason, Joker victory at the target), plus the re-derived expectations in `testSnapshotAndRestoreWithNewRules`.
+
+**V2-17 — A pass-the-phone case had no chat at all.** `high` · ✅ **CLOSED (2026-12-17)**
+Played report: "there is no public or private chatrooms. Need to add both." The
+local transport refused the intent and the panel was not rendered. Chat is now
+host state with one audience rule for both hosts, `ChatLog` in engine-core:
+public lines belong to the room, private lines to exactly their sender and
+recipient. Lines travel in the per-player projection, so the seat holding the
+phone sees the room plus their own whispers, and the LAN host now uses the same
+object (its inlined copy is gone).
+*Evidence:* `local-game.test.ts` ("carries a public room and a private line, decided by the host" — the sender reads their line, the recipient reads it after the hand-over, a third detective never does; "refuses a chat line with nothing in it"); `EngineTestSuite.testChatLogKeepsPrivateLinesPrivate`; `verify-suites.sh --kotlin` → `PASS host-http` (`testPrivateChatIsDeliveredOnlyToItsRecipient`).
+
+**V2-18 — The phone went hand to hand whether or not anybody needed it.** `medium` · ✅ **CLOSED (2026-12-17)**
+Played report: "pass the phone should be able to chose who to pass to, right now it
+goes hand to hand, sometimes a player doesn't need to get the phone." The holder
+now names the next recipient: `passPhone(targetId)` on the local host, a seat list
+in the turn bar (marking seats that are out of the case), a quick "pass the phone
+on" for the next playable detective, and "I am not ⟨name⟩" on the cover. The
+control is available in every stage, not only during the investigation.
+*Evidence:* `local-game.test.ts` ("hands the phone to the seat the holder names, skipping the ones in between", including a refused unknown seat); `local-ui.test.tsx` ("lets the holder pass the phone in every stage").
+
+---
+
 ## Tracking on GitHub
 
 | ID | Issue | Severity | Title |

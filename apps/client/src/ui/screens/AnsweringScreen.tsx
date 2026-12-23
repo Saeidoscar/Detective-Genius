@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { JokerLetter } from '../components/JokerLetter'
 import { LanguageSwitch } from '../components/LanguageSwitch'
 import { sendHostIntent } from '../../state/lanJoin'
 import { useSession } from '../../state/session'
@@ -30,6 +31,8 @@ export function AnsweringScreen() {
         <div className="dg-spacer" />
         <LanguageSwitch />
       </header>
+
+      <JokerLetter host={host} />
 
       <p className="dg-muted">{t('v2_answering_intro')}</p>
 

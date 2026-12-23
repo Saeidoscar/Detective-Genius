@@ -6,6 +6,7 @@ import { sendHostIntent } from '../../state/lanJoin'
 import { isLocalTable } from '../../state/localGame'
 import { useSession } from '../../state/session'
 import { ChatPanel } from '../components/ChatPanel'
+import { JokerLetter } from '../components/JokerLetter'
 import { LanguageSwitch } from '../components/LanguageSwitch'
 import { LocalTurnBar } from '../components/LocalTurn'
 import type { HostView } from '../../transport/hostApi'
@@ -75,6 +76,76 @@ function SuspectPicker({
   )
 }
 
+/**
+ * The Joker's dossier: every question *with the answer it received*.
+ *
+ * Reported from play: "the joker database does not include answers. Which is
+ * wrong … Joker should know everything." The host was already sending them; this
+ * screen printed the questions only, which is a list of mysteries rather than a
+ * dossier. Each question now carries its answers, and each package carries both
+ * texts and both names — the two halves of the assignment the Joker is trying to
+ * reconstruct from the other side of the table.
+ */
+function JokerDossier({ database }: { readonly database: HostView['jokerCompleteDatabase'] }) {
+  const { t } = useTranslation()
+  if (database === null) return null
+
+  return (
+    <section className="dg-panel" aria-labelledby="joker-db-heading">
+      <h3 className="dg-heading" id="joker-db-heading">
+        {t('v2_joker_database')}
+      </h3>
+      <p className="dg-muted">{t('v2_joker_database_intro')}</p>
+
+      <h4 className="dg-heading">{t('joker_dossier_questions')}</h4>
+      <ul className="dg-list" data-testid="joker-dossier-questions">
+        {database.allQuestions.map((question) => {
+          const answers = database.allAnswers.filter((answer) => answer.questionId === question.id)
+          return (
+            <li key={question.id} className="dg-panel">
+              <p className="dg-eyebrow">
+                {t('joker_dossier_question_by', { name: question.authorNickname })}
+              </p>
+              <p>{question.text}</p>
+              {answers.length === 0 ? (
+                <p className="dg-muted">{t('joker_dossier_no_answer')}</p>
+              ) : (
+                answers.map((answer) => (
+                  <p key={answer.id}>
+                    <span className="dg-eyebrow">
+                      {t('joker_dossier_answer_by', { name: answer.answererNickname })}
+                    </span>{' '}
+                    {answer.text}
+                  </p>
+                ))
+              )}
+            </li>
+          )
+        })}
+      </ul>
+
+      <h4 className="dg-heading">{t('joker_dossier_packages')}</h4>
+      <ul className="dg-list" data-testid="joker-dossier-packages">
+        {database.allPackages.map((pkg) => (
+          <li key={pkg.id} className="dg-panel">
+            <p className="dg-eyebrow">
+              {t('joker_dossier_package_line', {
+                author: pkg.authorNickname,
+                answerer: pkg.answererNickname,
+              })}
+            </p>
+            {pkg.questions.map((question, index) => (
+              <p key={`${pkg.id}-${index}`}>
+                {question} — {pkg.answers[index] ?? t('joker_dossier_no_answer')}
+              </p>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 export function InvestigationScreen() {
   const { t } = useTranslation()
   const language = useLanguage()
@@ -99,6 +170,9 @@ export function InvestigationScreen() {
         <div className="dg-spacer" />
         <LanguageSwitch />
       </header>
+
+      {/* The Joker's commission arrives before anything else on this screen. */}
+      <JokerLetter host={host} />
 
       {eliminated ? (
         <p className="dg-error" role="alert">
@@ -223,19 +297,7 @@ export function InvestigationScreen() {
       </section>
 
       {host.isJoker && host.jokerCompleteDatabase !== null ? (
-        <section className="dg-panel" aria-labelledby="joker-db-heading">
-          <h3 className="dg-heading" id="joker-db-heading">
-            {t('v2_joker_database')}
-          </h3>
-          <p className="dg-muted">{t('v2_joker_database_intro')}</p>
-          <ul className="dg-list">
-            {host.jokerCompleteDatabase.allQuestions.map((question) => (
-              <li key={question.id}>
-                {question.authorNickname}: {question.text}
-              </li>
-            ))}
-          </ul>
-        </section>
+        <JokerDossier database={host.jokerCompleteDatabase} />
       ) : null}
 
       {host.pendingWill === null ? null : (
@@ -347,10 +409,15 @@ export function InvestigationScreen() {
       )}
 
       {/*
-        A local table has nobody to message — everyone is holding the same
-        phone — so the chat panel is replaced by the hand-over control.
+        Chat works in both rooms and both modes: the public room everybody can
+        read, and a private line to one detective. On a local table the host
+        still decides the audience, so a private line only appears on the screen
+        of the seat it belongs to.
       */}
-      {isLocalTable() ? <LocalTurnBar /> : <ChatPanel />}
+      <ChatPanel />
+
+      {/* A local table also needs the hand-over control, under the chat. */}
+      {isLocalTable() ? <LocalTurnBar /> : null}
     </main>
   )
 }

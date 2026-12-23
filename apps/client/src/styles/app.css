@@ -599,6 +599,69 @@ select.dg-input { cursor: pointer; }
 
 [data-dg-theme='light'] .dg-turnbar { background: rgba(255, 255, 255, 0.94); }
 
+/* --- the Joker's commission ------------------------------------------------ */
+
+/*
+ * A letter, not a banner: warm paper, a rule under the address, and a seal line
+ * at the foot. It has to read as a document somebody wrote and folded, because
+ * that is the whole point of handing the role over on paper.
+ */
+.dg-letter {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--dg-space-3);
+  padding: var(--dg-space-4) var(--dg-space-4) var(--dg-space-3);
+  border: 1px solid rgba(194, 162, 90, 0.42);
+  border-radius: var(--dg-radius-lg);
+  background:
+    linear-gradient(180deg, rgba(194, 162, 90, 0.13), rgba(194, 162, 90, 0.04) 45%, transparent),
+    var(--dg-ink-panel);
+  box-shadow: var(--dg-shadow-md);
+  text-wrap: pretty;
+}
+
+.dg-letter::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(194, 162, 90, 0.22);
+  border-radius: calc(var(--dg-radius-lg) - 6px);
+  pointer-events: none;
+}
+
+.dg-letter__title {
+  margin: 0;
+  font-family: var(--dg-font-display);
+  font-size: clamp(1.4rem, 6vw, 1.9rem);
+  line-height: 1.2;
+  color: var(--dg-gold-bright);
+}
+
+.dg-letter__address {
+  margin: 0;
+  padding-bottom: var(--dg-space-2);
+  border-bottom: 1px solid rgba(194, 162, 90, 0.3);
+  font-style: italic;
+}
+
+.dg-letter__seal {
+  margin: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dg-gold);
+}
+
+.dg-letter--folded {
+  padding: var(--dg-space-2) var(--dg-space-3);
+}
+
+.dg-letter--folded .dg-row {
+  align-items: center;
+  gap: var(--dg-space-3);
+}
+
 /* A compact control still needs a 44px touch target on a phone. */
 .dg-btn--compact {
   min-width: 2.75rem;

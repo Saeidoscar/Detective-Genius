@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { JokerLetter } from '../components/JokerLetter'
 import { LanguageSwitch } from '../components/LanguageSwitch'
 import { sendHostIntent } from '../../state/lanJoin'
 import { readProfile, SAVED_QUESTION_COUNT } from '../../state/profile'
@@ -40,6 +41,9 @@ export function QuestionsScreen() {
         <div className="dg-spacer" />
         <LanguageSwitch />
       </header>
+
+      {/* The Joker learns the role here, before the first question is written. */}
+      <JokerLetter host={host} />
 
       <p className="dg-muted">{t('v2_questions_intro')}</p>
 

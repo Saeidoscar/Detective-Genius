@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { ConnectionState, MatchView } from '../transport/types'
-import type { HostChatEvent, HostEvent, HostView } from '../transport/hostApi'
+import type { HostChatEvent, HostChatMessage, HostEvent, HostView } from '../transport/hostApi'
 import { isChatEvent } from '../transport/hostApi'
 import i18n, { setLanguage, type Language } from '../i18n'
 import { initialScreen } from './onboarding'
@@ -41,8 +41,15 @@ interface SessionState {
   readonly match: MatchView | null
   /** The host's projection, when the connection speaks `/api/v2/*`. */
   readonly host: HostView | null
-  /** Chat delivered by the host, newest last. Private and public in one list. */
+  /** Chat this player may read, newest last. Private and public in one list. */
   readonly chat: readonly HostChatEvent[]
+  /**
+   * Letters already folded away, keyed by `<room pin>:<player id>`.
+   *
+   * The Joker's commission is a document, not a toast: it must stay readable,
+   * but it must not sit on top of the board every time the phone changes hands.
+   */
+  readonly readLetters: readonly string[]
   /** The last refusal from the host, already translated to a key or sentence. */
   readonly actionError: string | null
   readonly connectionError: string | null
@@ -60,6 +67,10 @@ interface SessionState {
   setHost: (host: HostView) => void
   pushEvents: (events: readonly HostEvent[]) => void
   pushChat: (message: HostChatEvent) => void
+  /** Replaces the chat with the lines the host says this player may read. */
+  setChat: (messages: readonly HostChatMessage[]) => void
+  /** Folds a document away, or opens it again. */
+  setLetterFolded: (key: string, folded: boolean) => void
   setActionError: (message: string | null) => void
   setConnectionError: (message: string | null) => void
   setConnection: (connection: ConnectionState) => void
@@ -100,6 +111,7 @@ export const useSession = create<SessionState>()((set) => ({
   match: null,
   host: null,
   chat: [],
+  readLetters: [],
   actionError: null,
   connectionError: null,
   connection: 'connected',
@@ -118,6 +130,7 @@ export const useSession = create<SessionState>()((set) => ({
       match: null,
       host: null,
       chat: [],
+      readLetters: [],
       actionError: null,
       connectionError: null,
       connection: 'connected',
@@ -130,6 +143,7 @@ export const useSession = create<SessionState>()((set) => ({
       match: null,
       host: null,
       chat: [],
+      readLetters: [],
       actionError: null,
       connectionError: null,
       connection: 'connected',
@@ -158,6 +172,20 @@ export const useSession = create<SessionState>()((set) => ({
       return { chat }
     }),
   pushChat: (message) => set((state) => ({ chat: [...state.chat, message].slice(-MAX_CHAT) })),
+  setChat: (messages) =>
+    set({
+      // The host is the authority on the audience, so this replaces rather than
+      // merges: a line the host no longer offers is a line this player may not read.
+      chat: messages.map((message) => ({ ...message, type: 'chat' as const })).slice(-MAX_CHAT),
+    }),
+  setLetterFolded: (key, folded) =>
+    set((state) =>
+      folded
+        ? state.readLetters.includes(key)
+          ? {}
+          : { readLetters: [...state.readLetters, key] }
+        : { readLetters: state.readLetters.filter((entry) => entry !== key) },
+    ),
   setActionError: (actionError) => set({ actionError }),
   setConnectionError: (connectionError) => set({ connectionError }),
   setConnection: (connection) => set({ connection }),

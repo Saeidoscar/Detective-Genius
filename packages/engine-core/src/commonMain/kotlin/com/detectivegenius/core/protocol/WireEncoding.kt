@@ -17,7 +17,12 @@ import com.detectivegenius.core.model.*
  */
 object WireEncoding {
 
-    fun encodeView(view: ClientPlayerViewDto): Map<String, Any?> {
+    /**
+     * @param chat the lines this player may read. Chat is host state, not engine
+     *   state, so it arrives as a parameter — but it leaves through this one
+     *   allowlist, so neither host can forget to filter it.
+     */
+    fun encodeView(view: ClientPlayerViewDto, chat: List<ChatMessageDto> = emptyList()): Map<String, Any?> {
         val privateToJoker = view.isJoker || view.phase == GamePhase.FINISHED
         val out = linkedMapOf<String, Any?>(
             "playerId" to view.playerId,
@@ -87,12 +92,25 @@ object WireEncoding {
                 linkedMapOf<String, Any?>("playerId" to it.playerId, "deadlineSeconds" to it.deadlineSeconds)
             },
             // "You are the Joker" is your own fact, not a leak.
-            "isJoker" to view.isJoker
+            "isJoker" to view.isJoker,
+            // Only the lines this player may read: a private message between two
+            // other detectives is filtered out by the sender's `ChatLog`.
+            "chatMessages" to chat.map { encodeChat(it) }
         )
 
         // Joker-only material. Omitted entirely — not zeroed, not nulled — so a
         // detective's payload cannot even tell that the field exists.
         if (view.isJoker) {
+            val letter = view.jokerLetter
+            out["jokerLetter"] = letter?.let {
+                linkedMapOf<String, Any?>(
+                    "recipientId" to it.recipientId,
+                    "recipientNickname" to it.recipientNickname,
+                    "roomPin" to it.roomPin,
+                    "jokerTarget" to it.jokerTarget,
+                    "issuedAtEpochMillis" to it.issuedAtEpochMillis
+                )
+            }
             out["jokerCompleteDatabase"] = view.jokerCompleteDatabase?.let { db ->
                 linkedMapOf<String, Any?>(
                     "allQuestions" to db.allQuestions.map {
@@ -132,6 +150,17 @@ object WireEncoding {
         }
         return out
     }
+
+    fun encodeChat(message: ChatMessageDto): Map<String, Any?> = linkedMapOf(
+        "id" to message.id,
+        "senderId" to message.senderId,
+        "senderNickname" to message.senderNickname,
+        "recipientId" to message.recipientId,
+        "text" to message.text,
+        "timestamp" to message.timestamp
+        // senderAvatarId stays host-side: the panel shows a nickname, and an
+        // avatar id is a device-level fact nobody needs from a chat line.
+    )
 
     fun encodePublicPackage(pkg: PublicRevealedPackage): Map<String, Any?> = linkedMapOf(
         "packageId" to pkg.packageId,
@@ -189,15 +218,7 @@ object WireEncoding {
             "playerId" to packet.will.playerId,
             "willType" to packet.will.willType
         )
-        is ServerPacket.ChatDelivered -> linkedMapOf<String, Any?>(
-            "type" to "chat",
-            "id" to packet.message.id,
-            "senderId" to packet.message.senderId,
-            "senderNickname" to packet.message.senderNickname,
-            "recipientId" to packet.message.recipientId,
-            "text" to packet.message.text,
-            "timestamp" to packet.message.timestamp
-        )
+        is ServerPacket.ChatDelivered -> encodeChat(packet.message) + mapOf("type" to "chat")
         is ServerPacket.TypingDelivered -> linkedMapOf<String, Any?>(
             "type" to "typing",
             "senderId" to packet.typing.senderId,

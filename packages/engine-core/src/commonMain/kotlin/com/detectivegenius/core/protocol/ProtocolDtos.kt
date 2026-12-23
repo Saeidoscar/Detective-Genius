@@ -4,6 +4,7 @@ import com.detectivegenius.core.model.ChallengeType
 import com.detectivegenius.core.model.EliminationReason
 import com.detectivegenius.core.model.GamePhase
 import com.detectivegenius.core.model.JokerCompleteDatabase
+import com.detectivegenius.core.model.JokerLetter
 import com.detectivegenius.core.model.PlayerRole
 import com.detectivegenius.core.model.PublicRevealedPackage
 import com.detectivegenius.core.model.RoundState
@@ -94,6 +95,7 @@ data class ClientPlayerViewDto(
     // Joker & Will properties
     val isJoker: Boolean = false,
     val jokerCompleteDatabase: JokerCompleteDatabase? = null, // ONLY non-null for authenticated Joker!
+    val jokerLetter: JokerLetter? = null, // the Joker's commission — ONLY for the Joker
     val jokerTarget: Int = 0,
     val eligibleEliminationCount: Int = 0,
     val jokerStatus: String = "ACTIVE",

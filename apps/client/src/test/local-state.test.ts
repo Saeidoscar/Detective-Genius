@@ -60,10 +60,13 @@ describe('local game state', () => {
     const host = activeLocalHost()
     host?.revealTurn()
     expect(await sendHostIntent({ type: 'heartbeat' })).toBe(true)
-    // A refusal is surfaced as an action error rather than thrown at the screen.
-    const ok = await sendHostIntent({ type: 'chat', text: 'hello' })
-    expect(ok).toBe(false)
-    expect(useSession.getState().actionError).toMatch(/one room/i)
+    // Chat is a real intent on a local table now, and what the seat may read is
+    // whatever the host hands back in the projection.
+    expect(await sendHostIntent({ type: 'chat', text: 'hello' })).toBe(true)
+    expect(useSession.getState().chat.map((line) => line.text)).toEqual(['hello'])
+    // A refusal is still surfaced as an action error rather than thrown at the screen.
+    expect(await sendHostIntent({ type: 'chat', text: '   ' })).toBe(false)
+    expect(useSession.getState().actionError).toMatch(/empty/i)
   })
 
   it('forgets everything when the table is left', async () => {

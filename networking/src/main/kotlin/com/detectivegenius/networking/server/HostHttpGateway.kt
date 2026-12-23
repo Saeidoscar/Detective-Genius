@@ -348,7 +348,8 @@ class HostHttpGateway(
      */
     // Projection and event encoding live in engine-core (`WireEncoding`), so the
     // LAN host and the on-device local host disclose exactly the same fields.
-    fun encodeView(view: ClientPlayerViewDto): Map<String, Any?> = WireEncoding.encodeView(view)
+    fun encodeView(view: ClientPlayerViewDto): Map<String, Any?> =
+        WireEncoding.encodeView(view, chat = host.chatVisibleTo(view.playerId))
     private fun encodePublicPackage(pkg: PublicRevealedPackage): Map<String, Any?> = WireEncoding.encodePublicPackage(pkg)
     private fun encodeEvent(packet: ServerPacket): Map<String, Any?> = WireEncoding.encodeEvent(packet)
 

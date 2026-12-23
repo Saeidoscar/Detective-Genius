@@ -275,6 +275,28 @@ describe('the local host as a host', () => {
     expect(host.turn?.awaitingHandover).toBe(true)
   })
 
+  it('hands the phone to the seat the holder names, skipping the ones in between', async () => {
+    // Reported from play: the phone went hand to hand, and a detective who had
+    // nothing to do still got it. The holder now chooses.
+    const host = await deal()
+    await writeQuestions(host)
+    await writeAnswers(host)
+
+    host.passPhone('s1')
+    host.revealTurn()
+    host.passPhone('s5')
+    expect(host.playerId).toBe('s5')
+    expect(host.turn?.awaitingHandover).toBe(true)
+
+    // s2, s3 and s4 never got the phone.
+    host.passPhone('s2')
+    expect(host.playerId).toBe('s2')
+
+    // Naming a seat that is not at this table does nothing at all.
+    host.passPhone('nobody')
+    expect(host.playerId).toBe('s2')
+  })
+
   it('lifts the cover once per hand', async () => {
     const host = await deal()
     const turns: boolean[] = []
@@ -286,9 +308,43 @@ describe('the local host as a host', () => {
     expect(turns.at(-1)).toBe(false)
   })
 
-  it('refuses chat at a table where everybody is in the room', async () => {
+  it('carries a public room and a private line, decided by the host', async () => {
     const host = await deal()
-    await expect(host.sendIntent({ type: 'chat', text: 'hello' })).rejects.toThrow(/one room/i)
+    host.revealTurn()
+
+    await host.sendIntent({ type: 'chat', text: 'the hall clock is fast' })
+    const publicLines = host.currentView()?.chatMessages ?? []
+    expect(publicLines).toHaveLength(1)
+    expect(publicLines[0]?.text).toBe('the hall clock is fast')
+    expect(publicLines[0]?.recipientId).toBeNull()
+
+    await host.sendIntent({ type: 'chat', text: 'meet me by the piano', to: 's3' })
+    // The sender keeps their own line...
+    expect((host.currentView()?.chatMessages ?? []).map((line) => line.text)).toEqual([
+      'the hall clock is fast',
+      'meet me by the piano',
+    ])
+
+    // ...and the recipient reads it after the phone changes hands...
+    host.passPhone('s3')
+    host.revealTurn()
+    expect((host.currentView()?.chatMessages ?? []).map((line) => line.text)).toEqual([
+      'the hall clock is fast',
+      'meet me by the piano',
+    ])
+
+    // ...but a third detective never does.
+    host.passPhone('s4')
+    host.revealTurn()
+    expect((host.currentView()?.chatMessages ?? []).map((line) => line.text)).toEqual([
+      'the hall clock is fast',
+    ])
+  })
+
+  it('refuses a chat line with nothing in it', async () => {
+    const host = await deal()
+    host.revealTurn()
+    await expect(host.sendIntent({ type: 'chat', text: '   ' })).rejects.toThrow(/empty/i)
   })
 
   it('answers malformed deductions with a reason, not a lost life', async () => {

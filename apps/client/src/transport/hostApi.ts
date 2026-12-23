@@ -98,7 +98,17 @@ export interface HostQuestionView {
 
 export interface HostDatabaseView {
   readonly allQuestions: readonly { id: string; authorNickname: string; text: string }[]
-  readonly allAnswers: readonly { id: string; answererNickname: string; text: string }[]
+  /**
+   * `questionId` is what lets the dossier print an answer *under* its question.
+   * Without it the Joker had a list of answers floating free of the questions
+   * they belong to — which is half a dossier.
+   */
+  readonly allAnswers: readonly {
+    id: string
+    questionId: string
+    answererNickname: string
+    text: string
+  }[]
   readonly allPackages: readonly {
     id: string
     authorNickname: string
@@ -107,6 +117,20 @@ export interface HostDatabaseView {
     questions: readonly string[]
     answers: readonly string[]
   }[]
+}
+
+/**
+ * The Joker's commission, as the host issued it.
+ *
+ * The engine writes the facts (who, which case, what number); the words are the
+ * client's, because only the client knows the reader's language.
+ */
+export interface HostJokerLetterView {
+  readonly recipientId: string
+  readonly recipientNickname: string
+  readonly roomPin: string
+  readonly jokerTarget: number
+  readonly issuedAtEpochMillis: number
 }
 
 export interface HostJokerRevealView {
@@ -141,7 +165,21 @@ export interface HostView {
   readonly isJoker: boolean
   /** Present only for the Joker, or once the match has ended. */
   readonly jokerCompleteDatabase: HostDatabaseView | null
+  /** The Joker's own commission letter. Present only for the Joker. */
+  readonly jokerLetter: HostJokerLetterView | null
+  /** Every chat line this player may read, oldest first. */
+  readonly chatMessages: readonly HostChatMessage[]
   readonly jokerReveal: HostJokerRevealView | null
+}
+
+/** One chat line, as a reader sees it. Public when `recipientId` is null. */
+export interface HostChatMessage {
+  readonly id: string
+  readonly senderId: string
+  readonly senderNickname: string
+  readonly recipientId: string | null
+  readonly text: string
+  readonly timestamp: number
 }
 
 /** Events the host queued for this player and delivered on the last poll. */
@@ -150,14 +188,8 @@ export interface HostEvent {
   readonly [key: string]: unknown
 }
 
-export interface HostChatEvent extends HostEvent {
+export interface HostChatEvent extends HostChatMessage, HostEvent {
   readonly type: 'chat'
-  readonly id: string
-  readonly senderId: string
-  readonly senderNickname: string
-  readonly recipientId: string | null
-  readonly text: string
-  readonly timestamp: number
 }
 
 export type HostIntent =
@@ -243,6 +275,39 @@ function parseWill(raw: unknown): HostWillView | null {
   }
 }
 
+/** A chat line is only readable if it has an author and something to say. */
+export function parseChatMessage(entry: unknown): HostChatMessage[] {
+  const row = asRecord(entry)
+  const id = row ? str(row.id) : null
+  const senderId = row ? str(row.senderId) : null
+  const text = row ? str(row.text) : null
+  if (!row || id === null || senderId === null || text === null) return []
+  return [
+    {
+      id,
+      senderId,
+      senderNickname: str(row.senderNickname) ?? '',
+      recipientId: str(row.recipientId),
+      text,
+      timestamp: num(row.timestamp),
+    },
+  ]
+}
+
+function parseJokerLetter(raw: unknown): HostJokerLetterView | null {
+  const row = asRecord(raw)
+  if (!row) return null
+  const recipientId = str(row.recipientId)
+  if (recipientId === null) return null
+  return {
+    recipientId,
+    recipientNickname: str(row.recipientNickname) ?? '',
+    roomPin: str(row.roomPin) ?? '',
+    jokerTarget: num(row.jokerTarget),
+    issuedAtEpochMillis: num(row.issuedAtEpochMillis),
+  }
+}
+
 function parseDatabase(raw: unknown): HostDatabaseView | null {
   const entry = asRecord(raw)
   if (!entry) return null
@@ -262,7 +327,14 @@ function parseDatabase(raw: unknown): HostDatabaseView | null {
       const id = row ? str(row.id) : null
       return id === null
         ? []
-        : [{ id, answererNickname: str(row?.answererNickname) ?? '', text: str(row?.text) ?? '' }]
+        : [
+            {
+              id,
+              questionId: str(row?.questionId) ?? '',
+              answererNickname: str(row?.answererNickname) ?? '',
+              text: str(row?.text) ?? '',
+            },
+          ]
     }),
     allPackages: packages.flatMap((item) => {
       const row = asRecord(item)
@@ -378,6 +450,10 @@ export function parseHostView(raw: unknown): HostView | null {
       : null,
     isJoker: bool(root.isJoker),
     jokerCompleteDatabase: parseDatabase(root.jokerCompleteDatabase),
+    jokerLetter: parseJokerLetter(root.jokerLetter),
+    chatMessages: (Array.isArray(root.chatMessages) ? root.chatMessages : []).flatMap((entry) =>
+      parseChatMessage(entry),
+    ),
     jokerReveal: (() => {
       const reveal = asRecord(root.jokerReveal)
       const jokerPlayerId = reveal ? str(reveal.jokerPlayerId) : null

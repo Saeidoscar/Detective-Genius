@@ -44,6 +44,12 @@ export declare class LocalTable {
   answerWill(playerId: string, willId: string, answerText: string): string | null
   skipWill(playerId: string): string | null
 
+  /**
+   * Sends a chat line as one seat. `recipientId === null` is the public room;
+   * a player id seals the line to that seat and its author.
+   */
+  chat(senderId: string, recipientId: string | null, text: string): string | null
+
   /** Advances the round clock. Returns how many detectives the expiry eliminated. */
   tick(nowEpochMillis: number): string
 
