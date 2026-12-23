@@ -384,13 +384,16 @@ fun testJokerPrivacyAndWillBroadcastingOnWire() {
     server.engine.assignJoker("p1", target = 3)
     c1.startGame()
 
-    // Non-joker clients (c2, c3, c4) must NOT receive joker identity, target, or database
+    // Non-joker clients (c2, c3, c4) must NOT receive joker identity or database —
+    // but the stake (target, count, wave state) is public so a table can plan.
     val c2View = c2.currentView.value!!
     assert(!c2View.isJoker, "c2 must NOT be marked as Joker")
-    assertEquals(0, c2View.jokerTarget, "Non-joker c2 must receive 0 for jokerTarget")
-    assertEquals(0, c2View.eligibleEliminationCount, "Non-joker c2 must receive 0 for eligibleCount")
+    assertEquals(3, c2View.jokerTarget, "c2 sees the Joker's number")
+    assertEquals(0, c2View.eligibleEliminationCount, "c2 sees the running elimination count")
+    assert(!c2View.collectivePenaltyServed, "c2 sees that the half-wave is still armed")
     assert(c2View.jokerReveal == null, "c2 must NOT have jokerReveal before match end")
     assert(c2View.jokerCompleteDatabase == null, "c2 must NOT receive jokerCompleteDatabase")
+    assert(c2View.jokerLetter == null, "c2 must NOT receive the Joker's commission")
 
     // Joker client (c1) receives role and target
     val c1View = c1.currentView.value!!

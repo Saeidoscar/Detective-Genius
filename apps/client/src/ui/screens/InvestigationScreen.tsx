@@ -202,6 +202,26 @@ export function InvestigationScreen() {
             {t('v2_bonus_allowance')} {formatNumber(host.bonusMistakeAllowance, language)}
           </p>
         ) : null}
+
+        {/*
+          The Joker's stake, public to every seat. Reported from play: without
+          the number nobody could see why voting him out by acclamation is
+          suicidal — the wave punishes the whole group at once — so a table
+          would hand him the case without ever knowing the odds.
+        */}
+        <div className="dg-stake" data-testid="joker-stake">
+          <p className="dg-row">
+            <span>{t('board_joker_stake')}</span>
+            <strong className="dg-stake__number">
+              {formatNumber(host.eligibleEliminationCount, language)}
+              {' / '}
+              {formatNumber(host.jokerTarget, language)}
+            </strong>
+          </p>
+          <p className="dg-muted">
+            {host.collectivePenaltyServed ? t('board_wave_served') : t('board_wave_armed')}
+          </p>
+        </div>
       </section>
 
       <section className="dg-panel" aria-labelledby="package-heading">

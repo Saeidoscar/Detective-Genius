@@ -322,19 +322,49 @@ question, answering and investigation screens; the words are translated, the fac
 come from the host.
 *Evidence:* `EngineTestSuite.testJokerReceivesACommissionLetter` (issued with the role, addressed by name, equal to the Joker's target, absent from a detective's view, survives `restoreFromSnapshot`); `game-screens.test.tsx` (letter renders, folds, reopens, never shown to a detective).
 
-**V2-16 — The collective accusation penalty fired once per match.** `high` · ✅ **CLOSED (2026-12-17)**
+**V2-16 — The collective accusation penalty fired once per match *by accident*.** `high` · ✅ **CLOSED (2026-12-17)** · ⚠️ **RULE REVERSED (2026-12-17)**
 Played report: "the half elimination system after accusing the right joker only
 happens once … the next right joker accuser does not get eliminated." The check
 compared the lifetime set of correct accusers with `ceil(original players / 2)`,
-which stays true forever once it has fired, so later accusers were never judged.
-The threshold is now half of the detectives still hunting
-(`max(1, ceil(active detectives / 2))`) and the comparison is against the current
-*wave* — correct accusers who have neither already paid nor been eliminated.
-Six seats: the first wave of three is eliminated, then the two survivors leave a
-wave size of one, so the next correct accusation takes the fourth and reaches the
-Joker's target. The paid set is in the snapshot, so a restore cannot re-charge
-anybody.
-*Evidence:* `EngineTestSuite.testCollectivePenaltyRepeatsInWaves` (second wave in the same match, same elimination reason, Joker victory at the target), plus the re-derived expectations in `testSnapshotAndRestoreWithNewRules`.
+which stays true forever once it has fired, so later accusers were never judged —
+the penalty was spent by arithmetic, not by design.
+*First fix (shipped in `v2.0.0-test.5`, PR #137):* the threshold followed the
+survivors (`max(1, ceil(active detectives / 2))`) and every later group reaching
+it was eliminated, so two waves always finished the Joker.
+*Owner ruling after playing it (2026-12-17):* the wave is meant to fire **exactly
+once per case**. A fixed `ceil(table as dealt / 2)` names the size of the group
+that is punished; the group leaves together once; a `collectivePenaltyServed` flag
+is saved with the case so a restore cannot fire it twice; after it, a correct
+accusation pays the Golden Envelope and costs nothing. The distinction retained
+from this entry is that the one-shot behaviour is now *deliberate and visible*
+(the board says whether the wave is armed or spent) rather than an accident of a
+cumulative counter.
+*Evidence:* `EngineTestSuite.testCollectivePenaltyIsServedOnce` (a fourth correct accuser survives, keeps the bonus, and reaches neither the Joker's target nor a second elimination), `testSnapshotAndRestoreWithNewRules` (the armed flag travels with the case), `game-screens.test.tsx` (the board shows which state the wave is in).
+
+**V2-19 — The rules screen taught a wrong number and never taught the accusation.** `high` · ✅ **CLOSED (2026-12-17)**
+Card 6 said the Joker wins by "2/3 of detectives". The engine's target is two
+thirds of the **whole table**, rounded up — at four seats that is three, i.e.
+every detective, not two. Worse, the accusation and half-wave rule lived on cards
+8–10 and `OnboardingScreen` rendered only 1–7, so no player was ever told the rule
+that punishes mass accusation. Card 6 now prints the real number for every even
+table the engine seats; card 7 folds in the accusation, the once-per-case wave and
+the will; the dead cards' copy is deleted from both locales.
+*Evidence:* `apps/client/src/test/onboarding.test.tsx` renders the card, waits for
+the engine, and asserts the printed pairs are `4→3 6→4 8→6 10→7 12→8 14→10 16→11
+18→12 20→14` — the numbers come from the new `Rulebook` export
+(`ValidationRules.calculateJokerTarget`), not from a table typed into the client.
+
+**V2-20 — The Joker's stake was hidden from the table.** `medium` · ✅ **CLOSED (2026-12-17)**
+`jokerTarget` and `eligibleEliminationCount` were sent only to the Joker (and to
+everyone after the match ended), so no detective could see how close the Joker was
+to winning — and nothing explained why voting him out by acclamation was suicidal.
+Both numbers, plus whether the one-shot half-wave has been spent, are now public on
+every seat's board. The Joker's identity material (dossier, commission letter,
+end-of-match reveal) stays Joker-only, and `testOnlyTheJokerReceivesTheDatabase`
+asserts both halves of that disclosure in one test.
+*Evidence:* `EngineTestSuite.testJokerTargetIsPublicToEveryPlayer` (detective's view
+and the wire allowlist), `host-api.test.ts` (parser), `game-screens.test.tsx` (the
+board prints "2 / 4" and flips to "spent").
 
 **V2-17 — A pass-the-phone case had no chat at all.** `high` · ✅ **CLOSED (2026-12-17)**
 Played report: "there is no public or private chatrooms. Need to add both." The

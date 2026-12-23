@@ -1,4 +1,4 @@
-import type { LocalTable } from './generated/engine.js'
+import type { LocalTable, Rulebook } from './generated/engine.js'
 
 /**
  * Loading the canonical engine into the browser.
@@ -19,6 +19,8 @@ import type { LocalTable } from './generated/engine.js'
  */
 export type LocalEngineModule = {
   readonly LocalTable: new (pin: string, hostId: string, seed: number) => LocalTable
+  /** The rules as data: the numbers the rules screen prints, never derived here. */
+  readonly Rulebook: new () => Rulebook
 }
 
 let pending: Promise<LocalEngineModule> | null = null
@@ -26,6 +28,7 @@ let pending: Promise<LocalEngineModule> | null = null
 export function loadLocalEngine(): Promise<LocalEngineModule> {
   pending ??= import('./generated/engine.js').then((module) => ({
     LocalTable: module.LocalTable,
+    Rulebook: module.Rulebook,
   }))
   return pending
 }

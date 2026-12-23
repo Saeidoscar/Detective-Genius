@@ -48,10 +48,30 @@ const ALLOWED_PREFIXES = ['test/']
  * the field and carries no operator; a rule line does.
  */
 const OPERATOR = /[+\-*/%<>=]/
-const HOST_FIELD = /jokerTarget|eligibleElimination/i
+/**
+ * `collectivePenaltyServed` is host state, exactly like the other two: the host
+ * decides whether the one-shot half-wave has fired, and the board only prints the
+ * verdict. Naming it is parsing; arithmetic on it would still be a rule.
+ */
+const HOST_FIELD = /jokerTarget|eligibleElimination|collectivePenalty/i
 
 export function isHostFieldBinding(line: string): boolean {
   return HOST_FIELD.test(line) && !OPERATOR.test(line.trim().replace(/^readonly /, ''))
+}
+
+/**
+ * Asking the compiled engine for its own numbers is the opposite of deriving them.
+ *
+ * The rules screen has to tell a player how many detectives the Joker needs out at
+ * a six-seat table. Copying that table into TypeScript would be the duplication the
+ * guard exists to stop, so the screen calls `Rulebook` — the exported
+ * `ValidationRules` — and prints what it is given. The call is allowed; the
+ * arithmetic is not, and the guard's own tests prove it still fires on that.
+ */
+const ENGINE_LOOKUP = /\brulebook\.|\bRulebook\b/
+
+export function isEngineLookup(line: string): boolean {
+  return ENGINE_LOOKUP.test(line)
 }
 
 /**
@@ -84,8 +104,15 @@ describe('the rule guard itself', () => {
   it('lets a host field be named, but not computed with', () => {
     expect(isHostFieldBinding('  readonly jokerTarget: number')).toBe(true)
     expect(isHostFieldBinding('    jokerTarget: num(reveal.jokerTarget),')).toBe(true)
+    expect(isHostFieldBinding('  readonly collectivePenaltyServed: boolean')).toBe(true)
     expect(isHostFieldBinding('  const target = playerCount + jokerTarget')).toBe(false)
     expect(isHostFieldBinding('  if (eliminations >= eligibleEliminationCount)')).toBe(false)
+  })
+
+  it('lets the engine be asked for a number, but never re-derives one', () => {
+    expect(isEngineLookup('  target: rulebook.jokerTarget(seats),')).toBe(true)
+    expect(isEngineLookup('  const rulebook = new module.Rulebook()')).toBe(true)
+    expect(isEngineLookup('  const target = Math.ceil(2 * players / 3)')).toBe(false)
   })
 
   it('still catches an injected rule on a code line', () => {
@@ -107,6 +134,7 @@ describe('client contains no game rules', () => {
       lines.forEach((line, index) => {
         if (isCommentLine(line)) return
         if (isHostFieldBinding(line)) return
+        if (isEngineLookup(line)) return
         for (const pattern of FORBIDDEN) {
           if (pattern.test(line)) {
             offenders.push(`${relative}:${index + 1} matches ${pattern} -> ${line.trim()}`)

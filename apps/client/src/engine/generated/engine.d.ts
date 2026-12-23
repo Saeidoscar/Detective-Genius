@@ -15,6 +15,15 @@
  * Regenerate with `./scripts/build-local-engine.sh`; the script also prints the
  * checksum recorded in `ENGINE_BUILD.md`. Never hand-edit `engine.js`.
  */
+/** The rulebook, exported so the rules screen prints the engine's numbers. */
+export declare class Rulebook {
+  jokerTarget(playerCount: number): number
+  collectiveWave(playerCount: number): number
+  minPlayers(): number
+  maxPlayers(): number
+  seatCounts(): number[]
+}
+
 export declare class LocalTable {
   constructor(pin: string, hostId: string, seed: number)
 

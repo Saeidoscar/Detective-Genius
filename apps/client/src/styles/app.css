@@ -599,6 +599,60 @@ select.dg-input { cursor: pointer; }
 
 [data-dg-theme='light'] .dg-turnbar { background: rgba(255, 255, 255, 0.94); }
 
+/* --- the Joker's stake ----------------------------------------------------- */
+
+/*
+ * The number every player can plan against: how many eliminations the Joker
+ * needs, and whether the one-shot half-wave has already been spent. It sits in
+ * the round panel because it is round-level information, not a secret.
+ */
+.dg-stake {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dg-space-2);
+  margin-top: var(--dg-space-3);
+  padding-top: var(--dg-space-3);
+  border-top: 1px solid var(--dg-ink-line);
+}
+
+.dg-stake__number {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.05rem;
+  color: var(--dg-gold-bright);
+  white-space: nowrap;
+}
+
+/* The table-size -> eliminations grid on the rules card. */
+.dg-targets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+  gap: var(--dg-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dg-targets__cell {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--dg-space-1);
+  padding: var(--dg-space-1) var(--dg-space-2);
+  border: 1px solid var(--dg-ink-line);
+  border-radius: var(--dg-radius);
+  background: rgba(194, 162, 90, 0.06);
+  font-variant-numeric: tabular-nums;
+}
+
+.dg-targets__cell dt,
+.dg-targets__cell dd {
+  margin: 0;
+}
+
+.dg-targets__cell strong {
+  color: var(--dg-gold-bright);
+}
+
 /* --- the Joker's commission ------------------------------------------------ */
 
 /*
