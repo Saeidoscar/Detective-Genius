@@ -90,8 +90,10 @@ jobs:
           TAG="$GITHUB_REF_NAME"
 
           cat > "$RUNNER_TEMP/notes.md" <<NOTES
-          **Test build, not a release.** Debug-signed, installs beside V1, and cannot
-          host a match yet (see the audit). Use it to exercise the shell on a phone.
+          **Test build, not a release.** Debug-signed, installs beside V1. It plays a
+          whole pass-the-phone case with no host and no network; hosting *from the
+          phone* is still unavailable (see the audit). Use it to exercise the game on
+          a phone.
 
           | | |
           |---|---|
@@ -111,7 +113,7 @@ jobs:
 
           Then follow \`ANDROID_TEST_INSTRUCTIONS.md\`. What is real and what is not is
           written down in \`docs/qa/ANDROID_TEST_RELEASE_AUDIT.md\`; no device has run
-          this build, and the parity matrix says 0 of 21 rows.
+          this build, and the parity matrix says 0 of 26 rows.
           NOTES
 
           if gh release view "$TAG" > /dev/null 2>&1; then
