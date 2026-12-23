@@ -13,7 +13,8 @@ second implementation of the rules.
 | Kotlin compiler | 2.5.0 (`kotlin-compiler` from npm, or any `kotlinc-js`) |
 | Module | ES module, `-target es2020`, DCE on |
 | Export | `LocalTable` (`com.detectivegenius.bridge.LocalTable`) |
-| Size | 446,414 bytes · ~42 KB gzipped inside the client bundle |
+| Sources | `e17454075d7b81ed23a56b270cfc8d26dc391b8861b518faa4aef2931666363b` |
+| Size | 446,414 bytes as generated, 66 KB gzipped (Vite minifies it to ~42 KB in the lazy chunk) |
 | sha256 | `519ab1b81ef268dcf2787d0951e4339d65256d695950495e83fc8701fa616e9d` |
 
 ## Regenerating
@@ -28,10 +29,11 @@ fetches the pinned compiler from npm into `.engine-toolchain/` (git-ignored) —
 no Gradle and no Android SDK are involved, which is why this can be rebuilt on a
 machine that has never built the app.
 
-`--check` is wired into the `Engine executes on JS + Wasm` CI job. Because the
-build is byte-for-byte deterministic, that step fails whenever the engine sources
-changed without regenerating this file — which is the only way a change to the
-rules could silently fail to reach the offline game.
+Staleness is checked by `scripts/check-local-engine.mjs`, which CI runs in the
+**React client** job. It hashes the engine sources and compares that fingerprint
+with the `Sources` line above — no JVM, no Kotlin, no Gradle — and fails when the
+rules changed without this file being rebuilt. That is the only way a change to
+the rules could silently fail to reach the offline game.
 
 ## Why not build it during `npm run build`
 

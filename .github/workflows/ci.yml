@@ -69,6 +69,14 @@ jobs:
 
       - run: npm ci
 
+      # The pass-the-phone engine is a committed build artifact
+      # (apps/client/src/engine/generated/engine.js, see
+      # scripts/build-local-engine.sh). When the engine sources change without
+      # rebuilding it, the offline game would keep enforcing older rules than
+      # the host — silently. No JVM needed here: this compares fingerprints.
+      - name: Offline engine is built from the current rules
+        run: node scripts/check-local-engine.mjs
+
       - name: Typecheck (strict)
         run: npm run typecheck
 
@@ -356,14 +364,6 @@ jobs:
         run: |
           set -o pipefail
           gradle wasmJsNodeDevelopmentRun --no-daemon --stacktrace --console=plain 2>&1 | tee /tmp/gradle-wasm.log
-
-      # The pass-the-phone engine is a committed build artifact
-      # (apps/client/src/engine/generated/engine.js, see
-      # scripts/build-local-engine.sh). When the engine sources change without
-      # regenerating it, the local game would keep running older rules than the
-      # host — silently. This is the guard against exactly that.
-      - name: Local engine artifact is current
-        run: bash scripts/build-local-engine.sh --check
 
       # A green tick is not evidence that the suite ran; these lines are.
       - name: Report what the platform actually printed

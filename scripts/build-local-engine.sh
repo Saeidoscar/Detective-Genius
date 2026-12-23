@@ -3,8 +3,11 @@
 # Builds the pass-the-phone engine: `packages/engine-core` compiled to JavaScript
 # for the web client, written to `apps/client/src/engine/generated/engine.js`.
 #
-#   ./scripts/build-local-engine.sh           # regenerate the committed artifact
-#   ./scripts/build-local-engine.sh --check   # fail if the committed file is stale
+#   ./scripts/build-local-engine.sh
+#
+# Staleness is checked without a JVM by `scripts/check-local-engine.mjs`, which
+# compares a fingerprint of the engine sources against the one recorded here.
+# That is the check CI runs; it needs neither Gradle nor Kotlin.
 #
 # Why a committed build output: the offline game must work in a browser that has
 # never seen Gradle or a JVM, and the client build (`npm run build`) must not
@@ -29,10 +32,12 @@ ENGINE_VERSION="${ENGINE_VERSION:-2.5.0}"
 OUT="$ROOT/apps/client/src/engine/generated/engine.js"
 TOOLCHAIN="$ROOT/.engine-toolchain"
 BUILD_DIR="$(mktemp -d)"
-MODE="${1:-}"
-
-if [ "$MODE" != "" ] && [ "$MODE" != "--check" ]; then
-  echo "usage: $0 [--check]" >&2
+if [ "${1:-}" = "--check" ]; then
+  echo "note: --check moved to scripts/check-local-engine.mjs (no JVM needed)." >&2
+  exec node "$ROOT/scripts/check-local-engine.mjs"
+fi
+if [ "${1:-}" != "" ]; then
+  echo "usage: $0" >&2
   exit 2
 fi
 
@@ -55,17 +60,29 @@ if [ ! -x "$JAVA_HOME/bin/java" ]; then
 fi
 
 # --------------------------------------------------------- kotlinc-js
+# A candidate is only usable when the JS standard library sits in its ../lib:
+# a `kotlinc-js` from a package that ships the JVM compiler alone looks right and
+# fails three steps later.
+usable() {
+  local bin="$1"
+  [ -n "$bin" ] && [ -x "$bin" ] || return 1
+  [ -f "$(dirname "$bin")/../lib/kotlin-stdlib-js.klib" ]
+}
+
 find_kotlinc() {
-  if [ -n "${KOTLINC_JS:-}" ] && [ -x "${KOTLINC_JS}" ]; then echo "$KOTLINC_JS"; return; fi
-  if command -v kotlinc-js >/dev/null 2>&1; then command -v kotlinc-js; return; fi
-  if [ -n "${KOTLIN_HOME:-}" ] && [ -x "$KOTLIN_HOME/bin/kotlinc-js" ]; then echo "$KOTLIN_HOME/bin/kotlinc-js"; return; fi
+  usable "${KOTLINC_JS:-}" && { echo "$KOTLINC_JS"; return; }
+  usable "${KOTLIN_HOME:-}/bin/kotlinc-js" && { echo "$KOTLIN_HOME/bin/kotlinc-js"; return; }
+  if command -v kotlinc-js >/dev/null 2>&1; then
+    usable "$(command -v kotlinc-js)" && { command -v kotlinc-js; return; }
+  fi
   echo ""
 }
 
 KOTLINC="$(find_kotlinc)"
 if [ -z "$KOTLINC" ]; then
-  if [ ! -x "$TOOLCHAIN/package/bin/kotlinc-js" ]; then
+  if ! usable "$TOOLCHAIN/package/bin/kotlinc-js"; then
     echo "kotlinc-js not found; fetching kotlin-compiler@$ENGINE_VERSION from npm once…"
+    rm -rf "$TOOLCHAIN"
     mkdir -p "$TOOLCHAIN"
     ( cd "$TOOLCHAIN" && npm pack "kotlin-compiler@$ENGINE_VERSION" >/dev/null 2>&1 && tar xzf kotlin-compiler-*.tgz )
   fi
@@ -130,26 +147,28 @@ if ! grep -q 'LocalTable as LocalTable' "$BUILT"; then
 fi
 
 # ------------------------------------------------------------- publish
-if [ "$MODE" = "--check" ]; then
-  if [ ! -f "$OUT" ]; then
-    echo "error: $OUT is missing. Run ./scripts/build-local-engine.sh" >&2
-    exit 1
-  fi
-  if cmp -s "$BUILT" "$OUT"; then
-    echo "PASS: the committed local engine matches the engine sources."
-    echo "      sha256 $(sha256sum "$OUT" | cut -d' ' -f1)"
-    exit 0
-  fi
-  echo "FAIL: the committed local engine is stale." >&2
-  echo "      committed: $(sha256sum "$OUT" | cut -d' ' -f1)" >&2
-  echo "      rebuilt:   $(sha256sum "$BUILT" | cut -d' ' -f1)" >&2
-  echo "      Run ./scripts/build-local-engine.sh and commit the result." >&2
-  exit 1
-fi
-
 mkdir -p "$(dirname "$OUT")"
 cp "$BUILT" "$OUT"
+
+# Record what was built from, so `scripts/check-local-engine.mjs` can tell a
+# stale artifact from a fresh one without needing Kotlin at all.
+FINGERPRINT="$(node "$ROOT/scripts/local-engine-fingerprint.mjs")"
+BYTES="$(wc -c < "$OUT" | tr -d ' ')"
+SHA="$(sha256sum "$OUT" | cut -d' ' -f1)"
+GZIP="$(gzip -9 -c "$OUT" | wc -c | tr -d ' ')"
+
+python3 - "$ROOT/apps/client/src/engine/generated/ENGINE_BUILD.md" "$FINGERPRINT" "$BYTES" "$SHA" "$GZIP" <<'PYDOC'
+import re, sys
+path, fingerprint, size, sha, gzip_size = sys.argv[1:6]
+text = open(path, encoding='utf-8').read()
+text = re.sub(r'\| Size \|.*\|', f'| Size | {int(size):,} bytes as generated, {int(gzip_size)/1024:.0f} KB gzipped (Vite minifies it to ~42 KB in the lazy chunk) |', text)
+text = re.sub(r'\| sha256 \|.*\|', f'| sha256 | `{sha}` |', text)
+text = re.sub(r'\| Sources \|.*\|', f'| Sources | `{fingerprint}` |', text)
+open(path, 'w', encoding='utf-8').write(text)
+PYDOC
+
 echo "wrote $OUT"
-echo "  bytes:  $(wc -c < "$OUT")"
-echo "  sha256: $(sha256sum "$OUT" | cut -d' ' -f1)"
-echo "  gzip:   $(gzip -9 -c "$OUT" | wc -c) bytes"
+echo "  bytes:      $BYTES"
+echo "  sha256:     $SHA"
+echo "  gzip:       $GZIP bytes"
+echo "  sources:    $FINGERPRINT"
