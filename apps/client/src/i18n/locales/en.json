@@ -1101,5 +1101,8 @@
   "studio_equipped_receipt": "{{name}} is on.",
   "studio_inventory_note": "Everything you own is kept even when the catalog changes; an item that disappears falls back to its default instead of leaving a hole.",
   "storage_failed": "Could not save: this device’s storage refused. The change is only on screen.",
-  "common_loading": "Opening the dossier…"
+  "common_loading": "Opening the dossier…",
+  "studio_star_item": "Star {{name}}",
+  "studio_unstar_item": "Remove the star from {{name}}",
+  "studio_no_favorites": "Nothing starred here yet."
 }

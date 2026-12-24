@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   casesRemaining,
   cosmeticsIn,
   equippedItem,
   REACTION_SETS,
+  toggleFavorite,
   unlockState,
   type CosmeticCategory,
   type Inventory,
@@ -28,21 +30,42 @@ export function CosmeticPicker({
   inventory,
   matches,
   onEquip,
+  onChangeInventory,
   preview = 'swatch',
 }: {
   category: CosmeticCategory
   inventory: Inventory
   matches: number
   onEquip: (id: string) => void
+  /** Needed to reflect a star immediately; the star itself persists on its own. */
+  onChangeInventory?: (inventory: Inventory) => void
   /** How the swatch is drawn: a colour field, a glyph row, or a paper line. */
   preview?: 'swatch' | 'glyphs' | 'paper'
 }) {
   const { t } = useTranslation()
-  const items = cosmeticsIn(category)
+  const [starredOnly, setStarredOnly] = useState(false)
+  const all = cosmeticsIn(category)
+  const items = starredOnly ? all.filter((entry) => inventory.favorites.includes(entry.id)) : all
   const active = equippedItem(category, inventory)?.id
 
+  const star = (id: string): void => {
+    onChangeInventory?.(toggleFavorite(inventory, id))
+  }
+
   return (
-    <ul className="dg-cosmetics" data-category={category}>
+    <>
+      <div className="dg-row">
+        <button
+          type="button"
+          className={starredOnly ? 'dg-btn dg-btn--compact dg-btn--gold' : 'dg-btn dg-btn--compact dg-btn--ghost'}
+          aria-pressed={starredOnly}
+          onClick={() => setStarredOnly((value) => !value)}
+        >
+          {t('studio_favorites_only')}
+        </button>
+        {starredOnly && items.length === 0 ? <span className="dg-muted">{t('studio_no_favorites')}</span> : null}
+      </div>
+      <ul className="dg-cosmetics" data-category={category}>
       {items.map((entry) => {
         const state = unlockState(entry, inventory, matches)
         const equipped = active === entry.id
@@ -57,7 +80,7 @@ export function CosmeticPicker({
                 : t('studio_tap_to_equip')
 
         return (
-          <li key={entry.id}>
+          <li key={entry.id} className="dg-cosmetic-cell">
             <button
               type="button"
               className={`dg-cosmetic${equipped ? ' dg-cosmetic--equipped' : ''}${
@@ -96,9 +119,26 @@ export function CosmeticPicker({
                 {t(`cosmetic_rarity_${entry.rarity}`)}
               </span>
             </button>
+            <button
+              type="button"
+              className={
+                inventory.favorites.includes(entry.id)
+                  ? 'dg-cosmetic__star dg-cosmetic__star--on'
+                  : 'dg-cosmetic__star'
+              }
+              aria-pressed={inventory.favorites.includes(entry.id)}
+              aria-label={t(
+                inventory.favorites.includes(entry.id) ? 'studio_unstar_item' : 'studio_star_item',
+                { name: t(entry.nameKey) },
+              )}
+              onClick={() => star(entry.id)}
+            >
+              <span aria-hidden="true">{inventory.favorites.includes(entry.id) ? '★' : '☆'}</span>
+            </button>
           </li>
         )
       })}
-    </ul>
+      </ul>
+    </>
   )
 }

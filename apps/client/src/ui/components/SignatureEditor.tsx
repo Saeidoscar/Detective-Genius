@@ -114,6 +114,7 @@ export function SignatureEditor({
         inventory={inventory}
         matches={matches}
         onEquip={equip}
+        onChangeInventory={onChangeInventory}
       />
 
       <p className="dg-eyebrow">{t('signature_emblem_label')}</p>

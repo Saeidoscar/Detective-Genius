@@ -282,7 +282,12 @@ describe('profile', () => {
     render(wrap(<ProfileScreen />))
 
     await user.click(screen.getByRole('button', { name: /change portrait/i }))
-    await user.click(screen.getByRole('button', { name: /wise owl/i }))
+    // The star beside the tile carries the same name; the tile is the toggle.
+    const owl = screen
+      .getAllByRole('button', { name: /wise owl/i })
+      .find((button) => button.hasAttribute('aria-pressed'))
+    if (owl === undefined) throw new Error('no owl tile')
+    await user.click(owl)
     // Nothing is stored until the draft is worn: a portrait is an identity.
     expect(readProfile().avatarId).toBe('detective')
 

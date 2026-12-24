@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   equipItem,
+  toggleFavoriteAvatar,
   unequipItem,
   type Inventory,
 } from '../../state/cosmetics'
@@ -78,6 +79,15 @@ export function AvatarStudio({
   const wearLayer = (id: string): void => {
     const result = equipItem(inventory, id, matches)
     if (result.ok) onChangeInventory(result.inventory)
+  }
+
+  /**
+   * Starring a face is a bookmark, not a choice: it never changes the draft and
+   * never equips anything, which is why it is a second control on the tile
+   * rather than a long-press. The filter above reads exactly this list.
+   */
+  const star = (avatarId: string): void => {
+    onChangeInventory(toggleFavoriteAvatar(inventory, avatarId))
   }
 
   const removeLayer = (kind: 'avatar-headwear' | 'avatar-accessory'): void => {
@@ -181,8 +191,9 @@ export function AvatarStudio({
           <ul className="dg-avatars" aria-label={t('avatar_tray_label')}>
             {faces.map((avatar) => {
               const selected = draftAvatar === avatar.id
+              const starred = inventory.favoriteAvatars.includes(avatar.id)
               return (
-                <li key={avatar.id}>
+                <li key={avatar.id} className="dg-avatar-cell">
                   <button
                     type="button"
                     className={`dg-avatar${selected ? ' dg-avatar--selected' : ''}`}
@@ -191,6 +202,17 @@ export function AvatarStudio({
                   >
                     <span aria-hidden="true">{avatar.emoji}</span>
                     <span className="dg-avatar__name">{t(`avatar_name_${avatar.id}`)}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={starred ? 'dg-avatar__star dg-avatar__star--on' : 'dg-avatar__star'}
+                    aria-pressed={starred}
+                    aria-label={t(starred ? 'studio_unstar_item' : 'studio_star_item', {
+                      name: t(`avatar_name_${avatar.id}`),
+                    })}
+                    onClick={() => star(avatar.id)}
+                  >
+                    <span aria-hidden="true">{starred ? '★' : '☆'}</span>
                   </button>
                 </li>
               )

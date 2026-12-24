@@ -1472,3 +1472,39 @@ input {
   animation-iteration-count: 1 !important;
   transition-duration: 1ms !important;
 }
+
+/* --- stars: a bookmark on a tile, never a second way to wear it ------------ */
+
+.dg-avatar-cell,
+.dg-cosmetic-cell { position: relative; }
+
+.dg-avatar__star,
+.dg-cosmetic__star {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: rgba(8, 15, 38, 0.55);
+  color: var(--dg-text-muted);
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dg-cosmetic__star { inset-block-start: 6px; inset-inline-end: 6px; }
+.dg-avatar__star:hover,
+.dg-cosmetic__star:hover { color: var(--dg-gold-bright); }
+.dg-avatar__star--on,
+.dg-cosmetic__star--on { color: var(--dg-gold-bright); border-color: var(--dg-gold-deep); }
+.dg-avatar__star:focus-visible,
+.dg-cosmetic__star:focus-visible { outline: 2px solid var(--dg-gold); outline-offset: 2px; }
+
+[data-dg-theme='light'] .dg-avatar__star,
+[data-dg-theme='light'] .dg-cosmetic__star { background: rgba(255, 250, 240, 0.86); color: #5b4b2c; }

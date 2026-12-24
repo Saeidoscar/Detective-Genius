@@ -121,6 +121,7 @@ export function StudioScreen() {
             inventory={inventory.value}
             matches={matches}
             onEquip={equip}
+            onChangeInventory={(next) => inventory.set(next)}
           />
         </section>
       ) : null}
@@ -136,6 +137,7 @@ export function StudioScreen() {
             inventory={inventory.value}
             matches={matches}
             onEquip={equip}
+            onChangeInventory={(next) => inventory.set(next)}
           />
           <h3 className="dg-heading">{t('studio_title_heading')}</h3>
           <p className="dg-muted">{t('studio_title_intro')}</p>
@@ -161,6 +163,7 @@ export function StudioScreen() {
             inventory={inventory.value}
             matches={matches}
             onEquip={equip}
+            onChangeInventory={(next) => inventory.set(next)}
           />
           <h3 className="dg-heading">{t('studio_paper_heading')}</h3>
           <CosmeticPicker
@@ -185,6 +188,7 @@ export function StudioScreen() {
             inventory={inventory.value}
             matches={matches}
             onEquip={equip}
+            onChangeInventory={(next) => inventory.set(next)}
           />
           <h3 className="dg-heading">{t('studio_reactions_heading')}</h3>
           <p className="dg-muted">{t('studio_reactions_note')}</p>
