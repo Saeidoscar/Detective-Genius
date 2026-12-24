@@ -95,12 +95,17 @@ Kept on purpose: `app/` (the shipped V1 app), `design-system/` (compiled into th
 
 ### Cutting the next test build
 
-This snapshot is a candidate for `v2.0.0-test.6`; no tag was pushed from the tidy branch,
-because `release-assets.yml` builds from whatever commit the tag points at and should only
-ever be given a `main` commit that CI has already passed.
+`v2.0.0-test.6` was cut from `main` at `a90f357` (the merge of the V2 profile overhaul) on
+2026-12-24, once that commit had passed all ten CI checks — 8 476 723 bytes, SHA-256
+`e0529231043b0641d8ece432e728e059aff86ad526251347dc9ada6006b64177`, debug-signed, verified
+by `scripts/verify-v2-apk.sh` before it was attached.
+
+The next build is `v2.0.0-test.7`, and the rule is unchanged: the tag goes on a `main`
+commit CI has already passed, never on a working branch.
 
 ```bash
-git tag v2.0.0-test.6 && git push origin v2.0.0-test.6
+git checkout main && git pull --ff-only
+git tag v2.0.0-test.7 && git push origin v2.0.0-test.7
 ```
 
 ### Existing APK artifact
