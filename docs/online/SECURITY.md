@@ -122,6 +122,30 @@ Residual risk, stated rather than hidden: an operator with database access can r
 key, exactly as they can read any row. Encryption at rest is a deployment control (Phase 9);
 what the schema does today is refuse to *share* it — no client route, no log line, no export.
 
+## The socket's authentication, and why the token is not in the URL
+
+A browser's WebSocket API cannot set an `Authorization` header. The three ways around that are
+unequal:
+
+| Approach | Why not (or why) |
+| --- | --- |
+| `?access_token=…` in the URL | A URL lands in access logs, proxy logs, `Referer` headers and browser history. Rejected. |
+| `Sec-WebSocket-Protocol` as a token carrier | Works, but abuses a negotiation header, and a proxy that rewrites or drops it fails confusingly. |
+| **`AUTH` as the first frame, with a deadline** | The token travels in the same body as every other credential, an anonymous connection lives 5 seconds at most, and a client that forgets to authenticate is closed rather than left half-open. Chosen. |
+
+Two consequences are enforced, not assumed: an unauthenticated connection is closed with reason
+`auth_required` after `authTimeout` (5 s), and a `SUBSCRIBE` runs the *same* membership check the HTTP
+read runs — the socket is not a way around a room's door. Every push re-checks membership, so a
+removed player stops receiving frames immediately rather than fading out (`ONL-13` covers what a
+disconnect should *mean*; this phase only guarantees that it is not a way to keep watching).
+
+Per-connection limits (frame size, frame rate, chat rate) are in [`ONLINE_API.md`](ONLINE_API.md).
+They are in-process like every other limit here — `ONL-5` (#153) is the honest owner of that.
+
+Chat is **not** persisted and **not** logged: no table, no audit event, no log line, no frame
+dumped into an error message. It is table talk between the seats of one match, and a process
+restart loses it. That is a deliberate limit, not an accident of the schema.
+
 ## Input, output and SQL
 
 
@@ -154,6 +178,10 @@ what the schema does today is refuse to *share* it — no client route, no log l
 - `match_snapshots` holds the engine's state, including the answer key. It is not an audit
   table and it is not read by anything that answers a player: only `SnapshotCodec` decodes it,
   and only for a restore.
+- Phase 6 adds one event, `match.finished`, for a case the *engine* ended (every mystery solved, or
+  a round clock that decided it) — with the match id, the code, the state version and the engine's
+  reason sentence, never the state. Intents, socket frames and chat lines are not audited: there are
+  hundreds per match and none is an administrative act. Chat is not recorded anywhere at all.
 
 ## Deferred, and why
 

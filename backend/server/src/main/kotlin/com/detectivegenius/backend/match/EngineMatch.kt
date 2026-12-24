@@ -1,6 +1,7 @@
 package com.detectivegenius.backend.match
 
 import com.detectivegenius.core.model.ChallengeType
+import com.detectivegenius.core.model.GamePhase
 import com.detectivegenius.core.model.GameRound
 import com.detectivegenius.core.model.GuessValidationResult
 import com.detectivegenius.core.model.JokerIdentificationResult
@@ -76,6 +77,20 @@ class EngineMatch private constructor(val engine: DetectiveGameEngine) {
 
     /** Resolves an expired round. [round] guards against a stale timer from an earlier round. */
     fun evaluateTimeout(round: GameRound?): List<String> = engine.evaluateRoundTimeout(round)
+
+    /**
+     * Whether the round's deadline has passed.
+     *
+     * The engine's own test, with the clock supplied by the caller so a tick can be made
+     * deterministic in a test instead of waiting five minutes for a round to end.
+     */
+    fun isTimedOut(nowMillis: Long): Boolean = engine.isRoundTimedOut(nowMillis)
+
+    /** The engine finished the case: somebody won, or a round's clock decided it. */
+    val isFinished: Boolean get() = engine.phase == GamePhase.FINISHED
+
+    /** The engine's sentence about why the case ended, for the match row's `end_reason`. */
+    val endReason: String? get() = engine.gameEndReason
 
     val currentRound: GameRound get() = engine.currentRound
 

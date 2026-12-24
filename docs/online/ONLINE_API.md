@@ -244,8 +244,9 @@ The room moves `WAITING → IN_PROGRESS` and records the match in `rooms.current
 
 ### `GET /api/v1/rooms/{code}/match`
 
-The caller's own projection: `{ "matchId", "playerId", "stateVersion", "outcome", "view" }`.
-`outcome` is `null` for a plain read. There is **no** route that takes a player id, so "read
+The caller's own projection:
+`{ "matchId", "playerId", "stateVersion", "outcome", "finished", "view" }`. `outcome` is `null` for
+a plain read, and `finished` is true when the case is over — this view is final. There is **no** route that takes a player id, so "read
 another player's view" is not a check that can be forgotten — the id comes from the session.
 
 `404 ROOM_NOT_FOUND` for a non-member (the same answer an unknown code gets),
@@ -335,6 +336,81 @@ closed (`ABANDONED`, `end_reason = server_restart_no_snapshot` /
 Known limit: the engine's `RoundState` stores absolute deadlines, so a round restored after a
 long outage can already be expired. Timers are evaluated on request (`ADVANCE_TIMEOUTS`), so
 the round resolves on the next action rather than at the instant it expired.
+
+## Realtime (Phase 6)
+
+One WebSocket, one protocol, at `GET /api/v1/ws`. It carries the **same** intents and the **same**
+per-player projections as the HTTP routes — it is a transport, not a second API — and it exists so a
+table sees each other's moves without polling.
+
+### Connecting
+
+A browser's WebSocket API cannot set an `Authorization` header, and a token in a query string ends
+up in every access log on the path. So a connection opens **anonymous** and must send `AUTH` within
+5 seconds:
+
+```json
+{ "type": "AUTH", "accessToken": "<access token>" }
+```
+
+Answer: `{"type":"AUTHENTICATED","accountId":"…","protocolVersion":2}`. No `AUTH` in time closes the
+connection (`1008`, reason `auth_required`); a token that is not a live session closes it with the
+same `SESSION_INVALID`/`SESSION_EXPIRED` code the HTTP routes use (`auth_failed`).
+
+### Frames
+
+Client → server (all text, strict JSON: an unknown field is an error, not a silent no-op):
+
+| `type` | Fields | Effect |
+| --- | --- | --- |
+| `AUTH` | `accessToken` | authenticates the connection (once) |
+| `SUBSCRIBE` | `code` | subscription to that room's current match; membership checked exactly as `GET /match` checks it |
+| `INTENT` | `intent` (the same body the HTTP route takes) | the same `MatchService.intent` call |
+| `CHAT` | `text` (≤ 200 characters) | table talk, broadcast to the match's subscribers |
+| `PING` | — | `PONG` |
+
+Server → client:
+
+| `type` | Meaning |
+| --- | --- |
+| `AUTHENTICATED` | the token was accepted; `protocolVersion` is the engine's |
+| `SUBSCRIBED` | `matchId`, `stateVersion` — then a `STATE` frame |
+| `STATE` | `matchId`, `stateVersion`, `outcome`, `finished`, `view` — **this caller's** projection |
+| `CHAT` | `playerId`, `nickname`, `text`, `at` |
+| `PONG` | answer to `PING` |
+| `ERROR` | `code`, `message`, optionally `matchId`; the connection stays open unless the limit that produced it says otherwise |
+| `CLOSED` | the subscription ended: `match_over` (final `STATE` carries `finished: true`) or `subscription_ended` |
+
+`STATE` frames are authoritative snapshots of `stateVersion`: they are **duplicates when they are
+duplicates**, and a client that ignores any frame whose version it already has is correct. A player
+who sends an `INTENT` receives both the direct reply and the hub's publish for the same version.
+
+### Limits, and what a client should do
+
+| Limit | Value | On exceeding |
+| --- | --- | --- |
+| Anonymous connection | 5 s | close `1008 auth_required` |
+| Frame size | 64 KiB (`maxRequestBytes`, capped) | `ERROR FRAME_TOO_LARGE`, close `1009` |
+| Frames per connection | 120 per 10 s | `ERROR RATE_LIMITED`, close `1013 rate_limited` |
+| Chat | 10 lines per 10 s, ≤ 200 chars | `ERROR RATE_LIMITED` (chat only) / `ERROR INVALID_CHAT` |
+| One match per connection | — | `ERROR ALREADY_SUBSCRIBED` |
+
+A `rate_limited` close is a reconnect-and-slow-down, not a ban: the budget is a fixed window per
+account, like every other limit in this backend (`Retry-After` semantics do not exist on a frame, so
+the `ERROR` message names the seconds).
+
+### Chat is table talk, and it is not stored
+
+Every seat of the match receives it; nobody else does, and it is written to no table, no log line
+and no audit event. A restart loses it — the engine has no chat log, so pretending otherwise would
+need a table this phase does not have. Private channels (a will's question to one player, or
+anything the Joker alone may read) are **not** in this protocol yet; see `ONL-14`.
+
+### What the socket does not do
+
+No match is *started* over the socket (that is still `POST …/start`), no room is joined over it, and
+nothing is pushed for a match this process does not hold. A connection that subscribes to a match
+mid-restore gets the same refusal the HTTP read would give.
 
 ## Error codes
 

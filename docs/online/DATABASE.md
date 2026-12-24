@@ -138,6 +138,25 @@ Deliberately absent: currency ledger, inventory, friendships, clubs, achievement
 documents describe them; the plan names them non-goals for this milestone, and the older
 `docs/architecture/DATA_MODEL.md` is an aspiration, not a schema.
 
+### Why Phase 6 adds no table
+
+The socket added a hub, a clock and a set of frames — none of them persisted, deliberately:
+
+- **Subscriptions** are process state. A row per open socket would be a table that is wrong the
+  moment a client disconnects without saying so, which is the normal way a socket ends. The hub is a
+  map and a lock; a restart closes every socket, and clients reconnect.
+- **Chat** is ephemeral table talk. Storing it would mean a retention rule, a moderation story and a
+  privacy decision about a conversation nobody asked to keep — none of which this phase has. If chat
+  ever becomes durable it will need its own table with its own audience column, and this document
+  will grow a section rather than a note.
+- **The round clock** writes nothing of its own: it resolves a round and then goes through the same
+  path every intent goes through — one state version, one snapshot, one transaction. That is why a
+  clock-resolved round and a player-resolved one are indistinguishable in the trail, which is the
+  property that makes the trail trustworthy.
+
+Empty tables that look like a head start are how schemas rot; the plan's rule is that a table arrives
+with its writer.
+
 ## Secrets
 
 No column in this schema holds a credential. `auth_sessions` holds hashes of 256-bit

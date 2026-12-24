@@ -17,6 +17,7 @@ import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.plugins.defaultheaders.DefaultHeaders
 import com.detectivegenius.backend.ApiEnvelope
 import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.websocket.WebSockets
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.response.respond
@@ -24,6 +25,8 @@ import com.detectivegenius.backend.auth.AuthSurface
 import com.detectivegenius.backend.auth.authRoutes
 import com.detectivegenius.backend.match.MatchSurface
 import com.detectivegenius.backend.match.matchRoutes
+import com.detectivegenius.backend.realtime.RealtimeSurface
+import com.detectivegenius.backend.realtime.realtimeRoutes
 import com.detectivegenius.backend.room.RoomSurface
 import com.detectivegenius.backend.room.roomRoutes
 import io.ktor.server.routing.routing
@@ -31,6 +34,7 @@ import kotlinx.serialization.json.Json
 import org.slf4j.event.Level
 import java.net.URI
 import java.util.UUID
+import kotlin.time.toKotlinDuration
 
 /**
  * Everything the module needs that is not configuration.
@@ -44,6 +48,8 @@ data class ServerDeps(
     val auth: AuthSurface? = null,
     val rooms: RoomSurface? = null,
     val matches: MatchSurface? = null,
+    /** The socket. Present only when matches are: it has nothing to say without them. */
+    val realtime: RealtimeSurface? = null,
 )
 
 /**
@@ -146,6 +152,22 @@ fun Application.detectiveGeniusModule(config: AppConfig, deps: ServerDeps) {
         }
     }
 
+    // The socket (Phase 6). Installed only when the realtime surface is wired, so a process
+    // without a database answers `/api/v1/ws` with the ordinary 404 rather than upgrading a
+    // connection it cannot authenticate.
+    deps.realtime?.let { surface ->
+        install(WebSockets) {
+            // Ktor speaks `kotlin.time.Duration`; the settings speak `java.time`, like the rest of
+            // the backend, so the conversion happens exactly here.
+            pingPeriod = surface.socket.settings.pingPeriod.toKotlinDuration()
+            timeout = surface.socket.settings.timeout.toKotlinDuration()
+            maxFrameSize = surface.socket.settings.maxFrameBytes
+            // No masking on the server side: it is a client obligation, and enabling it here
+            // would only cost CPU re-checking what Ktor already does not require of us.
+            masking = false
+        }
+    }
+
     if (config.corsAllowedOrigins.isNotEmpty()) {
         install(CORS) {
             config.corsAllowedOrigins.forEach { origin ->
@@ -173,5 +195,6 @@ fun Application.detectiveGeniusModule(config: AppConfig, deps: ServerDeps) {
         deps.auth?.let { surface -> authRoutes(surface) }
         deps.rooms?.let { surface -> roomRoutes(surface) }
         deps.matches?.let { surface -> matchRoutes(surface) }
+        deps.realtime?.let { surface -> realtimeRoutes(surface) }
     }
 }

@@ -44,6 +44,13 @@ class MatchService(
     private val matches: MatchRepository = MatchRepository(),
     private val audit: AuditLog = AuditLog(),
     private val clock: Clock = Clock.systemUTC(),
+    /**
+     * Who hears about an accepted mutation: the socket hub, or nobody.
+     *
+     * A nudge rather than a payload — each subscriber pulls its *own* projection when it wakes, so
+     * one player's view can never be fanned out to another.
+     */
+    private val events: MatchEvents = MatchEvents.NONE,
 ) {
 
     /** The live matches of this process, by match id. Empty after a restart, by design. */
@@ -118,6 +125,7 @@ class MatchService(
             stateVersion = 1,
             outcome = "started",
             body = runtime.projection(caller.account.id.toString()),
+            finished = false,
         )
     }
 
@@ -133,6 +141,33 @@ class MatchService(
             stateVersion = match.stateVersion,
             outcome = null,
             body = runtime.projection(caller.account.id.toString()),
+            finished = runtime.isFinished,
+        )
+    }
+
+    /**
+     * A subscriber's own projection, by match id.
+     *
+     * Two differences from [projection], both deliberate: membership is re-checked on every push
+     * (a kicked player stops receiving rather than fading out), and a *finished* match answers
+     * instead of refusing — the socket needs to deliver the final state and then close, and a
+     * `MATCH_NOT_ACTIVE` refusal would leave the client without the ending it is waiting for.
+     */
+    suspend fun projectionFor(matchId: UUID, accountId: UUID): MatchView = io {
+        val match = database.withConnection { connection ->
+            val found = matches.findById(connection, matchId) ?: throw MatchFailure.notFound()
+            val member = rooms.findMember(connection, found.roomId, accountId)
+            if (member == null || !member.present) throw RoomFailure.notFound()
+            found
+        }
+        val runtime = runtimeFor(match)
+        MatchView(
+            matchId = match.id,
+            playerId = accountId.toString(),
+            stateVersion = match.stateVersion,
+            outcome = null,
+            body = runtime.projection(accountId.toString()),
+            finished = !match.status.active || runtime.isFinished,
         )
     }
 
@@ -190,7 +225,12 @@ class MatchService(
             database.inTransaction { connection ->
                 matches.setStateVersion(connection, match.id, nextVersion, now)
                 writeSnapshot(connection, match, runtime, nextVersion, now)
+                // A guess can win the case. The row must say so in the same transaction, or the
+                // match is `IN_PROGRESS` in the database and finished in every projection.
+                finalizeIfFinished(connection, room, match, runtime, nextVersion, now)
             }
+
+            events.published(MatchUpdate(match.id, nextVersion, runtime.isFinished))
 
             MatchView(
                 matchId = match.id,
@@ -198,6 +238,7 @@ class MatchService(
                 stateVersion = nextVersion,
                 outcome = outcome,
                 body = runtime.projection(playerId),
+                finished = runtime.isFinished,
             )
         }
     }
@@ -230,6 +271,56 @@ class MatchService(
         }
 
         runtimes.remove(matchId)
+        events.published(MatchUpdate(matchId, stateVersion = 0, finished = true))
+    }
+
+    /**
+     * One turn of the round clock: resolve the rounds whose time is up.
+     *
+     * This is what replaces "a round only advances when somebody presses something". It walks the
+     * matches *this process holds* — a match is restored the first time it is read, so the clock
+     * never invents state it has not verified — and only pays for a database round trip when a
+     * deadline has actually passed.
+     *
+     * @return how many matches were resolved. Zero is the normal answer, and it must be cheap.
+     */
+    suspend fun tick(): Int = io {
+        var resolved = 0
+        for (matchId in runtimes.keys.toList()) {
+            val runtime = runtimes[matchId] ?: continue
+            val now = clock.instant()
+            val changed = runtime.intentLock.withLock {
+                if (!runtime.isTimedOut(now.toEpochMilli())) return@withLock false
+
+                val loaded = database.withConnection { connection ->
+                    val found = matches.findById(connection, matchId) ?: return@withConnection null
+                    val room = rooms.findRoomById(connection, found.roomId) ?: return@withConnection null
+                    room to found
+                } ?: return@withLock false
+                val (room, match) = loaded
+
+                if (!match.status.active) {
+                    // The row already ended; the runtime is a leftover, not a live match.
+                    runtimes.remove(matchId)
+                    return@withLock false
+                }
+
+                // The engine decides: it may eliminate detectives, start the next round, or end
+                // the case with the Joker as the winner. This code only records what it decided.
+                runtime.evaluateTimeout(runtime.currentRound)
+                val nextVersion = match.stateVersion + 1
+
+                database.inTransaction { connection ->
+                    matches.setStateVersion(connection, match.id, nextVersion, now)
+                    writeSnapshot(connection, match, runtime, nextVersion, now)
+                    finalizeIfFinished(connection, room, match, runtime, nextVersion, now)
+                }
+                events.published(MatchUpdate(match.id, nextVersion, runtime.isFinished))
+                true
+            }
+            if (changed) resolved += 1
+        }
+        resolved
     }
 
     // --- intents -------------------------------------------------------------
@@ -441,6 +532,40 @@ class MatchService(
             engineVersion = engineVersion,
             checksum = SnapshotCodec.checksumOf(envelope),
             stateAsJson = envelope.toString(),
+            now = now,
+        )
+    }
+
+    /**
+     * Records an ending the *engine* reached — every mystery solved, or a round clock that
+     * decided the Joker won.
+     *
+     * Separate from [endMatch] because the actor is not a person: nobody pressed abandon, the
+     * case simply ended. The audit event says which, and the engine's reason is kept as-is.
+     */
+    private fun finalizeIfFinished(
+        connection: Connection,
+        room: RoomRecord,
+        match: MatchRecord,
+        runtime: EngineMatch,
+        stateVersion: Long,
+        now: Instant,
+    ) {
+        if (!runtime.isFinished) return
+        val reason = runtime.endReason ?: "engine_finished"
+        if (!matches.end(connection, match.id, MatchStatus.FINISHED, reason, now)) return
+        rooms.updateStatus(connection, room.id, room.status, RoomStatus.FINISHED, now)
+        audit.record(
+            connection = connection,
+            accountId = room.ownerAccountId,
+            eventType = MatchAuditEvents.MATCH_FINISHED,
+            requestId = null,
+            metadata = mapOf(
+                "matchId" to match.id.toString(),
+                "code" to room.code,
+                "reason" to reason,
+                "stateVersion" to stateVersion,
+            ),
             now = now,
         )
     }
