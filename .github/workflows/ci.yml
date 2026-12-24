@@ -178,29 +178,10 @@ jobs:
               grep -m 8 -E "^e: |FAILURE:|Could not resolve|Could not find|Caused by" /tmp/backend-build.log || true
               grep -A 4 "What went wrong" /tmp/backend-build.log || true
             } | head -14 | while IFS= read -r line; do echo "::error::${line}"; done
-            # A failing *test* prints only a path to an HTML report. Turn the JUnit XML
-            # into annotations as well, so the assertion that failed is in the checks
-            # API rather than in an artifact nobody can open from here.
+            # A failing *test* prints only a path to an HTML report; the script turns
+            # the JUnit XML into annotations so the assertion is in the checks API.
             if ls server/build/test-results/test/*.xml > /dev/null 2>&1; then
-              python3 - <<'PY' || true
-import glob, html, re, sys
-
-emitted = 0
-for path in sorted(glob.glob('server/build/test-results/test/*.xml')):
-    text = open(path, encoding='utf8', errors='replace').read()
-    for hit in re.finditer(
-        r'<testcase name="([^"]*)" classname="([^"]*)"[^>]*>\s*<(failure|error)[^>]*message="([^"]*)"',
-        text,
-    ):
-        name, klass, kind, message = hit.groups()
-        message = html.unescape(message).replace('\n', ' ')[:380]
-        print(f'::error title={klass.rsplit(".", 1)[-1]}.{name}::{message}')
-        emitted += 1
-        if emitted >= 10:
-            sys.exit(0)
-if emitted == 0:
-    print('::error::tests failed but no JUnit failure element was found')
-PY
+              python3 ../scripts/ci/annotate-junit.py server/build/test-results/test || true
             fi
             exit "$status"
           fi
