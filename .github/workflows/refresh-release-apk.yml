@@ -24,6 +24,12 @@ on:
         description: 'Published test tag to copy, e.g. v2.0.0-test.6'
         required: true
         type: string
+  # A dispatch from a tool needs "Actions: write", which a repository-scoped
+  # token does not necessarily have. A tag push is enough permission to start
+  # the same job, and the tag name carries the tag to copy:
+  # `apk-refresh-v2.0.0-test.6`. The trigger tag is scratch — delete it after.
+  push:
+    tags: ['apk-refresh-*']
 
 permissions:
   contents: write
@@ -35,11 +41,22 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      TAG: ${{ inputs.tag }}
+      INPUT_TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
+
+      - name: Resolve which tag to copy
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_TAG:-}" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="${GITHUB_REF_NAME#apk-refresh-}"
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "copying $TAG"
 
       - name: Refuse anything that is not a published test build
         run: |
