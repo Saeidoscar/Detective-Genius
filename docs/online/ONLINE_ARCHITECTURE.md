@@ -151,13 +151,33 @@ a request id that also appears in the log line (`plan §11.1`).
 The LAN host's `/api/v2/*` keeps its meaning; the internet API is `/api/v1/` so no client has to
 guess which contract it is talking to (`plan §4.3`).
 
-## Phase 1 evidence
+## Evidence
+
+### Phase 2 (identity)
+
+| Claim | Evidence |
+|---|---|
+| Every acceptance criterion is a test, against a real PostgreSQL | CI run `51647313047`, job `Backend (Ktor + PostgreSQL)`: **69 cases, 0 failed, 0 skipped** in 5 report files (`AppConfigTest` 13, `ServerHttpTest` 11, `DatabaseMigrationTest` 3, `TokensAndRulesTest` 14, `AuthHttpTest` 28) |
+| Two devices get distinct stable identities | `two devices get distinct, stable identities`, `revoking one device leaves the other signed in` |
+| Restarting the backend does not destroy identities | `an identity survives a restart because it lives in the database` — new pool, new limiter, new service, same tokens |
+| Revoked and expired sessions are rejected | expired access, expired refresh, logout, reuse, foreign-session and suspended-account tests |
+| Reuse revokes the family | `reuse of a rotated refresh token revokes the whole family` (and the trail records each attempt) |
+| No plaintext bearer token in a column, a body or the audit trail | `tokens are stored only as hashes…`, `the failure body never echoes a token`, `the audit trail records… without a token in it` |
+| SQL injection data stays data | `a nickname that looks like SQL is stored as a nickname` (straight at the service, so parameterisation is what is under test) |
+| Rate limits refuse with `Retry-After` | guest, refresh and profile-write limits, each with its own test |
+| The client never puts a bearer token in `localStorage` | client suite, `credentialStore.test.ts` (14 cases); whole client suite 279 passed, 1 skipped; coverage 94.4 / 85.4 / 83.9 / 94.4 against a 90 / 84 / 78 / 90 floor |
+
+What it does **not** prove: that a real browser or phone talks to this backend (there is no
+client transport until Phase 7), that TLS terminates anywhere (Phase 9), or that the rate limiter
+means anything across more than one instance (it does not, by design).
+
+### Phase 1 (foundation)
 
 Not "the code looks right": what a reader can check, and what it does not cover.
 
 | Claim | Evidence |
 |---|---|
-| The backend compiles and its tests run, against a real PostgreSQL | CI run `51641004294`, job `backend` (`Backend (Ktor + PostgreSQL)`): **22 cases, 0 failed, 0 skipped**, in 3 report files — `AppConfigTest` 9, `ServerHttpTest` 11, `DatabaseMigrationTest` 2 |
+| The backend compiles and its tests run, against a real PostgreSQL | CI run `51641004294`, job `backend`: **22 cases, 0 failed, 0 skipped** at the time (the same suite grew to 69 in Phase 2) |
 | The migration is real, and version 1 is what a fresh database gets | `DatabaseMigrationTest` migrates a `postgres:17.2-alpine` service container, asserts `accounts` + `player_profiles` + `flyway_schema_history`, asserts a second `migrate()` applies **0** migrations, and asserts the readiness probe says `ok` |
 | A production process without secrets refuses to start | CI runs the installed distribution with `APP_ENV=production` and no database, and fails the build unless its exit code is exactly `2` |
 | Nothing regressed | All 11 CI jobs pass on the same commit, including suites, parity, secret scan, PWA, shell and APK |
