@@ -1,12 +1,13 @@
 plugins {
-    // No version, on purpose. The root `build.gradle.kts` declares both Kotlin
-    // plugins with `apply false`, which puts them on the build's plugin classpath;
-    // a subproject that names its own version then fails with "already on the
-    // classpath with a different version (2.0.0)". Declaring the id alone uses the
-    // version the build already resolved, which is what `networking/` gets from the
-    // catalog alias and what this module gets from the same classpath entry.
-    id("org.jetbrains.kotlin.jvm")
-    id("org.jetbrains.kotlin.plugin.serialization")
+    // This module belongs to `backend/`, which is its own Gradle build (see
+    // `backend/settings.gradle.kts`), exactly like `packages/engine-core`. It is not
+    // a subproject of the repository root: that build exists to produce the Android
+    // APK, its plugin classpath is AGP and the shell's toolchain, and a Ktor server
+    // needs none of it. Being separate also means the backend never inherits the
+    // root build's Kotlin 2.0.0 — it uses 2.5.0, the compiler `engine-core` already
+    // pins, so Phase 4 can consume the engine without a version bridge.
+    kotlin("jvm") version "2.5.0"
+    kotlin("plugin.serialization") version "2.5.0"
     application
 }
 

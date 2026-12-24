@@ -221,7 +221,8 @@ invent: **the accurate move is to stop at Phase 0 and say so**, which is what th
 ## 10. Decisions proposed for Phase 1
 
 > **Taken in Phase 1** (see [`ONLINE_ARCHITECTURE.md`](ONLINE_ARCHITECTURE.md)): the backend is a
-> Gradle module `:backend` in `backend/server`; it uses the catalog's Kotlin 2.0.0 and the pinned
+> Gradle build rooted at `backend/` (module `:server`), not a subproject of the APK build — the root
+> build's plugin classpath is AGP's, and Phase 1's CI runs proved it cannot host a plain JVM module; it uses the catalog's Kotlin 2.0.0 and the pinned
 > Ktor 2.3.11; Flyway + HikariCP + plain JDBC is the one data layer; one instance, one database, no
 > Redis. The fourth proposal (protocol reuse through `WireEncoding`) is Phase 4 work and is still
 > a proposal.

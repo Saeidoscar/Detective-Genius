@@ -57,7 +57,7 @@ export DATABASE_USER="dg_dev"
 export DATABASE_PASSWORD="<the value from .env>"
 export DB_MIGRATE_ON_START=true
 
-./gradlew :backend:run --no-daemon
+cd backend && gradle run --no-daemon
 ```
 
 Expected log lines: `flyway: N migration(s) applied, schema now 1`, then
@@ -82,7 +82,7 @@ two endpoints.
 ```bash
 export DATABASE_URL="jdbc:postgresql://127.0.0.1:5432/detective_genius"
 export DATABASE_USER=dg_dev DATABASE_PASSWORD="<from .env>"
-./gradlew :backend:test --no-daemon
+cd backend && gradle test --no-daemon
 ```
 
 Without the three variables the database test is skipped and says so; with them it migrates a real

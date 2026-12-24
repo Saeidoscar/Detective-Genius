@@ -158,14 +158,18 @@ jobs:
           gradle-version: '8.14'
 
       - name: Build and test the backend
+        # `backend/` is its own Gradle build (like `packages/engine-core`), so this
+        # runs from there rather than from the repository root.
+        #
         # The log is echoed and, on failure, its first real errors are lifted into
         # `::error::` annotations. That is deliberate: annotations travel over the
         # checks API, so a failure can be read (and fixed) from a client that cannot
         # download this run's log blob.
+        working-directory: backend
         run: |
           set -o pipefail
           set +e
-          gradle :backend:test --no-daemon --stacktrace --console=plain > /tmp/backend-build.log 2>&1
+          gradle test --no-daemon --stacktrace --console=plain > /tmp/backend-build.log 2>&1
           status=$?
           set -e
           tail -n 60 /tmp/backend-build.log
@@ -183,10 +187,10 @@ jobs:
         # covers the parser; this proves the *distribution* exits non-zero.
         run: |
           set -o pipefail
-          gradle :backend:installDist --no-daemon --console=plain > /dev/null
+          ( cd backend && gradle installDist --no-daemon --console=plain > /dev/null )
           set +e
           APP_ENV=production APP_PORT=8080 PUBLIC_BASE_URL=https://api.example.test \
-            BUILD_VERSION=ci ./backend/server/build/install/backend/bin/backend > /tmp/backend-out.log 2>&1
+            BUILD_VERSION=ci ./backend/server/build/install/server/bin/server > /tmp/backend-out.log 2>&1
           status=$?
           set -e
           cat /tmp/backend-out.log

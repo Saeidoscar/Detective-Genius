@@ -8,7 +8,9 @@ capability below is marked with what actually exists. The plan of record is
 ## What exists after Phase 1
 
 ```
-backend/server/                     Gradle module `:backend` (the only backend module so far)
+backend/                            its own Gradle build (not a subproject of the APK build)
+  settings.gradle.kts               plugin + dependency repositories, catalog, `include(":server")`
+  server/
   src/main/kotlin/com/detectivegenius/backend/
     Main.kt                         process entry: validate config → migrate → serve → graceful stop
     AppConfig.kt                    environment → validated AppConfig, all problems reported at once
@@ -41,16 +43,24 @@ deploy/
 
 ## Decisions taken in Phase 1
 
-1. **The backend is a Gradle module of this repository** (`:backend`, directory `backend/server`,
-   added to `settings.gradle.kts`). Gradle already builds the shell and the engine targets, and it
-   is the only build in the tree that resolves Ktor; adding a second build system is forbidden by
-   the plan (§2.3). The Kotlin/JVM plugin comes from the version catalog, like `networking/`.
+1. **The backend is a Gradle build inside this repository, rooted at `backend/`** — the same shape
+   as `packages/engine-core`, and not a subproject of the root build. CI proved why: the root build
+   exists to produce the Android APK, its plugin classpath is AGP plus the shell toolchain, and
+   adding a server to it either forces the server onto the APK's Kotlin 2.0.0 or fails plugin
+   resolution outright (`already on the classpath with a different version`). Root configuration had
+   in fact never run in CI — the engine job runs Gradle from `packages/engine-core`, which is its own
+   build. So: **no Maven/Gradle alternative is introduced** (the plan's §2.3 constraint is about
+   build systems, not about one settings file), the backend reads the repository's single version
+   catalog, and it compiles with Kotlin 2.5.0, the version `engine-core` already pins, so Phase 4
+   can consume the engine without a bridge. It also gives the backend a self-contained build that a
+   Dockerfile can copy without dragging the Android project in.
 2. **Ktor 2.3.11** — the version the catalog has pinned since the Android shell work, not a new
-   pin invented for this phase. Netty engine; no WebSocket plugin is wired yet (Phase 6).
+   pin invented for this phase; the backend's build reads that same catalog. Netty engine; no WebSocket plugin is wired yet (Phase 6).
 3. **Flyway for migrations, HikariCP for pooling, plain JDBC behind them.** One data layer, SQL
    files under `db/migration`, checksums validated on every start, `cleanDisabled`. Nothing mutates
    the schema by inference (plan §8.1).
-4. **Java 21 toolchain**, the JDK the Android shell job already uses in CI.
+4. **Java 21 toolchain**, the JDK the Android shell job already uses in CI. Gradle 8.14, the
+   version the engine job proves.
 5. **The LAN host is not reused as a server.** `networking/` stays as it is: it binds cleartext on
    `0.0.0.0:8099` for a home network and must never be the internet entry point (plan §13.2). Phase
    4 is where the backend consumes `DetectiveHostServer` as a library and the rules stay in
