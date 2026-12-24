@@ -51,9 +51,11 @@ directly rather than trusting the reviewers.
 | Guest creation, per client | 10/hour | Phase 2 — implemented |
 | Refresh, per client | 60/hour | Phase 2 — implemented |
 | Profile writes, per account | 20/minute | Phase 2 — implemented |
-| Room lookup/join | — | Phase 3 |
+| Room creation, per account | 10/hour | Phase 3 — implemented |
+| Room joins, per account | 30/minute | Phase 3 — implemented |
+| Room joins, per client address | 60/minute (2× the account bucket) | Phase 3 — implemented |
 | Chat, game intents | — | Phase 6 |
-| Failed room-code cooldowns | — | Phase 3 |
+| Failed room-code cooldowns | — | inert: an unknown code and a forbidden room are the same 404, and the per-address join bucket already bounds guessing |
 
 In-process and fixed-window, which is honest for one instance and insufficient for
 several. The limiter is injected everywhere it is used, so moving it behind shared state
@@ -61,7 +63,30 @@ is a constructor change, not a refactor. The client key is the remote address: t
 `X-Forwarded-For` before there is a proxy would let any caller choose its own bucket, so
 that stays a Phase 9 change with a proxy to configure.
 
+## A room code is a locator, not a credential
+
+Phase 3's central decision, and the one worth stating in this file. A six-character code
+is short enough to read aloud, which means it is short enough to guess — the honest
+answer is not a longer code, it is to make the code *not be the thing that grants
+access*:
+
+- every room route authenticates first: `401` without a session, whatever the code;
+- membership is checked per account against `room_members`; a signed-in stranger and an
+  unknown code receive the **same** `404 ROOM_NOT_FOUND`, so a code cannot be probed for
+  existence even by someone with an account;
+- guessing is bounded per address as well as per account, because one leaky client IP
+  (a household, a café) should not turn into unlimited guesses;
+- being removed is not a ban and does not become one: the code is not a secret, so
+  treating it as one in either direction would be security theatre.
+
+The code is stored in plain text and appears in `audit_events.metadata` (with capacity and
+membership counts, never tokens), because it is an address, and addresses are things you
+write down. The threat this design does **not** address is a code leaked to a third
+party: they can join if there is a seat — which is why the host can remove them, and why
+Phase 6's live view shows every join.
+
 ## Input, output and SQL
+
 
 - Every statement is parameterised; a nickname that reads like SQL is stored as a nickname,
   and a test asserts the table is still there afterwards.
@@ -80,8 +105,10 @@ that stays a Phase 9 change with a proxy to configure.
   reason, so "was this token ever issued, and what happened to it?" is answerable, which is
   the whole point of keeping rotated rows.
 - `audit_events` records: `account.guest_created`, `session.refreshed`, `session.logout`,
-  `session.revoked`, `session.reuse_detected`, `profile.updated`. It is not a second copy of
-  the profile: field *names* only, never values.
+  `session.revoked`, `session.reuse_detected`, `profile.updated`, and Phase 3's
+  `room.created`, `room.joined`, `room.left`, `room.cancelled`, `room.member_removed`.
+  It is not a second copy of the profile: field *names* only, never values, and room
+  metadata is the code and the seat counts, never a token.
 
 ## Deferred, and why
 

@@ -1,6 +1,6 @@
 # Online API
 
-**Status:** Phase 2. Only identity exists; rooms (Phase 3), matches (Phases 4–6) and the
+**Status:** Phase 3. Identity and rooms exist over HTTP; matches (Phases 4–6) and the
 WebSocket transport (Phase 6) are not built, and this file says nothing about them
 beyond where they will live. Base path is `/api/v1`; the LAN host's `/api/v2` is a
 different contract and is documented in `docs/architecture/`.
@@ -126,6 +126,98 @@ Requires a bearer token. Fields are optional and independent:
 (`RATE_LIMIT_PROFILE_WRITES_PER_MINUTE`) — an authenticated caller is limited by
 account, not by an IP a household might share.
 
+## Rooms
+
+Every room route requires a bearer token. A room code is a **locator**, never a
+credential: it says where the room is, never that you may enter it. So an anonymous
+request is `401`, and a signed-in stranger gets the *same* `404 ROOM_NOT_FOUND` an
+unknown code produces — which is what stops a code from being probed for existence.
+
+Codes are six characters from an alphabet with no `0/O`, `1/I/L` or `U` (read aloud,
+written down, typed by a human).
+
+### `POST /api/v1/rooms`
+
+```json
+{ "capacity": 6, "visibility": "CODE" }
+```
+
+Both fields are optional; defaults come from `ROOM_DEFAULT_CAPACITY` (6) and
+`CODE`. `capacity` must be 4–20 (the engine's `MIN_PLAYERS`/`MAX_PLAYERS`);
+`visibility` accepts `CODE` only — `PUBLIC` is `400 UNSUPPORTED` until a lobby
+exists to list it. `CODE` means "reachable by its code", which is exactly what a
+private room is.
+
+`201 Created`:
+
+```json
+{ "room": { "code": "K7QM2X", "status": "WAITING", "visibility": "CODE",
+            "capacity": 6, "protocolVersion": 1,
+            "createdAt": "…", "expiresAt": "…" },
+  "members": [ { "accountId": "…", "nickname": "Reem", "role": "OWNER",
+                 "ready": false, "joinedAt": "…", "isConnected": false } ] }
+```
+
+The owner is seated by the same insert that creates the room. Limits: 3 rooms owned and
+5 joined, both per account — fixed numbers in `RoomPolicy` for now, promoted to
+settings when play shows they are wrong.
+
+### `GET /api/v1/rooms`
+
+The rooms the caller is still in, newest first. Rooms the caller has left or that have
+expired are not listed — this is a resume list, not history.
+
+### `GET /api/v1/rooms/{code}`
+
+The room and its members. Members only.
+
+### `POST /api/v1/rooms/{code}/join`
+
+Joins, or re-joins if this account already holds a seat (the same seat, not a second
+one — re-joining is how a client recovers from a dropped connection). `200` with the
+room view. Joining a full room, a closed room or an expired room is `409`; the room in
+the message says which.
+
+Not a queue: if the room is full the answer is "full", not "wait".
+
+### `POST /api/v1/rooms/{code}/leave`
+
+`204`. A player's seat is marked left and the seat is available again. When the
+**owner** leaves, the room is cancelled (`CANCELLED`) and emptied in the same
+transaction — a room cannot outlive the person running it, and there is no ownership
+transfer in Phase 3.
+
+### `POST /api/v1/rooms/{code}/close`
+
+`204`. Owner only. Cancels the room and marks every seat left. A second close is `409
+ROOM_NOT_ACTIVE`: closing is not idempotent, because "it was already closed" is
+information a client should be told, not have hidden.
+
+### `PATCH /api/v1/rooms/{code}/me`
+
+```json
+{ "ready": true }
+```
+
+`200` with the room view. A member's own ready flag; the host's is refused (a host who
+is also a player would need two flags to say one thing). Persisted, so a restart keeps
+it and the host's screen still shows who is ready.
+
+### `DELETE /api/v1/rooms/{code}/members/{accountId}`
+
+Owner only. `200` with the room view; the removed seat is marked left and the capacity
+frees up. Being removed is **not** a ban — the player can rejoin, which is the
+behaviour a game between friends wants and the reason there is no ban list until
+Phase 8's moderation work.
+
+### Expiry
+
+A room expires `ROOM_TTL_MINUTES` (default 120) after creation. Expiry is *lazy*: every
+room operation first runs one indexed `UPDATE` that marks waiting rooms past
+`expires_at` as `EXPIRED`, so there is no timer to miss, no scheduler to be down, and
+a restart cannot leave a room waiting forever. `RoomService.sweepExpired` is the same
+statement exposed for the scheduler Phase 6 adds.
+
 ## Error codes
 
 | Code | Status | Meaning |
@@ -139,6 +231,14 @@ account, not by an IP a household might share.
 | `INVALID_SESSION_ID` | 400 | The path segment is not a UUID |
 | `NOT_FOUND` | 404 | No such endpoint or session |
 | `PAYLOAD_TOO_LARGE` | 413 | Declared body over `MAX_REQUEST_BYTES` (1 MB) |
+| `INVALID_ROOM_CODE` | 400 | Not six characters from the code alphabet (also the answer for look-alikes) |
+| `ROOM_NOT_FOUND` | 404 | No such room — or you are not in it; the two are indistinguishable on purpose |
+| `ROOM_FULL` | 409 | Every seat is taken |
+| `ROOM_NOT_ACTIVE` | 409 | The room is closed or expired |
+| `ROOM_FORBIDDEN` | 403 | Members only, or owner only |
+| `TOO_MANY_ROOMS` | 409 | The per-account owned/joined ceiling |
+| `INVALID_ROOM` | 400 | A room field failed its rule (capacity outside 4–20, malformed body) |
+| `UNSUPPORTED` | 400 | A documented field the phase does not implement, e.g. `PUBLIC` |
 | `INTERNAL` | 500 | The server failed; the message carries a request id, nothing else |
 
 `SESSION_INVALID` and `SESSION_EXPIRED` are the only two distinctions a client gets,
@@ -152,6 +252,9 @@ revoked, this account vs another — is deliberately indistinguishable.
 | Guest creation | client address | 10/hour | `RATE_LIMIT_GUEST_PER_HOUR` |
 | Refresh | client address | 60/hour | `RATE_LIMIT_REFRESH_PER_HOUR` |
 | Profile writes | account id | 20/minute | `RATE_LIMIT_PROFILE_WRITES_PER_MINUTE` |
+| Room creation | account id | 10/hour | `RATE_LIMIT_ROOM_CREATE_PER_HOUR` |
+| Room joins | account id | 30/minute | `RATE_LIMIT_ROOM_JOIN_PER_MINUTE` |
+| Room joins | client address | 60/minute (2× the account bucket) | derived from the above |
 
 Fixed windows, in process, one instance. A boundary can let `2 × limit` through; that
 is enough for abuse control and is written down rather than papered over. Multi-instance

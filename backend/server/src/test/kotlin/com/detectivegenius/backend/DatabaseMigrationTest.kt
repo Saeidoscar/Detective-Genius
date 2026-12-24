@@ -35,7 +35,7 @@ class DatabaseMigrationTest {
 
         Database(assertNotNull(config)).use { database ->
             val first = database.migrate()
-            assertEquals("2", first.currentVersion, "Phase 2 is the current schema version")
+            assertEquals("3", first.currentVersion, "Phase 3 is the current schema version")
 
             // Readiness is derived from the schema, not from a flag set at boot.
             val probe = database.probe()
@@ -45,14 +45,17 @@ class DatabaseMigrationTest {
             // Running again is a no-op: migrations are versioned, not re-applied.
             val second = database.migrate()
             assertEquals(0, second.applied)
-            assertEquals("2", second.currentVersion)
+            assertEquals("3", second.currentVersion)
 
             val tables = tablesIn(config)
             assertTrue(
                 tables.containsAll(
-                    setOf("accounts", "player_profiles", "auth_sessions", "audit_events", "flyway_schema_history"),
+                    setOf(
+                        "accounts", "player_profiles", "auth_sessions", "audit_events",
+                        "rooms", "room_members", "flyway_schema_history",
+                    ),
                 ),
-                "expected the Phase 1 and Phase 2 tables, found: $tables",
+                "expected the Phase 1–3 tables, found: $tables",
             )
         }
     }
@@ -155,6 +158,103 @@ class DatabaseMigrationTest {
             connection.createStatement().use { statement ->
                 statement.execute("DELETE FROM auth_sessions WHERE account_id = '00000000-0000-0000-0000-0000000000f1'")
                 statement.execute("DELETE FROM accounts WHERE id = '00000000-0000-0000-0000-0000000000f1'")
+            }
+        }
+    }
+
+    @Test
+    fun `the room schema refuses codes, capacities and owners it cannot honour`() {
+        val config = configOrNull()
+        assumeTrue(config != null, "no PostgreSQL configured; set DATABASE_URL/USER/PASSWORD to run this")
+
+        Database(assertNotNull(config)).use { it.migrate() }
+
+        DriverManager.getConnection(config!!.url, config.user, config.password).use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute(
+                    """
+                    INSERT INTO accounts (id, is_guest, status) VALUES
+                        ('00000000-0000-0000-0000-0000000000a1', true, 'active'),
+                        ('00000000-0000-0000-0000-0000000000a2', true, 'active')
+                    ON CONFLICT (id) DO NOTHING
+                    """.trimIndent(),
+                )
+                statement.execute("DELETE FROM rooms WHERE code LIKE 'ZQ7XK%'")
+            }
+
+            fun insertRoom(code: String, capacity: Int = 6, owner: String = "00000000-0000-0000-0000-0000000000a1") =
+                runCatching {
+                    connection.prepareStatement(
+                        """
+                        INSERT INTO rooms (
+                            id, code, owner_account_id, status, visibility, capacity,
+                            protocol_version, created_at, updated_at, expires_at
+                        ) VALUES (
+                            gen_random_uuid(), ?, CAST(? AS uuid), 'WAITING', 'CODE', ?, 1,
+                            now(), now(), now() + interval '2 hours'
+                        )
+                        """.trimIndent(),
+                    ).use { statement ->
+                        statement.setString(1, code)
+                        statement.setString(2, owner)
+                        statement.setInt(3, capacity)
+                        statement.executeUpdate()
+                    }
+                }
+
+            fun expect(label: String, expectedSuccess: Boolean, attempt: Result<Int>) {
+                assertEquals(
+                    expectedSuccess,
+                    attempt.isSuccess,
+                    "$label: ${attempt.exceptionOrNull()?.message ?: "accepted"}",
+                )
+            }
+
+            // The alphabet has no look-alikes, so a lower-case or short code is a client bug.
+            expect("a well-formed code", true, insertRoom("ZQ7XK2"))
+            expect("a lower-case code", false, insertRoom("zq7xk3"))
+            expect("a five-character code", false, insertRoom("ZQ7XK"))
+            // 3 < MIN_PLAYERS and 21 > MAX_PLAYERS: the engine's bounds, in the schema.
+            expect("a room of three", false, insertRoom("ZQ7XK4", capacity = 3))
+            expect("a room of twenty-one", false, insertRoom("ZQ7XK5", capacity = 21))
+            // Codes are unique: two rooms may not share a door.
+            expect("the same code twice", false, insertRoom("ZQ7XK2"))
+
+            connection.createStatement().use { statement ->
+                statement.execute(
+                    """
+                    INSERT INTO room_members (room_id, account_id, player_id, role, is_ready, joined_at)
+                    SELECT id, '00000000-0000-0000-0000-0000000000a1',
+                           '00000000-0000-0000-0000-0000000000a1', 'OWNER', false, now()
+                    FROM rooms WHERE code = 'ZQ7XK2'
+                    """.trimIndent(),
+                )
+            }
+
+            // One live owner per room, by partial unique index.
+            val secondOwner = runCatching {
+                connection.createStatement().use { statement ->
+                    statement.execute(
+                        """
+                        INSERT INTO room_members (room_id, account_id, player_id, role, is_ready, joined_at)
+                        SELECT id, '00000000-0000-0000-0000-0000000000a2',
+                               '00000000-0000-0000-0000-0000000000a2', 'OWNER', false, now()
+                        FROM rooms WHERE code = 'ZQ7XK2'
+                        """.trimIndent(),
+                    )
+                }
+            }
+            assertTrue(
+                secondOwner.isFailure,
+                "a room with two owners must be refused: ${secondOwner.exceptionOrNull()?.message ?: "accepted"}",
+            )
+
+            connection.createStatement().use { statement ->
+                statement.execute("DELETE FROM room_members WHERE room_id IN (SELECT id FROM rooms WHERE code LIKE 'ZQ7XK%')")
+                statement.execute("DELETE FROM rooms WHERE code LIKE 'ZQ7XK%'")
+                statement.execute(
+                    "DELETE FROM accounts WHERE id IN ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2')",
+                )
             }
         }
     }

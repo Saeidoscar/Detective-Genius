@@ -31,14 +31,16 @@ once: no SQLite, no in-memory collections pretending to be storage, no ORM mutat
 5. **Migration failure stops the process** with exit code 3 — before it can serve a request against
    a schema it does not understand.
 
-## Current schema (version 2)
+## Current schema (version 3)
 
 | Table | Purpose | Notes |
 |---|---|---|
 | `accounts` | one row per identity, guest or not | `status ∈ (active, suspended, deleted)`; unique `(auth_provider, provider_subject)` **only where the subject exists**, so guests can share NULLs |
 | `player_profiles` | display identity | nickname ≤ 24, non-blank by constraint; cosmetic ids validated for shape by the service |
 | `auth_sessions` | one row per refresh token, grouped into a token family | both tokens stored as SHA-256 hex only; `revoked_reason ∈ (rotated, logout, revoked, reuse, expired)`; a revocation always names its reason and a reason never appears without one |
-| `audit_events` | sensitive account/session actions | JSONB `metadata` describes the action, never the credential |
+| `audit_events` | sensitive account/room/session actions | JSONB `metadata` describes the action, never the credential or the code's usefulness as one |
+| `rooms` | one row per room | `code` unique and shape-checked; `status` is the lifecycle of §6.1; `capacity` 4–20; `expires_at > created_at` |
+| `room_members` | one row per account per room, ever | `role ∈ (OWNER, PLAYER)`; `left_at` says whether the seat is live; one live owner per room |
 | `flyway_schema_history` | Flyway's own bookkeeping | never written by application code |
 
 ### Why `auth_sessions` keeps dead rows
@@ -50,13 +52,45 @@ fact the database can report, and the response is to revoke the family. The cost
 small row per refresh (a session refreshed daily for a month is ~30 rows), which is
 cheaper than the alternative of trusting clients to behave.
 
+### Why the room code is stored in plain text, and why it is unique
+
+The code is a **locator**, not a secret: it is what a player reads aloud, and possessing
+it gets you an address, not a seat. Hashing it would stop the owner from seeing their own
+room's code while doing nothing about the actual attack — guessing — which is a rate
+limit's job, not a hash's. What *is* enforced in the schema is that codes are unique, so a
+collision is a failed insert rather than two rooms sharing a door; the service retries a
+collision inside a savepoint, because by the time PostgreSQL reports it the transaction is
+already aborted.
+
+Six characters from a 30-symbol alphabet is ~29 bits of guessing space. That is
+deliberately small: a code a human can read aloud is worth more than a code a human cannot
+type, and the per-address join bucket is the answer to its being small.
+
+### Why expiry is lazy
+
+`rooms.expires_at` exists and is indexed (`rooms_waiting_expiry_idx`, partial on
+`status = 'WAITING'`), but nothing runs on a timer. Every room operation first executes
+one `UPDATE` that expires the waiting rooms whose time is up, so an idle server cannot be
+"behind" its own expiry, a restart cannot leave a room waiting forever, and a scheduler
+becomes an optimisation when Phase 6 needs one. The statement is `RoomRepository.expireWaitingRooms`
+and is exposed as `RoomService.sweepExpired` for exactly that future.
+
 ### Constraints worth knowing
+
 
 - `auth_sessions_expiry_after_creation` and `auth_sessions_access_expiry_after_creation`:
   a session cannot be born already dead. Tests that need an expired token age the row
   instead of back-dating its expiry — the constraint caught exactly that shortcut.
 - unique `refresh_token_hash` and `access_token_hash`: a hash collision or a reuse of an
   old row is a bug the database refuses rather than a subtle authentication failure.
+- `rooms_code_shape` `^[A-Z2-9]{6}$`: the case, length and alphabet are the schema's
+  business, so a service bug cannot create a code the client cannot parse.
+- `rooms_capacity_range` 4–20: the engine's `MIN_PLAYERS`/`MAX_PLAYERS`, restated in SQL
+  until Phase 4 makes `engine-core` a compile-time dependency.
+- `rooms_expiry_after_creation`: a room cannot be born already expired — the same
+  shortcut the session constraints closed, closed again.
+- `room_members_one_owner_idx`, partial on `role = 'OWNER' AND left_at IS NULL`: one live
+  owner, while still allowing the historical owner row to keep its role after leaving.
 
 Deliberately absent: currency ledger, inventory, friendships, clubs, achievements. Product
 documents describe them; the plan names them non-goals for this milestone, and the older
@@ -81,7 +115,10 @@ and the test that proves it will serialise the client view rather than inspect D
 - assert readiness is `ok` after migrating;
 - assert the constraints the migration claims: two guests coexist with NULL provider columns, a
   status outside the enumerated set is refused, and a session row cannot be revoked without a
-  reason (or carry a reason without being revoked).
+  reason (or carry a reason without being revoked);
+- version 3's own promises: a lower-case or five-character code is refused, capacities of 3
+  and 21 are refused, a duplicate code is refused, and a second live owner in one room is
+  refused by the partial index.
 
 It is skipped when `DATABASE_URL`, `DATABASE_USER` and `DATABASE_PASSWORD` are absent, and CI always
 supplies all three from a service container — the skip is the laptop case, never the gate.
