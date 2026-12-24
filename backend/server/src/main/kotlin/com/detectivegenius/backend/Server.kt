@@ -5,16 +5,18 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.call
-import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
 import io.ktor.server.plugins.callid.CallId
 import io.ktor.server.plugins.callid.callId
-import io.ktor.server.plugins.calllogging.CallLogging
+// Ktor 2 spells this package `callloging`; the extra `g` is upstream's, not a typo here.
+import io.ktor.server.plugins.callloging.CallLogging
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.plugins.defaultheaders.DefaultHeaders
 import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.path
 import io.ktor.server.response.respond
 import io.ktor.server.routing.routing
 import kotlinx.serialization.json.Json
@@ -24,31 +26,6 @@ import java.util.UUID
 
 /** Everything the module needs that is not configuration. */
 data class ServerDeps(val readiness: ReadinessProbe)
-
-/**
- * Refuse a request body larger than the configured cap, before anything parses it.
- *
- * The declared `Content-Length` is the cheap half of the check and the one that
- * stops a hostile client from making the server read a gigabyte. A chunked request
- * has no declared length, so Netty's own aggregator limit remains the backstop and
- * every route in this phase is body-less.
- */
-class RequestSizeLimitConfig {
-    var maxBytes: Long = AppConfig.DEFAULT_MAX_REQUEST_BYTES
-}
-
-val RequestSizeLimit = createApplicationPlugin("RequestSizeLimit", ::RequestSizeLimitConfig) {
-    onCall { call ->
-        val declared = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
-        if (declared != null && declared > pluginConfig.maxBytes) {
-            call.respond(
-                HttpStatusCode.PayloadTooLarge,
-                ErrorEnvelope(ApiError(ErrorCodes.PAYLOAD_TOO_LARGE, "Request body exceeds ${pluginConfig.maxBytes} bytes.")),
-            )
-            finish()
-        }
-    }
-}
 
 /**
  * The HTTP surface of the backend.
@@ -94,7 +71,31 @@ fun Application.detectiveGeniusModule(config: AppConfig, deps: ServerDeps) {
         )
     }
 
-    install(RequestSizeLimit) { maxBytes = config.maxRequestBytes }
+    // Refuse a request body larger than the cap before anything parses it.
+    //
+    // The declared `Content-Length` is the cheap half of the check and the one that
+    // stops a hostile client from making the server read a gigabyte. A chunked
+    // request has no declared length, so Netty's own aggregator limit stays the
+    // backstop, and every route in this phase is body-less anyway.
+    //
+    // This is an `intercept` rather than a plugin because `finish()` inside
+    // `createApplicationPlugin`'s call handler is internal in Ktor 2.3; ending the
+    // pipeline here is the documented way to stop a request that has been answered.
+    intercept(ApplicationCallPipeline.Plugins) {
+        val declared = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+        if (declared != null && declared > config.maxRequestBytes) {
+            call.respond(
+                HttpStatusCode.PayloadTooLarge,
+                ErrorEnvelope(
+                    ApiError(
+                        ErrorCodes.PAYLOAD_TOO_LARGE,
+                        "Request body exceeds ${config.maxRequestBytes} bytes.",
+                    ),
+                ),
+            )
+            finish()
+        }
+    }
 
     install(StatusPages) {
         exception<Throwable> { call, cause ->

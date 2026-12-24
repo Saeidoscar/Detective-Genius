@@ -1,6 +1,7 @@
 package com.detectivegenius.backend
 
 import org.flywaydb.core.Flyway
+import org.flywaydb.core.api.MigrationState
 import org.slf4j.LoggerFactory
 import java.sql.SQLException
 import com.zaxxer.hikari.HikariConfig
@@ -76,7 +77,10 @@ class Database(private val config: DatabaseConfig) : AutoCloseable {
             return ProbeResult(false, "migration-state-unreadable")
         }
 
-        val failed = info.failed().size
+        // Flyway 10's `MigrationInfoService` has no `failed()`: a failed migration is
+        // an entry in `all()` whose state says so, and inventing a count from
+        // anything else would report success for a database that cannot migrate.
+        val failed = info.all().count { it.state == MigrationState.FAILED }
         val pending = info.pending().size
         return when {
             failed > 0 -> ProbeResult(false, "migrations-failed:$failed")
