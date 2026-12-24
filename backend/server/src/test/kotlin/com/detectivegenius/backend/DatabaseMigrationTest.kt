@@ -130,12 +130,24 @@ class DatabaseMigrationTest {
             // ISO-8601 rather than `now()`: the parameter is bound as text and the
             // column parses it, which is what a wrong literal would expose here.
             val stamp = "2026-01-01T00:00:00Z"
+
+            // Each assertion carries its SQL error, so a failure says *why* rather than
+            // that a boolean was false.
+            fun expect(label: String, expectedSuccess: Boolean, reason: String?, revokedAt: String?) {
+                val attempt = insertSession(reason, revokedAt)
+                assertEquals(
+                    expectedSuccess,
+                    attempt.isSuccess,
+                    "$label: ${attempt.exceptionOrNull()?.message ?: "accepted"}",
+                )
+            }
+
             // Valid: neither, or both.
-            assertTrue(insertSession(null, null).isSuccess)
-            assertTrue(insertSession("logout", stamp).isSuccess)
+            expect("a live session", true, null, null)
+            expect("a logout with a timestamp", true, "logout", stamp)
             // Invalid: a revocation with no reason, and a reason with no revocation.
-            assertTrue(insertSession(null, stamp).isFailure)
-            assertTrue(insertSession("logout", null).isFailure)
+            expect("a timestamp with no reason", false, null, stamp)
+            expect("a reason with no timestamp", false, "logout", null)
 
             connection.createStatement().use { statement ->
                 statement.execute("DELETE FROM auth_sessions WHERE account_id = '00000000-0000-0000-0000-0000000000f1'")

@@ -1,11 +1,11 @@
 # Online architecture
 
-**Status:** Phase 1 implemented and CI-verified (`backend` job). Phases 2–10 are not built; every
+**Status:** Phase 2 implemented and CI-verified (`backend` job). Phases 3–10 are not built; every
 capability below is marked with what actually exists. The plan of record is
 `DETECTIVE_GENIUS_ONLINE_MULTIPLAYER_WSL2_MASTER_PLAN.md`; the reconnaissance is
 [`BASELINE_AUDIT.md`](BASELINE_AUDIT.md).
 
-## What exists after Phase 1
+## What exists after Phase 2
 
 ```
 backend/                            its own Gradle build (not a subproject of the APK build)
@@ -18,9 +18,18 @@ backend/                            its own Gradle build (not a subproject of th
     Server.kt                       Ktor module: plugins, request cap, CORS, call ids, status pages
     Routes.kt                       /health/live, /health/ready, /api/v1/meta
     Errors.kt                       the one error envelope + the readiness probe contract
+    auth/
+      AuthRoutes.kt                 /api/v1/auth/*, /api/v1/me, /api/v1/me/profile
+      AuthService.kt                bootstrap, rotation, reuse detection, revocation, profile
+      AuthRepository.kt             every statement the auth stack uses
+      Tokens.kt                     opaque 256-bit tokens, SHA-256 at rest
+      RateLimiter.kt                fixed-window limits, injected so it can move
+      ProfileRules.kt               nickname/cosmetic/locale rules
+      AuthSettings.kt               lifetimes and limits
   src/main/resources/
     logback.xml                     one line per event, request id beside the message
     db/migration/V1__accounts_and_profiles.sql
+    db/migration/V2__sessions_and_audit.sql
 deploy/
   compose.yaml                      PostgreSQL 17.2 on 127.0.0.1 only
   .env.example                      names, never values
@@ -35,11 +44,14 @@ deploy/
 | PostgreSQL pool (HikariCP), migrations (Flyway), readiness derived from schema | ✅ implemented |
 | Request size cap (declared `Content-Length`), CORS allowlist from config | ✅ implemented |
 | Structured logging with per-request id echoed as `X-Request-Id` | ✅ implemented |
-| Accounts, guest sessions, tokens, rooms, matches, WebSocket, recovery, client online mode | ❌ not built (Phases 2–8) |
+| Guest accounts, session rotation, reuse detection, revocation, rate limits | ✅ implemented (Phase 2) |
+| Client credential-storage abstraction (memory / tab-scoped) | ✅ implemented (Phase 2) |
+| Rooms, matches, WebSocket, recovery, client online mode | ❌ not built (Phases 3–8) |
 | Dockerfile / Compose service for the backend | ❌ deliberately absent — added when the image builds and its health check passes (plan §12) |
 
-`/api/v1/meta` answers with `features` all `false` on purpose. A client must be able to tell
-"unimplemented" from "broken", and the plan forbids claiming a system that does not exist.
+`/api/v1/meta` answers with `features.guestAccounts` true only when the auth surface is wired (a
+database is configured) and the rest false. A client must be able to tell "unimplemented" from
+"broken", and the plan forbids claiming a system that does not exist.
 
 ## Decisions taken in Phase 1
 
@@ -66,6 +78,27 @@ deploy/
    4 is where the backend consumes `DetectiveHostServer` as a library and the rules stay in
    `packages/engine-core`.
 
+## Decisions taken in Phase 2
+
+1. **Opaque tokens, not signed ones.** The plan prefers this and forbids a home-grown JWT
+   (§5.3). Revocation is an `UPDATE`, which is the property that matters for a game where a
+   moderator may need to end a session now.
+2. **A session row per refresh token, grouped by family.** Dead rows are kept on purpose:
+   reuse detection is then a query ("this token existed and was consumed") rather than a
+   heuristic, and the family is what gets revoked.
+3. **SHA-256 at rest, not a password hash.** 256 bits of `SecureRandom` is not guessable, so a
+   slow hash would add latency and remove no attack. The reasoning is in `SECURITY.md`.
+4. **Refusals are values inside the transaction, exceptions outside it.** The first draft threw
+   from inside `inTransaction`, which rolled back the family revocation it had just written.
+   The attempt now returns `Rotated` or `Refused`, the transaction commits, and only then does
+   the refusal become an exception.
+5. **Validation in the route, absorption in the service.** Nickname and cosmetic rules are the
+   HTTP contract; the service stores what it is given, which is also how the SQL-injection test
+   reaches the database with a hostile string and proves parameterisation rather than
+   validation.
+6. **Limits per client for anonymous routes, per account for authenticated ones.** A household
+   behind one address should not throttle a signed-in player.
+
 ## Configuration contract
 
 Validated at startup by `AppConfig.fromEnvironment`; every problem is listed in one failure.
@@ -83,6 +116,11 @@ Validated at startup by `AppConfig.fromEnvironment`; every problem is listed in 
 | `CORS_ALLOWED_ORIGINS` | empty | Comma-separated origins, no paths; `https` in production |
 | `LOG_LEVEL` | `INFO` | TRACE…ERROR |
 | `MAX_REQUEST_BYTES` | `1048576` | 1 KB – 16 MB |
+| `AUTH_ACCESS_TTL_SECONDS` | `900` | 60 – 86 400 |
+| `AUTH_REFRESH_TTL_SECONDS` | `2592000` | 3600 – 7 776 000; must exceed the access TTL |
+| `RATE_LIMIT_GUEST_PER_HOUR` | `10` | 1 – 100 000 |
+| `RATE_LIMIT_REFRESH_PER_HOUR` | `60` | 1 – 100 000 |
+| `RATE_LIMIT_PROFILE_WRITES_PER_MINUTE` | `20` | 1 – 100 000 |
 | `BUILD_VERSION` | `dev` | Echoed by `/api/v1/meta` |
 
 Exit codes are part of the supervisor contract: **2** = invalid environment (no retry helps),
@@ -94,7 +132,17 @@ Exit codes are part of the supervisor contract: **2** = invalid environment (no 
 |---|---|---|
 | GET | `/health/live` | `200 {"status":"alive"}` — never touches the database |
 | GET | `/health/ready` | `200` ready / `503` not ready, with `checks.database` ∈ `ok`, `unreachable`, `migrations-pending:N`, `migrations-failed:N`, `migration-state-unreadable`, `no-database-configured`, `probe-failed` |
-| GET | `/api/v1/meta` | service, `apiVersion: v1`, `protocolVersions: [1]`, `buildVersion`, `features` (all false) |
+| GET | `/api/v1/meta` | service, `apiVersion: v1`, `protocolVersions: [1]`, `buildVersion`, `features` |
+| POST | `/api/v1/auth/guest` | 201 + identity, tokens and profile |
+| POST | `/api/v1/auth/refresh` | 200 + rotated pair, or 401 |
+| POST | `/api/v1/auth/logout` | 204, family revoked |
+| GET | `/api/v1/auth/sessions` | the caller's live sessions |
+| DELETE | `/api/v1/auth/sessions/{id}` | 204, or 404 if not the caller's |
+| GET | `/api/v1/me` | identity + profile |
+| PATCH | `/api/v1/me/profile` | validated profile update |
+
+The wire contract, error codes and rate limits are in [`ONLINE_API.md`](ONLINE_API.md); the
+reasoning behind the token model is in [`SECURITY.md`](SECURITY.md).
 | any | anything else | `404` + `{"error":{"code":"NOT_FOUND",…}}` |
 
 Errors never carry a stack trace, SQL, DSN or environment dump. An unexpected failure answers with
@@ -124,8 +172,9 @@ What it does **not** prove: that this runs on a WSL2 machine (no such machine wa
 `RUNBOOK_WSL2.md`), that a Docker image exists (it does not yet), or that any client can reach the
 backend (there is nothing to reach yet).
 
-## What Phase 2 adds
+## What Phase 3 adds
 
-Guest identity and sessions: `accounts` and `player_profiles` already exist as schema; Phase 2 adds
-`auth_sessions`, the rotation/reuse-detection rules, rate limits on the identity routes, and the
-integration tests the plan lists in §14.2. It does not touch rooms, matches or the engine.
+Rooms: creation with codes that carry enough entropy to be a locator rather than a credential,
+join-by-code with membership authorization, capacity and lifecycle transitions, owner permissions,
+ready-state persistence, expiry and cleanup — plus the route and integration tests the plan lists.
+It does not touch the engine, and it does not add realtime transport.

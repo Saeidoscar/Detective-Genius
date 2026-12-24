@@ -234,25 +234,27 @@ class AuthHttpTest {
         // And the token that *was* current is dead too: the family is gone.
         val afterRevocation = client.refresh(newest)
         assertEquals(HttpStatusCode.Unauthorized, afterRevocation.status)
-        assertEquals(
-            1L,
-            database.scalarLong(
-                "SELECT count(*) FROM audit_events WHERE event_type = ?",
-                AuditEvents.SESSION_REUSE_DETECTED,
-            ),
-            "the first reuse is one event",
-        )
-        // Presenting the dead family again is another event, not a silent retry: the
-        // second attempt is exactly what an attacker with a stolen token would do.
-        val third = client.refresh(guest.text("refreshToken"))
-        assertEquals(HttpStatusCode.Unauthorized, third.status)
+
+        // Two presentations of a dead token, two events. Every attempt is recorded —
+        // a stolen token being retried is exactly what this trail exists to show.
         assertEquals(
             2L,
             database.scalarLong(
                 "SELECT count(*) FROM audit_events WHERE event_type = ?",
                 AuditEvents.SESSION_REUSE_DETECTED,
             ),
-            "each presentation of a dead token is recorded",
+            "each presentation of a dead token is an event",
+        )
+
+        // Still dead, still recorded.
+        val third = client.refresh(guest.text("refreshToken"))
+        assertEquals(HttpStatusCode.Unauthorized, third.status)
+        assertEquals(
+            3L,
+            database.scalarLong(
+                "SELECT count(*) FROM audit_events WHERE event_type = ?",
+                AuditEvents.SESSION_REUSE_DETECTED,
+            ),
         )
     }
 
@@ -511,7 +513,9 @@ class AuthHttpTest {
         val authService = service(database)
         val outcome = runBlocking { authService.bootstrapGuest("127.0.0.1", null, null, null) }
         val caller = runBlocking { authService.authenticate(outcome.accessToken) }
-        val injection = "Robert'); DROP TABLE accounts;--"
+        // 21 characters: a hostile string that still fits VARCHAR(24). The column
+        // limit is the schema's own defence and is tested by the rule tests.
+        val injection = "x'); DROP TABLE a;--"
 
         // Straight at the service, so the route's validation is not in the way: this
         // is the parameterisation test, not the input-rule test.
