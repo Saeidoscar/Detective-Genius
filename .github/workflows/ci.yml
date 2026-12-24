@@ -116,6 +116,97 @@ jobs:
           path: apps/client/dist
           retention-days: 7
 
+  # Phase 1 of the online plan (docs/online/ONLINE_ARCHITECTURE.md). The backend
+  # is a Gradle module, so this is where it compiles: the sandbox an agent works in
+  # cannot reach Maven Central, and a backend that only its author's machine has
+  # ever built is not evidence. PostgreSQL is a service container, so the migration
+  # test runs against a real database rather than skipping.
+  backend:
+    name: Backend (Ktor + PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.2-alpine
+        env:
+          POSTGRES_DB: detective_genius
+          POSTGRES_USER: dg_ci
+          POSTGRES_PASSWORD: dg_ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dg_ci -d detective_genius"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: jdbc:postgresql://127.0.0.1:5432/detective_genius
+      DATABASE_USER: dg_ci
+      DATABASE_PASSWORD: dg_ci_only
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # The repository has no committed wrapper jar (`gradle/wrapper/*.jar` is not
+      # tracked); every other Gradle job here uses this action and the system
+      # `gradle`. Matching the version the engine job proves is deliberate.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+
+      - name: Build and test the backend
+        # `backend/` is its own Gradle build (like `packages/engine-core`), so this
+        # runs from there rather than from the repository root.
+        #
+        # The log is echoed and, on failure, its first real errors are lifted into
+        # `::error::` annotations. That is deliberate: annotations travel over the
+        # checks API, so a failure can be read (and fixed) from a client that cannot
+        # download this run's log blob.
+        working-directory: backend
+        run: |
+          set -o pipefail
+          set +e
+          gradle test --no-daemon --stacktrace --console=plain > /tmp/backend-build.log 2>&1
+          status=$?
+          set -e
+          tail -n 60 /tmp/backend-build.log
+          if [ "$status" -ne 0 ]; then
+            {
+              grep -m 8 -E "^e: |FAILURE:|Could not resolve|Could not find|Caused by" /tmp/backend-build.log || true
+              grep -A 4 "What went wrong" /tmp/backend-build.log || true
+            } | head -14 | while IFS= read -r line; do echo "::error::${line}"; done
+            # A failing *test* prints only a path to an HTML report; the script turns
+            # the JUnit XML into annotations so the assertion is in the checks API.
+            if ls server/build/test-results/test/*.xml > /dev/null 2>&1; then
+              python3 ../scripts/ci/annotate-junit.py server/build/test-results/test || true
+            fi
+            exit "$status"
+          fi
+
+      - name: Report what actually ran
+        # A green tick says the task passed; this says 21 cases ran and none were
+        # skipped, which is the claim the phase report needs.
+        working-directory: backend
+        run: python3 ../scripts/ci/annotate-junit.py --summary server/build/test-results/test
+
+      - name: Prove the production configuration is refused without secrets
+        # A process that starts with APP_ENV=production and no database is a
+        # deployment that looks healthy until the first request. The unit test
+        # covers the parser; this proves the *distribution* exits non-zero.
+        run: |
+          set -o pipefail
+          ( cd backend && gradle installDist --no-daemon --console=plain > /dev/null )
+          set +e
+          APP_ENV=production APP_PORT=8080 PUBLIC_BASE_URL=https://api.example.test \
+            BUILD_VERSION=ci ./backend/server/build/install/server/bin/server > /tmp/backend-out.log 2>&1
+          status=$?
+          set -e
+          cat /tmp/backend-out.log
+          [ "$status" = "2" ] || { echo "::error::expected exit 2 for an invalid production environment, got $status"; exit 1; }
+
   # M6. The static checks assert shape; this asserts behaviour in a real
   # browser: the worker installs, the app opens with no network, and multiplayer
   # traffic is NOT served from cache. Stale game state is worse than an error,

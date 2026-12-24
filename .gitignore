@@ -4,6 +4,8 @@
 /.idea
 .DS_Store
 /build
+# Gradle module output: the backend is the first JVM module with its own build dir.
+/backend/*/build/
 /captures
 .externalNativeBuild
 .cxx
@@ -28,3 +30,6 @@ tests/pwa/test-results/
 
 # Pinned Kotlin/JS compiler fetched by scripts/build-local-engine.sh
 .engine-toolchain/
+
+# Local deployment values (names live in deploy/.env.example)
+deploy/.env
