@@ -149,7 +149,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: gradle
+
+      # The repository has no committed wrapper jar (`gradle/wrapper/*.jar` is not
+      # tracked); every other Gradle job here uses this action and the system
+      # `gradle`. Matching the version the engine job proves is deliberate.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
 
       - name: Build and test the backend
         # The log is echoed and, on failure, its first real errors are lifted into
@@ -159,7 +165,7 @@ jobs:
         run: |
           set -o pipefail
           set +e
-          ./gradlew :backend:test --no-daemon --stacktrace --console=plain > /tmp/backend-build.log 2>&1
+          gradle :backend:test --no-daemon --stacktrace --console=plain > /tmp/backend-build.log 2>&1
           status=$?
           set -e
           tail -n 60 /tmp/backend-build.log
@@ -176,7 +182,7 @@ jobs:
         # covers the parser; this proves the *distribution* exits non-zero.
         run: |
           set -o pipefail
-          ./gradlew :backend:installDist --no-daemon --console=plain > /dev/null
+          gradle :backend:installDist --no-daemon --console=plain > /dev/null
           set +e
           APP_ENV=production APP_PORT=8080 PUBLIC_BASE_URL=https://api.example.test \
             BUILD_VERSION=ci ./backend/server/build/install/backend/bin/backend > /tmp/backend-out.log 2>&1
