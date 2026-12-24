@@ -117,7 +117,10 @@ class DatabaseMigrationTest {
                     ) VALUES (
                         gen_random_uuid(), '00000000-0000-0000-0000-0000000000f1', gen_random_uuid(),
                         md5(random()::text), md5(random()::text),
-                        now(), now() + interval '15 minutes', now() + interval '30 days', ?, ?
+                        now(), now() + interval '15 minutes', now() + interval '30 days',
+                        -- Bound as text, so the cast is explicit: otherwise PG infers
+                        -- varchar from the parameter and refuses the assignment.
+                        CAST(? AS timestamptz), ?
                     )
                     """.trimIndent(),
                 ).use { statement ->

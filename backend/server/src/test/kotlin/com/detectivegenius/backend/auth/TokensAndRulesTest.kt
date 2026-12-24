@@ -153,9 +153,15 @@ class TokensAndRulesTest {
         listOf("Reem", "Mary Ann", "detective-7", "a_b.c", "Ալեքս", "玩家").forEach { nickname ->
             assertNull(ProfileRules.nicknameProblem(nickname), nickname)
         }
-        listOf("", "x", "x".repeat(25), "<script>", "a/b", "ops\t", "line\nbreak").forEach { nickname ->
+        listOf("", "   ", "x", "x".repeat(25), "<script>", "a/b", "bell\u0007", "friend\u200B").forEach { nickname ->
             assertNotNull(ProfileRules.nicknameProblem(nickname), "should be refused: $nickname")
         }
+
+        // Whitespace is not refused, it is *normalised*: a tab or a newline becomes the
+        // single space the rule allows, so the stored nickname is the clean one.
+        assertEquals("ops dog", ProfileRules.normalizeNickname("ops\tdog"))
+        assertEquals("a b", ProfileRules.normalizeNickname("a\nb"))
+        assertNull(ProfileRules.nicknameProblem("ops\tdog"))
     }
 
     @Test
