@@ -1,11 +1,12 @@
 plugins {
-    // Pinned to the Kotlin version `packages/engine-core` already puts on this
-    // build's plugin classpath (it declares `kotlin("multiplatform") version
-    // "2.5.0"` directly). Requesting the catalog's 2.0.0 here made Gradle refuse the
-    // build: "the plugin is already on the classpath with an unknown version".
-    // One Kotlin version for the JVM modules, chosen by the module that already set it.
-    kotlin("jvm") version "2.5.0"
-    kotlin("plugin.serialization") version "2.5.0"
+    // No version, on purpose. The root `build.gradle.kts` declares both Kotlin
+    // plugins with `apply false`, which puts them on the build's plugin classpath;
+    // a subproject that names its own version then fails with "already on the
+    // classpath with a different version (2.0.0)". Declaring the id alone uses the
+    // version the build already resolved, which is what `networking/` gets from the
+    // catalog alias and what this module gets from the same classpath entry.
+    id("org.jetbrains.kotlin.jvm")
+    id("org.jetbrains.kotlin.plugin.serialization")
     application
 }
 
