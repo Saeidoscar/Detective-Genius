@@ -352,7 +352,7 @@ guess which contract it is talking to (`plan §4.3`).
 
 | Claim | Evidence |
 |---|---|
-| Every criterion is a test, against a real PostgreSQL and the real engine | CI run `PENDING` — `MatchSocketTest` and `RoundClockTest` join the Phase 1–5 suites |
+| Every criterion is a test, against a real PostgreSQL and the real engine | CI run [`51687421464`](https://github.com/Saeidoscar/Detective-Genius/actions/runs/51687421464) — 11/11 jobs green; the backend suite is now **147 cases in 13 report files** (135 in 11 before this phase): `MatchSocketTest` +9, `RoundClockTest` +3 |
 | An anonymous connection is closed, not left waiting | `MatchSocketTest.a connection that never authenticates is closed instead of waiting forever` — `ERROR AUTH_REQUIRED`, `CLOSED auth_required`, then the socket is gone |
 | A bad token gets the HTTP refusal, not a new one | `…a token that is not a session is refused…` — `SESSION_INVALID`, `CLOSED auth_failed`, socket gone |
 | The socket is not a way around the room's door | `…authenticating is not subscribing, and a stranger cannot subscribe` — `ROOM_NOT_FOUND`, and `NOT_SUBSCRIBED` for an intent before subscribing |
