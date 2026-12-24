@@ -330,9 +330,10 @@ guess which contract it is talking to (`plan §4.3`).
    `MatchService.tick()`, which asks the engine `isRoundTimedOut` and, only if the answer is yes,
    pays for a database round trip. `ADVANCE_TIMEOUTS` stays as the manual form — and as the way a
    test drives the same code path without waiting five minutes.
-7. **The clock only ticks what it holds.** A match is restored the first time it is read, so a tick
-   never acts on unverified state. The cost is stated: after a restart, a match nobody has read yet
-   is not ticking — see decision 10.
+7. **The clock only ticks what it holds.** `tick()` walks `MatchService.runtimes` — matches this
+   process has loaded, each an engine restored from its snapshot — so a tick never acts on unverified
+   state. There is no query that scans for passed deadlines: the cost is that after a restart a match
+   nobody has read again is not ticking (`ONL-16`).
 8. **An ending the engine reaches is `FINISHED`, not `ABANDONED`.** When a guess wins the case or a
    round clock decides it, the match row, the room and an audit event (`match.finished`) move in the
    same transaction as the snapshot — because a match that is finished in every projection and
@@ -341,10 +342,12 @@ guess which contract it is talking to (`plan §4.3`).
    no table, no log line, no audit event, and a restart loses it. Private channels — a will's
    question to one player, anything the Joker alone may read — are *not* in this protocol: they need
    an audience rule the engine does not have yet (`ONL-14`).
-10. **Limits, stated rather than hidden.** The clock is per process (a second replica would need
-    `ONL-5`'s shared state); the hub is in-process, so a socket on instance A does not hear about a
-    match on instance B; a process that has just restarted only ticks matches somebody has read; and
-    presence (`isConnected`) is still nobody's job (`ONL-13`).
+10. **Limits, stated rather than hidden.** The hub is in-process, so a socket on instance A does not
+    hear about a match on instance B — it learns when it next sends a frame, because every handler
+    pulls its own projection (`ONL-15`); rate limits and the loaded-engine cache are per process too
+    (`ONL-5`); a process that has just restarted only ticks matches somebody has read (`ONL-16`);
+    every accepted intent still writes a snapshot row (`ONL-12`); and presence (`isConnected`) is
+    still nobody's job (`ONL-13`).
 
 ## Evidence
 
@@ -367,9 +370,10 @@ guess which contract it is talking to (`plan §4.3`).
 | A case the clock ends is `FINISHED`, not `ABANDONED` | `RoundClockTest.a case the clock ends is finished, not abandoned` — `matches.status = FINISHED` with the engine's reason, room `FINISHED`, one `match.finished` audit event, and the HTTP read refuses with `MATCH_NOT_ACTIVE` |
 
 What it does **not** prove: that a browser client can hold a socket open (no client yet — Phase 7),
-that a second server instance would push to a socket on the first (`ONL-5`), that a disconnected
-player is treated as absent (`ONL-13`), or that private chat can be implemented without an audience
-rule the engine does not have (`ONL-14`).
+that a second server instance would push to a socket on the first (`ONL-15`), that a restarted
+process notices an expired match nobody has read (`ONL-16`), that a disconnected player is treated as
+absent (`ONL-13`), or that private chat can be implemented without an audience rule the engine does
+not have (`ONL-14`).
 
 ### Phase 5 (intents and resume)
 
