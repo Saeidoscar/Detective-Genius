@@ -31,7 +31,7 @@ once: no SQLite, no in-memory collections pretending to be storage, no ORM mutat
 5. **Migration failure stops the process** with exit code 3 — before it can serve a request against
    a schema it does not understand.
 
-## Current schema (version 3)
+## Current schema (version 4)
 
 | Table | Purpose | Notes |
 |---|---|---|
@@ -41,6 +41,7 @@ once: no SQLite, no in-memory collections pretending to be storage, no ORM mutat
 | `audit_events` | sensitive account/room/session actions | JSONB `metadata` describes the action, never the credential or the code's usefulness as one |
 | `rooms` | one row per room | `code` unique and shape-checked; `status` is the lifecycle of §6.1; `capacity` 4–20; `expires_at > created_at` |
 | `room_members` | one row per account per room, ever | `role ∈ (OWNER, PLAYER)`; `left_at` says whether the seat is live; one live owner per room |
+| `matches` | one row per started match | `status ∈ (IN_PROGRESS, FINISHED, ABANDONED)`; a unique partial index allows **one running match per room**; `protocol_version` is the engine's own constant; `seats` is account → engine player id |
 | `flyway_schema_history` | Flyway's own bookkeeping | never written by application code |
 
 ### Why `auth_sessions` keeps dead rows
@@ -75,7 +76,21 @@ one `UPDATE` that expires the waiting rooms whose time is up, so an idle server 
 becomes an optimisation when Phase 6 needs one. The statement is `RoomRepository.expireWaitingRooms`
 and is exposed as `RoomService.sweepExpired` for exactly that future.
 
+### Why `matches` has no engine state yet
+
+`match_snapshots.engine_state` — the column the plan reserves for the engine's full state,
+including the Joker's answer key — does **not** exist, on purpose. `GameSessionSnapshot` is a
+data class with no JSON codec anywhere in the tree (`docs/online/BASELINE_AUDIT.md` §3), so a
+`jsonb` column today could be written and never read. Phase 5 adds the codec with an explicit
+envelope (`snapshotSchema`, `engineVersion`, `protocolVersion`) and a checksum over the
+canonical JSON; until then, `matches` records *that* a match ran and *who was seated*, and a
+restart ends the match rather than pretending to resume it.
+
+That is also why `matches.seats` is `accountId -> playerId`: it is enough to know who was at
+the table without a second membership table, and it is not the engine's state.
+
 ### Constraints worth knowing
+
 
 
 - `auth_sessions_expiry_after_creation` and `auth_sessions_access_expiry_after_creation`:
@@ -91,6 +106,12 @@ and is exposed as `RoomService.sweepExpired` for exactly that future.
   shortcut the session constraints closed, closed again.
 - `room_members_one_owner_idx`, partial on `role = 'OWNER' AND left_at IS NULL`: one live
   owner, while still allowing the historical owner row to keep its role after leaving.
+- `matches_one_active_per_room`, partial on `status = 'IN_PROGRESS'`: two hosts tapping start
+  in the same second is a race the database loses, not a service bug to reproduce.
+- `matches_ended_consistency`: a match that is over says when it ended, and a running one
+  does not — the same shape as the session revocation constraint, for the same reason.
+- `rooms_current_match_fk`: `current_match_id` existed from V3 with no writer; now it points
+  at a real row or at nothing.
 
 Deliberately absent: currency ledger, inventory, friendships, clubs, achievements. Product
 documents describe them; the plan names them non-goals for this milestone, and the older
@@ -119,6 +140,9 @@ and the test that proves it will serialise the client view rather than inspect D
 - version 3's own promises: a lower-case or five-character code is refused, capacities of 3
   and 21 are refused, a duplicate code is refused, and a second live owner in one room is
   refused by the partial index.
+- version 4's promises: a match cannot be `IN_PROGRESS` and ended at the same time, a second
+  running match in one room is refused by the partial index, and `rooms.current_match_id`
+  cannot point at a match that does not exist.
 
 It is skipped when `DATABASE_URL`, `DATABASE_USER` and `DATABASE_PASSWORD` are absent, and CI always
 supplies all three from a service container — the skip is the laptop case, never the gate.

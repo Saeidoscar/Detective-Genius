@@ -1,6 +1,7 @@
 package com.detectivegenius.backend.room
 
 import com.detectivegenius.backend.ApiFailure
+import com.detectivegenius.gameengine.rules.ValidationRules
 import io.ktor.http.HttpStatusCode
 import java.time.Duration
 import java.time.Instant
@@ -104,15 +105,16 @@ data class RoomView(
 /**
  * Limits and lifetimes, from configuration rather than from constants in a handler.
  *
- * The capacity bounds are the engine's own (4..20). They are repeated here as a comment and
- * as a database constraint until Phase 4 makes `engine-core` a dependency of this module —
- * at which point the duplication is deleted rather than maintained.
+ * The capacity bounds are the engine's own and are read from it now that `engine-core` is a
+ * dependency of this module (Phase 4): the copy is gone rather than maintained. The database's
+ * `rooms_capacity_range` still states 4..20 by necessity — a migration cannot import a Kotlin
+ * constant — so that single duplication is pinned by `RoomCodesTest`.
  */
 data class RoomPolicy(
     val ttl: Duration = Duration.ofHours(2),
     val defaultCapacity: Int = 6,
-    val minCapacity: Int = 4,
-    val maxCapacity: Int = 20,
+    val minCapacity: Int = ValidationRules.MIN_PLAYERS,
+    val maxCapacity: Int = ValidationRules.MAX_PLAYERS,
     val createPerHour: Int = 10,
     val joinPerMinute: Int = 30,
     /** §10.2: limit active rooms and seats per account, so one account cannot squat. */

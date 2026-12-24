@@ -3,6 +3,8 @@ package com.detectivegenius.backend
 import com.detectivegenius.backend.auth.AuthService
 import com.detectivegenius.backend.auth.AuthSurface
 import com.detectivegenius.backend.auth.RateLimiter
+import com.detectivegenius.backend.match.MatchService
+import com.detectivegenius.backend.match.MatchSurface
 import com.detectivegenius.backend.room.RoomService
 import com.detectivegenius.backend.room.RoomSurface
 import io.ktor.server.engine.embeddedServer
@@ -76,12 +78,24 @@ fun main() {
         )
     }
 
+    // Matches need rooms and identity, and they carry the build version so a future resume
+    // can refuse a snapshot written by another engine build.
+    val matchSurface = roomSurface?.let { _ ->
+        MatchSurface(
+            service = MatchService(
+                database = requireNotNull(database),
+                engineVersion = config.buildVersion,
+            ),
+            auth = requireNotNull(authSurface).service,
+        )
+    }
+
     val server = embeddedServer(
         factory = Netty,
         host = config.host,
         port = config.port,
     ) {
-        detectiveGeniusModule(config, ServerDeps(readiness, authSurface, roomSurface))
+        detectiveGeniusModule(config, ServerDeps(readiness, authSurface, roomSurface, matchSurface))
     }
 
     Runtime.getRuntime().addShutdownHook(
@@ -93,7 +107,7 @@ fun main() {
     )
 
     log.info(
-        "detective-genius backend listening on {}:{} (env {}, migrations on start: {}, database: {}, identity: {}, rooms: {})",
+        "detective-genius backend listening on {}:{} (env {}, migrations on start: {}, database: {}, identity: {}, rooms: {}, matches: {})",
         config.host,
         config.port,
         config.environment.label,
@@ -101,6 +115,7 @@ fun main() {
         if (database == null) "none" else "configured",
         if (authSurface == null) "disabled" else "guest sessions",
         if (roomSurface == null) "disabled" else "rooms",
+        if (matchSurface == null) "disabled" else "engine ${config.buildVersion}",
     )
 
     server.start(wait = true)

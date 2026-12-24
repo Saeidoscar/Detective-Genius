@@ -22,6 +22,8 @@ import io.ktor.server.request.path
 import io.ktor.server.response.respond
 import com.detectivegenius.backend.auth.AuthSurface
 import com.detectivegenius.backend.auth.authRoutes
+import com.detectivegenius.backend.match.MatchSurface
+import com.detectivegenius.backend.match.matchRoutes
 import com.detectivegenius.backend.room.RoomSurface
 import com.detectivegenius.backend.room.roomRoutes
 import io.ktor.server.routing.routing
@@ -41,6 +43,7 @@ data class ServerDeps(
     val readiness: ReadinessProbe,
     val auth: AuthSurface? = null,
     val rooms: RoomSurface? = null,
+    val matches: MatchSurface? = null,
 )
 
 /**
@@ -169,5 +172,6 @@ fun Application.detectiveGeniusModule(config: AppConfig, deps: ServerDeps) {
         metaRoutes(config, deps)
         deps.auth?.let { surface -> authRoutes(surface) }
         deps.rooms?.let { surface -> roomRoutes(surface) }
+        deps.matches?.let { surface -> matchRoutes(surface) }
     }
 }

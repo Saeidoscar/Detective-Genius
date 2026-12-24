@@ -75,11 +75,12 @@ fun Route.metaRoutes(config: AppConfig, deps: ServerDeps) {
                 apiVersion = "v1",
                 protocolVersions = listOf(1),
                 buildVersion = config.buildVersion,
-                // True only where a route really exists: guest identity is wired when
-                // a database is, and the rest are Phase 3–8 work (§17 rule 6).
+                // True only where a route really exists: identity, rooms and matches are
+                // wired when a database is, and realtime/history are not built yet (§17 rule 6).
                 features = mapOf(
                     "guestAccounts" to (deps.auth != null),
                     "rooms" to (deps.rooms != null),
+                    "matches" to (deps.matches != null),
                     "realtime" to false,
                     "matchHistory" to false,
                 ),
