@@ -223,39 +223,6 @@ class AuthRepository {
         }
     }
 
-    fun insertAudit(
-        connection: Connection,
-        accountId: UUID?,
-        eventType: String,
-        requestId: String?,
-        metadataJson: String,
-        now: Instant,
-    ) {
-        connection.prepareStatement(
-            """
-            INSERT INTO audit_events (id, account_id, event_type, request_id, metadata, created_at)
-            VALUES (?, ?, ?, ?, CAST(? AS jsonb), ?)
-            """.trimIndent(),
-        ).use { statement ->
-            statement.setObject(1, UUID.randomUUID())
-            statement.setObject(2, accountId)
-            statement.setString(3, eventType)
-            statement.setString(4, requestId)
-            statement.setString(5, metadataJson)
-            statement.setObject(6, timestamp(now))
-            statement.executeUpdate()
-        }
-    }
-
-    fun auditCount(connection: Connection, accountId: UUID, eventType: String): Int =
-        connection.prepareStatement(
-            "SELECT count(*) FROM audit_events WHERE account_id = ? AND event_type = ?",
-        ).use { statement ->
-            statement.setObject(1, accountId)
-            statement.setString(2, eventType)
-            statement.executeQuery().use { rows -> if (rows.next()) rows.getInt(1) else 0 }
-        }
-
     private fun ResultSet.toAccount(): AccountRecord = AccountRecord(
         id = getObject("id", UUID::class.java),
         createdAt = instant(getObject("created_at", OffsetDateTime::class.java)),

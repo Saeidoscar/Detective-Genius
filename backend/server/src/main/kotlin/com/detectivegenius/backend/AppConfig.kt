@@ -1,6 +1,7 @@
 package com.detectivegenius.backend
 
 import com.detectivegenius.backend.auth.AuthSettings
+import com.detectivegenius.backend.room.RoomPolicy
 import java.net.URI
 import java.time.Duration
 
@@ -40,6 +41,8 @@ data class AppConfig(
      * the health endpoints does not have to know about sessions.
      */
     val auth: AuthSettings = AuthSettings(),
+    /** Room lifetimes, capacity defaults and abuse limits. */
+    val rooms: RoomPolicy = RoomPolicy(),
 ) {
     enum class Environment(val label: String) {
         DEVELOPMENT("development"),
@@ -128,6 +131,7 @@ data class AppConfig(
             }
 
             val auth = authSettings({ name -> value(name) }, problems)
+            val rooms = roomPolicy({ name -> value(name) }, problems)
 
             val migrateRaw = value("DB_MIGRATE_ON_START")
             val migrateOnStart = when {
@@ -172,6 +176,37 @@ data class AppConfig(
                 maxRequestBytes = maxRequestBytes,
                 buildVersion = value("BUILD_VERSION") ?: "dev",
                 auth = auth,
+                rooms = rooms,
+            )
+        }
+
+        /**
+         * Room policy, with the capacity default kept inside the bounds the engine itself
+         * enforces (4..20). A default outside them would produce a room nobody could fill.
+         */
+        private fun roomPolicy(value: (String) -> String?, problems: MutableList<String>): RoomPolicy {
+            val ttlMinutes = longInRange(value("ROOM_TTL_MINUTES"), 120L, 10L..1_440L, "ROOM_TTL_MINUTES", problems)
+            val capacity = intInRange(value("ROOM_DEFAULT_CAPACITY"), 6, 4..20, "ROOM_DEFAULT_CAPACITY", problems)
+            val createPerHour = intInRange(
+                value("RATE_LIMIT_ROOM_CREATE_PER_HOUR"),
+                10,
+                1..100_000,
+                "RATE_LIMIT_ROOM_CREATE_PER_HOUR",
+                problems,
+            )
+            val joinPerMinute = intInRange(
+                value("RATE_LIMIT_ROOM_JOIN_PER_MINUTE"),
+                30,
+                1..100_000,
+                "RATE_LIMIT_ROOM_JOIN_PER_MINUTE",
+                problems,
+            )
+
+            return RoomPolicy(
+                ttl = Duration.ofMinutes(ttlMinutes),
+                defaultCapacity = capacity,
+                createPerHour = createPerHour,
+                joinPerMinute = joinPerMinute,
             )
         }
 

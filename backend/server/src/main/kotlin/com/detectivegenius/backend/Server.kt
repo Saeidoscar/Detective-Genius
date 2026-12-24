@@ -21,6 +21,8 @@ import io.ktor.server.request.path
 import io.ktor.server.response.respond
 import com.detectivegenius.backend.auth.AuthSurface
 import com.detectivegenius.backend.auth.authRoutes
+import com.detectivegenius.backend.room.RoomSurface
+import com.detectivegenius.backend.room.roomRoutes
 import io.ktor.server.routing.routing
 import kotlinx.serialization.json.Json
 import org.slf4j.event.Level
@@ -37,6 +39,7 @@ import java.util.UUID
 data class ServerDeps(
     val readiness: ReadinessProbe,
     val auth: AuthSurface? = null,
+    val rooms: RoomSurface? = null,
 )
 
 /**
@@ -156,5 +159,6 @@ fun Application.detectiveGeniusModule(config: AppConfig, deps: ServerDeps) {
         healthRoutes(deps)
         metaRoutes(config, deps)
         deps.auth?.let { surface -> authRoutes(surface) }
+        deps.rooms?.let { surface -> roomRoutes(surface) }
     }
 }

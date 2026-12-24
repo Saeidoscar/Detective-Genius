@@ -1,0 +1,374 @@
+package com.detectivegenius.backend.room
+
+import com.detectivegenius.backend.Database
+import com.detectivegenius.backend.audit.AuditLog
+import com.detectivegenius.backend.auth.AuthenticatedSession
+import com.detectivegenius.backend.auth.RateLimiter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.sql.Connection
+import java.sql.SQLException
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.util.UUID
+
+/** Room actions worth a record (plan §10.1). Ready toggles are not: they are state, not events. */
+object RoomAuditEvents {
+    const val ROOM_CREATED = "room.created"
+    const val ROOM_JOINED = "room.joined"
+    const val ROOM_LEFT = "room.left"
+    const val ROOM_CANCELLED = "room.cancelled"
+    const val ROOM_MEMBER_REMOVED = "room.member_removed"
+}
+
+/**
+ * The room service: creation, joining, readiness, leaving, kicking, cancelling, and expiry.
+ *
+ * The four properties this class is built around:
+ *
+ *  1. **A code is a locator.** Joining needs an authenticated session and passes capacity and
+ *     lifecycle checks; `GET` and `join` answer the same 404 for "no such room" and "not
+ *     yours", so a code cannot be confirmed by probing (§10.2).
+ *  2. **Capacity is serialisable.** [RoomRepository.lockRoomByCode] takes the row lock, so two
+ *     joins cannot both see the last seat as free.
+ *  3. **Transitions are explicit.** Only moves the lifecycle draws are allowed, and the service
+ *     refuses the rest with 409 rather than writing a status the plan does not have.
+ *  4. **Expiry is lazy.** Every operation first marks waiting rooms whose time is up as
+ *     `EXPIRED`. No background thread means no timer to leak, and the sweep is one indexed
+ *     `UPDATE`; Phase 9 can call [sweepExpired] from a scheduler when there is one.
+ *
+ * All JDBC runs on [Dispatchers.IO]; the event loop does not block on the pool.
+ */
+class RoomService(
+    private val database: Database,
+    private val policy: RoomPolicy = RoomPolicy(),
+    private val limiter: RateLimiter = RateLimiter(),
+    private val clock: Clock = Clock.systemUTC(),
+    private val repository: RoomRepository = RoomRepository(),
+    private val audit: AuditLog = AuditLog(),
+    private val protocolVersion: Int = 1,
+) {
+
+    suspend fun create(
+        caller: AuthenticatedSession,
+        clientKey: String,
+        requestId: String?,
+        capacity: Int?,
+        visibility: String?,
+    ): RoomView = io {
+        requireQuota("room.create", caller.account.id.toString(), policy.createPerHour, Duration.ofHours(1))
+
+        val seats = capacity ?: policy.defaultCapacity
+        policy.capacityProblem(seats)?.let { throw RoomFailure.invalid(it) }
+        val allowedVisibility = when (visibility?.trim()?.uppercase()) {
+            null, "", "CODE" -> RoomVisibility.CODE
+            // The setting exists in the schema; the lobby that would honour it does not.
+            "PUBLIC" -> throw RoomFailure.unsupported("Public room listing is not available yet.")
+            else -> throw RoomFailure.invalid("Visibility must be CODE.")
+        }
+
+        val now = clock.instant()
+        sweepExpired(now)
+
+        database.inTransaction { connection ->
+            if (repository.activeRoomsOwned(connection, caller.account.id) >= policy.maxActiveRoomsPerAccount) {
+                throw RoomFailure.tooMany(
+                    "You already have ${policy.maxActiveRoomsPerAccount} open rooms. Close one first.",
+                )
+            }
+            val room = insertWithUniqueCode(connection, caller.account.id, seats, allowedVisibility, now)
+            repository.insertMember(
+                connection,
+                RoomMemberRecord(
+                    roomId = room.id,
+                    accountId = caller.account.id,
+                    // The engine's seat id: the account, distinct from the nickname, so a
+                    // rename never moves a player (Phase 4 maps it to a seat).
+                    playerId = caller.account.id,
+                    role = RoomRole.OWNER,
+                    ready = false,
+                    joinedAt = now,
+                    leftAt = null,
+                ),
+            )
+            audit.record(
+                connection = connection,
+                accountId = caller.account.id,
+                eventType = RoomAuditEvents.ROOM_CREATED,
+                requestId = requestId,
+                metadata = mapOf("code" to room.code, "capacity" to seats),
+                now = now,
+            )
+            viewOf(connection, room)
+        }
+    }
+
+    suspend fun join(
+        caller: AuthenticatedSession,
+        rawCode: String,
+        clientKey: String,
+        requestId: String?,
+    ): RoomView = io {
+        // Two buckets: an account cannot hammer, and neither can one address with many
+        // accounts — which is what guessing a code actually looks like (§10.2).
+        requireQuota("room.join", caller.account.id.toString(), policy.joinPerMinute, Duration.ofMinutes(1))
+        requireQuota("room.join.ip", clientKey, policy.joinPerMinute * 2, Duration.ofMinutes(1))
+
+        val code = RoomCodes.normalize(rawCode) ?: throw RoomFailure.invalidCode()
+        val now = clock.instant()
+        sweepExpired(now)
+
+        database.inTransaction { connection ->
+            val room = repository.lockRoomByCode(connection, code) ?: throw RoomFailure.notFound()
+            val existing = repository.findMember(connection, room.id, caller.account.id)
+
+            // Re-joining is not an error: a player who dropped out of the tab, or tapped
+            // twice, gets the same seat rather than a second one.
+            if (existing != null && existing.present) {
+                return@inTransaction viewOf(connection, room)
+            }
+            if (room.status != RoomStatus.WAITING) throw RoomFailure.notActive()
+
+            val seated = repository.activeMemberCount(connection, room.id)
+            if (seated >= room.capacity) throw RoomFailure.full()
+            if (repository.activeMemberships(connection, caller.account.id) >= policy.maxActiveMembershipsPerAccount) {
+                throw RoomFailure.tooMany(
+                    "You are in ${policy.maxActiveMembershipsPerAccount} rooms already. Leave one first.",
+                )
+            }
+
+            if (existing == null) {
+                repository.insertMember(
+                    connection,
+                    RoomMemberRecord(
+                        roomId = room.id,
+                        accountId = caller.account.id,
+                        playerId = caller.account.id,
+                        role = RoomRole.PLAYER,
+                        ready = false,
+                        joinedAt = now,
+                        leftAt = null,
+                    ),
+                )
+            } else {
+                repository.reactivateMember(connection, room.id, caller.account.id, RoomRole.PLAYER, now)
+            }
+            repository.touchRoom(connection, room.id, now)
+            audit.record(
+                connection = connection,
+                accountId = caller.account.id,
+                eventType = RoomAuditEvents.ROOM_JOINED,
+                requestId = requestId,
+                metadata = mapOf("code" to room.code),
+                now = now,
+            )
+            viewOf(connection, repository.findRoomById(connection, room.id) ?: room)
+        }
+    }
+
+    /** A member's view of a room. Non-members get the same 404 an unknown code gets. */
+    suspend fun view(caller: AuthenticatedSession, rawCode: String): RoomView = io {
+        val code = RoomCodes.normalize(rawCode) ?: throw RoomFailure.invalidCode()
+        val now = clock.instant()
+        sweepExpired(now)
+        database.withConnection { connection ->
+            val room = repository.findRoomByCode(connection, code) ?: throw RoomFailure.notFound()
+            val member = repository.findMember(connection, room.id, caller.account.id)
+            if (member == null || !member.present) throw RoomFailure.notFound()
+            viewOf(connection, room)
+        }
+    }
+
+    /** Rooms the caller is still in, newest first. */
+    suspend fun list(caller: AuthenticatedSession): List<RoomView> = io {
+        val now = clock.instant()
+        sweepExpired(now)
+        database.withConnection { connection ->
+            repository.roomsOf(connection, caller.account.id).map { room -> viewOf(connection, room) }
+        }
+    }
+
+    /**
+     * Leaving. For the owner, leaving *is* closing: a room whose host walked out has nobody
+     * who can start it, so it is cancelled and emptied rather than left waiting for an owner
+     * who will not come back.
+     */
+    suspend fun leave(caller: AuthenticatedSession, rawCode: String, requestId: String?): Unit = io {
+        val code = RoomCodes.normalize(rawCode) ?: throw RoomFailure.invalidCode()
+        val now = clock.instant()
+        sweepExpired(now)
+
+        database.inTransaction { connection ->
+            val room = repository.lockRoomByCode(connection, code) ?: throw RoomFailure.notFound()
+            val member = repository.findMember(connection, room.id, caller.account.id)
+            if (member == null || !member.present) throw RoomFailure.notFound()
+
+            if (member.role == RoomRole.OWNER) {
+                closeRoom(connection, room, RoomStatus.CANCELLED, RoomAuditEvents.ROOM_CANCELLED, requestId, now)
+            } else {
+                repository.markMemberLeft(connection, room.id, caller.account.id, now)
+                repository.touchRoom(connection, room.id, now)
+                audit.record(
+                    connection = connection,
+                    accountId = caller.account.id,
+                    eventType = RoomAuditEvents.ROOM_LEFT,
+                    requestId = requestId,
+                    metadata = mapOf("code" to room.code),
+                    now = now,
+                )
+            }
+        }
+    }
+
+    suspend fun cancel(caller: AuthenticatedSession, rawCode: String, requestId: String?): Unit = io {
+        val code = RoomCodes.normalize(rawCode) ?: throw RoomFailure.invalidCode()
+        val now = clock.instant()
+        sweepExpired(now)
+
+        database.inTransaction { connection ->
+            val room = repository.lockRoomByCode(connection, code) ?: throw RoomFailure.notFound()
+            val member = repository.findMember(connection, room.id, caller.account.id)
+            if (member == null || !member.present) throw RoomFailure.notFound()
+            if (member.role != RoomRole.OWNER) throw RoomFailure.forbidden("Only the host can close this room.")
+            if (room.status != RoomStatus.WAITING) throw RoomFailure.notActive()
+
+            closeRoom(connection, room, RoomStatus.CANCELLED, RoomAuditEvents.ROOM_CANCELLED, requestId, now)
+        }
+    }
+
+    suspend fun setReady(caller: AuthenticatedSession, rawCode: String, ready: Boolean): RoomView = io {
+        val code = RoomCodes.normalize(rawCode) ?: throw RoomFailure.invalidCode()
+        val now = clock.instant()
+        sweepExpired(now)
+
+        database.inTransaction { connection ->
+            val room = repository.lockRoomByCode(connection, code) ?: throw RoomFailure.notFound()
+            val member = repository.findMember(connection, room.id, caller.account.id)
+            if (member == null || !member.present) throw RoomFailure.notFound()
+            if (room.status != RoomStatus.WAITING) throw RoomFailure.notActive()
+
+            repository.setReady(connection, room.id, caller.account.id, ready, now)
+            repository.touchRoom(connection, room.id, now)
+            viewOf(connection, repository.findRoomById(connection, room.id) ?: room)
+        }
+    }
+
+    /** The host removes somebody. The removed player may rejoin: this is not a ban. */
+    suspend fun removeMember(
+        caller: AuthenticatedSession,
+        rawCode: String,
+        targetAccountId: UUID,
+        requestId: String?,
+    ): RoomView = io {
+        val code = RoomCodes.normalize(rawCode) ?: throw RoomFailure.invalidCode()
+        val now = clock.instant()
+        sweepExpired(now)
+
+        database.inTransaction { connection ->
+            val room = repository.lockRoomByCode(connection, code) ?: throw RoomFailure.notFound()
+            val callerMember = repository.findMember(connection, room.id, caller.account.id)
+            if (callerMember == null || !callerMember.present) throw RoomFailure.notFound()
+            if (callerMember.role != RoomRole.OWNER) throw RoomFailure.forbidden("Only the host can remove a player.")
+            if (targetAccountId == caller.account.id) throw RoomFailure.invalid("Use leave or close to remove yourself.")
+
+            val target = repository.findMember(connection, room.id, targetAccountId)
+            if (target == null || !target.present) throw RoomFailure.notFound()
+
+            repository.markMemberLeft(connection, room.id, targetAccountId, now)
+            repository.touchRoom(connection, room.id, now)
+            audit.record(
+                connection = connection,
+                accountId = caller.account.id,
+                eventType = RoomAuditEvents.ROOM_MEMBER_REMOVED,
+                requestId = requestId,
+                metadata = mapOf("code" to room.code, "target" to targetAccountId.toString()),
+                now = now,
+            )
+            viewOf(connection, repository.findRoomById(connection, room.id) ?: room)
+        }
+    }
+
+    /** Marks every waiting room past its expiry as `EXPIRED`. Returns how many. */
+    suspend fun sweepExpired(now: Instant = clock.instant()): Int = io {
+        database.inTransaction { connection -> repository.expireWaitingRooms(connection, now) }
+    }
+
+    // --- internals -----------------------------------------------------------
+
+    private fun closeRoom(
+        connection: Connection,
+        room: RoomRecord,
+        to: RoomStatus,
+        eventType: String,
+        requestId: String?,
+        now: Instant,
+    ) {
+        if (!room.status.canMoveTo(to)) throw RoomFailure.notActive()
+        repository.updateStatus(connection, room.id, room.status, to, now)
+        repository.markAllMembersLeft(connection, room.id, now)
+        audit.record(
+            connection = connection,
+            accountId = room.ownerAccountId,
+            eventType = eventType,
+            requestId = requestId,
+            metadata = mapOf("code" to room.code, "from" to room.status.name, "to" to to.name),
+            now = now,
+        )
+    }
+
+    private fun viewOf(connection: Connection, room: RoomRecord): RoomView =
+        RoomView(room = room, members = repository.membersOf(connection, room.id))
+
+    /**
+     * Six characters from 729 million is already unlikely to collide, but "unlikely" is not
+     * "cannot": the unique index is the real guarantee, and a savepoint makes a collision a
+     * retried insert instead of a transaction PostgreSQL has already aborted.
+     */
+    private fun insertWithUniqueCode(
+        connection: Connection,
+        owner: UUID,
+        capacity: Int,
+        visibility: RoomVisibility,
+        now: Instant,
+    ): RoomRecord {
+        repeat(MAX_CODE_ATTEMPTS) {
+            val room = RoomRecord(
+                id = UUID.randomUUID(),
+                code = RoomCodes.generate(),
+                ownerAccountId = owner,
+                status = RoomStatus.WAITING,
+                visibility = visibility,
+                capacity = capacity,
+                protocolVersion = protocolVersion,
+                settingsJson = "{}",
+                currentMatchId = null,
+                createdAt = now,
+                updatedAt = now,
+                expiresAt = now.plus(policy.ttl),
+            )
+            val savepoint = connection.setSavepoint("room_code")
+            try {
+                repository.insertRoom(connection, room)
+                connection.releaseSavepoint(savepoint)
+                return room
+            } catch (collision: SQLException) {
+                if (collision.sqlState != UNIQUE_VIOLATION) throw collision
+                connection.rollback(savepoint)
+            }
+        }
+        throw IllegalStateException("could not allocate a unique room code after $MAX_CODE_ATTEMPTS attempts")
+    }
+
+    private fun requireQuota(bucket: String, key: String, limit: Int, window: Duration) {
+        val decision = limiter.check(bucket, key, limit, window)
+        if (!decision.allowed) throw RoomFailure.rateLimited(decision.retryAfterSeconds)
+    }
+
+    private suspend fun <T> io(block: suspend () -> T): T = withContext(Dispatchers.IO) { block() }
+
+    private companion object {
+        const val MAX_CODE_ATTEMPTS = 8
+        const val UNIQUE_VIOLATION = "23505"
+    }
+}

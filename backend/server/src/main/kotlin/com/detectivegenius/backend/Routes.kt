@@ -79,7 +79,7 @@ fun Route.metaRoutes(config: AppConfig, deps: ServerDeps) {
                 // a database is, and the rest are Phase 3–8 work (§17 rule 6).
                 features = mapOf(
                     "guestAccounts" to (deps.auth != null),
-                    "rooms" to false,
+                    "rooms" to (deps.rooms != null),
                     "realtime" to false,
                     "matchHistory" to false,
                 ),
