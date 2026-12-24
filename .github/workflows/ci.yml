@@ -186,6 +186,12 @@ jobs:
             exit "$status"
           fi
 
+      - name: Report what actually ran
+        # A green tick says the task passed; this says 21 cases ran and none were
+        # skipped, which is the claim the phase report needs.
+        working-directory: backend
+        run: python3 ../scripts/ci/annotate-junit.py --summary server/build/test-results/test
+
       - name: Prove the production configuration is refused without secrets
         # A process that starts with APP_ENV=production and no database is a
         # deployment that looks healthy until the first request. The unit test
