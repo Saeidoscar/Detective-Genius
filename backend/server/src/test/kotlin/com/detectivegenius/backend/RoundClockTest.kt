@@ -194,10 +194,13 @@ class RoundClockTest {
     private fun expireLatestSnapshot(database: Database, matchId: UUID, round: String? = null) {
         val repository = MatchRepository()
         database.withConnection { connection ->
-            val row = assertNotNull(repository.latestSnapshot(connection, matchId), "the match has a snapshot")
+            val row = repository.latestSnapshot(connection, matchId)
+                ?: error("the match has no snapshot to doctor")
             val envelope = json(row.state)
-            val state = envelope["state"]!!.jsonObject
-            val roundState = assertNotNull(state["roundState"], "the round has started").jsonObject
+            val state = envelope["state"] as? JsonObject
+                ?: error("the snapshot envelope has no state object: ${envelope.keys}")
+            val roundState = state["roundState"] as? JsonObject
+                ?: error("the snapshot's state has no roundState object: ${state.keys}")
 
             val now = System.currentTimeMillis()
             val expired = JsonObject(

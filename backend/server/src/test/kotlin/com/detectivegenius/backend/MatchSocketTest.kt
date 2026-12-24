@@ -195,13 +195,17 @@ class MatchSocketTest {
         throw AssertionError("no '$type' frame arrived")
     }
 
-    private suspend fun DefaultClientWebSocketSession.awaitClose(): CloseReason? {
+    private suspend fun DefaultClientWebSocketSession.awaitClose(): CloseReason {
         var guard = 0
         while (guard++ < 20) {
-            val frame = incoming.receiveCatching().getOrNull() ?: return null
-            if (frame is Frame.Close) return frame.readReason()
+            val frame = incoming.receiveCatching().getOrNull()
+                ?: throw AssertionError("the socket ended without a close frame")
+            if (frame is Frame.Close) {
+                return frame.readReason()
+                    ?: throw AssertionError("the close frame carried no code (${frame.data.size} raw bytes)")
+            }
         }
-        return null
+        throw AssertionError("no close frame among the first 20")
     }
 
     private suspend fun DefaultClientWebSocketSession.authenticate(token: String): JsonObject {
@@ -227,7 +231,6 @@ class MatchSocketTest {
             assertEquals("AUTH_REQUIRED", error.text("code"))
 
             val close = awaitClose()
-            assertNotNull(close, "the server must close an anonymous connection")
             assertEquals("auth_required", close.message)
         }
     }
@@ -244,9 +247,7 @@ class MatchSocketTest {
             val error = nextOfType("ERROR")
             assertEquals("SESSION_INVALID", error.text("code"), "the socket reuses the HTTP refusal, not a new one")
 
-            val close = awaitClose()
-            assertNotNull(close)
-            assertEquals("auth_failed", close.message)
+            assertEquals("auth_failed", awaitClose().message)
         }
     }
 
@@ -294,7 +295,11 @@ class MatchSocketTest {
             val initial = nextOfType("STATE")
             val view = initial["view"]!!.jsonObject
             assertEquals("QUESTION_CREATION", view.text("phase"))
-            assertEquals("DETECTIVE", view.text("role"))
+            // Roles are per player, and a live match shows every seat as a detective: the
+            // engine's own blinding, not a transport filter.
+            val seats = view["players"] as List<*>
+            assertEquals(4, seats.size)
+            assertTrue(seats.all { (it as Map<*, *>)["role"] == "DETECTIVE" })
 
             sendFrame("""{"type":"INTENT","intent":${questions("host over the socket")}}""")
             val afterIntent = nextOfType("STATE")
@@ -402,9 +407,7 @@ class MatchSocketTest {
             sendFrame("""{"type":"PING"}""")
             assertEquals("RATE_LIMITED", nextOfType("ERROR").text("code"))
 
-            val close = awaitClose()
-            assertNotNull(close)
-            assertEquals("rate_limited", close.message)
+            assertEquals("rate_limited", awaitClose().message)
         }
     }
 
@@ -423,9 +426,7 @@ class MatchSocketTest {
             sendFrame("""{"type":"PING","text":"${"x".repeat(200)}"}""")
 
             assertEquals("FRAME_TOO_LARGE", nextOfType("ERROR").text("code"))
-            val close = awaitClose()
-            assertNotNull(close)
-            assertEquals("FRAME_TOO_LARGE", close.message)
+            assertEquals("FRAME_TOO_LARGE", awaitClose().message)
         }
     }
 

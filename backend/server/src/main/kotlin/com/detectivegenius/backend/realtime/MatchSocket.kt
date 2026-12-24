@@ -72,8 +72,21 @@ class MatchSocket(
             send(ServerFrame(type = RealtimeFrames.ERROR, code = code, message = message, matchId = matchId?.toString()))
         }
 
+        /**
+         * Close, and stay alive until the peer echoes it.
+         *
+         * Returning straight after [close] lets this coroutine end before the close frame is
+         * flushed, and the client then sees a bare close with no code — which is exactly the
+         * difference between "the server told me why" and "the connection died".
+         */
         suspend fun close(code: CloseReason.Codes, reason: String) {
             runCatching { session.close(CloseReason(code, reason)) }
+            withTimeoutOrNull(CLOSE_ECHO_TIMEOUT_MS) {
+                while (true) {
+                    val echo = session.incoming.receiveCatching().getOrNull() ?: break
+                    if (echo is Frame.Close) break
+                }
+            }
         }
 
         // --- handshake ---------------------------------------------------------

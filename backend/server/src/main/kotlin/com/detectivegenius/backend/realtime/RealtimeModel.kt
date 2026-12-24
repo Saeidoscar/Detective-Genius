@@ -83,6 +83,15 @@ object RealtimeFrames {
 }
 
 /**
+ * How long a handsake-less close may take.
+ *
+ * After [RealtimeFrames.REASON_AUTH_REQUIRED]-style refusals the server has already sent its close
+ * frame; it waits this long for the peer's echo so the frame is actually flushed before the session
+ * ends. A peer that never echoes costs at most this much.
+ */
+const val CLOSE_ECHO_TIMEOUT_MS: Long = 1_000
+
+/**
  * One chat line, as the hub carries it.
  *
  * Not persisted anywhere and not part of the snapshot: the engine has no chat log, so a restart
