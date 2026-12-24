@@ -1,0 +1,146 @@
+package com.detectivegenius.backend
+
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.call
+import io.ktor.server.application.createApplicationPlugin
+import io.ktor.server.application.install
+import io.ktor.server.plugins.callid.CallId
+import io.ktor.server.plugins.callid.callId
+import io.ktor.server.plugins.calllogging.CallLogging
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.cors.routing.CORS
+import io.ktor.server.plugins.defaultheaders.DefaultHeaders
+import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.response.respond
+import io.ktor.server.routing.routing
+import kotlinx.serialization.json.Json
+import org.slf4j.event.Level
+import java.net.URI
+import java.util.UUID
+
+/** Everything the module needs that is not configuration. */
+data class ServerDeps(val readiness: ReadinessProbe)
+
+/**
+ * Refuse a request body larger than the configured cap, before anything parses it.
+ *
+ * The declared `Content-Length` is the cheap half of the check and the one that
+ * stops a hostile client from making the server read a gigabyte. A chunked request
+ * has no declared length, so Netty's own aggregator limit remains the backstop and
+ * every route in this phase is body-less.
+ */
+class RequestSizeLimitConfig {
+    var maxBytes: Long = AppConfig.DEFAULT_MAX_REQUEST_BYTES
+}
+
+val RequestSizeLimit = createApplicationPlugin("RequestSizeLimit", ::RequestSizeLimitConfig) {
+    onCall { call ->
+        val declared = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+        if (declared != null && declared > pluginConfig.maxBytes) {
+            call.respond(
+                HttpStatusCode.PayloadTooLarge,
+                ErrorEnvelope(ApiError(ErrorCodes.PAYLOAD_TOO_LARGE, "Request body exceeds ${pluginConfig.maxBytes} bytes.")),
+            )
+            finish()
+        }
+    }
+}
+
+/**
+ * The HTTP surface of the backend.
+ *
+ * Order matters here and is intentional: the call id exists before anything can
+ * fail, so every log line and every error envelope can carry it; logging is
+ * installed before routing so a 404 is logged like any other answer; and the
+ * status pages translate *every* failure into the one error envelope, including
+ * the ones Ktor raises itself.
+ *
+ * The one thing this module must not do is leak: `DefaultHeaders` advertises a
+ * product name and not a version, the catch-all handler logs the exception and
+ * returns a request id, and readiness reports a phrase rather than a DSN.
+ */
+fun Application.detectiveGeniusModule(config: AppConfig, deps: ServerDeps) {
+    install(CallId) {
+        header(HttpHeaders.XRequestId)
+        generate { UUID.randomUUID().toString() }
+        verify { it.length in 8..64 }
+    }
+
+    install(CallLogging) {
+        level = Level.valueOf(config.logLevel)
+        // Liveness probes are frequent by design; logging them drowns real traffic.
+        filter { call -> call.request.path() != "/health/live" }
+        format { call ->
+            val status = call.response.status()?.value ?: "-"
+            "${call.request.httpMethod.value} ${call.request.path()} $status requestId=${call.callId}"
+        }
+    }
+
+    install(DefaultHeaders) {
+        header(HttpHeaders.Server, "detective-genius-backend")
+    }
+
+    install(ContentNegotiation) {
+        json(
+            Json {
+                encodeDefaults = true
+                explicitNulls = false
+                ignoreUnknownKeys = false
+            },
+        )
+    }
+
+    install(RequestSizeLimit) { maxBytes = config.maxRequestBytes }
+
+    install(StatusPages) {
+        exception<Throwable> { call, cause ->
+            val requestId = call.callId ?: "unknown"
+            call.application.environment.log.error("unhandled failure requestId=$requestId", cause)
+            call.respond(
+                HttpStatusCode.InternalServerError,
+                ErrorEnvelope(
+                    ApiError(ErrorCodes.INTERNAL, "The server could not complete that request. Reference: $requestId"),
+                ),
+            )
+        }
+        status(HttpStatusCode.NotFound) { call, _ ->
+            call.respond(HttpStatusCode.NotFound, ErrorEnvelope(ApiError(ErrorCodes.NOT_FOUND, "No such endpoint.")))
+        }
+        status(HttpStatusCode.PayloadTooLarge) { call, _ ->
+            call.respond(
+                HttpStatusCode.PayloadTooLarge,
+                ErrorEnvelope(ApiError(ErrorCodes.PAYLOAD_TOO_LARGE, "Request body exceeds ${config.maxRequestBytes} bytes.")),
+            )
+        }
+    }
+
+    if (config.corsAllowedOrigins.isNotEmpty()) {
+        install(CORS) {
+            config.corsAllowedOrigins.forEach { origin ->
+                val uri = URI(origin)
+                val scheme = uri.scheme ?: "https"
+                val authority = uri.rawAuthority ?: return@forEach
+                allowHost(authority, schemes = listOf(scheme))
+            }
+            allowMethod(HttpMethod.Get)
+            allowMethod(HttpMethod.Post)
+            allowMethod(HttpMethod.Patch)
+            allowMethod(HttpMethod.Delete)
+            allowHeader(HttpHeaders.ContentType)
+            allowHeader(HttpHeaders.Authorization)
+            allowHeader(HttpHeaders.XRequestId)
+            // Credentials are carried in an Authorization header, never a cookie;
+            // `allowCredentials` stays false so a wrong origin cannot replay them.
+            maxAgeInSeconds = 600
+        }
+    }
+
+    routing {
+        healthRoutes(deps)
+        metaRoutes(config)
+    }
+}

@@ -149,9 +149,12 @@ No auth state, no account concept, no create-room flow, no lobby-over-network sc
 - Gradle **is** used, but only for the Android shell and the JS/Wasm engine targets:
   `settings.gradle.kts` includes `:app`, `:engine-core`, `:networking`, `:design-system`;
   CI's `shell` and `engine-js` jobs run `./gradlew …` / `gradle jsNodeDevelopmentRun`.
-- The version catalog pins Kotlin 2.0.0 for Gradle while the shell pipeline uses kotlinc 2.5.0.
-  A backend module added to Gradle would compile with **2.0.0**, not 2.5.0 — a real choice to
-  make explicitly in Phase 1 rather than by accident.
+- Kotlin versions are already mixed inside one Gradle build, and this audit originally stated it
+  too simply: `networking/` and `app/` use the catalog alias (**2.0.0**), while
+  `packages/engine-core/build.gradle.kts:5` pins `kotlin("multiplatform") version "2.5.0"`
+  directly, and the shell pipeline uses kotlinc 2.5.0. Both coexist today because the Jobs that
+  run Gradle pass. Phase 1's backend takes the catalog alias, so it compiles with the same plugin
+  as `networking/` and does not add a third version to the tree.
 - CI jobs today: `suites`, `client`, `parity`, `shell`, `targets`, `engine-js`, `build`,
   `gitleaks`, `secrets`. **No backend, migration or integration job exists.**
 
@@ -215,7 +218,13 @@ invent: **the accurate move is to stop at Phase 0 and say so**, which is what th
 
 ---
 
-## 10. Decisions proposed for Phase 1 (not yet taken)
+## 10. Decisions proposed for Phase 1
+
+> **Taken in Phase 1** (see [`ONLINE_ARCHITECTURE.md`](ONLINE_ARCHITECTURE.md)): the backend is a
+> Gradle module `:backend` in `backend/server`; it uses the catalog's Kotlin 2.0.0 and the pinned
+> Ktor 2.3.11; Flyway + HikariCP + plain JDBC is the one data layer; one instance, one database, no
+> Redis. The fourth proposal (protocol reuse through `WireEncoding`) is Phase 4 work and is still
+> a proposal.
 
 1. **Build system:** add `backend/*` to the existing Gradle build (`settings.gradle.kts`) using the
    pinned catalog, and add a CI job (`backend`) that runs `./gradlew :backend:server:test` against a

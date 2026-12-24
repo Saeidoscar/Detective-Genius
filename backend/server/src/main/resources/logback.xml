@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  One line per event, because this service is read in a terminal and in a log
+  aggregator, and both want the request id beside the message. The level comes from
+  `LOG_LEVEL` when logback can see it as an environment variable, and defaults to
+  INFO — a logging configuration must never be the reason a process refuses to start.
+
+  Tokens, DSNs and game secrets are not logged by this configuration because no
+  logger in this module passes them; the call-logging line is method, path, status
+  and request id, and the path never carries a bearer token (plan §11.1).
+-->
+<configuration>
+  <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] %logger{36} requestId=%X{requestId:-} %msg%n</pattern>
+    </encoder>
+  </appender>
+
+  <root level="${LOG_LEVEL:-INFO}">
+    <appender-ref ref="STDOUT"/>
+  </root>
+
+  <!-- Netty at INFO prints a line per connection; readiness probes would flood it. -->
+  <logger name="io.netty" level="WARN"/>
+  <logger name="com.zaxxer.hikari" level="INFO"/>
+</configuration>

@@ -1,0 +1,91 @@
+package com.detectivegenius.backend
+
+import org.flywaydb.core.Flyway
+import org.slf4j.LoggerFactory
+import java.sql.SQLException
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
+
+/** What a successful migration run did, for the startup log. */
+data class MigrationOutcome(val applied: Int, val currentVersion: String)
+
+/**
+ * The database, and the only place that knows how to reach it.
+ *
+ * Two deliberate properties:
+ *
+ *  1. **Schema changes never happen implicitly.** Migrations are SQL files under
+ *     `db/migration`, applied by Flyway, recorded in its history table. Nothing
+ *     here creates or alters a table by inference, and a checksum change is a
+ *     failure rather than a patch (plan §8.1, §17 rule 15).
+ *  2. **A database that is down is not a crash.** The pool is created lazily and
+ *     readiness reports the truth, so `/health/live` still answers and an
+ *     orchestrator can see *why* the process is not ready. Startup migration, on
+ *     the other hand, is allowed to refuse to start — a process that cannot reach
+ *     the schema it needs has nothing useful to serve.
+ */
+class Database(private val config: DatabaseConfig) : AutoCloseable {
+
+    private val logger = LoggerFactory.getLogger(Database::class.java)
+
+    private val dataSource = HikariDataSource(
+        HikariConfig().apply {
+            jdbcUrl = config.url
+            username = config.user
+            password = config.password
+            maximumPoolSize = config.poolMax
+            minimumIdle = config.poolMin
+            poolName = "dg-backend"
+            connectionTimeout = 5_000
+            validationTimeout = 2_000
+            // Start even when the database is unreachable; readiness tells the truth.
+            initializationFailTimeout = -1
+        },
+    )
+
+    private fun flyway(): Flyway = Flyway.configure()
+        .dataSource(dataSource)
+        .locations("classpath:db/migration")
+        .validateOnMigrate(true)
+        .cleanDisabled(true)
+        .load()
+
+    fun migrate(): MigrationOutcome {
+        val result = flyway().migrate()
+        val version = result.targetSchemaVersion ?: "none"
+        logger.info("flyway: {} migration(s) applied, schema now {}", result.migrationsExecuted, version)
+        return MigrationOutcome(applied = result.migrationsExecuted, currentVersion = version)
+    }
+
+    fun probe(): ProbeResult {
+        val reachable = try {
+            dataSource.connection.use { connection ->
+                connection.createStatement().use { it.execute("SELECT 1") }
+            }
+            true
+        } catch (e: SQLException) {
+            logger.warn("readiness: database unreachable ({})", e.sqlState ?: "no-sqlstate")
+            false
+        }
+        if (!reachable) return ProbeResult(false, "unreachable")
+
+        val info = try {
+            flyway().info()
+        } catch (e: Exception) {
+            logger.warn("readiness: migration state unreadable ({})", e::class.simpleName)
+            return ProbeResult(false, "migration-state-unreadable")
+        }
+
+        val failed = info.failed().size
+        val pending = info.pending().size
+        return when {
+            failed > 0 -> ProbeResult(false, "migrations-failed:$failed")
+            pending > 0 -> ProbeResult(false, "migrations-pending:$pending")
+            else -> ProbeResult(true, "ok")
+        }
+    }
+
+    override fun close() {
+        dataSource.close()
+    }
+}
