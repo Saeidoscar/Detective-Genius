@@ -31,7 +31,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.application.Application
 import io.ktor.server.testing.ApplicationTestBuilder
-import io.ktor.server.testing.createClient
 import io.ktor.server.testing.testApplication
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
@@ -76,18 +75,20 @@ class MatchSocketTest {
             settings = settings,
         )
 
-        fun Application.mount() {
-            detectiveGeniusModule(
-                testConfig(database = TestDatabase.configOrNull()),
-                ServerDeps(
-                    readiness = ReadinessProbe { ProbeResult(true, "ok") },
-                    auth = AuthSurface(auth),
-                    rooms = RoomSurface(rooms, auth),
-                    matches = MatchSurface(matches, auth),
-                    realtime = RealtimeSurface(socket, RoundClock(matches, settings)),
-                ),
-            )
-        }
+    }
+
+    /** The app under test. An extension, so `application { mount(rig) }` reads as one sentence. */
+    private fun Application.mount(rig: Rig) {
+        detectiveGeniusModule(
+            testConfig(database = TestDatabase.configOrNull()),
+            ServerDeps(
+                readiness = ReadinessProbe { ProbeResult(true, "ok") },
+                auth = AuthSurface(rig.auth),
+                rooms = RoomSurface(rig.rooms, rig.auth),
+                matches = MatchSurface(rig.matches, rig.auth),
+                realtime = RealtimeSurface(rig.socket, RoundClock(rig.matches, rig.settings)),
+            ),
+        )
     }
 
     private fun settings(
@@ -219,7 +220,7 @@ class MatchSocketTest {
     fun `a connection that never authenticates is closed instead of waiting forever`() = testApplication {
         val (database, _) = TestDatabase.require()
         val rig = Rig(database, settings(authTimeout = Duration.ofMillis(300)))
-        application { rig.mount() }
+        application { mount(rig) }
 
         wsClient().webSocket("/api/v1/ws") {
             val error = nextOfType("ERROR")
@@ -235,7 +236,7 @@ class MatchSocketTest {
     fun `a token that is not a session is refused, and the reason is the HTTP one`() = testApplication {
         val (database, _) = TestDatabase.require()
         val rig = Rig(database, settings())
-        application { rig.mount() }
+        application { mount(rig) }
 
         wsClient().webSocket("/api/v1/ws") {
             sendFrame("""{"type":"AUTH","accessToken":"nope"}""")
@@ -253,7 +254,7 @@ class MatchSocketTest {
     fun `authenticating is not subscribing, and a stranger cannot subscribe`() = testApplication {
         val (database, _) = TestDatabase.require()
         val rig = Rig(database, settings())
-        application { rig.mount() }
+        application { mount(rig) }
 
         val host = client.guest("host")
         val code = client.createRoom(host)
@@ -278,7 +279,7 @@ class MatchSocketTest {
     fun `a subscriber sees its own state, and its intent moves the match`() = testApplication {
         val (database, _) = TestDatabase.require()
         val rig = Rig(database, settings())
-        application { rig.mount() }
+        application { mount(rig) }
 
         val host = client.guest("host")
         val code = client.createRoom(host)
@@ -317,7 +318,7 @@ class MatchSocketTest {
     fun `an intent sent over HTTP wakes the sockets watching that match`() = testApplication {
         val (database, _) = TestDatabase.require()
         val rig = Rig(database, settings())
-        application { rig.mount() }
+        application { mount(rig) }
 
         val host = client.guest("host")
         val code = client.createRoom(host)
@@ -343,7 +344,7 @@ class MatchSocketTest {
     fun `chat reaches the table and is written nowhere`() = testApplication {
         val (database, _) = TestDatabase.require()
         val rig = Rig(database, settings())
-        application { rig.mount() }
+        application { mount(rig) }
 
         val host = client.guest("host")
         val code = client.createRoom(host)
@@ -385,7 +386,7 @@ class MatchSocketTest {
     fun `a frame flood is answered with the reason and then a close`() = testApplication {
         val (database, _) = TestDatabase.require()
         val rig = Rig(database, settings(messagesPerWindow = 3))
-        application { rig.mount() }
+        application { mount(rig) }
 
         val host = client.guest("host")
         val code = client.createRoom(host)
@@ -411,7 +412,7 @@ class MatchSocketTest {
     fun `a frame over the character cap is refused before it is parsed`() = testApplication {
         val (database, _) = TestDatabase.require()
         val rig = Rig(database, settings(maxFrameChars = 64))
-        application { rig.mount() }
+        application { mount(rig) }
 
         val host = client.guest("host")
         val code = client.createRoom(host)
@@ -432,7 +433,7 @@ class MatchSocketTest {
     fun `a match that ends is pushed as final and then the socket closes`() = testApplication {
         val (database, _) = TestDatabase.require()
         val rig = Rig(database, settings())
-        application { rig.mount() }
+        application { mount(rig) }
 
         val host = client.guest("host")
         val code = client.createRoom(host)

@@ -67,17 +67,18 @@ class RoundClockTest {
         val rooms = RoomService(database = database, policy = RoomPolicy(), limiter = RateLimiter())
         val matches = MatchService(database = database, engineVersion = "test-build", events = events)
 
-        fun Application.mount() {
-            detectiveGeniusModule(
-                testConfig(database = TestDatabase.configOrNull()),
-                ServerDeps(
-                    readiness = ReadinessProbe { ProbeResult(true, "ok") },
-                    auth = AuthSurface(auth),
-                    rooms = RoomSurface(rooms, auth),
-                    matches = MatchSurface(matches, auth),
-                ),
-            )
-        }
+    }
+
+    private fun Application.mount(rig: Rig) {
+        detectiveGeniusModule(
+            testConfig(database = TestDatabase.configOrNull()),
+            ServerDeps(
+                readiness = ReadinessProbe { ProbeResult(true, "ok") },
+                auth = AuthSurface(rig.auth),
+                rooms = RoomSurface(rig.rooms, rig.auth),
+                matches = MatchSurface(rig.matches, rig.auth),
+            ),
+        )
     }
 
     // --- HTTP helpers ---------------------------------------------------------
@@ -249,7 +250,7 @@ class RoundClockTest {
         val (database, _) = TestDatabase.require()
         val events = RecordingEvents()
         val rig = Rig(database, events)
-        application { rig.mount() }
+        application { mount(rig) }
 
         val host = client.guest("host")
         val code = client.createRoom(host)
@@ -276,7 +277,7 @@ class RoundClockTest {
         val (database, _) = TestDatabase.require()
         val events = RecordingEvents()
         val rig = Rig(database, events)
-        application { rig.mount() }
+        application { mount(rig) }
 
         val host = client.guest("host")
         val code = client.createRoom(host)
@@ -311,7 +312,7 @@ class RoundClockTest {
         val (database, _) = TestDatabase.require()
         val events = RecordingEvents()
         val rig = Rig(database, events)
-        application { rig.mount() }
+        application { mount(rig) }
 
         val host = client.guest("host")
         val code = client.createRoom(host)
