@@ -63,7 +63,6 @@ const MOVES = [
   { from: 'app', to: 'legacy/app', why: 'the shipped V1 Android app, resources and embedded web UI' },
   { from: 'networking', to: 'legacy/networking', why: 'V1 host/client transport + its JVM coroutine shim (ENG-1)' },
   { from: 'design-system', to: 'legacy/design-system', why: 'V1 avatar Kotlin, compiled into the V1 APK' },
-  { from: 'web-preview', to: 'legacy/web-preview', why: 'V1 development preview server and static assets' },
   { from: 'tests/local-multiplayer', to: 'legacy/tests/local-multiplayer', why: "V1's jsdom suites — they boot V1's index.html" },
   { from: 'build-apk.sh', to: 'legacy/build-apk.sh', why: "the V1 build, kept working from its new home" },
 ]
@@ -87,12 +86,6 @@ const DELETIONS = [
     count: '1 file',
     verdict: 'safe',
     why: 'Compose navigation graph, unreachable for the same reason',
-  },
-  {
-    path: 'web-preview/server.js',
-    count: '1 file',
-    verdict: 'safe',
-    why: 'development-only preview server; nothing in CI or the APK uses it',
   },
   {
     path: 'app/src/main/assets/www/index.html',
@@ -170,8 +163,8 @@ const REWRITES = [
 ]
 
 const MANUAL = [
-  'README.md, README.fa.md, IMPLEMENTATION_STATUS.md, CHANGELOG.md, RELEASE_NOTES.md — prose paths and the repository guide',
-  'docs/**/*.md — every documented path that mentions app/, networking/, web-preview/ or design-system/',
+  'README.md, README.fa.md, CHANGELOG.md, RELEASE_NOTES.md — prose paths and the repository guide',
+  'docs/**/*.md — every documented path that mentions app/, networking/ or design-system/',
   'scripts/check-parity.mjs `plan.v1.screenSource` is rewritten above; the frozen sha256 must still match afterwards',
 ]
 
@@ -206,14 +199,13 @@ const LIVE = (files) =>
       !p.startsWith('app/') &&
       !p.startsWith('networking/') &&
       !p.startsWith('design-system/') &&
-      !p.startsWith('web-preview/') &&
       !p.startsWith('tests/local-multiplayer/') &&
       p !== PLANNER &&
       !p.startsWith('patent') &&
       !p.startsWith('prototypes/'),
   )
 
-const MOVED_ROOTS = ['app/src/', 'networking/src/', 'design-system/src/', 'web-preview/', 'tests/local-multiplayer/']
+const MOVED_ROOTS = ['app/src/', 'networking/src/', 'design-system/src/', 'tests/local-multiplayer/']
 
 /** This planner quotes the old paths on purpose; it is not a stale reference. */
 const PLANNER = 'scripts/phase-m8-retire-v1.mjs'
@@ -345,7 +337,7 @@ function printPlan() {
 }
 
 // --------------------------------------------------------------- rehearsal ---
-const EXCLUDE = new Set(['.git', 'node_modules', 'tools', 'build', 'dist', '.arena', '.cache', 'patent_drawings', 'prototypes'])
+const EXCLUDE = new Set(['.git', 'node_modules', 'tools', 'build', 'dist', '.arena', '.cache', 'patent', 'prototypes'])
 
 function copyTree(from, to) {
   mkdirSync(to, { recursive: true })

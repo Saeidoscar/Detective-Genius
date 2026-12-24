@@ -15,7 +15,7 @@ player-session tokens, rejects unauthenticated guest polls/actions, restricts
 host sync routes to loopback, and returns no guest state until a public projection
 is published. The V1 host does not yet publish a per-player projection; therefore
 V1 cross-device play is not considered usable or verified in this source
-snapshot. See [`TODOLISTFINAL.md`](../TODOLISTFINAL.md) for the agent handoff.
+snapshot. See [`OWNER_ACTIONS.md`](OWNER_ACTIONS.md) for the actions only the owner can take.
 
 | Area | Open | Of which blockers |
 |---|---|---|
@@ -54,7 +54,7 @@ always stated in the issue body too, so the text stands on its own.
 `build-apk.sh` and `app/build.gradle.kts:28,30` contain `<V1 release password>`, and the keystore is in the index. Anyone with repository read access can sign as the shipped app. Waived with a date rather than fixed, because rotation is an owner decision (Play App Signing), not a code change. → **M7**, owner decision **D-2**.
 
 **SEC-02 — V2 has no upload key, so no signed release can be produced.** `high`
-M7 built and exercised the release path (`release.yml` + a dry-run job that signs with a throwaway key and verifies the certificate on every PR touching the shell), so the *mechanism* is proven. What is missing is the key itself: no `DG_UPLOAD_*` secret exists, so the workflow correctly refuses. Owner action — [docs/RELEASE.md](../RELEASE.md) §1–§3.
+M7 built and exercised the release path (`release.yml` + a dry-run job that signs with a throwaway key and verifies the certificate on every PR touching the shell), so the *mechanism* is proven. What is missing is the key itself: no `DG_UPLOAD_*` secret exists, so the workflow correctly refuses. Owner action — [docs/RELEASE.md](RELEASE.md) §1–§3.
 
 **SEC-03 — Cleartext LAN HTTP exposes bearer sessions and game data.** `blocker` · *TLS/pairing not implemented*
 The Android network security config permits cleartext for the LAN server. Session credentials now use `Authorization` rather than URLs or request bodies, but HTTP does not encrypt traffic; a peer able to observe the LAN can capture/replay a bearer token and read game data. Implement authenticated TLS or trusted certificate pairing and verify it on physical devices before launch. The app-wide cleartext grant also remains broader than the LAN use case.
@@ -70,13 +70,13 @@ The Android network security config permits cleartext for the LAN server. Sessio
 **D-2 — Key rotation path.** `blocker` for release. Play App Signing enrolment + a new upload key, with lineage documented. Nothing in M7 can complete without it.
 
 **D-3 — iOS scope and timing.** `high` · ✅ **CLOSED (2026-12-17) — answered: iOS leaves the 2.0 promise**
-Recorded as [ADR-0011](../architecture/decisions/ADR-0011-ios-and-desktop-scope.md). V2 ships for Android and web; the client stays platform-neutral so adding iOS later is packaging, not a rewrite. V-3 (#56) and PLAT-1 (#90) are **parked**, not fixed: they stay open as "not planned for 2.0". Nothing in the code changed, and the docs must still never imply iOS support exists.
+Recorded as [ADR-0011](architecture/decisions/ADR-0011-ios-and-desktop-scope.md). V2 ships for Android and web; the client stays platform-neutral so adding iOS later is packaging, not a rewrite. V-3 (#56) and PLAT-1 (#90) are **parked**, not fixed: they stay open as "not planned for 2.0". Nothing in the code changed, and the docs must still never imply iOS support exists.
 
 **D-6 — M8's deletion step would delete the shipped app.** `high` → **M8**, [#102](https://github.com/Saeidoscar/Detective-Genius/issues/102)
 Plan §M8 step 4 lists `index.html` and `design-system/` for deletion. `index.html` *is* V1 — bundled into `assets/www` and booted by the jsdom suite — and `design-system/` is passed to `kotlinc` by `build-apk.sh`. Either deletion breaks the APK build and contradicts "V1 stays buildable". Recommended: keep both under `legacy/`, delete only the unreachable Compose layer and `web-preview/server.js`, and read the one-rules gate as *one live implementation with V1 archived*. Rehearsed by `scripts/phase-m8-retire-v1.mjs --rehearse`; nothing is moved until the owner answers.
 
 **D-5 — Confirm Persian-first default.** `low` · ✅ **CLOSED (2026-12-17) — confirmed by the owner**
-The behaviour stays as implemented: default `fa`, a stored choice wins, an `en*` browser gets English, `fallbackLng: false`, and `resolveInitialLanguage` is the only place that decides (tested). Also recorded in [ADR-0011](../architecture/decisions/ADR-0011-ios-and-desktop-scope.md) §4, so the next person does not reopen it as a bug.
+The behaviour stays as implemented: default `fa`, a stored choice wins, an `en*` browser gets English, `fallbackLng: false`, and `resolveInitialLanguage` is the only place that decides (tested). Also recorded in [ADR-0011](architecture/decisions/ADR-0011-ios-and-desktop-scope.md) §4, so the next person does not reopen it as a bug.
 
 ---
 
@@ -115,7 +115,7 @@ The checklist is now data (`docs/qa/parity-checklist.json`), the matrix is gener
 **HOST-01 — Joker identity and private match data require per-player projections.** `high` · *fail-closed server boundary added 2026-12-22; integration remains open*
 Guest endpoints no longer fall back to private host state. Before a projection is published they return `{}`; afterward they serve only the published projection. The regression test proves a private state containing `jokerPlayerId` cannot be read from guest endpoints.
 
-Not complete: V1 does not publish a projection, and a single global projection cannot safely deliver each player's sealed package/private chat. Consequently V1 LAN guests currently have no usable state, and the feature is not verified. Implement per-player projections from the canonical engine and wire them into the host. Do not restore the unsafe full-state fallback. See [API_CONTRACTS.md](architecture/API_CONTRACTS.md) §0 and [TODOLISTFINAL.md](../TODOLISTFINAL.md).
+Not complete: V1 does not publish a projection, and a single global projection cannot safely deliver each player's sealed package/private chat. Consequently V1 LAN guests currently have no usable state, and the feature is not verified. Implement per-player projections from the canonical engine and wire them into the host. Do not restore the unsafe full-state fallback. See [API_CONTRACTS.md](architecture/API_CONTRACTS.md) §0 and [TODOLISTFINAL.md](OWNER_ACTIONS.md).
 
 **ENG-1 — Temporary JVM shims sit inside `networking`.** `medium`
 `networking/src/main/kotlin/kotlinx/coroutines/flow/StateFlow.kt` and `platform/JvmLock.kt` exist only so `DetectiveClient` compiles off-Android. They shadow real library APIs and must not reach the V2 engine.
@@ -209,7 +209,7 @@ The rendered purity check now walks nine states in both languages — home, home
 
 ## 7. Repository hygiene & docs
 
-**REPO-1 — V1's Compose implementation is still in the tree.** `low` → **M8**. 17 Compose screens (`app/src/main/kotlin/com/detectivegenius/ui/`), the view model and the navigation graph — ~3,050 Kotlin lines in total, of which `build-apk.sh` compiles exactly two files (`MainActivity.kt`, `DetectiveGeniusApp.kt`). Also `web-preview/server.js`. **Not** `design-system/`, which the build does compile (D-6).
+**REPO-1 — V1's Compose implementation is still in the tree.** `low` → **M8**. 17 Compose screens (`app/src/main/kotlin/com/detectivegenius/ui/`), the view model and the navigation graph — ~3,050 Kotlin lines in total, of which `build-apk.sh` compiles exactly two files (`MainActivity.kt`, `DetectiveGeniusApp.kt`). **Not** `design-system/`, which the build does compile (D-6).
 
 **REPO-2 — The `legacy/` move has not happened.** `medium` → **M8**. The plan requires V1 buildable from `legacy/` after `git mv`; until then both live at the root and `build-apk.sh` still points there. The move is now **planned and rehearsed**: `scripts/phase-m8-retire-v1.mjs --plan` prints the six moves, the three executable files whose paths must change (`build-apk.sh` needs a two-root split, `verify-suites.sh`, `ci.yml`, plus the gitleaks allowlist) and the 18 markdown files that need prose edits; `--rehearse` performs it in a throwaway copy and asserts 11 invariants in CI. It is deliberately not performed while PAR-1 is open.
 
@@ -231,7 +231,7 @@ Rewritten from scratch: a diagram of what runs today (WebView, bridge, host serv
 
 **TEST-3 — Kotlin suites are `main()`-based, not JUnit.** `low`. Deliberate (no Maven here); the cost is no standard test reporting or per-test selection.
 
-**TEST-4 — ✅ CLOSED (2026-12-21).** The release signing path now runs on every PR touching the Android shell: `dry-run` generates a throwaway key, signs a real `assembleRelease`, and asserts with `apksigner` that the artifact verifies and that its certificate digest matches the configured key. Nothing is published. See [docs/RELEASE.md](../RELEASE.md).
+**TEST-4 — ✅ CLOSED (2026-12-21).** The release signing path now runs on every PR touching the Android shell: `dry-run` generates a throwaway key, signs a real `assembleRelease`, and asserts with `apksigner` that the artifact verifies and that its certificate digest matches the configured key. Nothing is published. See [docs/RELEASE.md](RELEASE.md).
 
 **TEST-5 — No coverage measurement.** `low` · ✅ **CLOSED (2026-12-17)**
 `npm run test:coverage` (`@vitest/coverage-v8`), thresholds in `vite.config.ts` and a CI step. Shipped code only: the locale corpora and `main.tsx` are excluded, because counting 1,100 dictionary entries as uncovered statements hides the number that matters.

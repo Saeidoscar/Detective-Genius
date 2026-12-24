@@ -169,7 +169,7 @@ actually acted.
   it wholesale. The UI only ever renders the active player's package, and the
   Joker archive is gated in `buildJokerArchive()`, but a client that reads its
   own copy of the room state can see all packages. Closing this properly means
-  filtering state per requester on the host, in `web-preview/server.js` and in
+  filtering state per requester on the host, in V1's preview server (removed 2026-12-17) and in
   the Kotlin `EmbeddedHttpServer` alongside `syncRoomStateToNetwork()` /
   `/api/poll`. That touches the networking layer the brief asked not to break,
   and the Kotlin side cannot be compiled or tested in this environment, so it

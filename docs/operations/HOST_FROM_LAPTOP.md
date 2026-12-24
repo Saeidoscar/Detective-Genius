@@ -144,9 +144,9 @@ New-NetFirewallRule -DisplayName "Detective Genius 8099" -Direction Inbound `
 
 - **The host does not survive a reboot of whoever started it.** Ctrl-C ends the room;
   the match is in memory only.
-- **The V1 preview server (`web-preview/server.js`, port 3000) is not this.** It is a
-  state relay with no rules, it drops guest questions and answers, and it is
-  scheduled for deletion at M8. Use `run-v2-host.sh` for V2 clients.
+- **V1's old preview server is not this, and is gone.** `web-preview/server.js` was a
+  state relay with no rules that dropped guest questions and answers; it was deleted on
+  2026-12-17. Use `run-v2-host.sh` for V2 clients.
 - **A phone still cannot host** (`#125`): the client speaks the wire, the laptop runs
   the engine. Hosting from the phone needs a foreground service inside the APK.
 

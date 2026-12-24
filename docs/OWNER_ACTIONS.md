@@ -114,7 +114,7 @@ Do this **after** A1, or the signed artifact will be rejected by Play anyway.
 ### A4. One device session closes three claims `blocker`
 
 Register items **V-2** (the shell has never run on a device), **M5-1** and
-**PAR-1** (0 of 21 parity rows played). One ~90-minute session with two phones
+**PAR-1** (0 of 26 parity rows played). One ~90-minute session with two phones
 moves all three. The procedure is [`docs/qa/PARITY_RUNBOOK.md`](qa/PARITY_RUNBOOK.md);
 do not improvise it, the point is that each row has a recorded pass condition.
 

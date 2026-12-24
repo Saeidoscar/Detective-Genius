@@ -232,7 +232,7 @@ still the owner's to turn. SEC-01 remains open until then.
 1. Build a **parity checklist** covering every flow users have today. ✅
 2. Play a full match on V2 with the checklist. Real devices. No mocks. ⬜ **not started — this is the gate.**
 3. `git mv` the V1 tree to `legacy/`, fix `build-apk.sh` paths, confirm it still builds. ⬜ *planned and rehearsed, not performed.*
-4. Delete the Compose screens, viewmodel and `web-preview/server.js`; **keep** `index.html` and `design-system/` (see D-6). ⬜
+4. Delete the Compose screens, viewmodel and `web-preview/server.js`; **keep** `index.html` and `design-system/` (see D-6). 🟨 `web-preview/` deleted 2026-12-17; the Compose layer goes with the move in step 3.
 5. Changelog entry naming exactly what was removed and why. ⬜
 
 **Landed:** [`docs/qa/parity-checklist.json`](../qa/parity-checklist.json) is the checklist as data —

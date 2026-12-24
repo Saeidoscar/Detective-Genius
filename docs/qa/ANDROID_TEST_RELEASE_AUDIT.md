@@ -4,6 +4,11 @@ Baseline for the "Autonomous audit, V2 completion and Android test release" brie
 Every number below was produced in this checkout on this date; anything that could
 not be run says so and says why. Nothing here is copied from an earlier report.
 
+> **Reading this in 2027:** the audit is kept as written, but some paths it cites no
+> longer exist. Nine V1-era documents were retired from the repository root on
+> 2026-12-17 (see [`../history/README.md`](../history/README.md)), V1's preview server
+> was deleted, and `release/` now carries a single APK.
+
 Branch `arena/04651666-detective-genius`, HEAD `ef6afd7` (merge of #120), working
 tree clean at the time of the baseline.
 

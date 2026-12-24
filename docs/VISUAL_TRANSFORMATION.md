@@ -19,7 +19,6 @@ The audit overturned the assumption that this is a Compose application:
 | `app/.../ui/screens/*.kt` | 18 Compose screens — **dead code**. Only `DetectiveGeniusApp.kt` and `MainActivity.kt` are compiled. |
 | `design-system/` | Compose module. Only `avatar/*.kt` is in the build; `ColorTokens.kt`, `Typography.kt`, `AppComponents.kt`, `SoundAndHapticsManager.kt` **never ship**. |
 | Build | **`build-apk.sh`, not Gradle.** Bootstraps jdk4py/kotlinc/aapt2, compiles an explicit kotlinc file list, d8, zipalign, apksigner. Gradle files are decorative. |
-| `web-preview/` | Node server (port 3000) + LAN room API. |
 
 Consequences that shaped every decision below:
 
