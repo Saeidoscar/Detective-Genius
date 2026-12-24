@@ -229,7 +229,8 @@ the engine's own sentence, because a paraphrase here would be a second rule set.
 Host only. `201 Created`:
 
 ```json
-{ "matchId": "…", "playerId": "<yours>", "view": { "phase": "QUESTION_CREATION", … } }
+{ "matchId": "…", "playerId": "<yours>", "stateVersion": 1, "outcome": "started",
+  "view": { "phase": "QUESTION_CREATION", … } }
 ```
 
 `view` is `WireEncoding.encodeView` — the engine's per-player allowlist, converted to JSON
@@ -243,32 +244,97 @@ The room moves `WAITING → IN_PROGRESS` and records the match in `rooms.current
 
 ### `GET /api/v1/rooms/{code}/match`
 
-The caller's own projection: `{ "matchId", "playerId", "view" }`. There is **no** route that
-takes a player id, so "read another player's view" is not a check that can be forgotten —
-the id comes from the session.
+The caller's own projection: `{ "matchId", "playerId", "stateVersion", "outcome", "view" }`.
+`outcome` is `null` for a plain read. There is **no** route that takes a player id, so "read
+another player's view" is not a check that can be forgotten — the id comes from the session.
 
 `404 ROOM_NOT_FOUND` for a non-member (the same answer an unknown code gets),
 `404 MATCH_NOT_FOUND` when nothing has started, `409 MATCH_NOT_ACTIVE` when the match is
 over, and `409 MATCH_UNAVAILABLE` when the match cannot be resumed — see below.
 
+### `POST /api/v1/rooms/{code}/match/intents`
+
+Every in-match action, one route. Membership is the caller's (`404 ROOM_NOT_FOUND`), the
+player is the session's account, and the engine's own refusal is the message.
+
+```json
+{ "type": "SUBMIT_QUESTIONS", "questions": ["…", "…", "…"], "expectedVersion": 4 }
+```
+
+| `type` | Fields | Engine call |
+| --- | --- | --- |
+| `SUBMIT_QUESTIONS` | `questions` (exactly 3) | `submitQuestions` |
+| `SUBMIT_ANSWERS` | `answers` (`questionId → text`) | `submitAnswers` |
+| `SUBMIT_GUESS` | `challengeType`, `singleSuspectId` / `suspectPair` | `submitGuess` |
+| `SUBMIT_JOKER_IDENTIFICATION` | `accusedPlayerId` | `submitJokerIdentification` |
+| `SUBMIT_WILL` | `willType`, `targetPlayerId`, `payloadText`, `isSelfInference` | `submitWill` |
+| `ANSWER_WILL` | `willId`, `answerText` | `answerWillQuestion` |
+| `SKIP_WILL` | — | `skipWill` |
+| `ADVANCE_TIMEOUTS` | — (host only) | `evaluateRoundTimeout` |
+
+`200 OK` with the same envelope as the read, plus `outcome`: `questions_submitted`,
+`answers_submitted`, `correct`, `incorrect`, `incorrect_eliminated`, `already_solved`,
+`identified`, `incorrect_first`, `incorrect_second_eliminated`, `will_submitted`,
+`will_answered`, `will_skipped`, `round_resolved`. A guess that completes the round's
+threshold answers `"…;round_advanced"` — the advancement is the engine's side effect, not a
+second intent.
+
+`expectedVersion` is optional and is the optimistic guard: a client that sends the
+`stateVersion` it last saw is refused with `409 MATCH_STALE_STATE` if the match has moved,
+rather than acting on a state it never rendered. The message names both versions.
+
+Refusals: `409 MATCH_REJECTED` (the engine's sentence, verbatim — a question shorter than
+five characters, an answer set that is not the assignment, a guess in the wrong phase),
+`400 INVALID_INTENT` (the intent is understandable but incomplete: the message names the
+field), `400 INVALID_BODY` (unknown field or unparseable body — `playerId` is not accepted
+anywhere), `403 MATCH_FORBIDDEN` (`ADVANCE_TIMEOUTS` from a player), `409 MATCH_NOT_ACTIVE`,
+`404 ROOM_NOT_FOUND`.
+
+A refusal writes nothing: no version bump, no snapshot.
+
+### `GET /api/v1/rooms/{code}/match/snapshot`
+
+Metadata about the snapshot trail, for any member:
+
+```json
+{ "matchId": "…", "stateVersion": 7, "schemaVersion": 1, "protocolVersion": 2,
+  "engineVersion": "1.4.0", "snapshots": 7 }
+```
+
+Deliberately metadata only. `match_snapshots.engine_state` holds the Joker's answer key; a
+route that returned it "for debugging" would be a permanent hole, so this route answers with
+versions and never with state.
+
 ### `POST /api/v1/rooms/{code}/match/abandon`
 
 Host only, `204`. Ends the match (`ABANDONED`) and finishes the room in one transaction.
-This exists because Phase 4 matches have no natural ending yet: Phase 5 adds intents,
-rounds and winners, and this route is what keeps a room from being unclosable in the
-meantime.
+Intents now drive a match forward, so this is the host's escape hatch rather than the only
+ending: a room is never unclosable.
 
-### What a restart does, and why it says so
+### What a restart does
 
-A match lives in the process that started it. The database records that it started, which
-seats were in it, which protocol and engine version started it — but **not** the engine's
-state: the snapshot codec arrives in Phase 5, and a JSON column nothing can read back would
-be a promise rather than a recovery.
+Every accepted mutation writes a snapshot at the next state version, in the same transaction
+that bumps `matches.state_version`. A match therefore exists in the database as a verifiable
+trail, not only in the process that played it.
 
-So after a restart, the first read of that match closes it (`ABANDONED`,
-`end_reason = server_restart`), finishes the room, and answers `409 MATCH_UNAVAILABLE`. A
-player sees an end, not a room that hangs. When Phase 5 lands, this branch becomes a
-restore, and `end_reason` is what tells the two histories apart.
+After a restart, the first read or intent restores the match from the newest snapshot that
+verifies:
+
+- the schema (`snapshotSchema`) is one this build knows,
+- the protocol and engine version are this build's,
+- the SHA-256 checksum in the envelope matches its canonical contents, and the row's
+  `checksum` column matches the envelope.
+
+If it verifies, play continues from `matches.state_version` with `appliedAt`-exact state: same
+phase, same round, same papers. If there is no snapshot, if the checksum does not match, or if
+the snapshot came from another engine build, the match is **not** restored on a guess: it is
+closed (`ABANDONED`, `end_reason = server_restart_no_snapshot` /
+`snapshot_checksum_mismatch` / `snapshot_rejected: …`), the room finishes, and the answer is
+`409 MATCH_UNAVAILABLE`. Refusing a lie is the point of the checksum.
+
+Known limit: the engine's `RoundState` stores absolute deadlines, so a round restored after a
+long outage can already be expired. Timers are evaluated on request (`ADVANCE_TIMEOUTS`), so
+the round resolves on the next action rather than at the instant it expired.
 
 ## Error codes
 
@@ -297,7 +363,10 @@ restore, and `end_reason` is what tells the two histories apart.
 | `MATCH_NOT_STARTABLE` | 409 | The engine refused the table; its sentence is the message |
 | `MATCH_ALREADY_STARTED` | 409 | One match per room at a time |
 | `MATCH_NOT_ACTIVE` | 409 | The match is over |
-| `MATCH_UNAVAILABLE` | 409 | The match cannot be resumed in this process (a restart) |
+| `MATCH_UNAVAILABLE` | 409 | No snapshot of the match could be verified; the match was closed |
+| `MATCH_REJECTED` | 409 | The engine refused the intent; its sentence is the message |
+| `MATCH_STALE_STATE` | 409 | `expectedVersion` is older than `stateVersion`; the message names both |
+| `INVALID_INTENT` | 400 | The intent is understandable but incomplete; the message names the field |
 | `INTERNAL` | 500 | The server failed; the message carries a request id, nothing else |
 
 `SESSION_INVALID` and `SESSION_EXPIRED` are the only two distinctions a client gets,

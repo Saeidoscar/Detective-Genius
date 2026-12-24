@@ -35,7 +35,7 @@ class DatabaseMigrationTest {
 
         Database(assertNotNull(config)).use { database ->
             val first = database.migrate()
-            assertEquals("4", first.currentVersion, "Phase 4 is the current schema version")
+            assertEquals("5", first.currentVersion, "Phase 5 is the current schema version")
 
             // Readiness is derived from the schema, not from a flag set at boot.
             val probe = database.probe()
@@ -45,17 +45,17 @@ class DatabaseMigrationTest {
             // Running again is a no-op: migrations are versioned, not re-applied.
             val second = database.migrate()
             assertEquals(0, second.applied)
-            assertEquals("4", second.currentVersion)
+            assertEquals("5", second.currentVersion)
 
             val tables = tablesIn(config)
             assertTrue(
                 tables.containsAll(
                     setOf(
                         "accounts", "player_profiles", "auth_sessions", "audit_events",
-                        "rooms", "room_members", "matches", "flyway_schema_history",
+                        "rooms", "room_members", "matches", "match_snapshots", "flyway_schema_history",
                     ),
                 ),
-                "expected the Phase 1–4 tables, found: $tables",
+                "expected the Phase 1–5 tables, found: $tables",
             )
         }
     }
@@ -356,6 +356,112 @@ class DatabaseMigrationTest {
                 statement.execute("DELETE FROM matches WHERE room_id = '00000000-0000-0000-0000-0000000000c1'")
                 statement.execute("DELETE FROM rooms WHERE code = 'ZQ7XM2'")
                 statement.execute("DELETE FROM accounts WHERE id = '00000000-0000-0000-0000-0000000000b1'")
+            }
+        }
+    }
+
+    @Test
+    fun `the snapshot table refuses a duplicate version and a checksum that is not one`() {
+        val config = configOrNull()
+        assumeTrue(config != null, "no PostgreSQL configured; set DATABASE_URL/USER/PASSWORD to run this")
+
+        Database(assertNotNull(config)).use { it.migrate() }
+
+        DriverManager.getConnection(config!!.url, config.user, config.password).use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute(
+                    """
+                    INSERT INTO accounts (id, is_guest, status)
+                    VALUES ('00000000-0000-0000-0000-0000000000e1', true, 'active')
+                    ON CONFLICT (id) DO NOTHING
+                    """.trimIndent(),
+                )
+                statement.execute("DELETE FROM rooms WHERE code = 'ZQ7XN2'")
+                statement.execute(
+                    """
+                    INSERT INTO rooms (
+                        id, code, owner_account_id, status, visibility, capacity,
+                        protocol_version, created_at, updated_at, expires_at
+                    ) VALUES (
+                        '00000000-0000-0000-0000-0000000000e2', 'ZQ7XN2',
+                        '00000000-0000-0000-0000-0000000000e1', 'WAITING', 'CODE', 6, 1,
+                        now(), now(), now() + interval '2 hours'
+                    )
+                    """.trimIndent(),
+                )
+                statement.execute(
+                    """
+                    INSERT INTO matches (
+                        id, room_id, status, protocol_version, engine_version, seats,
+                        state_version, started_at, updated_at
+                    ) VALUES (
+                        '00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-0000000000e2',
+                        'IN_PROGRESS', 2, 'test', '{}'::jsonb, 1, now(), now()
+                    )
+                    """.trimIndent(),
+                )
+            }
+
+            fun insertSnapshot(version: Long = 1L, checksum: String = "0".repeat(64), state: String = "{}") = runCatching {
+                connection.prepareStatement(
+                    """
+                    INSERT INTO match_snapshots (
+                        match_id, state_version, snapshot_schema, protocol_version, engine_version,
+                        checksum, engine_state, created_at
+                    ) VALUES (
+                        '00000000-0000-0000-0000-0000000000e3', ?, 1, 2, 'test', ?, CAST(? AS jsonb), now()
+                    )
+                    """.trimIndent(),
+                ).use { statement ->
+                    statement.setLong(1, version)
+                    statement.setString(2, checksum)
+                    statement.setString(3, state)
+                    statement.executeUpdate()
+                }
+            }
+
+            fun expect(label: String, expectedSuccess: Boolean, attempt: Result<Int>) {
+                assertEquals(
+                    expectedSuccess,
+                    attempt.isSuccess,
+                    "$label: ${attempt.exceptionOrNull()?.message ?: "accepted"}",
+                )
+            }
+
+            expect("a first snapshot", true, insertSnapshot())
+            // Retrying a version is a bug, not a race: the primary key refuses it.
+            expect("the same version twice", false, insertSnapshot())
+            // A checksum that is not a SHA-256 hex is refused by shape.
+            expect("a checksum that is not hex", false, insertSnapshot(version = 2L, checksum = "not-a-checksum"))
+            expect("a checksum of the wrong length", false, insertSnapshot(version = 3L, checksum = "abc"))
+            // Version zero is not a state anybody could have observed.
+            expect("version zero", false, insertSnapshot(version = 0L))
+
+            // `matches.state_version` starts at zero for a row that never stored a snapshot.
+            connection.createStatement().use { statement ->
+                statement.execute(
+                    """
+                    INSERT INTO matches (
+                        id, room_id, status, protocol_version, engine_version, seats,
+                        started_at, updated_at, ended_at, end_reason
+                    ) VALUES (
+                        '00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-0000000000e2',
+                        'ABANDONED', 2, 'test', '{}'::jsonb, now(), now(), now(), 'test'
+                    )
+                    """.trimIndent(),
+                )
+            }
+            connection.createStatement().use { statement ->
+                statement.executeQuery("SELECT state_version FROM matches WHERE id = '00000000-0000-0000-0000-0000000000e4'").use { rows ->
+                    assertTrue(rows.next())
+                    assertEquals(0L, rows.getLong(1), "state_version defaults to zero")
+                }
+            }
+
+            connection.createStatement().use { statement ->
+                statement.execute("DELETE FROM matches WHERE room_id = '00000000-0000-0000-0000-0000000000e2'")
+                statement.execute("DELETE FROM rooms WHERE code = 'ZQ7XN2'")
+                statement.execute("DELETE FROM accounts WHERE id = '00000000-0000-0000-0000-0000000000e1'")
             }
         }
     }

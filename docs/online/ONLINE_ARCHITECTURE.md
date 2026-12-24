@@ -1,11 +1,11 @@
 # Online architecture
 
-**Status:** Phase 4 implemented (CI evidence at the end of this file). Phases 5–10 are not built;
+**Status:** Phase 5 implemented (CI evidence at the end of this file). Phases 6–10 are not built;
 every capability below is marked with what actually exists. The plan of record is
 `DETECTIVE_GENIUS_ONLINE_MULTIPLAYER_WSL2_MASTER_PLAN.md`; the reconnaissance is
 [`BASELINE_AUDIT.md`](BASELINE_AUDIT.md).
 
-## What exists after Phase 4
+## What exists after Phase 5
 
 ```
 backend/                            its own Gradle build (not a subproject of the APK build)
@@ -29,11 +29,12 @@ backend/                            its own Gradle build (not a subproject of th
     ApiHttp.kt                      the shared HTTP layer: failures, bearer tokens, sessions
     audit/AuditLog.kt               the one writer of audit_events, for identity and rooms
     match/
-      MatchRoutes.kt                POST /rooms/{code}/start, GET /rooms/{code}/match, …/abandon
-      MatchService.kt               start, project, abandon — and the restart boundary
+      MatchRoutes.kt                /start, /match, /match/intents, /match/snapshot, /match/abandon
+      MatchService.kt               start, intend, project, restore, abandon — the one mutation path
       EngineMatch.kt                one live match: the engine, seated, per-player projection
-      MatchRepository.kt            every match statement
-      MatchModel.kt                 records, failure codes, the seat map
+      SnapshotCodec.kt              GameSessionSnapshot <-> checksummed JSON envelope, by hand
+      MatchRepository.kt            every match and snapshot statement
+      MatchModel.kt                 records, intents, failure codes, the seat map
       JsonMapWriter.kt              WireEncoding's map -> JSON, strict on purpose
     room/
       RoomRoutes.kt                 /api/v1/rooms and /api/v1/rooms/{code}/*
@@ -47,6 +48,7 @@ backend/                            its own Gradle build (not a subproject of th
     db/migration/V2__sessions_and_audit.sql
     db/migration/V3__rooms_and_members.sql
     db/migration/V4__matches.sql
+    db/migration/V5__match_snapshots.sql
 deploy/
   compose.yaml                      PostgreSQL 17.2 on 127.0.0.1 only
   .env.example                      names, never values
@@ -65,7 +67,8 @@ deploy/
 | Client credential-storage abstraction (memory / tab-scoped) | ✅ implemented (Phase 2) |
 | Rooms: codes, join-by-code, capacity, lifecycle, owner actions, ready state, expiry | ✅ implemented (Phase 3) |
 | A match started from a room, with the engine's rules and per-player projections | ✅ implemented (Phase 4) |
-| Match intents, rounds, winners, snapshot resume, WebSocket, client online mode | ❌ not built (Phases 5–8) |
+| Match intents over HTTP, `stateVersion`, and resume from a verified snapshot | ✅ implemented (Phase 5) |
+| Rounds resolved by a timer, winners announced, WebSocket, client online mode | ❌ not built (Phases 6–8) |
 | Dockerfile / Compose service for the backend | ❌ deliberately absent — added when the image builds and its health check passes (plan §12) |
 
 `/api/v1/meta` answers with `features.guestAccounts` true only when the auth surface is wired (a
@@ -159,6 +162,19 @@ Exit codes are part of the supervisor contract: **2** = invalid environment (no 
 | DELETE | `/api/v1/auth/sessions/{id}` | 204, or 404 if not the caller's |
 | GET | `/api/v1/me` | identity + profile |
 | PATCH | `/api/v1/me/profile` | validated profile update |
+| POST | `/api/v1/rooms` | 201 + a code; the caller owns it |
+| GET | `/api/v1/rooms` | the caller's rooms |
+| GET | `/api/v1/rooms/{code}` | members only; `404` otherwise, as for an unknown code |
+| POST | `/api/v1/rooms/{code}/join` | 200, idempotent for a present member |
+| POST | `/api/v1/rooms/{code}/leave` | 204 |
+| POST | `/api/v1/rooms/{code}/close` | owner only, `204` |
+| PATCH | `/api/v1/rooms/{code}/me` | ready state |
+| DELETE | `/api/v1/rooms/{code}/members/{accountId}` | owner only, `204` |
+| POST | `/api/v1/rooms/{code}/start` | 201 + `matchId`, `playerId`, `stateVersion`, `view` |
+| GET | `/api/v1/rooms/{code}/match` | the caller's own projection + `stateVersion` |
+| POST | `/api/v1/rooms/{code}/match/intents` | 200 + projection + `outcome`; `409` with the engine's sentence |
+| GET | `/api/v1/rooms/{code}/match/snapshot` | snapshot metadata only — never the state |
+| POST | `/api/v1/rooms/{code}/match/abandon` | owner only, `204` |
 
 The wire contract, error codes and rate limits are in [`ONLINE_API.md`](ONLINE_API.md); the
 reasoning behind the token model is in [`SECURITY.md`](SECURITY.md).
@@ -226,7 +242,87 @@ guess which contract it is talking to (`plan §4.3`).
    Phase 4 has no intents and therefore no winner: without it, an `IN_PROGRESS` room could not be
    closed at all. Phase 5 removes the need, not the route.
 
+## Decisions taken in Phase 5
+
+1. **One intent route, one engine call.** `POST …/match/intents` takes a `type` and the fields
+   that type needs; each type maps to exactly one engine method. The service adds no rule of its
+   own — a refusal is the engine's sentence (`submitQuestions` says "Exactly 3 questions are
+   required"), and a guess's outcome is read off `GuessValidationResult` rather than inferred.
+2. **The player is the session's account, with no request field to override it.** The intent
+   body has no `playerId` *and the JSON parser refuses unknown fields*, so smuggling one is a
+   `400 INVALID_BODY` rather than a silently ignored key. "Cannot act as another player" stays
+   structural.
+3. **A snapshot per accepted mutation, in the mutation's transaction.** The version bump
+   (`matches.state_version`) and the snapshot insert share one transaction, so the two can never
+   disagree about which version is current. A refused intent writes neither.
+4. **One lock per match, and it covers the version.** The engine has its own lock per method,
+   but read-version → act → write-version is a unit: without a second lock two intents that both
+   saw version 7 would both write 8 and one would vanish. `EngineMatch.intentLock` is that lock;
+   it is taken before the engine's, never the other way round.
+5. **`expectedVersion` is optimistic concurrency, not a session.** Writing with the version a
+   client last saw is refused with `409 MATCH_STALE_STATE` when the match has moved. It is
+   optional because a first client and a test both benefit from not needing it, and it is
+   advisory because the state is authoritative either way.
+6. **The snapshot is an explicit codec, because the engine cannot serialise itself.** No
+   reflection, no `@Serializable` in `commonMain`: `SnapshotCodec` names every field of
+   `GameSessionSnapshot` twice, and a missing field is a refusal (`snapshot is missing
+   'questions'`), never a default. A default would restore a match in which nobody ever wrote
+   anything, and no checksum could notice.
+7. **The checksum is over canonical JSON, so `jsonb` cannot break it.** Keys are sorted
+   recursively before hashing; PostgreSQL is entitled to reorder them, so hashing the text a
+   process happened to emit would fail on the first read-back. The test reverses the envelope's
+   keys and asserts the checksum does not move.
+8. **A restore that cannot be trusted ends the match, visibly.** No snapshot, a checksum
+   mismatch, or a snapshot from another engine build ⇒ `ABANDONED` with a named `end_reason`
+   (`server_restart_no_snapshot`, `snapshot_checksum_mismatch`, `snapshot_rejected: …`) and
+   `409 MATCH_UNAVAILABLE`. Refusing a lie is the point of the checksum; restoring on a guess
+   would be worse than ending.
+9. **The snapshot metadata is public to members, the snapshot is not.** `GET …/match/snapshot`
+   answers `{stateVersion, schemaVersion, protocolVersion, engineVersion, snapshots}` for any
+   member — enough to resume — and never `engine_state`, which holds the answer key. The route
+   exists so a client can tell "the server has a trail" from "the server forgot me".
+10. **Round time is evaluated on request, not by a thread.** `ADVANCE_TIMEOUTS` (host only, via
+    `evaluateRoundTimeout(currentRound)`) resolves an expired round. The round argument is the
+    guard: a late call for a previous round is a no-op, not an out-of-order jump.
+11. **Known limits, stated rather than hidden.** `RoundState` stores absolute deadlines, so a match
+    restored after a long outage can come back already expired: the state is exact, the clock is
+    not re-based. A timer-owned clock is Phase 6's problem, when a socket can push the expiry. The
+    snapshot also does not carry `ruleSetVersion` — the engine snapshots its mutable state and
+    there is one rule set (`V1_CLASSIC`); introducing a second one must add it to the envelope
+    *first*, because a restore that silently picked the default would be a different game. Chat is
+    absent from the snapshot for a related reason: the engine does not store it, so a restart loses
+    it, and pretending otherwise would need a table this phase does not have. Finally, the intent
+    lock is per process: two servers over one database would each hold their own engine state, and
+    the unique `(match_id, state_version)` key would turn the second write into a failed insert
+    rather than a silent fork. One instance is the deployment assumption until Phase 9.
+
 ## Evidence
+
+### Phase 5 (intents and resume)
+
+| Claim | Evidence |
+|---|---|
+| Every criterion is a test, against a real PostgreSQL and the real engine | CI run `PENDING` — see the merge report; `SnapshotCodecTest`, `MatchIntentHttpTest`, `MatchHttpTest` and `DatabaseMigrationTest` join the Phase 1–4 suites |
+| A snapshot round-trips the whole engine state, secrets included | `SnapshotCodecTest.a snapshot after play round-trips exactly, secrets included` — the fixture plays four seats to `INVESTIGATION` (12 questions, 12 answers, 4 packages, the Joker and the answer key), then asserts `decode(envelope(state)) == state` on the data class |
+| The checksum survives `jsonb`'s key reordering | `SnapshotCodecTest.the checksum does not depend on key order` — the envelope's keys are reversed and both the checksum and the decode are unchanged |
+| A tampered snapshot is refused, not restored | `SnapshotCodecTest.a tampered snapshot is refused` — flipping `jokerTarget` produces `snapshot checksum does not match its contents` |
+| A foreign snapshot is refused by name | `SnapshotCodecTest.a snapshot from another schema, protocol or engine is refused by name` — three refusals naming schema, protocol and engine |
+| A missing field is a refusal, not a default | `SnapshotCodecTest.a truncated snapshot fails on the missing field` — the envelope is re-checksummed so the *only* defect is the absent key |
+| An intent is one engine call, and a refusal is the engine's sentence | `MatchIntentHttpTest.questions move the match to answering…` — four `SUBMIT_QUESTIONS` take the match to `ANSWERING`; a second submission for the same author is `409 MATCH_REJECTED` with the engine's "already" sentence |
+| Every accepted intent is a new state version with its own snapshot | same test — versions 2..5 as the response says, `matches.state_version` = 5, five snapshot rows, `min(state_version)` = 1 (the start's) |
+| A refused intent writes nothing | `MatchIntentHttpTest.an intent is refused by the engine, by its shape, and by a stale version` — five refusals, then `state_version` = 1 and one snapshot row |
+| A stale `expectedVersion` is a conflict | same test — `409 MATCH_STALE_STATE` |
+| A caller cannot act as another player | same test — an unknown field (`playerId`) is `400 INVALID_BODY`; the intent model has no actor field |
+| Outsiders and anonymous callers cannot act | `MatchIntentHttpTest.a stranger cannot send an intent…` — `404 ROOM_NOT_FOUND`, `401 AUTH_REQUIRED`, and a player's `ADVANCE_TIMEOUTS` is `403 MATCH_FORBIDDEN` |
+| A match survives a restart and keeps playing | `MatchIntentHttpTest.a match survives a restart with its state and can keep playing` — a second service graph, the phase and the host's papers come back from the snapshot, all four seats answer their restored assignments, the match reaches `INVESTIGATION` at version `5 + 4`, and the room is still `IN_PROGRESS` |
+| A match with nothing to restore is ended, not faked | `MatchHttpTest.a match with nothing to restore from is ended, not faked` — snapshots deleted, then `409 MATCH_UNAVAILABLE`, `ABANDONED`/`server_restart_no_snapshot`, room `FINISHED` |
+| An ended match takes no intents | `MatchIntentHttpTest.an ended match takes no intents` — `409 MATCH_NOT_ACTIVE`, no snapshot after the end |
+| The metadata route describes the trail and never leaks the state | `MatchIntentHttpTest.the snapshot route describes the trail and never carries the state` — versions, build and count; `engineState`/`state` absent; members may read it, strangers may not |
+| The schema enforces the trail | `DatabaseMigrationTest.the snapshot table refuses a duplicate version and a checksum that is not one` — duplicate PK, non-hex and short checksums, version zero, and `state_version` defaulting to 0 |
+
+What it does **not** prove: that a round's clock survives an outage (the state is exact, the
+deadline is absolute — see decision 11), that two devices see each other live (no socket until
+Phase 6), or that snapshot retention is affordable (nothing deletes rows yet).
 
 ### Phase 4 (the match)
 
@@ -240,14 +336,13 @@ guess which contract it is talking to (`plan §4.3`).
 | A detective cannot obtain the Joker's material | same test: the three detectives' payloads do not contain `jokerLetter` or `jokerCompleteDatabase`, and every seat's wire role is `DETECTIVE` until the case ends |
 | A stranger cannot read a match | same test: `404 ROOM_NOT_FOUND`, the same answer the room gives them; anonymous is `401 AUTH_REQUIRED` |
 | Ending a match finishes the room, in one transaction | `MatchHttpTest.the host may end a match…` — `ABANDONED` + `FINISHED`, a player's attempt is `MATCH_FORBIDDEN`, a second attempt is `MATCH_NOT_ACTIVE` |
-| A restart ends the match instead of pretending | `MatchHttpTest.a match this process no longer holds is closed, not faked` — a second service graph over the same database answers `MATCH_UNAVAILABLE` and writes `ABANDONED`/`server_restart` + `FINISHED` |
+| A restart ends the match instead of pretending (Phase 4 behaviour) | `MatchHttpTest.a match with nothing to restore from is ended, not faked` — a second service graph over the same database answers `MATCH_UNAVAILABLE` and writes `ABANDONED`/`server_restart_no_snapshot` + `FINISHED`. Superseded by the Phase 5 restore below; the test now runs with the snapshots deleted, so it documents the branch that still exists |
 | The capability flag is wired, not claimed | `MatchHttpTest.meta claims matches only when the surface is wired` |
 | The schema enforces one running match and a coherent end | `DatabaseMigrationTest.the match schema allows one running match per room and refuses a self-contradicting row` |
 
-What it does **not** prove: that a match survives the process (it does not — Phase 5's codec), that
-a round can be played (no intents until Phase 5), that two devices see each other live (no socket
-until Phase 6), or that the Joker's key stays secret under a real game's traffic (there is no
-traffic yet).
+What Phase 4 did not prove (Phase 5 answers the first two): that a match survives the process, that a
+round can be played, that two devices see each other live (no socket until Phase 6), or that the
+Joker's key stays secret under a real game's traffic (there is no traffic yet).
 
 ### Phase 3 (rooms)
 
@@ -314,16 +409,18 @@ What it does **not** prove: that this runs on a WSL2 machine (no such machine wa
 `RUNBOOK_WSL2.md`), that a Docker image exists (it does not yet), or that any client can reach the
 backend (there is nothing to reach yet).
 
-## What Phase 5 adds
+## What Phase 6 adds
 
-The case itself, and the ability to survive a restart: intents over HTTP (questions, answers,
-guesses, wills, chat) routed to the same engine through one allowlist; `matches.state_version` so a
-client can tell a stale view from a fresh one; and the **snapshot codec** — an explicit, versioned
-envelope over `GameSessionSnapshot` (`snapshotSchema`, `engineVersion`, `protocolVersion`) plus a
-checksum over the canonical JSON, stored in `match_snapshots.engine_state`, which never leaves the
-server. The restart branch in `MatchService` becomes a restore; `end_reason = server_restart` stays
-in the schema as the marker of every match that could not be.
+A socket, and a clock that belongs to the server rather than to the next request: a WebSocket
+transport that carries the *same* intents and the *same* projections (the engine's view is already
+the payload, so this is transport, not a second API), authentication on the connection, per-message
+limits, and a timer that resolves round expiry without waiting for somebody to act.
 
-The seams Phase 4 leaves for it: `matches.seats` (who was seated, in the engine's own ids),
-`matches.engine_version` (so a resume can refuse a different engine build), and
-`MatchService.abandonOnRestart` (the single branch a snapshot restore will replace).
+The seams Phase 5 leaves for it: `MatchService.intent` is the single mutation path (a socket handler
+calls it, it does not re-implement it), `MatchView.stateVersion` is what a subscriber can be told it
+missed, and `ADVANCE_TIMEOUTS` already exists as the manual form of what the timer will do.
+
+Chat is **not** in this phase: `ChatLog` decides who may read a message, the engine does not store
+it, and the snapshot has no `chatLog` field — so a chat over the socket needs a decision first about
+where it lives (and whether a restart may lose it). That decision is Phase 6's opening question, not
+an accident of this one.

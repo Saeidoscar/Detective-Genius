@@ -294,7 +294,7 @@ class MatchHttpTest {
     }
 
     @Test
-    fun `a match this process no longer holds is closed, not faked`() = testApplication {
+    fun `a match with nothing to restore from is ended, not faked`() = testApplication {
         val (database, _) = TestDatabase.require()
         application { mount(database) }
         val host = client.guest("host")
@@ -302,8 +302,11 @@ class MatchHttpTest {
         client.seatFour(code, host)
         client.start(host, code)
 
-        // A second service graph: the engine state lived in the first one, and the database only
-        // knows that a match *was* running. Tokens still work — sessions are rows.
+        // Phase 5 restores from a snapshot; with the snapshot gone there is nothing trustworthy
+        // to restore, so the match is closed rather than served from a guess. A match started by
+        // a build that wrote no snapshots, or one whose rows were lost, takes this path.
+        database.execute("DELETE FROM match_snapshots")
+
         val limiter = RateLimiter()
         val restartedAuth = AuthService(database = database, settings = AuthSettings(), limiter = limiter)
         val restarted = MatchService(database = database, engineVersion = "test-build")
@@ -311,17 +314,18 @@ class MatchHttpTest {
         runBlocking {
             val caller = restartedAuth.authenticate(host)
             val refusal = runCatching { restarted.projection(caller, code) }.exceptionOrNull()
-            assertNotNull(refusal, "a match with no runtime must be refused")
+            assertNotNull(refusal, "a match with no snapshot must be refused")
             assertTrue(refusal is MatchFailure, "expected a match refusal, got $refusal")
             assertEquals("MATCH_UNAVAILABLE", (refusal as MatchFailure).code)
         }
 
         assertEquals(
             1L,
-            database.scalarLong("SELECT count(*) FROM matches WHERE status = 'ABANDONED' AND end_reason = 'server_restart'"),
+            database.scalarLong(
+                "SELECT count(*) FROM matches WHERE status = 'ABANDONED' AND end_reason = 'server_restart_no_snapshot'",
+            ),
         )
         assertEquals("FINISHED", client.roomStatus(host, code))
-        // The end is visible to the players rather than a room nobody can leave.
         assertEquals("MATCH_NOT_ACTIVE", errorCode(client.match(host, code)))
     }
 

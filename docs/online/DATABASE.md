@@ -31,7 +31,7 @@ once: no SQLite, no in-memory collections pretending to be storage, no ORM mutat
 5. **Migration failure stops the process** with exit code 3 — before it can serve a request against
    a schema it does not understand.
 
-## Current schema (version 4)
+## Current schema (version 5)
 
 | Table | Purpose | Notes |
 |---|---|---|
@@ -41,7 +41,8 @@ once: no SQLite, no in-memory collections pretending to be storage, no ORM mutat
 | `audit_events` | sensitive account/room/session actions | JSONB `metadata` describes the action, never the credential or the code's usefulness as one |
 | `rooms` | one row per room | `code` unique and shape-checked; `status` is the lifecycle of §6.1; `capacity` 4–20; `expires_at > created_at` |
 | `room_members` | one row per account per room, ever | `role ∈ (OWNER, PLAYER)`; `left_at` says whether the seat is live; one live owner per room |
-| `matches` | one row per started match | `status ∈ (IN_PROGRESS, FINISHED, ABANDONED)`; a unique partial index allows **one running match per room**; `protocol_version` is the engine's own constant; `seats` is account → engine player id |
+| `matches` | one row per started match | `status ∈ (IN_PROGRESS, FINISHED, ABANDONED)`; a unique partial index allows **one running match per room**; `protocol_version` is the engine's own constant; `seats` is account → engine player id; `state_version` is the newest snapshot's version, bumped with it |
+| `match_snapshots` | the engine's state, one row per accepted mutation | primary key `(match_id, state_version)`, so a version is written once; `engine_state` holds the checksummed envelope; **server only** — it contains the Joker's answer key |
 | `flyway_schema_history` | Flyway's own bookkeeping | never written by application code |
 
 ### Why `auth_sessions` keeps dead rows
@@ -76,18 +77,31 @@ one `UPDATE` that expires the waiting rooms whose time is up, so an idle server 
 becomes an optimisation when Phase 6 needs one. The statement is `RoomRepository.expireWaitingRooms`
 and is exposed as `RoomService.sweepExpired` for exactly that future.
 
-### Why `matches` has no engine state yet
+### Why `matches` only records the match, and `match_snapshots` holds the state
 
-`match_snapshots.engine_state` — the column the plan reserves for the engine's full state,
-including the Joker's answer key — does **not** exist, on purpose. `GameSessionSnapshot` is a
-data class with no JSON codec anywhere in the tree (`docs/online/BASELINE_AUDIT.md` §3), so a
-`jsonb` column today could be written and never read. Phase 5 adds the codec with an explicit
-envelope (`snapshotSchema`, `engineVersion`, `protocolVersion`) and a checksum over the
-canonical JSON; until then, `matches` records *that* a match ran and *who was seated*, and a
-restart ends the match rather than pretending to resume it.
+`matches` is the *record*: which room, which seats, which protocol and engine version, how it
+ended. The engine's state lives in `match_snapshots`, one append-only row per accepted
+mutation, written in the same transaction as the `matches.state_version` bump — so the two
+can never disagree about which version is current.
 
-That is also why `matches.seats` is `accountId -> playerId`: it is enough to know who was at
-the table without a second membership table, and it is not the engine's state.
+The envelope inside `engine_state` is explicit, because nothing in the engine can serialise
+itself: `GameSessionSnapshot` is `commonMain` with no serialization dependency
+(`docs/online/BASELINE_AUDIT.md` §3), so `SnapshotCodec` names every field twice, by hand, and
+refuses to decode a snapshot that is missing one. Around it: `snapshotSchema` (so a future
+codec can refuse an old shape by number), `protocolVersion` (the engine's own constant),
+`engineVersion` (the build that wrote it), and `checksum` — SHA-256 over the **canonical**
+JSON, keys sorted recursively.
+
+Canonicalisation is not pedantry: PostgreSQL's `jsonb` reorders keys, so hashing the text a
+process happened to produce would fail the moment the row is read back. Sorting means the
+hash depends on content only.
+
+Rows are append-only — the primary key makes a version unwritable twice, and nothing in this
+phase deletes one. Retention is a later phase's problem, and "what did the server believe at
+20:41" is worth more than the bytes it costs to answer.
+
+`matches.seats` stays `accountId -> playerId`: enough to know who was at the table without a
+second membership table, and not a copy of the engine's state.
 
 ### Constraints worth knowing
 
@@ -112,6 +126,13 @@ the table without a second membership table, and it is not the engine's state.
   does not — the same shape as the session revocation constraint, for the same reason.
 - `rooms_current_match_fk`: `current_match_id` existed from V3 with no writer; now it points
   at a real row or at nothing.
+- `match_snapshots_checksum_shape` `^[0-9a-f]{64}$`: a checksum is SHA-256 hex or it is not a
+  checksum; a bug that writes `""` or a truncated digest fails at the insert instead of at the
+  restore it was meant to protect.
+- `(match_id, state_version)` primary key: a retried write is a refused insert, not a second
+  history. `state_version > 0` because version zero is not a state anybody observed.
+- `matches_state_version_nonnegative`: the column defaults to `0` for a match that never stored
+  a snapshot — a real state, and distinct from "snapshot one".
 
 Deliberately absent: currency ledger, inventory, friendships, clubs, achievements. Product
 documents describe them; the plan names them non-goals for this milestone, and the older
@@ -122,14 +143,18 @@ documents describe them; the plan names them non-goals for this milestone, and t
 No column in this schema holds a credential. `auth_sessions` holds hashes of 256-bit
 random tokens, which are not reversible and not guessable.
 
-`match_snapshots.engine_state` does not exist yet. When it does (Phase 5) it will hold the engine's
-full state, including `jokerCompleteDatabase` — the answer key. That column is server-only: never
-in a client payload, a log line, an export or an admin view. The schema comment there will say so,
-and the test that proves it will serialise the client view rather than inspect DTO properties.
+`match_snapshots.engine_state` is the exception, and it is not a credential — it is the
+**answer key**. The column holds the engine's full state, including `jokerCompleteDatabase`
+and the Joker's identity, so it is server-only by the same rules as a password: never in a
+client payload, a log line, an export or an admin view. The schema comment says so, the API
+route over it (`GET …/match/snapshot`) returns versions and never state, and the tests that
+prove it serialise the client view rather than inspecting DTO properties — a field the engine
+refuses to disclose cannot be leaked by a transport that only forwards what the engine gave
+it.
 
 ## Testing
 
-`DatabaseMigrationTest` runs against a real PostgreSQL:
+`DatabaseMigrationTest` runs against a real PostgreSQL, at version 5:
 
 - migrate an empty database to the current version, then assert the tables exist;
 - run `migrate()` again and assert **zero** migrations were applied (versioning, not re-application);
@@ -143,6 +168,9 @@ and the test that proves it will serialise the client view rather than inspect D
 - version 4's promises: a match cannot be `IN_PROGRESS` and ended at the same time, a second
   running match in one room is refused by the partial index, and `rooms.current_match_id`
   cannot point at a match that does not exist.
+- version 5's promises: the same state version cannot be stored twice, a checksum that is not
+  64 hex characters is refused, version zero is refused, and `matches.state_version` defaults
+  to zero for a row that never stored a snapshot.
 
 It is skipped when `DATABASE_URL`, `DATABASE_USER` and `DATABASE_PASSWORD` are absent, and CI always
 supplies all three from a service container — the skip is the laptop case, never the gate.

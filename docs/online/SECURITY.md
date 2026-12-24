@@ -103,6 +103,25 @@ That raises the bar for what may be logged: audit metadata for `match.started` c
 match id, the room code, the seat count and both versions — never a snapshot, never a player's
 hand, never the key.
 
+Phase 5 makes that value **durable**, which is a different risk from making it live: it now
+sits in `match_snapshots.engine_state`. The controls are:
+
+- the column is server-only, and the only route over it (`GET …/match/snapshot`) returns the
+  version, both build numbers and the snapshot count — never `engine_state`, never `state`;
+- the snapshot envelope is checksummed (SHA-256 over canonical JSON), so a row modified in
+  place is refused at restore rather than trusted: a tampered answer key cannot become a
+  played game;
+- a refusal names its reason in the audit trail (`snapshot_checksum_mismatch`,
+  `snapshot_rejected: …`, `server_restart_no_snapshot`) and the audit metadata carries the
+  reason, the version and the match id — never the state;
+- `SnapshotCodec` is the only code that reads or writes that column, and it is explicit: no
+  reflection, no `@Serializable` on the engine, so a new engine field cannot silently join the
+  wire.
+
+Residual risk, stated rather than hidden: an operator with database access can read the answer
+key, exactly as they can read any row. Encryption at rest is a deployment control (Phase 9);
+what the schema does today is refuse to *share* it — no client route, no log line, no export.
+
 ## Input, output and SQL
 
 
@@ -128,7 +147,13 @@ hand, never the key.
   `room.created`, `room.joined`, `room.left`, `room.cancelled`, `room.member_removed`.
   It is not a second copy of the profile: field *names* only, never values, and room
   metadata is the code and the seat counts, never a token; Phase 4 adds `match.started` and
-  `match.abandoned`, with the match id and a reason string.
+  `match.abandoned`, with the match id and a reason string. Phase 5 adds no new audit event
+  type: an intent is not audited (a match can carry a few hundred of them, and none is an
+  administrative act), while `match.abandoned` now also records `stateVersion` and, for a
+  failed restore, the reason the snapshot was refused.
+- `match_snapshots` holds the engine's state, including the answer key. It is not an audit
+  table and it is not read by anything that answers a player: only `SnapshotCodec` decodes it,
+  and only for a restore.
 
 ## Deferred, and why
 
