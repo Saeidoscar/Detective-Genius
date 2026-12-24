@@ -73,7 +73,7 @@ export function LocalScreen() {
         <ul className="dg-list">
           {players.map((player, index) => (
             <li className="dg-panel dg-field" key={index}>
-              <label className="dg-heading" htmlFor={`seat-${index}`}>
+              <label className="dg-field-label" htmlFor={`seat-${index}`}>
                 {t('local_player_n', { n: index + 1 })}
               </label>
               <div className="dg-row">

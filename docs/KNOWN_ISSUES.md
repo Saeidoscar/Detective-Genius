@@ -395,6 +395,25 @@ the wire metaphor retired — the private channel is now «نامهٔ شخصی»
 The corpus rules still hold: no Latin beyond the allowlist, no rule formula in copy, identical
 placeholders in both languages (`locales.test.ts`).
 
+**V2-25 — The design named a typeface it never loaded.** `high` · ✅ **CLOSED (2026-12-24)**
+`tokens.css` asked for `Vazirmatn` but nothing ever fetched it, so the shipped app rendered in whatever
+the phone had: a different game on every device, and none of them the one designed. Four OFL faces are
+now bundled, self-hosted and precached: Vazirmatn Variable (body, Arabic + Latin subsets), Lalezar
+(Persian display), Cinzel Variable (Latin display, inscriptional capitals), Gulzar (the calligraphic hand
+on letters, verdicts and the commission). The display face switches with `<html lang>`, never leaks into
+a form control, and the whole set costs ~420 KB once — no network afterwards.
+*Evidence:* `apps/client/src/styles/fonts.css` (the four imports), `tokens.css` (`--dg-font-display-*`
+and `--dg-font-letter`, switched by `:root[lang='en']`), `check-budget` (display style stays within the
+150 KB JS/CSS budget) and the precache manifest carrying the woff2 files.
+
+**V2-26 — The Persian was correct but unproof-read, and held to no rule.** `medium` · ✅ **CLOSED (2026-12-24)**
+Second pass on the Persian, this time against the language's own data: every token checked against
+`shahind/Persian-Words-Database` and `b00f/lilak`'s lexicon (typos fixed, the rest confirmed), and the
+register fixed from `rasoolims/Shekasteh` — colloquial in tone, standard in spelling, one voice (`تو`).
+The rules that came out of that reading are enforced by `src/test/persian.test.ts`: half-spaces in
+`می‌شود` compounds, Persian punctuation only, Persian `ی/ک`, Persian digits outside declared addresses,
+no stray whitespace, no `شما`, and no return of V1's «بی‌سیم» metaphor.
+
 **V2-24 — The interface was one colour and one mood.** `medium` · ✅ **CLOSED (2026-12-23)**
 Owner ruling: "expand the palette, it is dull and monochrome; I do not want minimal — a maximalist
 traditional-Achaemenid Iranian theme, in both night and day." The theme switch existed but swapped a few

@@ -141,12 +141,21 @@
             "kind": "ci",
             "path": "apps/client/src/test/game-screens.test.tsx",
             "job": "React client"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/persian.test.ts",
+            "job": "React client"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/styles/fonts.css"
           }
         ]
       },
       "status": "verified-ci",
       "register": "I18N-2",
-      "note": "Persian is a first language, not a translation. After the play-test ruling (\"the Persian was weak and unclear\") the player-facing corpus was rewritten in warm, plain Persian: consistent nouns (پرونده، کارآگاه، صندلی، پاکت), no calques of the English wire metaphor, no mixed-register slang. The corpus rules still hold mechanically — no Latin words beyond the declared allowlist, no rule formula in copy, identical placeholders in both languages."
+      "note": "Persian is a first language, not a translation. The player-facing corpus was rewritten twice: once for warmth and clarity after the play-test ruling, then proof-read against the language's own data — `shahind/Persian-Words-Database` (~700k words) and `b00f/lilak`'s morphology lexicon for spelling, and `rasoolims/Shekasteh` for the register (colloquial in tone, standard on the page, one voice: تو). The corpus rules are mechanical: no Latin beyond the declared allowlist, no rule formula in copy, identical placeholders in both languages, plus the house-style gate in `src/test/persian.test.ts` (half-spaces, Persian punctuation and digits, no stray whitespace, no return of the retired wire metaphor)."
     },
     {
       "id": "ROOM-1",

@@ -90,7 +90,8 @@ body::before {
   align-items: center;
   gap: var(--dg-space-3);
   font-family: var(--dg-font-display);
-  font-size: 1.5rem;
+  font-size: 1.65rem;
+  line-height: 1.4;
   font-weight: 700;
   letter-spacing: 0.01em;
   color: var(--dg-text);
@@ -108,6 +109,11 @@ body::before {
 
 .dg-heading {
   font-family: var(--dg-font-display);
+  /* Lalezar is drawn tall and heavy; it needs air above and below, and it has a
+     single weight, so asking for bold would only buy a synthesised smear. */
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: 0;
   color: var(--dg-gold-bright);
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.28);
   margin: 0;
@@ -508,6 +514,37 @@ select.dg-input { cursor: pointer; }
 }
 .dg-chat__who { display: block; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dg-text-muted); }
 
+/* A form label must not set a display face on the control inside it. */
+.dg-field-label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dg-space-1);
+  font-family: var(--dg-font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--dg-gold);
+}
+
+.dg-input,
+.dg-btn,
+select,
+option,
+textarea,
+input {
+  font-family: var(--dg-font-body);
+}
+
+/* English headings are set in capitals by the face itself; give them air. */
+:root[lang='en'] .dg-heading {
+  font-weight: 600;
+  letter-spacing: 0.035em;
+  line-height: 1.35;
+}
+
+:root[lang='en'] .dg-brand {
+  letter-spacing: 0.04em;
+}
+
 /* --- visually hidden ------------------------------------------------------ */
 
 .dg-visually-hidden {
@@ -713,7 +750,7 @@ select.dg-input { cursor: pointer; }
 
 .dg-letter__title {
   margin: 0;
-  font-family: var(--dg-font-display);
+  font-family: var(--dg-font-letter);
   font-size: clamp(1.4rem, 6vw, 1.9rem);
   line-height: 1.2;
   color: var(--dg-gold-bright);
@@ -948,15 +985,15 @@ select.dg-input { cursor: pointer; }
   display: block;
   margin-bottom: 2px;
   font-family: var(--dg-font-display);
-  font-size: 0.75rem;
+  font-size: 0.9rem;
   letter-spacing: 0.06em;
   color: var(--dg-pomegranate);
 }
 
 .dg-missive__text {
   margin: 0;
-  font-size: 1rem;
-  line-height: 1.65;
+  font-size: 1.0625rem;
+  line-height: 1.85;
 }
 
 @keyframes dg-unfold {
@@ -1004,7 +1041,7 @@ select.dg-input { cursor: pointer; }
 
 .dg-verdict__title {
   margin: 0;
-  font-family: var(--dg-font-display);
+  font-family: var(--dg-font-letter);
   font-size: clamp(1.35rem, 5.5vw, 1.8rem);
   line-height: 1.2;
   color: var(--dg-paper-ink);

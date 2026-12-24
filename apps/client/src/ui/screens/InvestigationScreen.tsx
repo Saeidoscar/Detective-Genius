@@ -343,7 +343,7 @@ export function InvestigationScreen() {
             {t('v2_will_title')}
           </h3>
           <p className="dg-muted">{t('v2_will_intro')}</p>
-          <label className="dg-heading" htmlFor="will-type">
+          <label className="dg-field-label" htmlFor="will-type">
             {t('v2_will_type')}
             <select
               id="will-type"
@@ -361,7 +361,7 @@ export function InvestigationScreen() {
             </select>
           </label>
           {willType === 'ACCUSATION' ? (
-            <label className="dg-heading" htmlFor="will-target">
+            <label className="dg-field-label" htmlFor="will-target">
               {t('v2_will_target')}
               <select
                 id="will-target"
@@ -380,7 +380,7 @@ export function InvestigationScreen() {
               </select>
             </label>
           ) : null}
-          <label className="dg-heading" htmlFor="will-text">
+          <label className="dg-field-label" htmlFor="will-text">
             {t('v2_will_payload')}
             <input
               id="will-text"

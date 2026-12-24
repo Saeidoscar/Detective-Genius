@@ -90,7 +90,7 @@ export function ChatPanel() {
       </div>
 
       {tab === 'private' ? (
-        <label className="dg-heading" htmlFor="chat-recipient">
+        <label className="dg-field-label" htmlFor="chat-recipient">
           {t('chat_partner_label')}
           <select
             id="chat-recipient"
