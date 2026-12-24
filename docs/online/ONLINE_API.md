@@ -379,7 +379,13 @@ Server → client:
 | `CHAT` | `playerId`, `nickname`, `text`, `at` |
 | `PONG` | answer to `PING` |
 | `ERROR` | `code`, `message`, optionally `matchId`; the connection stays open unless the limit that produced it says otherwise |
-| `CLOSED` | the subscription ended: `match_over` (final `STATE` carries `finished: true`) or `subscription_ended` |
+| `CLOSED` | the subscription or the connection is ending: `reason` — `match_over` (the final `STATE` carries `finished: true`), `subscription_ended`, `auth_required`, `auth_failed`, `rate_limited`, `FRAME_TOO_LARGE` |
+
+**Read the reason from `CLOSED`, not from the close code.** A WebSocket close code is best-effort by
+specification: a proxy may drop it, and a session that ends abruptly carries none. The `CLOSED` frame
+travels in the same ordered stream as every other frame, so it is the part a client can rely on — and
+the close code (`1008` for the auth refusals, `1009` for size, `1013` for rate) still carries the
+same reason wherever the transport does deliver it.
 
 `STATE` frames are authoritative snapshots of `stateVersion`: they are **duplicates when they are
 duplicates**, and a client that ignores any frame whose version it already has is correct. A player
@@ -389,9 +395,9 @@ who sends an `INTENT` receives both the direct reply and the hub's publish for t
 
 | Limit | Value | On exceeding |
 | --- | --- | --- |
-| Anonymous connection | 5 s | close `1008 auth_required` |
-| Frame size | 64 KiB (`maxRequestBytes`, capped) | `ERROR FRAME_TOO_LARGE`, close `1009` |
-| Frames per connection | 120 per 10 s | `ERROR RATE_LIMITED`, close `1013 rate_limited` |
+| Anonymous connection | 5 s | `ERROR AUTH_REQUIRED` + `CLOSED auth_required`, then close `1008` |
+| Frame size | 64 KiB (`maxRequestBytes`, capped) | `ERROR FRAME_TOO_LARGE` + `CLOSED FRAME_TOO_LARGE`, then close `1009` |
+| Frames per connection | 120 per 10 s | `ERROR RATE_LIMITED` + `CLOSED rate_limited`, then close `1013` |
 | Chat | 10 lines per 10 s, ≤ 200 chars | `ERROR RATE_LIMITED` (chat only) / `ERROR INVALID_CHAT` |
 | One match per connection | — | `ERROR ALREADY_SUBSCRIBED` |
 

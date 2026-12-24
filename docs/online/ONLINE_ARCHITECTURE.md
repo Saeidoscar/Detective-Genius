@@ -323,8 +323,9 @@ guess which contract it is talking to (`plan §4.3`).
    growing without end.
 5. **Every frame has a budget.** 64 KiB (capped by `maxRequestBytes`), 120 frames per 10 s per
    account, 10 chat lines per 10 s, 200 characters per line, one match per connection. Each refusal
-   names its reason; the ones that cannot be retried on the same connection close it with a code a
-   client can branch on.
+   names its reason in a `CLOSED` frame *and* in the close code — the frame is the contract, because
+   a WebSocket close code is best-effort by specification and a client that branches on the frame
+   keeps working through a proxy that drops it.
 6. **The round clock belongs to the server.** A coroutine ticks every 5 s and calls
    `MatchService.tick()`, which asks the engine `isRoundTimedOut` and, only if the answer is yes,
    pays for a database round trip. `ADVANCE_TIMEOUTS` stays as the manual form — and as the way a
@@ -352,14 +353,14 @@ guess which contract it is talking to (`plan §4.3`).
 | Claim | Evidence |
 |---|---|
 | Every criterion is a test, against a real PostgreSQL and the real engine | CI run `PENDING` — `MatchSocketTest` and `RoundClockTest` join the Phase 1–5 suites |
-| An anonymous connection is closed, not left waiting | `MatchSocketTest.a connection that never authenticates is closed instead of waiting forever` — `ERROR AUTH_REQUIRED`, then close `1008 auth_required` |
-| A bad token gets the HTTP refusal, not a new one | `…a token that is not a session is refused…` — `SESSION_INVALID`, close `auth_failed` |
+| An anonymous connection is closed, not left waiting | `MatchSocketTest.a connection that never authenticates is closed instead of waiting forever` — `ERROR AUTH_REQUIRED`, `CLOSED auth_required`, then the socket is gone |
+| A bad token gets the HTTP refusal, not a new one | `…a token that is not a session is refused…` — `SESSION_INVALID`, `CLOSED auth_failed`, socket gone |
 | The socket is not a way around the room's door | `…authenticating is not subscribing, and a stranger cannot subscribe` — `ROOM_NOT_FOUND`, and `NOT_SUBSCRIBED` for an intent before subscribing |
 | A subscriber sees its own view, and its intent moves the match | `…a subscriber sees its own state, and its intent moves the match` — `SUBSCRIBED` at version 1, `STATE` at 2 with `outcome: questions_submitted`, `matches.state_version = 2`, and the duplicate publish carries the same version |
 | An intent over HTTP wakes the sockets | `…an intent sent over HTTP wakes the sockets watching that match` — the watcher receives version 2 with *its own* empty `myQuestions` |
 | Chat reaches the table and is written nowhere | `…chat reaches the table and is written nowhere` — two sockets, trimmed text, the seat's nickname, and no audit row containing the line |
-| A frame flood is refused with a reason and a close | `…a frame flood is answered with the reason and then a close` — three `PONG`s, then `RATE_LIMITED` + close `1013 rate_limited` |
-| A frame over the cap is refused before parsing | `…a frame over the character cap is refused before it is parsed` — `FRAME_TOO_LARGE` + close `1009` |
+| A frame flood is refused with a reason and a close | `…a frame flood is answered with the reason and then a close` — three `PONG`s, then `RATE_LIMITED`, `CLOSED rate_limited`, socket gone |
+| A frame over the cap is refused before parsing | `…a frame over the character cap is refused before it is parsed` — `FRAME_TOO_LARGE` in both the error and the `CLOSED` frame |
 | A match that ends is pushed as final, then the socket closes | `…a match that ends is pushed as final and then the socket closes` — `STATE finished: true`, then `CLOSED match_over` |
 | An idle tick writes nothing and wakes nobody | `RoundClockTest.a tick with nothing expired writes nothing and tells nobody` — version and snapshot count unchanged, zero publications |
 | An expired round is resolved exactly once, from a restore | `RoundClockTest.an expired round is resolved exactly once, by a service that had to restore it` — the snapshot's deadline is doctored (and re-checksummed), a fresh service restores it, `tick()` answers 1 then 0, one version, one snapshot, one push |

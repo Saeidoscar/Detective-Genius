@@ -73,14 +73,19 @@ class MatchSocket(
         }
 
         /**
-         * Close, and stay alive until the peer echoes it.
+         * Tell the client why, then close.
          *
-         * Returning straight after [close] lets this coroutine end before the close frame is
-         * flushed, and the client then sees a bare close with no code — which is exactly the
-         * difference between "the server told me why" and "the connection died".
+         * The reason travels in an application frame, because a WebSocket close code is the part a
+         * transport is allowed to lose: it is best-effort by specification, and a proxy or a
+         * hard-ended session may drop it. A `CLOSED` frame is written into the same ordered stream
+         * as every other frame, so "why did you close me?" has an answer a client can read — and
+         * the close code still carries the reason wherever the transport does deliver it.
          */
-        suspend fun close(code: CloseReason.Codes, reason: String) {
+        suspend fun closeWithReason(code: CloseReason.Codes, reason: String) {
+            send(ServerFrame(type = RealtimeFrames.CLOSED, reason = reason))
             runCatching { session.close(CloseReason(code, reason)) }
+            // Stay alive briefly so the frame above and the close are both flushed before this
+            // coroutine ends; returning instantly is what turns a stated reason into a bare close.
             withTimeoutOrNull(CLOSE_ECHO_TIMEOUT_MS) {
                 while (true) {
                     val echo = session.incoming.receiveCatching().getOrNull() ?: break
@@ -103,7 +108,7 @@ class MatchSocket(
 
         if (authFrame == null) {
             fail(RealtimeFrames.AUTH_REQUIRED, "Send AUTH with an access token within ${settings.authTimeout.seconds}s.")
-            close(CloseReason.Codes.VIOLATED_POLICY, RealtimeFrames.REASON_AUTH_REQUIRED)
+            closeWithReason(CloseReason.Codes.VIOLATED_POLICY, RealtimeFrames.REASON_AUTH_REQUIRED)
             return@coroutineScope
         }
 
@@ -112,7 +117,7 @@ class MatchSocket(
         } catch (failure: Exception) {
             val refusal = failure as? ApiFailure
             fail(refusal?.code ?: RealtimeFrames.AUTH_FAILED, refusal?.message ?: "That session is no longer valid.")
-            close(CloseReason.Codes.VIOLATED_POLICY, RealtimeFrames.REASON_AUTH_FAILED)
+            closeWithReason(CloseReason.Codes.VIOLATED_POLICY, RealtimeFrames.REASON_AUTH_FAILED)
             return@coroutineScope
         }
 
@@ -157,7 +162,7 @@ class MatchSocket(
                 val text = frame.readText()
                 if (text.length > settings.maxFrameChars) {
                     fail(RealtimeFrames.FRAME_TOO_LARGE, "A frame must be at most ${settings.maxFrameChars} characters.")
-                    close(CloseReason.Codes.TOO_BIG, RealtimeFrames.FRAME_TOO_LARGE)
+                    closeWithReason(CloseReason.Codes.TOO_BIG, RealtimeFrames.FRAME_TOO_LARGE)
                     break
                 }
 
@@ -169,7 +174,7 @@ class MatchSocket(
                 )
                 if (!budget.allowed) {
                     fail(RealtimeFrames.RATE_LIMITED, "Slow down; retry in ${budget.retryAfterSeconds}s.")
-                    close(CloseReason.Codes.TRY_AGAIN_LATER, RealtimeFrames.REASON_RATE_LIMITED)
+                    closeWithReason(CloseReason.Codes.TRY_AGAIN_LATER, RealtimeFrames.REASON_RATE_LIMITED)
                     break
                 }
 

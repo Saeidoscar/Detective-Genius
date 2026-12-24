@@ -32,9 +32,7 @@ import io.ktor.http.contentType
 import io.ktor.server.application.Application
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
-import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
-import io.ktor.websocket.readReason
 import io.ktor.websocket.readText
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -186,36 +184,41 @@ class MatchSocketTest {
         return (frame as? Frame.Text)?.let { json(it.readText()) }
     }
 
-    private suspend fun DefaultClientWebSocketSession.nextOfType(type: String): JsonObject {
+    private suspend fun DefaultClientWebSocketSession.nextOfType(type: String, where: String = ""): JsonObject {
+        val seen = mutableListOf<String>()
         var guard = 0
         while (guard++ < 20) {
             val frame = nextFrame() ?: break
+            seen += frame.text("type")
             if (frame.text("type") == type) return frame
         }
-        throw AssertionError("no '$type' frame arrived")
+        throw AssertionError("$where: no '$type' frame; saw $seen")
     }
 
-    private suspend fun DefaultClientWebSocketSession.awaitClose(): CloseReason {
+    /**
+     * Waits for the connection to be gone.
+     *
+     * The *reason* is asserted on the `CLOSED` frame, because a WebSocket close code is
+     * best-effort by specification — the ordered frame stream is the part a client can rely on.
+     * What is left to assert here is the thing the socket owes regardless: it ends.
+     */
+    private suspend fun DefaultClientWebSocketSession.awaitGone(where: String) {
         var guard = 0
         while (guard++ < 20) {
-            val frame = incoming.receiveCatching().getOrNull()
-                ?: throw AssertionError("the socket ended without a close frame")
-            if (frame is Frame.Close) {
-                return frame.readReason()
-                    ?: throw AssertionError("the close frame carried no code (${frame.data.size} raw bytes)")
-            }
+            val frame = incoming.receiveCatching().getOrNull() ?: return
+            if (frame is Frame.Close) return
         }
-        throw AssertionError("no close frame among the first 20")
+        throw AssertionError("$where: the socket was still open after 20 frames")
     }
 
     private suspend fun DefaultClientWebSocketSession.authenticate(token: String): JsonObject {
         sendFrame("""{"type":"AUTH","accessToken":"$token"}""")
-        return nextOfType("AUTHENTICATED")
+        return nextOfType("AUTHENTICATED", "handshake")
     }
 
     private suspend fun DefaultClientWebSocketSession.subscribe(code: String): JsonObject {
         sendFrame("""{"type":"SUBSCRIBE","code":"$code"}""")
-        return nextOfType("SUBSCRIBED")
+        return nextOfType("SUBSCRIBED", "subscribe")
     }
 
     // --- the connection itself ------------------------------------------------
@@ -227,11 +230,9 @@ class MatchSocketTest {
         application { mount(rig) }
 
         wsClient().webSocket("/api/v1/ws") {
-            val error = nextOfType("ERROR")
-            assertEquals("AUTH_REQUIRED", error.text("code"))
-
-            val close = awaitClose()
-            assertEquals("auth_required", close.message)
+            assertEquals("AUTH_REQUIRED", nextOfType("ERROR", "auth timeout").text("code"))
+            assertEquals("auth_required", nextOfType("CLOSED", "auth timeout").text("reason"))
+            awaitGone("auth timeout")
         }
     }
 
@@ -244,10 +245,13 @@ class MatchSocketTest {
         wsClient().webSocket("/api/v1/ws") {
             sendFrame("""{"type":"AUTH","accessToken":"nope"}""")
 
-            val error = nextOfType("ERROR")
-            assertEquals("SESSION_INVALID", error.text("code"), "the socket reuses the HTTP refusal, not a new one")
-
-            assertEquals("auth_failed", awaitClose().message)
+            assertEquals(
+                "SESSION_INVALID",
+                nextOfType("ERROR", "bad token").text("code"),
+                "the socket reuses the HTTP refusal, not a new one",
+            )
+            assertEquals("auth_failed", nextOfType("CLOSED", "bad token").text("reason"))
+            awaitGone("bad token")
         }
     }
 
@@ -268,11 +272,11 @@ class MatchSocketTest {
 
             // Not a member: the socket gives the room's own 404, the same answer HTTP gives.
             sendFrame("""{"type":"SUBSCRIBE","code":"$code"}""")
-            assertEquals("ROOM_NOT_FOUND", nextOfType("ERROR").text("code"))
+            assertEquals("ROOM_NOT_FOUND", nextOfType("ERROR", "stranger subscribe").text("code"))
 
             // And an intent without a subscription is refused rather than guessed at.
             sendFrame("""{"type":"INTENT","intent":${questions("stranger")}}""")
-            assertEquals("NOT_SUBSCRIBED", nextOfType("ERROR").text("code"))
+            assertEquals("NOT_SUBSCRIBED", nextOfType("ERROR", "intent before subscribe").text("code"))
         }
     }
 
@@ -292,7 +296,7 @@ class MatchSocketTest {
             val matchId = subscribed.text("matchId")
             assertEquals("1", subscribed.text("stateVersion"))
 
-            val initial = nextOfType("STATE")
+            val initial = nextOfType("STATE", "subscriber")
             val view = initial["view"]!!.jsonObject
             assertEquals("QUESTION_CREATION", view.text("phase"))
             // Roles are per player, and a live match shows every seat as a detective: the
@@ -302,14 +306,14 @@ class MatchSocketTest {
             assertTrue(seats.all { (it as Map<*, *>)["role"] == "DETECTIVE" })
 
             sendFrame("""{"type":"INTENT","intent":${questions("host over the socket")}}""")
-            val afterIntent = nextOfType("STATE")
+            val afterIntent = nextOfType("STATE", "socket intent")
             assertEquals("2", afterIntent.text("stateVersion"))
             assertEquals("questions_submitted", afterIntent.text("outcome"))
             assertEquals("false", afterIntent.text("finished"))
 
             // The actor also receives the hub's publish for the same version: same number, so a
             // client that keys on `stateVersion` sees one state, not two.
-            val published = nextOfType("STATE")
+            val published = nextOfType("STATE", "socket publish")
             assertEquals("2", published.text("stateVersion"))
 
             assertEquals(
@@ -333,12 +337,12 @@ class MatchSocketTest {
         wsClient().webSocket("/api/v1/ws") {
             authenticate(watcher)
             subscribe(code)
-            assertEquals("QUESTION_CREATION", nextOfType("STATE")["view"]!!.jsonObject.text("phase"))
+            assertEquals("QUESTION_CREATION", nextOfType("STATE", "watcher")["view"]!!.jsonObject.text("phase"))
 
             // Somebody else acts, over the other transport entirely.
             assertEquals(HttpStatusCode.OK, client.intent(host, code, questions("host over http")).status)
 
-            val pushed = nextOfType("STATE")
+            val pushed = nextOfType("STATE", "watcher push")
             assertEquals("2", pushed.text("stateVersion"))
             // The watcher's own view, not the actor's: it has written nothing yet.
             assertEquals(0, (pushed["view"]!!.jsonObject["myQuestions"] as List<*>).size)
@@ -362,16 +366,16 @@ class MatchSocketTest {
             val speakerSession = this
             authenticate(speaker)
             subscribe(code)
-            val speakerView = nextOfType("STATE")["view"]!!.jsonObject
+            val speakerView = nextOfType("STATE", "speaker")["view"]!!.jsonObject
 
             wsClient().webSocket("/api/v1/ws") {
                 authenticate(listener)
                 subscribe(code)
-                nextOfType("STATE")
+                nextOfType("STATE", "listener")
 
                 speakerSession.sendFrame("""{"type":"CHAT","text":"  the butler did it  "}""")
 
-                val heard = nextOfType("CHAT")
+                val heard = nextOfType("CHAT", "chat")
                 assertEquals("the butler did it", heard.text("text"), "the line is trimmed, not echoed raw")
                 assertEquals(speakerView.text("playerId"), heard.text("playerId"))
                 assertTrue(heard.text("nickname").isNotEmpty(), "a chat line carries the seat's name")
@@ -401,13 +405,13 @@ class MatchSocketTest {
             authenticate(host)
             repeat(3) {
                 sendFrame("""{"type":"PING"}""")
-                assertEquals("PONG", nextOfType("PONG").text("type"))
+                assertEquals("PONG", nextOfType("PONG", "flood").text("type"))
             }
 
             sendFrame("""{"type":"PING"}""")
-            assertEquals("RATE_LIMITED", nextOfType("ERROR").text("code"))
-
-            assertEquals("rate_limited", awaitClose().message)
+            assertEquals("RATE_LIMITED", nextOfType("ERROR", "flood").text("code"))
+            assertEquals("rate_limited", nextOfType("CLOSED", "flood").text("reason"))
+            awaitGone("flood")
         }
     }
 
@@ -425,8 +429,9 @@ class MatchSocketTest {
             authenticate(host)
             sendFrame("""{"type":"PING","text":"${"x".repeat(200)}"}""")
 
-            assertEquals("FRAME_TOO_LARGE", nextOfType("ERROR").text("code"))
-            assertEquals("FRAME_TOO_LARGE", awaitClose().message)
+            assertEquals("FRAME_TOO_LARGE", nextOfType("ERROR", "oversized").text("code"))
+            assertEquals("FRAME_TOO_LARGE", nextOfType("CLOSED", "oversized").text("reason"))
+            awaitGone("oversized")
         }
     }
 
@@ -443,15 +448,15 @@ class MatchSocketTest {
         wsClient().webSocket("/api/v1/ws") {
             authenticate(host)
             subscribe(code)
-            nextOfType("STATE")
+            nextOfType("STATE", "speaker")
 
             // The host ends it over HTTP; the socket must say so rather than going quiet.
             assertEquals(HttpStatusCode.NoContent, client.abandon(host, code).status)
 
-            val final = nextOfType("STATE")
+            val final = nextOfType("STATE", "match over")
             assertEquals("true", final.text("finished"))
 
-            assertEquals("match_over", nextOfType("CLOSED").text("reason"))
+            assertEquals("match_over", nextOfType("CLOSED", "match over").text("reason"))
         }
     }
 }
