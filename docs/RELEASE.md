@@ -14,21 +14,24 @@ Nothing in the test path touches the owner's upload key, and `release.yml` refus
 `-test` tags outright, so a test tag can never masquerade as a production release.
 To publish another test build: push a tag such as `v2.0.0-test.2` on `main`.
 
-### Current state — 2026-12-17
+### Current state — 2026-12-24
 
 | | |
 |---|---|
 | Shipped artifact | `release/DetectiveGenius-release.apk` — V1 1.0.1, `com.detectivegenius`, SHA-256 `43eac3f0…0519`. `release/` holds this one file and nothing else: the byte-identical "Testing" copy and the debug build were removed in the tidy pass, because one artifact with one published hash is the only version users can verify |
-| Latest prerelease | `v2.0.0-test.5` (2026-12-23) — debug-signed, `com.detectivegenius.online`, plays a full case on one phone or against a laptop host |
-| Next candidate | `v2.0.0-test.6`, on the first `main` commit that passes all ten CI checks. Cut it **after** the merge, not from a working branch: the workflow builds whatever commit the tag names and does not re-run the suites |
+| Latest prerelease | `v2.0.0-test.6` (2026-12-24) — debug-signed, `com.detectivegenius.online`, built from `main` at `a90f357` (the V2 profile overhaul): 8 476 723 bytes, SHA-256 `e0529231…4177` |
+| Next candidate | `v2.0.0-test.7`, on the first `main` commit that passes all ten CI checks. Cut it **after** the merge, not from a working branch: the workflow builds whatever commit the tag names and does not re-run the suites |
 | Production | **Not possible yet.** It needs the owner actions below (upload key, Play App Signing, production tag) and a closed parity gate |
 
 To publish another test build, from `main`:
 
 ```bash
 git checkout main && git pull --ff-only
-git tag v2.0.0-test.6 && git push origin v2.0.0-test.6
+git tag v2.0.0-test.7 && git push origin v2.0.0-test.7
 ```
+
+The tag is annotated and describes the build, so `git show v2.0.0-test.6` says what the
+asset is without opening the Releases page.
 
 Every test build installs **beside** V1 and can be updated in place by the next test build,
 because all of them share `com.detectivegenius.online` and the debug key. Uninstall it before
