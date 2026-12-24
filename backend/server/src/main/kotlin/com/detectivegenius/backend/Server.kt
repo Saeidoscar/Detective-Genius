@@ -15,12 +15,15 @@ import io.ktor.server.plugins.callloging.CallLogging
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.plugins.defaultheaders.DefaultHeaders
+import com.detectivegenius.backend.ApiEnvelope
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.response.respond
 import com.detectivegenius.backend.auth.AuthSurface
 import com.detectivegenius.backend.auth.authRoutes
+import com.detectivegenius.backend.room.RoomSurface
+import com.detectivegenius.backend.room.roomRoutes
 import io.ktor.server.routing.routing
 import kotlinx.serialization.json.Json
 import org.slf4j.event.Level
@@ -37,6 +40,7 @@ import java.util.UUID
 data class ServerDeps(
     val readiness: ReadinessProbe,
     val auth: AuthSurface? = null,
+    val rooms: RoomSurface? = null,
 )
 
 /**
@@ -121,7 +125,15 @@ fun Application.detectiveGeniusModule(config: AppConfig, deps: ServerDeps) {
             )
         }
         status(HttpStatusCode.NotFound) { call, _ ->
-            call.respond(HttpStatusCode.NotFound, ErrorEnvelope(ApiError(ErrorCodes.NOT_FOUND, "No such endpoint.")))
+            // A route that refused deliberately has already decided its envelope, and this
+            // handler runs after it responded — repeating that answer keeps "not your room"
+            // (`ROOM_NOT_FOUND`) distinct from "no such route" (`NOT_FOUND`).
+            val decided = if (call.attributes.contains(ApiEnvelope)) {
+                call.attributes[ApiEnvelope]
+            } else {
+                ErrorEnvelope(ApiError(ErrorCodes.NOT_FOUND, "No such endpoint."))
+            }
+            call.respond(HttpStatusCode.NotFound, decided)
         }
         status(HttpStatusCode.PayloadTooLarge) { call, _ ->
             call.respond(
@@ -156,5 +168,6 @@ fun Application.detectiveGeniusModule(config: AppConfig, deps: ServerDeps) {
         healthRoutes(deps)
         metaRoutes(config, deps)
         deps.auth?.let { surface -> authRoutes(surface) }
+        deps.rooms?.let { surface -> roomRoutes(surface) }
     }
 }

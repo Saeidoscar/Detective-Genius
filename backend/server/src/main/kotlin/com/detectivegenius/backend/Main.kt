@@ -3,6 +3,8 @@ package com.detectivegenius.backend
 import com.detectivegenius.backend.auth.AuthService
 import com.detectivegenius.backend.auth.AuthSurface
 import com.detectivegenius.backend.auth.RateLimiter
+import com.detectivegenius.backend.room.RoomService
+import com.detectivegenius.backend.room.RoomSurface
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import org.slf4j.LoggerFactory
@@ -47,16 +49,30 @@ fun main() {
         database?.probe() ?: ProbeResult(false, "no-database-configured")
     }
 
-    // Identity is only wired when there is a database to keep it in. Without one the
-    // process still serves health and meta, and `meta` says guestAccounts: false
-    // instead of offering routes that could only fail.
+    // One limiter for the whole process: identity and rooms share the map, so a caller
+    // cannot double their allowance by spreading attempts across features.
+    val limiter = RateLimiter()
+
+    // Identity and rooms are only wired when there is a database to keep them in. Without
+    // one the process still serves health and meta, and `meta` says guestAccounts/rooms:
+    // false instead of offering routes that could only fail.
     val authSurface = database?.let { db ->
         AuthSurface(
             service = AuthService(
                 database = db,
                 settings = config.auth,
-                limiter = RateLimiter(),
+                limiter = limiter,
             ),
+        )
+    }
+    val roomSurface = database?.let { db ->
+        RoomSurface(
+            service = RoomService(
+                database = db,
+                policy = config.rooms,
+                limiter = limiter,
+            ),
+            auth = requireNotNull(authSurface).service,
         )
     }
 
@@ -65,7 +81,7 @@ fun main() {
         host = config.host,
         port = config.port,
     ) {
-        detectiveGeniusModule(config, ServerDeps(readiness, authSurface))
+        detectiveGeniusModule(config, ServerDeps(readiness, authSurface, roomSurface))
     }
 
     Runtime.getRuntime().addShutdownHook(
@@ -77,13 +93,14 @@ fun main() {
     )
 
     log.info(
-        "detective-genius backend listening on {}:{} (env {}, migrations on start: {}, database: {}, identity: {})",
+        "detective-genius backend listening on {}:{} (env {}, migrations on start: {}, database: {}, identity: {}, rooms: {})",
         config.host,
         config.port,
         config.environment.label,
         config.migrateOnStart,
         if (database == null) "none" else "configured",
         if (authSurface == null) "disabled" else "guest sessions",
+        if (roomSurface == null) "disabled" else "rooms",
     )
 
     server.start(wait = true)

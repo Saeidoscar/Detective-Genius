@@ -2,6 +2,11 @@ package com.detectivegenius.backend.auth
 
 import com.detectivegenius.backend.ApiError
 import com.detectivegenius.backend.ErrorEnvelope
+import com.detectivegenius.backend.clientKey
+import com.detectivegenius.backend.fail
+import com.detectivegenius.backend.handleFailures
+import com.detectivegenius.backend.receiveOrNull
+import com.detectivegenius.backend.requireSession
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -102,7 +107,7 @@ fun Route.authRoutes(surface: AuthSurface) {
     route("/api/v1/auth") {
         post("/guest") {
             val body = call.receiveOrNull<GuestRequest>() ?: GuestRequest()
-            handle(call) {
+            call.handleFailures {
                 val outcome = service.bootstrapGuest(
                     clientKey = call.clientKey(),
                     requestId = call.callId,
@@ -116,7 +121,7 @@ fun Route.authRoutes(surface: AuthSurface) {
         post("/refresh") {
             val body = call.receiveOrNull<RefreshRequest>()
                 ?: return@post call.fail(HttpStatusCode.BadRequest, "INVALID_BODY", "A refresh token is required.")
-            handle(call) {
+            call.handleFailures {
                 val outcome = service.refresh(
                     clientKey = call.clientKey(),
                     requestId = call.callId,
@@ -128,7 +133,7 @@ fun Route.authRoutes(surface: AuthSurface) {
 
         post("/logout") {
             val caller = call.requireSession(service) ?: return@post
-            handle(call) {
+            call.handleFailures {
                 service.logout(caller, call.callId)
                 call.respond(HttpStatusCode.NoContent)
             }
@@ -136,7 +141,7 @@ fun Route.authRoutes(surface: AuthSurface) {
 
         get("/sessions") {
             val caller = call.requireSession(service) ?: return@get
-            handle(call) {
+            call.handleFailures {
                 val sessions = service.sessionsOf(caller)
                 call.respond(
                     SessionsResponse(
@@ -163,7 +168,7 @@ fun Route.authRoutes(surface: AuthSurface) {
             if (target == null) {
                 return@delete call.fail(HttpStatusCode.BadRequest, "INVALID_SESSION_ID", "That is not a session id.")
             }
-            handle(call) {
+            call.handleFailures {
                 if (service.revokeSession(caller, target, call.callId)) {
                     call.respond(HttpStatusCode.NoContent)
                 } else {
@@ -177,7 +182,7 @@ fun Route.authRoutes(surface: AuthSurface) {
 
     get("/api/v1/me") {
         val caller = call.requireSession(service) ?: return@get
-        handle(call) {
+        call.handleFailures {
             val profile = service.profileOf(caller)
             call.respond(
                 MeResponse(
@@ -194,7 +199,7 @@ fun Route.authRoutes(surface: AuthSurface) {
         val caller = call.requireSession(service) ?: return@patch
         val body = call.receiveOrNull<ProfilePatch>()
             ?: return@patch call.fail(HttpStatusCode.BadRequest, "INVALID_BODY", "The request body could not be read.")
-        handle(call) {
+        call.handleFailures {
             val patch = validate(body)
             val profile = service.updateProfile(
                 caller = caller,
@@ -261,78 +266,3 @@ private fun ProfileRecord.toDto(): ProfileDto = ProfileDto(
     backdropId = backdropId,
     locale = locale,
 )
-
-/**
- * The one place an `AuthFailure` becomes an HTTP answer. Codes map to statuses here
- * and nowhere else, and `Retry-After` is set only for a rate limit.
- */
-private suspend fun handle(call: ApplicationCall, block: suspend () -> Unit) {
-    try {
-        block()
-    } catch (failure: AuthFailure) {
-        val status = when (failure.code) {
-            AuthFailureCode.RATE_LIMITED -> HttpStatusCode.TooManyRequests
-            AuthFailureCode.PROFILE_INVALID -> HttpStatusCode.BadRequest
-            AuthFailureCode.AUTH_REQUIRED -> HttpStatusCode.Unauthorized
-            else -> HttpStatusCode.Unauthorized
-        }
-        failure.retryAfterSeconds?.let { seconds -> call.response.header(HttpHeaders.RetryAfter, seconds.toString()) }
-        call.fail(status, failure.code, failure.message ?: "That request could not be completed.")
-    }
-}
-
-private suspend fun ApplicationCall.fail(status: HttpStatusCode, code: String, message: String) {
-    respond(status, ErrorEnvelope(ApiError(code, message)))
-}
-
-// `inline` + `reified` because Ktor's `receive` is itself reified; the two `catch`
-// clauses exist because "no body" and "wrong shape" arrive as different exceptions and
-// both mean "the client sent something this route cannot read".
-private suspend inline fun <reified T : Any> ApplicationCall.receiveOrNull(): T? = try {
-    receive<T>()
-} catch (_: SerializationException) {
-    null
-} catch (_: Exception) {
-    // Ktor surfaces "no body" and "wrong shape" differently; both mean the same
-    // thing to a client, and neither should become a 500.
-    null
-}
-
-private fun ApplicationCall.bearerToken(): String? {
-    val raw = request.headers[HttpHeaders.Authorization]?.trim() ?: return null
-    if (!raw.startsWith("Bearer ", ignoreCase = true)) return null
-    val token = raw.substring("Bearer ".length).trim()
-    return token.takeIf { it.isNotEmpty() && it.length <= 128 }
-}
-
-/**
- * Resolve the caller, or answer 401 and return null. Every protected route calls
- * this and returns early when it is null, which is why no route can accidentally
- * inherit someone else's identity.
- */
-private suspend fun ApplicationCall.requireSession(service: AuthService): AuthenticatedSession? {
-    val token = bearerToken()
-    if (token == null) {
-        fail(
-            HttpStatusCode.Unauthorized,
-            AuthFailureCode.AUTH_REQUIRED,
-            "Sign in to continue.",
-        )
-        return null
-    }
-    return try {
-        service.authenticate(token)
-    } catch (failure: AuthFailure) {
-        fail(HttpStatusCode.Unauthorized, failure.code, failure.message ?: "That session is no longer valid.")
-        null
-    }
-}
-
-/**
- * The rate-limit key for an unauthenticated request.
- *
- * Deliberately the remote address only: behind a proxy this must become the trusted
- * forwarded address, and that is a Phase 9 concern with a proxy to configure. Trusting
- * `X-Forwarded-For` before there is a proxy would let any client choose its own bucket.
- */
-private fun ApplicationCall.clientKey(): String = request.local.remoteHost

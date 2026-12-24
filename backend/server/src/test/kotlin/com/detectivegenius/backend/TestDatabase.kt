@@ -44,7 +44,11 @@ internal object TestDatabase {
         }
         database.withConnection { connection ->
             connection.createStatement().use { statement ->
-                statement.execute("TRUNCATE audit_events, auth_sessions, player_profiles, accounts CASCADE")
+                // Phase 3's tables included: a test that leaves a room behind would make
+                // the next one's capacity assertions lie.
+                statement.execute(
+                    "TRUNCATE audit_events, room_members, rooms, auth_sessions, player_profiles, accounts CASCADE",
+                )
             }
         }
         return database to resolved

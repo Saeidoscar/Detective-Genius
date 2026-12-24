@@ -198,6 +198,44 @@ class AppConfigTest {
     }
 
     @Test
+    fun `room policy has documented defaults and reads the environment`() {
+        val defaults = AppConfig.fromEnvironment(emptyMap()).rooms
+        assertEquals(120, defaults.ttl.toMinutes())
+        assertEquals(6, defaults.defaultCapacity)
+        assertEquals(10, defaults.createPerHour)
+        assertEquals(30, defaults.joinPerMinute)
+
+        val configured = AppConfig.fromEnvironment(
+            mapOf(
+                "ROOM_TTL_MINUTES" to "45",
+                "ROOM_DEFAULT_CAPACITY" to "12",
+                "RATE_LIMIT_ROOM_CREATE_PER_HOUR" to "2",
+                "RATE_LIMIT_ROOM_JOIN_PER_MINUTE" to "5",
+            ),
+        ).rooms
+
+        assertEquals(45, configured.ttl.toMinutes())
+        assertEquals(12, configured.defaultCapacity)
+        assertEquals(2, configured.createPerHour)
+        assertEquals(5, configured.joinPerMinute)
+    }
+
+    @Test
+    fun `a room capacity outside the engine's bounds is reported`() {
+        val thrown = assertFailsWith<ConfigException> {
+            AppConfig.fromEnvironment(
+                mapOf(
+                    "ROOM_DEFAULT_CAPACITY" to "2",
+                    "ROOM_TTL_MINUTES" to "5",
+                ),
+            )
+        }
+
+        assertTrue(thrown.problems.any { it.contains("ROOM_DEFAULT_CAPACITY") }, thrown.problems.toString())
+        assertTrue(thrown.problems.any { it.contains("ROOM_TTL_MINUTES") }, thrown.problems.toString())
+    }
+
+    @Test
     fun `an origin with a path is not an origin`() {
         val failure = assertFailsWith<ConfigException> {
             AppConfig.fromEnvironment(mapOf("CORS_ALLOWED_ORIGINS" to "https://example.test/app"))

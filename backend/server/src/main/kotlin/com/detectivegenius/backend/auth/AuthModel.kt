@@ -1,5 +1,7 @@
 package com.detectivegenius.backend.auth
 
+import com.detectivegenius.backend.ApiFailure
+import io.ktor.http.HttpStatusCode
 import java.time.Instant
 import java.util.UUID
 
@@ -86,10 +88,17 @@ object AuditEvents {
  * branches on; the message is written for a player and never echoes the input.
  */
 class AuthFailure(
-    val code: String,
-    message: String,
-    val retryAfterSeconds: Long? = null,
-) : RuntimeException(message)
+    override val code: String,
+    override val message: String,
+    override val retryAfterSeconds: Long? = null,
+) : RuntimeException(message), ApiFailure {
+    override val status: HttpStatusCode
+        get() = when (code) {
+            AuthFailureCode.RATE_LIMITED -> HttpStatusCode.TooManyRequests
+            AuthFailureCode.PROFILE_INVALID -> HttpStatusCode.BadRequest
+            else -> HttpStatusCode.Unauthorized
+        }
+}
 
 object AuthFailureCode {
     const val AUTH_REQUIRED = "AUTH_REQUIRED"

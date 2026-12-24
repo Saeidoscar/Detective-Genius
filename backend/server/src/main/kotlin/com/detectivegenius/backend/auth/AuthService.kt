@@ -1,6 +1,7 @@
 package com.detectivegenius.backend.auth
 
 import com.detectivegenius.backend.Database
+import com.detectivegenius.backend.audit.AuditLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Clock
@@ -68,6 +69,7 @@ class AuthService(
     private val limiter: RateLimiter = RateLimiter(),
     private val clock: Clock = Clock.systemUTC(),
     private val repository: AuthRepository = AuthRepository(),
+    private val audit: AuditLog = AuditLog(),
 ) {
 
     suspend fun bootstrapGuest(
@@ -102,12 +104,12 @@ class AuthService(
                 now = now,
             )
             repository.insertSession(connection, session)
-            repository.insertAudit(
+            audit.record(
                 connection = connection,
                 accountId = accountId,
                 eventType = AuditEvents.ACCOUNT_GUEST_CREATED,
                 requestId = requestId,
-                metadataJson = auditJson("deviceLabel" to session.deviceLabel),
+                metadata = mapOf("deviceLabel" to session.deviceLabel),
                 now = now,
             )
             AuthOutcome(
@@ -150,12 +152,12 @@ class AuthService(
                     // out or revoked. Treating it as reuse is the conservative reading:
                     // the alternative lets an attacker who took a token keep trading it.
                     val revoked = repository.revokeFamily(connection, current.familyId, RevokeReason.REUSE, now)
-                    repository.insertAudit(
+                    audit.record(
                         connection = connection,
                         accountId = current.accountId,
                         eventType = AuditEvents.SESSION_REUSE_DETECTED,
                         requestId = requestId,
-                        metadataJson = auditJson("reason" to current.revokedReason, "revokedSessions" to revoked),
+                        metadata = mapOf("reason" to current.revokedReason, "revokedSessions" to revoked),
                         now = now,
                     )
                     RefreshAttempt.Refused(invalidSession())
@@ -189,12 +191,12 @@ class AuthService(
                             now = now,
                         )
                         repository.insertSession(connection, rotated)
-                        repository.insertAudit(
+                        audit.record(
                             connection = connection,
                             accountId = account.id,
                             eventType = AuditEvents.SESSION_REFRESHED,
                             requestId = requestId,
-                            metadataJson = auditJson("rotatedFrom" to current.id.toString()),
+                            metadata = mapOf("rotatedFrom" to current.id.toString()),
                             now = now,
                         )
                         RefreshAttempt.Rotated(
@@ -256,12 +258,12 @@ class AuthService(
         val now = clock.instant()
         database.inTransaction { connection ->
             val revoked = repository.revokeFamily(connection, caller.session.familyId, RevokeReason.LOGOUT, now)
-            repository.insertAudit(
+            audit.record(
                 connection = connection,
                 accountId = caller.account.id,
                 eventType = AuditEvents.SESSION_LOGOUT,
                 requestId = requestId,
-                metadataJson = auditJson("revokedSessions" to revoked),
+                metadata = mapOf("revokedSessions" to revoked),
                 now = now,
             )
         }
@@ -286,12 +288,12 @@ class AuthService(
                 now = now,
             )
             if (revoked) {
-                repository.insertAudit(
+                audit.record(
                     connection = connection,
                     accountId = caller.account.id,
                     eventType = AuditEvents.SESSION_REVOKED,
                     requestId = requestId,
-                    metadataJson = auditJson("sessionId" to sessionId.toString()),
+                    metadata = mapOf("sessionId" to sessionId.toString()),
                     now = now,
                 )
             }
@@ -330,14 +332,14 @@ class AuthService(
         val now = clock.instant()
         database.inTransaction { connection ->
             repository.updateProfile(connection, caller.account.id, patch, now)
-            repository.insertAudit(
+            audit.record(
                 connection = connection,
                 accountId = caller.account.id,
                 eventType = AuditEvents.PROFILE_UPDATED,
                 requestId = requestId,
                 // Field names only: an audit trail is not a copy of the profile, and
                 // a nickname is personal data the trail does not need.
-                metadataJson = auditJson("fields" to patch.fieldNames().joinToString(",")),
+                metadata = mapOf("fields" to patch.fieldNames().joinToString(",")),
                 now = now,
             )
             repository.findProfile(connection, caller.account.id)
@@ -394,17 +396,6 @@ class AuthService(
             )
         }
     }
-
-    /** A tiny JSON object builder: audit metadata is a handful of short values. */
-    private fun auditJson(vararg pairs: Pair<String, Any?>): String =
-        pairs.joinToString(prefix = "{", postfix = "}") { (key, value) ->
-            val rendered = when (value) {
-                null -> "null"
-                is Int, is Long, is Boolean -> value.toString()
-                else -> "\"" + value.toString().replace("\\", "\\\\").replace("\"", "\\\"") + "\""
-            }
-            "\"$key\":$rendered"
-        }
 
     private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
 }
