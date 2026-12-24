@@ -18,8 +18,9 @@ To publish another test build: push a tag such as `v2.0.0-test.2` on `main`.
 
 | | |
 |---|---|
-| Shipped artifact | `release/DetectiveGenius-release.apk` — V1 1.0.1, `com.detectivegenius`, SHA-256 `43eac3f0…0519`. `release/` holds this one file and nothing else: the byte-identical "Testing" copy and the debug build were removed in the tidy pass, because one artifact with one published hash is the only version users can verify |
-| Latest prerelease | `v2.0.0-test.6` (2026-12-24) — debug-signed, `com.detectivegenius.online`, built from `main` at `a90f357` (the V2 profile overhaul): 8 476 723 bytes, SHA-256 `e0529231…4177` |
+| Shipped artifact | `release/DetectiveGenius-release.apk` — V1 1.0.1, `com.detectivegenius`, SHA-256 `43eac3f0…0519`. It is the one file `build-apk.sh` rebuilds byte for byte, and `v1-installable` refuses to publish it if that hash moved |
+| Repository copy of the test build | `release/DetectiveGenius-V2-test.apk` — the identical bytes to the newest prerelease asset, with its `.sha256` beside it. It is **copied, not built**, by `.github/workflows/refresh-release-apk.yml`: V2 needs an Android SDK this repository does not vendor, so the trustworthy copy is the one CI verified, and the workflow holds the download to the release's own checksum before committing it |
+| Latest prerelease | `v2.0.0-test.6` (2026-12-24) — debug-signed, `com.detectivegenius.online`, built from `main` at `a90f357` (the V2 profile overhaul): 8 476 723 bytes, SHA-256 `e0529231…4177`, also committed as `release/DetectiveGenius-V2-test.apk` |
 | Next candidate | `v2.0.0-test.7`, on the first `main` commit that passes all ten CI checks. Cut it **after** the merge, not from a working branch: the workflow builds whatever commit the tag names and does not re-run the suites |
 | Production | **Not possible yet.** It needs the owner actions below (upload key, Play App Signing, production tag) and a closed parity gate |
 

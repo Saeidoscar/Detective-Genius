@@ -26,7 +26,7 @@ Two things live here, and they are not the same product:
 | | Version | Package | State |
 |---|---|---|---|
 | **V1 — the shipped game** | 1.0.1 (`versionCode` 2) | `com.detectivegenius` | Released, frozen. The APK in [`release/`](release/) and on the Releases page is this build, byte for byte |
-| **V2 — the client in this tree** | 2.0.0 | `com.detectivegenius.online` | Playable, not yet a released product. Sideloadable test builds exist (`v2.0.0-test.*`), signed with the Android debug key |
+| **V2 — the client in this tree** | 2.0.0 | `com.detectivegenius.online` | Playable, not yet a released product. The newest debug-signed test build is in [`release/`](release/) and on the Releases page (`v2.0.0-test.6`) |
 
 V2 is a React + TypeScript PWA over the canonical Kotlin engine, wrapped in Capacitor for
 Android. It installs *beside* V1 because it uses a different package id — updating V1 in place
@@ -54,13 +54,19 @@ in the interface are labelled as unimplemented rather than pretending otherwise.
 
 ## Download
 
-The table below is the only distributable Android artifact in this repository. Verify the
-SHA-256 before installing.
+Two Android artifacts are distributed from this repository, and they install **beside** each
+other because their package ids differ. Read the SHA-256 before installing either.
 
 | Artifact | Purpose | SHA-256 |
 |---|---|---|
-| [release/DetectiveGenius-release.apk](release/DetectiveGenius-release.apk) | V1 1.0.1 for Android 8.0 (API 26) and newer | `43eac3f001c1dd445c1104a369c7e161013b06ba83ebff19138d740c5c4d0519` |
+| [release/DetectiveGenius-V2-test.apk](release/DetectiveGenius-V2-test.apk) | V2 2.0.0 test build (`v2.0.0-test.6`) — `com.detectivegenius.online`, debug-signed, Android 8.0 (API 26) and newer | `e0529231043b0641d8ece432e728e059aff86ad526251347dc9ada6006b64177` |
+| [release/DetectiveGenius-release.apk](release/DetectiveGenius-release.apk) | V1 1.0.1, the shipped game — `com.detectivegenius`, Android 8.0 (API 26) and newer | `43eac3f001c1dd445c1104a369c7e161013b06ba83ebff19138d740c5c4d0519` |
 
+- **The V2 file is placed by CI, not by hand.** `build-apk.sh` rebuilds V1 byte for byte and CI
+  re-proves it on every push; V2 is assembled by `release-assets.yml` from a tag and verified by
+  `scripts/verify-v2-apk.sh` before publication. `.github/workflows/refresh-release-apk.yml`
+  copies that published asset into `release/` and checks it against the release's own checksum,
+  so the file here is the file the prerelease carries — same bytes, same hash.
 - **Releases page:** <https://github.com/Saeidoscar/Detective-Genius/releases> — `v1.0.1` is the
   production release; the `v2.0.0-test.*` prereleases carry the debug-signed V2 test build with
   its checksum and install instructions.
@@ -185,7 +191,7 @@ app/               V1 Android app: WebView host, JS bridge, the frozen index.htm
 packages/engine-core/  Canonical Kotlin Multiplatform rules, DTOs and tests — the only rules
 networking/        LAN host/client transport (Ktor-free HTTP) and its suite
 design-system/     V1 avatar Kotlin compiled into the V1 APK
-release/           The one distributable APK, pinned by SHA-256 in CI
+release/           The installable APKs — V2 test build and V1 — each pinned by SHA-256
 scripts/           Build, engine, parity, secret and suite tooling
 tests/             local-multiplayer jsdom suites · pwa real-Chromium checks
 docs/              gameplay, architecture (incl. 11 ADRs), product, QA, operations, privacy,
