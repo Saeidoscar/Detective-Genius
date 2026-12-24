@@ -17,7 +17,6 @@ import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.plugins.defaultheaders.DefaultHeaders
 import com.detectivegenius.backend.ApiEnvelope
 import io.ktor.server.plugins.statuspages.StatusPages
-import io.ktor.util.getOrNull
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.response.respond
@@ -129,8 +128,11 @@ fun Application.detectiveGeniusModule(config: AppConfig, deps: ServerDeps) {
             // A route that refused deliberately has already decided its envelope, and this
             // handler runs after it responded — repeating that answer keeps "not your room"
             // (`ROOM_NOT_FOUND`) distinct from "no such route" (`NOT_FOUND`).
-            val decided = call.attributes.getOrNull(ApiEnvelope)
-                ?: ErrorEnvelope(ApiError(ErrorCodes.NOT_FOUND, "No such endpoint."))
+            val decided = if (call.attributes.contains(ApiEnvelope)) {
+                call.attributes[ApiEnvelope]
+            } else {
+                ErrorEnvelope(ApiError(ErrorCodes.NOT_FOUND, "No such endpoint."))
+            }
             call.respond(HttpStatusCode.NotFound, decided)
         }
         status(HttpStatusCode.PayloadTooLarge) { call, _ ->
