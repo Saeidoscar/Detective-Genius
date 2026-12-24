@@ -74,7 +74,7 @@ All notable changes to Detective Genius are documented here. This changelog foll
   57 new tests (131 in the client), coverage 94.99 / 85.18 / 85.98 / 94.99 against floors of
   90 / 84 / 78 / 90, bundle 106.3 KB gz of a 150 KB budget.
 - **Parity moved from 6 partial / 13 missing to 16 partial / 3 missing** (`docs/qa/PARITY_MATRIX.md`),
-  now with a per-row narrative in `docs/migration/V1_TO_V2_MIGRATION.md`. Still 0 of 21 rows played on a
+  now with a per-row narrative in `docs/migration/V1_TO_V2_MIGRATION.md`. Still 0 rows played on a
   device: `partial` means "implemented and tested against the wire", not "played".
 - **V2's host has a wire.** `HostHttpGateway` (`networking/.../server/HostHttpGateway.kt`) exposes the authoritative host over HTTP — `POST /api/v2/join`, `GET /api/v2/state`, `POST /api/v2/intent`, `GET /api/v2/health` — with the session in a header, an allowlisted per-player projection, and every state change routed through `DetectiveHostServer.processPacket`, so duplicate messages, rate limits and phase rules apply on the wire. Additive: V1's routes are untouched, and a server with no gateway answers `404 NO_HOST`. Contract in `docs/architecture/API_CONTRACTS.md` §0.3; eleven tests over real sockets in the new `host-http` suite.
 - **The Android test build is verified, not assumed.** CI now checks the built APK's package id, version, SDK levels, signer (Android debug key, never the leaked V1 keystore) and whether its `assets/public/index.html` matches the bundle just built, publishes size and SHA-256 as annotations, and uploads `DetectiveGenius-V2-test-<sha>` (APK + `.sha256` + `artifacts/android/ANDROID_TEST_INSTRUCTIONS.md`, 30 days).
@@ -96,12 +96,34 @@ All notable changes to Detective Genius are documented here. This changelog foll
 - **Persian, rewritten as a first language.** Play-test ruling: the Persian read like a translation and was often unclear. The player-facing corpus (204 strings across every screen a player actually meets) is rewritten in warm, plain Persian with consistent nouns — پرونده، کارآگاه، صندلی، پاکت — and without calques of the English wire metaphor. The corpus rules still hold mechanically: no Latin beyond the declared allowlist, no rule formula in copy, identical placeholders in both languages.
 - **The half-wave fires once per case, and that is now the rule rather than an accident.** Play-test ruling: half the table, rounded up, naming the Joker at the same moment is thrown out together — once. Afterwards a correct accusation is safe and still pays the Golden Envelope. The threshold is the fixed `ceil(tableAsDealt / 2)`, not a number that follows the survivors, and the "served" flag is part of the saved case so a restore cannot fire the wave twice. This reverses the repeatable-wave behaviour of `v2.0.0-test.5`, where every later group reaching the threshold was eliminated as well. The Joker's commission letter now says so on its face.
 - **The Joker's stake is public.** Every seat sees how many eliminations he needs, how many have happened and whether the wave is still armed — the number, never his identity. It was previously sent only to the Joker (and to everyone once the match ended), which is why a table could vote him out by acclamation without ever knowing why that was fatal. The dossier and the commission letter stay Joker-only; `testOnlyTheJokerReceivesTheDatabase` now asserts both halves of that disclosure at once.
-- README (both languages) now states plainly where V2 is — three screens, 0 of 21 parity rows played — and that V1 remains the shipped product. Repository guide and build instructions include the parity commands.
-- `docs/KNOWN_ISSUES.md`: added **PAR-1** (0/21 device rows, blocker) and **D-6** (M8's deletion list would delete the shipped UI and a module the APK compiles); corrected REPO-1/REPO-2 with what the rehearsal found.
-- Refreshed the English and Persian READMEs to match the shipped Android/local-play scope and distinguish implemented features from roadmap concepts.
-- Updated release documentation and APK checksums to match the files currently tracked in `release/`.
+- `docs/KNOWN_ISSUES.md`: added **PAR-1** (no device rows, blocker) and **D-6** (M8's deletion list would delete the shipped UI and a module the APK compiles); corrected REPO-1/REPO-2 with what the rehearsal found.
+- **Both READMEs rewritten against what actually ships.** Eleven screens rather than three, 737 translation keys rather than 543, 204 tests rather than 84, 0 of 26 parity rows rather than 0 of 21, one APK with one hash rather than three, and a documentation map that points only at documents that still exist. The Persian README was rewritten in the same pass and no longer tells anyone to run `gradle :app:assembleDebug`, which has never worked.
+- **Release documentation updated to the current state.** `docs/RELEASE.md` now says which artifact is live, which prerelease is newest, and that `v2.0.0-test.6` is the next candidate; `RELEASE_NOTES.md` describes this snapshot instead of one from six weeks ago.
 - Documented the latest merged noir UI, sealed-envelope, and evidence-dossier update (PR #36).
 - Reconciled implementation and release-scope reports with the shipped Android/local-play scope.
+
+### Removed
+
+- **The repository root holds source and one README pair, nothing else.** Seventeen loose
+  Markdown files had become two contradictory answers to every question — a Compose
+  architecture that never shipped, a roadmap for a Play Store product with billing and a
+  campaign mode, an implementation status pinned to PR #100, and three agent to-do lists that
+  had already been answered. Nine of them were retired with a live replacement recorded in
+  [`docs/history/README.md`](docs/history/README.md); two dated audits (`PHASE_0_AUDIT.md`,
+  `V1_AUDIT_2026-12-21.md`) stay where they are because they describe the tree as it was, not
+  as it claims to be. Every removed file is one `git show` away.
+- **`web-preview/` (5.5 MB).** A 486 KB copy of V1's web UI that had drifted from the real one,
+  a second copy of the patent bundle, and a Node server holding a third in-memory room store
+  with no rules. V2 has a real dev server; V1's UI is one `python3 -m http.server` line.
+  `scripts/phase-m8-retire-v1.mjs` no longer lists it as something to move, because it is gone.
+- **Two of the three APKs in `release/`.** `DetectiveGenius-Testing-1.0.1.apk` was byte-identical
+  to `DetectiveGenius-release.apk` (same SHA-256) and `DetectiveGenius-debug.apk` was a debug
+  build nobody should install. One distributable artifact, one published hash.
+- **The patent bundle left the root.** Seven filings, six figures, two uploaded archives and
+  three one-shot Python generators now live in [`docs/patent/`](docs/patent/README.md) with a
+  README that says what each file is. Both zips were kept: they are different archives, not
+  duplicates. The generators were deleted, because their output is final and committed, and
+  the README records how to recover them from history.
 
 ### Documentation
 - `docs/qa/PARITY_MATRIX.md` and `docs/migration/V2_IMPLEMENTATION_PLAN.md` (M8) now carry the M8 gate split and D-6.

@@ -1,7 +1,7 @@
 # ADR-0010: The engine executes off the JVM (V-1 closed)
 
 **Status:** Accepted (2026-12-20)
-**Closes:** V-1 in [`../KNOWN_ISSUES.md`](../KNOWN_ISSUES.md) — the last open part of decision D-1
+**Closes:** V-1 in [`../../KNOWN_ISSUES.md`](../../KNOWN_ISSUES.md) — the last open part of decision D-1
 **Evidence:** CI job `Engine executes on JS + Wasm`
 
 ---

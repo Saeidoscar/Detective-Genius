@@ -325,7 +325,11 @@ function renderMatrix() {
   out.push('# M8 — V1/V2 parity matrix')
   out.push('')
   out.push('> **Generated file.** Written by `node scripts/check-parity.mjs --write` from')
-  out.push('> [`parity-checklist.json`](parity-checklist.json) and [`parity-runs.jsonl`](parity-runs.jsonl).')
+  out.push(
+    exists(LEDGER)
+      ? '> [`parity-checklist.json`](parity-checklist.json) and [`parity-runs.jsonl`](parity-runs.jsonl).'
+      : '> [`parity-checklist.json`](parity-checklist.json). No device run is recorded yet, so there is no ledger file to link.',
+  )
   out.push('> Editing this markdown by hand is a no-op: CI regenerates it and fails if it differs.')
   out.push('')
   out.push('## The gate')
