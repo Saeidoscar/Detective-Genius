@@ -240,6 +240,19 @@ class AuthHttpTest {
                 "SELECT count(*) FROM audit_events WHERE event_type = ?",
                 AuditEvents.SESSION_REUSE_DETECTED,
             ),
+            "the first reuse is one event",
+        )
+        // Presenting the dead family again is another event, not a silent retry: the
+        // second attempt is exactly what an attacker with a stolen token would do.
+        val third = client.refresh(guest.text("refreshToken"))
+        assertEquals(HttpStatusCode.Unauthorized, third.status)
+        assertEquals(
+            2L,
+            database.scalarLong(
+                "SELECT count(*) FROM audit_events WHERE event_type = ?",
+                AuditEvents.SESSION_REUSE_DETECTED,
+            ),
+            "each presentation of a dead token is recorded",
         )
     }
 
@@ -264,8 +277,11 @@ class AuthHttpTest {
         application { mount(service(database)) }
 
         val guest = client.guest()
+        // Age the row rather than back-dating its expiry: the schema refuses a session
+        // that expires before it was created (`auth_sessions_*_expiry_after_creation`),
+        // which is a rule worth keeping — an expired token is an old one, not a born-dead one.
         database.execute(
-            "UPDATE auth_sessions SET access_expires_at = now() - interval '1 minute' WHERE account_id = ?",
+            "UPDATE auth_sessions SET created_at = now() - interval '1 hour', access_expires_at = now() - interval '1 minute' WHERE account_id = ?",
             UUID.fromString(guest.text("accountId")),
         )
 
@@ -284,7 +300,13 @@ class AuthHttpTest {
 
         val guest = client.guest()
         database.execute(
-            "UPDATE auth_sessions SET expires_at = now() - interval '1 minute' WHERE account_id = ?",
+            """
+            UPDATE auth_sessions SET
+                created_at = now() - interval '40 days',
+                access_expires_at = now() - interval '39 days',
+                expires_at = now() - interval '1 minute'
+            WHERE account_id = ?
+            """.trimIndent(),
             UUID.fromString(guest.text("accountId")),
         )
 
