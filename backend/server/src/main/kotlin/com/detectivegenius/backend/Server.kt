@@ -34,7 +34,6 @@ import kotlinx.serialization.json.Json
 import org.slf4j.event.Level
 import java.net.URI
 import java.util.UUID
-import kotlin.time.toKotlinDuration
 
 /**
  * Everything the module needs that is not configuration.
@@ -157,10 +156,10 @@ fun Application.detectiveGeniusModule(config: AppConfig, deps: ServerDeps) {
     // connection it cannot authenticate.
     deps.realtime?.let { surface ->
         install(WebSockets) {
-            // Ktor speaks `kotlin.time.Duration`; the settings speak `java.time`, like the rest of
-            // the backend, so the conversion happens exactly here.
-            pingPeriod = surface.socket.settings.pingPeriod.toKotlinDuration()
-            timeout = surface.socket.settings.timeout.toKotlinDuration()
+            // Ktor 2 speaks milliseconds here; the settings speak `java.time`, like the rest of
+            // the backend, so the conversion happens exactly at this seam.
+            pingPeriodMillis = surface.socket.settings.pingPeriod.toMillis()
+            timeoutMillis = surface.socket.settings.timeout.toMillis()
             maxFrameSize = surface.socket.settings.maxFrameBytes
             // No masking on the server side: it is a client obligation, and enabling it here
             // would only cost CPU re-checking what Ktor already does not require of us.

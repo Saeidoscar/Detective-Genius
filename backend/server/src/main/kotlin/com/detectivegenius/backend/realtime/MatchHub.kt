@@ -43,25 +43,31 @@ class MatchHub : MatchEvents {
      * a closed channel completes the `for` loop, so there is no separate "am I cancelled?" flag to
      * keep in sync with the registry.
      */
-    fun unsubscribe(subscription: Subscription) = synchronized(lock) {
-        val peers = byMatch[subscription.matchId]
-        peers?.remove(subscription.connectionId)
-        if (peers != null && peers.isEmpty()) byMatch.remove(subscription.matchId)
+    fun unsubscribe(subscription: Subscription) {
+        synchronized(lock) {
+            val peers = byMatch[subscription.matchId]
+            peers?.remove(subscription.connectionId)
+            if (peers != null && peers.isEmpty()) byMatch.remove(subscription.matchId)
+        }
         subscription.refreshes.close()
         subscription.chats.close()
     }
 
     /** [MatchEvents] — a match moved; wake everyone who is watching it. */
-    override fun published(update: MatchUpdate) = synchronized(lock) {
-        byMatch[update.matchId]?.values?.forEach { subscription -> subscription.refreshes.trySend(Unit) }
+    override fun published(update: MatchUpdate) {
+        synchronized(lock) {
+            byMatch[update.matchId]?.values?.forEach { subscription -> subscription.refreshes.trySend(Unit) }
+        }
     }
 
     /**
      * Table talk. Everyone subscribed to this match, nobody else — no database, no audit event,
      * no log line, and gone when the process is.
      */
-    fun chat(from: Subscription, message: ChatMessage) = synchronized(lock) {
-        byMatch[from.matchId]?.values?.forEach { subscription -> subscription.chats.trySend(message) }
+    fun chat(from: Subscription, message: ChatMessage) {
+        synchronized(lock) {
+            byMatch[from.matchId]?.values?.forEach { subscription -> subscription.chats.trySend(message) }
+        }
     }
 
     /** How many connections are watching a match. Used by `/api/v1/meta` and by tests. */
@@ -71,13 +77,15 @@ class MatchHub : MatchEvents {
     fun totalSubscriptions(): Int = synchronized(lock) { byMatch.values.sumOf { it.size } }
 
     /** Test seam: drop everyone (a closed test server should not leak into the next one). */
-    fun clear() = synchronized(lock) {
-        byMatch.values.forEach { subscribers ->
-            subscribers.values.forEach { subscription ->
-                subscription.refreshes.close()
-                subscription.chats.close()
-            }
+    fun clear() {
+        val everyone = synchronized(lock) {
+            val all = byMatch.values.flatMap { it.values }
+            byMatch.clear()
+            all
         }
-        byMatch.clear()
+        everyone.forEach { subscription ->
+            subscription.refreshes.close()
+            subscription.chats.close()
+        }
     }
 }

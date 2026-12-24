@@ -90,7 +90,7 @@ class MatchSocket(
 
         if (authFrame == null) {
             fail(RealtimeFrames.AUTH_REQUIRED, "Send AUTH with an access token within ${settings.authTimeout.seconds}s.")
-            close(CloseReason.Codes.POLICY_VIOLATION, RealtimeFrames.REASON_AUTH_REQUIRED)
+            close(CloseReason.Codes.VIOLATED_POLICY, RealtimeFrames.REASON_AUTH_REQUIRED)
             return@coroutineScope
         }
 
@@ -99,7 +99,7 @@ class MatchSocket(
         } catch (failure: Exception) {
             val refusal = failure as? ApiFailure
             fail(refusal?.code ?: RealtimeFrames.AUTH_FAILED, refusal?.message ?: "That session is no longer valid.")
-            close(CloseReason.Codes.POLICY_VIOLATION, RealtimeFrames.REASON_AUTH_FAILED)
+            close(CloseReason.Codes.VIOLATED_POLICY, RealtimeFrames.REASON_AUTH_FAILED)
             return@coroutineScope
         }
 
