@@ -19,14 +19,25 @@ import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.response.respond
+import com.detectivegenius.backend.auth.AuthSurface
+import com.detectivegenius.backend.auth.authRoutes
 import io.ktor.server.routing.routing
 import kotlinx.serialization.json.Json
 import org.slf4j.event.Level
 import java.net.URI
 import java.util.UUID
 
-/** Everything the module needs that is not configuration. */
-data class ServerDeps(val readiness: ReadinessProbe)
+/**
+ * Everything the module needs that is not configuration.
+ *
+ * [auth] is nullable on purpose: the health and meta surface is useful (and testable)
+ * without a database, and a process started without one is honest about it — `meta`
+ * reports `guestAccounts: false` rather than serving routes that would answer 500.
+ */
+data class ServerDeps(
+    val readiness: ReadinessProbe,
+    val auth: AuthSurface? = null,
+)
 
 /**
  * The HTTP surface of the backend.
@@ -143,6 +154,7 @@ fun Application.detectiveGeniusModule(config: AppConfig, deps: ServerDeps) {
 
     routing {
         healthRoutes(deps)
-        metaRoutes(config)
+        metaRoutes(config, deps)
+        deps.auth?.let { surface -> authRoutes(surface) }
     }
 }

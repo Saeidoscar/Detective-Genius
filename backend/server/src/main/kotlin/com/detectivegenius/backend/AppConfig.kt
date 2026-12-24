@@ -1,6 +1,8 @@
 package com.detectivegenius.backend
 
+import com.detectivegenius.backend.auth.AuthSettings
 import java.net.URI
+import java.time.Duration
 
 /**
  * Configuration, validated once, before anything binds a socket.
@@ -33,6 +35,11 @@ data class AppConfig(
     val logLevel: String,
     val maxRequestBytes: Long,
     val buildVersion: String,
+    /**
+     * Token lifetimes and abuse limits. Defaulted so a test that builds a config for
+     * the health endpoints does not have to know about sessions.
+     */
+    val auth: AuthSettings = AuthSettings(),
 ) {
     enum class Environment(val label: String) {
         DEVELOPMENT("development"),
@@ -120,6 +127,8 @@ data class AppConfig(
                 }
             }
 
+            val auth = authSettings({ name -> value(name) }, problems)
+
             val migrateRaw = value("DB_MIGRATE_ON_START")
             val migrateOnStart = when {
                 migrateRaw == null && environment == Environment.PRODUCTION -> {
@@ -162,6 +171,56 @@ data class AppConfig(
                 logLevel = logLevel,
                 maxRequestBytes = maxRequestBytes,
                 buildVersion = value("BUILD_VERSION") ?: "dev",
+                auth = auth,
+            )
+        }
+
+        /**
+         * Session lifetimes and rate limits, with the cross-checks that keep the
+         * defaults meaningful: an access token must not outlive its session, and a
+         * limit of zero would refuse every request rather than none.
+         */
+        private fun authSettings(value: (String) -> String?, problems: MutableList<String>): AuthSettings {
+            val accessSeconds = longInRange(
+                value("AUTH_ACCESS_TTL_SECONDS"),
+                900L,
+                60L..86_400L,
+                "AUTH_ACCESS_TTL_SECONDS",
+                problems,
+            )
+            val refreshSeconds = longInRange(
+                value("AUTH_REFRESH_TTL_SECONDS"),
+                2_592_000L,
+                3_600L..7_776_000L,
+                "AUTH_REFRESH_TTL_SECONDS",
+                problems,
+            )
+            // Reported as a problem *and* clamped, so the config object stays
+            // constructible: the operator sees every problem at once instead of the
+            // first one that happened to throw.
+            val safeRefreshSeconds = if (refreshSeconds <= accessSeconds) {
+                problems += "AUTH_REFRESH_TTL_SECONDS ($refreshSeconds) must exceed AUTH_ACCESS_TTL_SECONDS ($accessSeconds)"
+                accessSeconds * 2
+            } else {
+                refreshSeconds
+            }
+
+            val guest = intInRange(value("RATE_LIMIT_GUEST_PER_HOUR"), 10, 1..100_000, "RATE_LIMIT_GUEST_PER_HOUR", problems)
+            val refresh = intInRange(value("RATE_LIMIT_REFRESH_PER_HOUR"), 60, 1..100_000, "RATE_LIMIT_REFRESH_PER_HOUR", problems)
+            val writes = intInRange(
+                value("RATE_LIMIT_PROFILE_WRITES_PER_MINUTE"),
+                20,
+                1..100_000,
+                "RATE_LIMIT_PROFILE_WRITES_PER_MINUTE",
+                problems,
+            )
+
+            return AuthSettings(
+                accessTtl = Duration.ofSeconds(accessSeconds),
+                refreshTtl = Duration.ofSeconds(safeRefreshSeconds),
+                guestPerHour = guest,
+                refreshPerHour = refresh,
+                profileWritesPerMinute = writes,
             )
         }
 

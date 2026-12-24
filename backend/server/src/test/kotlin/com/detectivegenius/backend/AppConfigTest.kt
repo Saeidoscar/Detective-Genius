@@ -134,6 +134,70 @@ class AppConfigTest {
     }
 
     @Test
+    fun `session lifetimes and rate limits have documented defaults`() {
+        val auth = AppConfig.fromEnvironment(emptyMap()).auth
+
+        assertEquals(900, auth.accessTtl.seconds)
+        assertEquals(2_592_000, auth.refreshTtl.seconds)
+        assertEquals(10, auth.guestPerHour)
+        assertEquals(60, auth.refreshPerHour)
+        assertEquals(20, auth.profileWritesPerMinute)
+    }
+
+    @Test
+    fun `session settings are read from the environment`() {
+        val auth = AppConfig.fromEnvironment(
+            mapOf(
+                "AUTH_ACCESS_TTL_SECONDS" to "300",
+                "AUTH_REFRESH_TTL_SECONDS" to "86400",
+                "RATE_LIMIT_GUEST_PER_HOUR" to "3",
+                "RATE_LIMIT_REFRESH_PER_HOUR" to "7",
+                "RATE_LIMIT_PROFILE_WRITES_PER_MINUTE" to "11",
+            ),
+        ).auth
+
+        assertEquals(300, auth.accessTtl.seconds)
+        assertEquals(86_400, auth.refreshTtl.seconds)
+        assertEquals(3, auth.guestPerHour)
+        assertEquals(7, auth.refreshPerHour)
+        assertEquals(11, auth.profileWritesPerMinute)
+    }
+
+    @Test
+    fun `an access token may not outlive the session that revokes it`() {
+        val thrown = assertFailsWith<ConfigException> {
+            AppConfig.fromEnvironment(
+                mapOf(
+                    "AUTH_ACCESS_TTL_SECONDS" to "86400",
+                    "AUTH_REFRESH_TTL_SECONDS" to "3600",
+                ),
+            )
+        }
+
+        assertTrue(thrown.problems.any { it.contains("AUTH_REFRESH_TTL_SECONDS") }, thrown.problems.toString())
+    }
+
+    @Test
+    fun `nonsense limits are reported, not silently clamped`() {
+        val thrown = assertFailsWith<ConfigException> {
+            AppConfig.fromEnvironment(
+                mapOf(
+                    "AUTH_ACCESS_TTL_SECONDS" to "1",
+                    "RATE_LIMIT_GUEST_PER_HOUR" to "0",
+                    "RATE_LIMIT_PROFILE_WRITES_PER_MINUTE" to "many",
+                ),
+            )
+        }
+
+        assertTrue(thrown.problems.any { it.contains("AUTH_ACCESS_TTL_SECONDS") }, thrown.problems.toString())
+        assertTrue(thrown.problems.any { it.contains("RATE_LIMIT_GUEST_PER_HOUR") }, thrown.problems.toString())
+        assertTrue(
+            thrown.problems.any { it.contains("RATE_LIMIT_PROFILE_WRITES_PER_MINUTE") },
+            thrown.problems.toString(),
+        )
+    }
+
+    @Test
     fun `an origin with a path is not an origin`() {
         val failure = assertFailsWith<ConfigException> {
             AppConfig.fromEnvironment(mapOf("CORS_ALLOWED_ORIGINS" to "https://example.test/app"))

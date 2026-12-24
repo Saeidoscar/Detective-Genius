@@ -1,5 +1,8 @@
 package com.detectivegenius.backend
 
+import com.detectivegenius.backend.auth.AuthService
+import com.detectivegenius.backend.auth.AuthSurface
+import com.detectivegenius.backend.auth.RateLimiter
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import org.slf4j.LoggerFactory
@@ -44,12 +47,25 @@ fun main() {
         database?.probe() ?: ProbeResult(false, "no-database-configured")
     }
 
+    // Identity is only wired when there is a database to keep it in. Without one the
+    // process still serves health and meta, and `meta` says guestAccounts: false
+    // instead of offering routes that could only fail.
+    val authSurface = database?.let { db ->
+        AuthSurface(
+            service = AuthService(
+                database = db,
+                settings = config.auth,
+                limiter = RateLimiter(),
+            ),
+        )
+    }
+
     val server = embeddedServer(
         factory = Netty,
         host = config.host,
         port = config.port,
     ) {
-        detectiveGeniusModule(config, ServerDeps(readiness))
+        detectiveGeniusModule(config, ServerDeps(readiness, authSurface))
     }
 
     Runtime.getRuntime().addShutdownHook(
@@ -61,12 +77,13 @@ fun main() {
     )
 
     log.info(
-        "detective-genius backend listening on {}:{} (env {}, migrations on start: {}, database: {})",
+        "detective-genius backend listening on {}:{} (env {}, migrations on start: {}, database: {}, identity: {})",
         config.host,
         config.port,
         config.environment.label,
         config.migrateOnStart,
         if (database == null) "none" else "configured",
+        if (authSurface == null) "disabled" else "guest sessions",
     )
 
     server.start(wait = true)
