@@ -1,0 +1,115 @@
+name: Refresh the release APK in the repository
+
+# Most of `release/` is reproducible from this repository: V1's APK comes out of
+# `build-apk.sh` byte for byte, which is what the `APK build + reproducibility`
+# job keeps proving, and `v1-installable` refuses to publish it if the hash moved.
+#
+# V2 is different. It is assembled by CI against an Android SDK this repository
+# does not vendor, so the only copy worth trusting is the asset CI published
+# *after* `scripts/verify-v2-apk.sh` passed. This job copies exactly that asset
+# back into `release/` and opens a pull request. It never builds, signs, renames
+# or edits an APK: if the bytes in the release are wrong, the fix is a new tag,
+# not a patch here.
+#
+# Note for reviewers: a pull request opened with `GITHUB_TOKEN` does not start
+# CI runs (GitHub suppresses them to avoid loops), so that PR shows no checks.
+# What it does carry is proof the bytes are the published ones — the download is
+# checked against the release's own `.sha256` sidecar before anything is
+# committed, and the same hash is written into the PR body.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Published test tag to copy, e.g. v2.0.0-test.6'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh:
+    name: Copy the verified asset into release/
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Refuse anything that is not a published test build
+        run: |
+          set -euo pipefail
+          case "$TAG" in
+            v2.0.0-test*) ;;
+            *) echo "::error::only v2.0.0-test* tags carry a debug-signed test APK"; exit 1 ;;
+          esac
+          # An asset on a non-prerelease could be a production build, and copying
+          # one into `release/` beside V1 would be a signing-story lie.
+          PRERELEASE=$(gh release view "$TAG" --json isPrerelease --jq '.isPrerelease')
+          [ "$PRERELEASE" = "true" ] || { echo "::error::$TAG is not a prerelease"; exit 1; }
+
+      - name: Download the APK and the checksum the release published
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          gh release download "$TAG" \
+            --pattern 'DetectiveGenius-V2-test.apk' \
+            --pattern 'DetectiveGenius-V2-test.apk.sha256' \
+            --dir release
+          ls -l release
+
+      - name: Hold the bytes to the published checksum
+        working-directory: release
+        run: |
+          set -euo pipefail
+          sha256sum -c DetectiveGenius-V2-test.apk.sha256
+          # An empty or truncated download is a plausible failure, and an APK is a
+          # zip container. Check that too, so a matching sidecar alone cannot bless
+          # a file that is not an APK.
+          head -c 2 DetectiveGenius-V2-test.apk | grep -q 'PK' \
+            || { echo "::error::the downloaded file is not a zip/APK"; exit 1; }
+
+      - name: Open the pull request
+        run: |
+          set -euo pipefail
+          SHA=$(sha256sum release/DetectiveGenius-V2-test.apk | cut -d' ' -f1)
+          SIZE=$(stat -c %s release/DetectiveGenius-V2-test.apk)
+          BRANCH="chore/release-apk-${TAG}"
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # A re-dispatch should update the branch, not fail on it.
+          git push origin --delete "$BRANCH" > /dev/null 2>&1 || true
+          git switch -c "$BRANCH"
+          git add release/DetectiveGenius-V2-test.apk release/DetectiveGenius-V2-test.apk.sha256
+          git commit -m "release: add the verified ${TAG} APK to release/"
+
+          cat > "$RUNNER_TEMP/body.md" <<BODY
+          The installable V2 build people download from the repository, copied from the
+          prerelease CI already verified. Nothing here was built, signed or edited by this
+          job — it downloaded the published asset and checked it against the release's own
+          checksum before committing it.
+
+          | | |
+          |---|---|
+          | File | \`release/DetectiveGenius-V2-test.apk\` (+ \`.sha256\`) |
+          | Source | prerelease \`${TAG}\` |
+          | Size | $SIZE bytes |
+          | SHA-256 | \`$SHA\` |
+          | Signing | Android debug key — installs beside V1, cannot replace it |
+
+          V1's \`release/DetectiveGenius-release.apk\` is untouched: it is the shipped game,
+          and \`v1-installable\` pins its hash.
+          BODY
+
+          git push origin "$BRANCH"
+          gh pr create \
+            --base main \
+            --head "$BRANCH" \
+            --title "release: add the verified ${TAG} APK to release/" \
+            --body-file "$RUNNER_TEMP/body.md"

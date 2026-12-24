@@ -112,6 +112,7 @@ git tag v2.0.0-test.7 && git push origin v2.0.0-test.7
 
 | File | Type | SHA-256 |
 |---|---|---|
+| [`release/DetectiveGenius-V2-test.apk`](release/DetectiveGenius-V2-test.apk) | V2 test build, 2.0.0 (`versionCode` 1), package `com.detectivegenius.online`, debug-signed — the same bytes as the `v2.0.0-test.6` prerelease | `e0529231043b0641d8ece432e728e059aff86ad526251347dc9ada6006b64177` |
 | [`release/DetectiveGenius-release.apk`](release/DetectiveGenius-release.apk) | V1 release APK, 1.0.1 (`versionCode` 2), package `com.detectivegenius` | `43eac3f001c1dd445c1104a369c7e161013b06ba83ebff19138d740c5c4d0519` |
 
 **Security:** the repository includes the V1 release keystore and its credentials. Treat that
