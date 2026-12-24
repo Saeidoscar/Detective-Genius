@@ -195,7 +195,7 @@ guess which contract it is talking to (`plan §4.3`).
 
 | Claim | Evidence |
 |---|---|
-| Every acceptance criterion is a test, against a real PostgreSQL | CI run `__RUN__`, job `Backend (Ktor + PostgreSQL)`: **__CASES__ cases, 0 failed, 0 skipped** in __FILES__ report files |
+| Every acceptance criterion is a test, against a real PostgreSQL | CI run `51670563957`, job `Backend (Ktor + PostgreSQL)`: **107 cases, 0 failed, 0 skipped** in 7 report files (`AppConfigTest` 15, `ServerHttpTest` 11, `DatabaseMigrationTest` 4, `TokensAndRulesTest` 16, `AuthHttpTest` 26, `RoomCodesTest` 10, `RoomHttpTest` 25) |
 | Two authenticated clients create and join the same room | `two authenticated clients meet in one room` |
 | A code alone grants nothing | `a code alone grants nothing` — anonymous create/view/join are 401, and a signed-in stranger gets the same 404 an unknown code gets |
 | Membership survives a restart | `membership survives a restart` — a new pool, limiter and services; the same tokens and the same two members |
@@ -205,6 +205,13 @@ guess which contract it is talking to (`plan §4.3`).
 | Expiry cannot leave a room waiting forever | lazy sweep test plus the schema's `rooms_expiry_after_creation` |
 | The trail records room actions without credentials | audit assertions on `room.created`/`room.joined`/`room.member_removed` |
 | Guessing is bounded per address as well as per account | the join limit test drives the account bucket and the wider address bucket |
+
+Defects this evidence caught, none of which a reading would have found: Kotlin cannot `catch` an
+interface, so `catch (failure: ApiFailure)` does not compile and the tolerant form catches
+`Exception` and matches; `StatusPages.status(NotFound)` runs *after* a route responds and rewrote a
+deliberate `ROOM_NOT_FOUND` into `NOT_FOUND`; `io.ktor.util.getOrNull` does not exist in this Ktor
+line; and closing a room empties the host's own seat, so a membership-first check answered the owner
+with a 404 for their own room.
 
 What it does **not** prove: that two *devices* meet (there is still no client transport — Phase 7),
 that a room survives a match (there is no match — Phase 4), or that a socket can push a join to the
