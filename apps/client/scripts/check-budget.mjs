@@ -26,6 +26,13 @@
  * Splitting a screen then bought nothing — the metric was measuring the app, not
  * the launch — and the number it reported was simply not the thing the comment
  * above it promised. Each row is now labelled with the promise it keeps.
+ *
+ * Headroom is about 1.5 KB after the identity overhaul. The cheapest place to
+ * reclaim more is the V1-era half of the translation corpus (the `ui_*`, `ph_*`
+ * and `ans_*` families, several hundred keys that only V1's `index.html` ever
+ * renders): they ship inside the entry chunk because both corpora are imported
+ * eagerly. Deleting them is a corpus decision, not a build decision, so it is
+ * not done silently here.
  */
 import { gzipSync } from 'node:zlib'
 import { readdirSync, readFileSync, statSync } from 'node:fs'

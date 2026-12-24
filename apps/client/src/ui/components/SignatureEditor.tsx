@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next'
+import { formatNumber } from '../../i18n/format'
+import { useLanguage } from '../../i18n/useLanguage'
 import {
   EMBLEM_GLYPHS,
   equipItem,
@@ -39,6 +41,7 @@ export function SignatureEditor({
   onClose: () => void
 }) {
   const { t } = useTranslation()
+  const language = useLanguage()
   const style = equippedItem('signature-style', inventory)?.assetId ?? 'sig-calligraphic'
   const emblemId = equippedItem('signature-emblem', inventory)?.id ?? 'emblem-none'
   const emblem = EMBLEM_GLYPHS[emblemId] ?? ''
@@ -97,7 +100,12 @@ export function SignatureEditor({
         />
       </label>
       <p className="dg-counter">
-        {t('signature_counter', { used: text.length, max: SIGNATURE_MAX_LENGTH })}
+        {
+          t('signature_counter', {
+            used: formatNumber(text.length, language),
+            max: formatNumber(SIGNATURE_MAX_LENGTH, language),
+          })
+        }
       </p>
 
       <p className="dg-eyebrow">{t('signature_style_label')}</p>

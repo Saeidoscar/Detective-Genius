@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { formatNumber } from '../../i18n/format'
+import { useLanguage } from '../../i18n/useLanguage'
 import {
   createSet,
   deleteSet,
@@ -44,6 +46,7 @@ export function QuestionSetEditor({
   onChange: (next: Profile) => void
 }) {
   const { t } = useTranslation()
+  const language = useLanguage()
   const [draft, setDraft] = useState<QuestionSet | null>(null)
   const [status, setStatus] = useState<string>('')
   const [importPreview, setImportPreview] = useState<readonly QuestionSet[] | null>(null)
@@ -214,7 +217,12 @@ export function QuestionSetEditor({
                   onChange={(event) => setDraft(withQuestion(draft, index, event.target.value))}
                 />
                 <span className="dg-counter">
-                  {t('qset_counter', { used: value.length, max: QUESTION_MAX_LENGTH })}
+                  {
+                    t('qset_counter', {
+                      used: formatNumber(value.length, language),
+                      max: formatNumber(QUESTION_MAX_LENGTH, language),
+                    })
+                  }
                 </span>
                 {problem === undefined ? null : (
                   <span className="dg-error-text">{t(`qset_problem_${problem.kind}`)}</span>

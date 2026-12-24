@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { formatNumber } from '../../i18n/format'
+import { useLanguage } from '../../i18n/useLanguage'
 import {
   applyPlayerData,
   buildPlayerData,
@@ -26,6 +28,7 @@ import { cue } from '../feedback'
  */
 export function DataPanel({ onDataChanged }: { onDataChanged: () => void }) {
   const { t } = useTranslation()
+  const language = useLanguage()
   const [status, setStatus] = useState('')
   const [manualJson, setManualJson] = useState('')
   const [preview, setPreview] = useState<PlayerDataPreview | null>(null)
@@ -55,9 +58,9 @@ export function DataPanel({ onDataChanged }: { onDataChanged: () => void }) {
 
       <ul className="dg-list">
         <li>{t('data_contains_profile')}</li>
-        <li>{t('data_contains_sets', { value: summary.questionSets })}</li>
-        <li>{t('data_contains_cases', { value: summary.matchRecords })}</li>
-        <li>{t('data_contains_look', { value: equippedCount })}</li>
+        <li>{t('data_contains_sets', { value: formatNumber(summary.questionSets, language) })}</li>
+        <li>{t('data_contains_cases', { value: formatNumber(summary.matchRecords, language) })}</li>
+        <li>{t('data_contains_look', { value: formatNumber(equippedCount, language) })}</li>
       </ul>
 
       <div className="dg-row">
@@ -122,9 +125,9 @@ export function DataPanel({ onDataChanged }: { onDataChanged: () => void }) {
             <>
               <p className="dg-muted">
                 {t('data_import_counts', {
-                  sets: preview.questionSets,
-                  cases: preview.matchRecords,
-                  rejected: preview.rejectedSets + preview.rejectedRecords,
+                  sets: formatNumber(preview.questionSets, language),
+                  cases: formatNumber(preview.matchRecords, language),
+                  rejected: formatNumber(preview.rejectedSets + preview.rejectedRecords, language),
                 })}
               </p>
               <p className="dg-muted">{t('data_import_merge_note')}</p>
@@ -149,8 +152,8 @@ export function DataPanel({ onDataChanged }: { onDataChanged: () => void }) {
                     onDataChanged()
                     setStatus(
                       t('data_imported', {
-                        sets: result.addedSets,
-                        cases: result.addedRecords,
+                        sets: formatNumber(result.addedSets, language),
+                        cases: formatNumber(result.addedRecords, language),
                       }),
                     )
                     cue('success')

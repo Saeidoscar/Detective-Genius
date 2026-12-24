@@ -203,6 +203,10 @@ and any "sync" or "cloud backup" button.
   it. `scripts/check-budget.mjs` now measures that launch payload (150 KB gz)
   separately from the deferred chunks (40 KB gz together) and the local engine
   (60 KB gz) — the comment, the metric and the promise finally agree.
+- Headroom after this work is ~1.5 KB of the launch budget. The known place to
+  reclaim more is the V1-era part of the translation corpus (the `ui_*`, `ph_*`
+  and `ans_*` families), which ships in the entry chunk although only V1 renders
+  it; that is a corpus decision and was deliberately not taken here.
 
 ## 8. Language
 
