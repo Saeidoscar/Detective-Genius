@@ -302,7 +302,7 @@ guess which contract it is talking to (`plan §4.3`).
 
 | Claim | Evidence |
 |---|---|
-| Every criterion is a test, against a real PostgreSQL and the real engine | CI run `PENDING` — see the merge report; `SnapshotCodecTest`, `MatchIntentHttpTest`, `MatchHttpTest` and `DatabaseMigrationTest` join the Phase 1–4 suites |
+| Every criterion is a test, against a real PostgreSQL and the real engine | CI run `51678872251`, job `Backend (Ktor + PostgreSQL)`: **135 cases, 0 failed, 0 skipped** in 11 report files — Phase 4's 123 plus `SnapshotCodecTest` 5 and `MatchIntentHttpTest` 6, with `DatabaseMigrationTest` now 6. All 11 CI jobs green on the first run of the branch |
 | A snapshot round-trips the whole engine state, secrets included | `SnapshotCodecTest.a snapshot after play round-trips exactly, secrets included` — the fixture plays four seats to `INVESTIGATION` (12 questions, 12 answers, 4 packages, the Joker and the answer key), then asserts `decode(envelope(state)) == state` on the data class |
 | The checksum survives `jsonb`'s key reordering | `SnapshotCodecTest.the checksum does not depend on key order` — the envelope's keys are reversed and both the checksum and the decode are unchanged |
 | A tampered snapshot is refused, not restored | `SnapshotCodecTest.a tampered snapshot is refused` — flipping `jokerTarget` produces `snapshot checksum does not match its contents` |
