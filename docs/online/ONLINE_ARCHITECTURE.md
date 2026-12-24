@@ -103,6 +103,27 @@ a request id that also appears in the log line (`plan §11.1`).
 The LAN host's `/api/v2/*` keeps its meaning; the internet API is `/api/v1/` so no client has to
 guess which contract it is talking to (`plan §4.3`).
 
+## Phase 1 evidence
+
+Not "the code looks right": what a reader can check, and what it does not cover.
+
+| Claim | Evidence |
+|---|---|
+| The backend compiles and its tests run, against a real PostgreSQL | CI run `51641004294`, job `backend` (`Backend (Ktor + PostgreSQL)`): **22 cases, 0 failed, 0 skipped**, in 3 report files — `AppConfigTest` 9, `ServerHttpTest` 11, `DatabaseMigrationTest` 2 |
+| The migration is real, and version 1 is what a fresh database gets | `DatabaseMigrationTest` migrates a `postgres:17.2-alpine` service container, asserts `accounts` + `player_profiles` + `flyway_schema_history`, asserts a second `migrate()` applies **0** migrations, and asserts the readiness probe says `ok` |
+| A production process without secrets refuses to start | CI runs the installed distribution with `APP_ENV=production` and no database, and fails the build unless its exit code is exactly `2` |
+| Nothing regressed | All 11 CI jobs pass on the same commit, including suites, parity, secret scan, PWA, shell and APK |
+
+Defects this evidence caught, none of which a reading would have found: the repository tracks no
+Gradle wrapper jar; the root Gradle build cannot host a plain JVM module (AGP's plugin classpath);
+Ktor 2's call-logging package is `callloging`; `finish()` is internal inside `createApplicationPlugin`;
+`MigrateResult.targetSchemaVersion` is null on a no-op migrate; and a `/api/v2/*` written inside a
+KDoc block opens a nested comment and swallows the file.
+
+What it does **not** prove: that this runs on a WSL2 machine (no such machine was involved — see
+`RUNBOOK_WSL2.md`), that a Docker image exists (it does not yet), or that any client can reach the
+backend (there is nothing to reach yet).
+
 ## What Phase 2 adds
 
 Guest identity and sessions: `accounts` and `player_profiles` already exist as schema; Phase 2 adds
