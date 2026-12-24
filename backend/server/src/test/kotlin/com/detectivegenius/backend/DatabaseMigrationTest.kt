@@ -35,7 +35,7 @@ class DatabaseMigrationTest {
 
         Database(assertNotNull(config)).use { database ->
             val first = database.migrate()
-            assertEquals("1", first.currentVersion, "the baseline migration defines version 1")
+            assertEquals("2", first.currentVersion, "Phase 2 is the current schema version")
 
             // Readiness is derived from the schema, not from a flag set at boot.
             val probe = database.probe()
@@ -45,12 +45,14 @@ class DatabaseMigrationTest {
             // Running again is a no-op: migrations are versioned, not re-applied.
             val second = database.migrate()
             assertEquals(0, second.applied)
-            assertEquals("1", second.currentVersion)
+            assertEquals("2", second.currentVersion)
 
             val tables = tablesIn(config)
             assertTrue(
-                tables.containsAll(setOf("accounts", "player_profiles", "flyway_schema_history")),
-                "expected the baseline tables, found: $tables",
+                tables.containsAll(
+                    setOf("accounts", "player_profiles", "auth_sessions", "audit_events", "flyway_schema_history"),
+                ),
+                "expected the Phase 1 and Phase 2 tables, found: $tables",
             )
         }
     }
@@ -85,6 +87,60 @@ class DatabaseMigrationTest {
                 }
             }
             assertTrue(rejected.isFailure, "a status outside the enumerated set must be refused")
+        }
+    }
+
+    @Test
+    fun `the session schema refuses a revoked row that does not say why, and a reason without revocation`() {
+        val config = configOrNull()
+        assumeTrue(config != null, "no PostgreSQL configured; set DATABASE_URL/USER/PASSWORD to run this")
+
+        Database(assertNotNull(config)).use { it.migrate() }
+
+        DriverManager.getConnection(config!!.url, config.user, config.password).use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute(
+                    """
+                    INSERT INTO accounts (id, is_guest, status)
+                    VALUES ('00000000-0000-0000-0000-0000000000f1', true, 'active')
+                    ON CONFLICT (id) DO NOTHING
+                    """.trimIndent(),
+                )
+            }
+
+            fun insertSession(reason: String?, revokedAt: String?) = runCatching {
+                connection.prepareStatement(
+                    """
+                    INSERT INTO auth_sessions (
+                        id, account_id, token_family_id, refresh_token_hash, access_token_hash,
+                        created_at, access_expires_at, expires_at, revoked_at, revoked_reason
+                    ) VALUES (
+                        gen_random_uuid(), '00000000-0000-0000-0000-0000000000f1', gen_random_uuid(),
+                        md5(random()::text), md5(random()::text),
+                        now(), now() + interval '15 minutes', now() + interval '30 days', ?, ?
+                    )
+                    """.trimIndent(),
+                ).use { statement ->
+                    statement.setString(1, revokedAt)
+                    statement.setString(2, reason)
+                    statement.executeUpdate()
+                }
+            }
+
+            // ISO-8601 rather than `now()`: the parameter is bound as text and the
+            // column parses it, which is what a wrong literal would expose here.
+            val stamp = "2026-01-01T00:00:00Z"
+            // Valid: neither, or both.
+            assertTrue(insertSession(null, null).isSuccess)
+            assertTrue(insertSession("logout", stamp).isSuccess)
+            // Invalid: a revocation with no reason, and a reason with no revocation.
+            assertTrue(insertSession(null, stamp).isFailure)
+            assertTrue(insertSession("logout", null).isFailure)
+
+            connection.createStatement().use { statement ->
+                statement.execute("DELETE FROM auth_sessions WHERE account_id = '00000000-0000-0000-0000-0000000000f1'")
+                statement.execute("DELETE FROM accounts WHERE id = '00000000-0000-0000-0000-0000000000f1'")
+            }
         }
     }
 

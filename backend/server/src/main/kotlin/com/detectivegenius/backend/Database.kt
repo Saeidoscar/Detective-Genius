@@ -3,6 +3,7 @@ package com.detectivegenius.backend
 import org.flywaydb.core.Flyway
 import org.flywaydb.core.api.MigrationState
 import org.slf4j.LoggerFactory
+import java.sql.Connection
 import java.sql.SQLException
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -60,6 +61,31 @@ class Database(private val config: DatabaseConfig) : AutoCloseable {
         val current = flyway.info().current()?.version?.version ?: "none"
         logger.info("flyway: {} migration(s) applied, schema now {}", result.migrationsExecuted, current)
         return MigrationOutcome(applied = result.migrationsExecuted, currentVersion = current)
+    }
+
+    /** One pooled connection, always returned to the pool — including on failure. */
+    fun <T> withConnection(block: (Connection) -> T): T = dataSource.connection.use(block)
+
+    /**
+     * One transaction, committed only when the block returns normally.
+     *
+     * The auto-commit setting is restored in `finally` because a pool hands the same
+     * physical connection to the next caller: leaving a connection in manual-commit
+     * mode is how a later request silently loses its writes.
+     */
+    fun <T> inTransaction(block: (Connection) -> T): T = dataSource.connection.use { connection ->
+        val previousAutoCommit = connection.autoCommit
+        connection.autoCommit = false
+        try {
+            val result = block(connection)
+            connection.commit()
+            result
+        } catch (failure: Throwable) {
+            runCatching { connection.rollback() }
+            throw failure
+        } finally {
+            runCatching { connection.autoCommit = previousAutoCommit }
+        }
     }
 
     fun probe(): ProbeResult {

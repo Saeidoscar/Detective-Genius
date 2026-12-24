@@ -53,9 +53,9 @@ data class MetaResponse(
     val protocolVersions: List<Int>,
     val buildVersion: String,
     /**
-     * What this build can actually do. Every flag is false in Phase 1 on purpose:
-     * a client must be able to tell an unimplemented capability from a broken one,
-     * and the plan forbids claiming a system that has not been built (§17 rule 6).
+     * What this build can actually do. A flag is true only where a route exists, so a
+     * client can tell an unimplemented capability from a broken one; the plan forbids
+     * claiming a system that has not been built (§17 rule 6).
      */
     val features: Map<String, Boolean>,
 )
@@ -67,7 +67,7 @@ data class MetaResponse(
  * routes keep their meaning, and a client is never asked to guess which contract it
  * is talking to (plan §4.3). No environment name, no hostname, no build path.
  */
-fun Route.metaRoutes(config: AppConfig) {
+fun Route.metaRoutes(config: AppConfig, deps: ServerDeps) {
     get("/api/v1/meta") {
         call.respond(
             MetaResponse(
@@ -75,8 +75,10 @@ fun Route.metaRoutes(config: AppConfig) {
                 apiVersion = "v1",
                 protocolVersions = listOf(1),
                 buildVersion = config.buildVersion,
+                // True only where a route really exists: guest identity is wired when
+                // a database is, and the rest are Phase 3–8 work (§17 rule 6).
                 features = mapOf(
-                    "guestAccounts" to false,
+                    "guestAccounts" to (deps.auth != null),
                     "rooms" to false,
                     "realtime" to false,
                     "matchHistory" to false,
