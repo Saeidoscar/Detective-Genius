@@ -285,7 +285,10 @@ private suspend fun ApplicationCall.fail(status: HttpStatusCode, code: String, m
     respond(status, ErrorEnvelope(ApiError(code, message)))
 }
 
-private suspend fun <T : Any> ApplicationCall.receiveOrNull(): T? = try {
+// `inline` + `reified` because Ktor's `receive` is itself reified; the two `catch`
+// clauses exist because "no body" and "wrong shape" arrive as different exceptions and
+// both mean "the client sent something this route cannot read".
+private suspend inline fun <reified T : Any> ApplicationCall.receiveOrNull(): T? = try {
     receive<T>()
 } catch (_: SerializationException) {
     null
