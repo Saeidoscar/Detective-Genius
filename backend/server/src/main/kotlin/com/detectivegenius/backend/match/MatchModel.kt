@@ -31,6 +31,8 @@ data class MatchRecord(
     val protocolVersion: Int,
     val engineVersion: String,
     val seats: Map<UUID, UUID>,
+    /** The state the newest verified snapshot holds. Bumped by every accepted intent. */
+    val stateVersion: Long,
     val startedAt: Instant,
     val endedAt: Instant? = null,
     val endReason: String? = null,
@@ -42,12 +44,69 @@ data class MatchRecord(
  * [body] is exactly what `WireEncoding.encodeView` produced — the engine's allowlist, not a
  * DTO written here. The route's only job is to turn it into JSON, so a field the engine
  * refuses to disclose cannot be added back by the transport.
+ *
+ * [stateVersion] is the version this projection reflects, and [outcome] describes what an
+ * intent did (`"correct"`, `"round_advanced"`, …) when this view answered one.
  */
-data class MatchProjection(
+data class MatchView(
     val matchId: UUID,
     val playerId: String,
+    val stateVersion: Long,
+    val outcome: String?,
     val body: Map<String, Any?>,
 )
+
+/**
+ * What the snapshot trail looks like, without the trail.
+ *
+ * Deliberately metadata only: `engine_state` holds the Joker's answer key, and a route that
+ * returned it "for debugging" would be a permanent hole. This is what a client needs to know
+ * whether it can resume — the version it may act from, and the build that wrote it.
+ */
+data class SnapshotMeta(
+    val matchId: UUID,
+    val stateVersion: Long,
+    val protocolVersion: Int,
+    val engineVersion: String,
+    val schemaVersion: Int,
+    val snapshots: Long,
+)
+
+/**
+ * One intent, as the service sees it.
+ *
+ * Every field is optional because the intent *type* decides which are required; the service
+ * says which one is missing rather than trusting a client to have sent a complete body. Note
+ * what is absent: there is no player id. The actor is the session's account, always.
+ */
+data class MatchIntent(
+    val type: String,
+    val questions: List<String>? = null,
+    val answers: Map<String, String>? = null,
+    val challengeType: String? = null,
+    val singleSuspectId: String? = null,
+    val suspectPair: Set<String>? = null,
+    val accusedPlayerId: String? = null,
+    val willType: String? = null,
+    val targetPlayerId: String? = null,
+    val payloadText: String? = null,
+    val isSelfInference: Boolean = false,
+    val willId: String? = null,
+    val answerText: String? = null,
+    /** Optional guard: refuse when the caller's view is not the state they think they are editing. */
+    val expectedVersion: Long? = null,
+)
+
+object MatchIntentTypes {
+    const val SUBMIT_QUESTIONS = "SUBMIT_QUESTIONS"
+    const val SUBMIT_ANSWERS = "SUBMIT_ANSWERS"
+    const val SUBMIT_GUESS = "SUBMIT_GUESS"
+    const val SUBMIT_JOKER_IDENTIFICATION = "SUBMIT_JOKER_IDENTIFICATION"
+    const val SUBMIT_WILL = "SUBMIT_WILL"
+    const val ANSWER_WILL = "ANSWER_WILL"
+    const val SKIP_WILL = "SKIP_WILL"
+    const val ADVANCE_TIMEOUTS = "ADVANCE_TIMEOUTS"
+}
 
 /** The seat map, in the shape the column expects. */
 fun seatsJson(seats: List<RoomMemberView>): JsonObject =
@@ -65,6 +124,9 @@ object MatchFailureCode {
     const val NOT_ACTIVE = "MATCH_NOT_ACTIVE"
     const val UNAVAILABLE = "MATCH_UNAVAILABLE"
     const val FORBIDDEN = "MATCH_FORBIDDEN"
+    const val REJECTED = "MATCH_REJECTED"
+    const val INVALID_INTENT = "INVALID_INTENT"
+    const val STALE = "MATCH_STALE_STATE"
 }
 
 /**
@@ -110,10 +172,31 @@ class MatchFailure(
 
         fun unavailable() = MatchFailure(
             MatchFailureCode.UNAVAILABLE,
-            "That match cannot be resumed: the server restarted and this phase keeps no snapshots.",
+            "That match cannot be resumed: no snapshot of it could be verified.",
             HttpStatusCode.Conflict,
         )
 
         fun forbidden(message: String) = MatchFailure(MatchFailureCode.FORBIDDEN, message, HttpStatusCode.Forbidden)
+
+        /** The engine refused an intent. Its sentence is the message, as with start. */
+        fun rejected(engineMessage: String) = MatchFailure(
+            MatchFailureCode.REJECTED,
+            engineMessage,
+            HttpStatusCode.Conflict,
+        )
+
+        /** The request did not describe an intent this server understands. */
+        fun invalidIntent(message: String) = MatchFailure(
+            MatchFailureCode.INVALID_INTENT,
+            message,
+            HttpStatusCode.BadRequest,
+        )
+
+        /** The caller's view of the state is older than the state. */
+        fun stale(expected: Long, actual: Long) = MatchFailure(
+            MatchFailureCode.STALE,
+            "That action was based on version $expected; the match is at version $actual.",
+            HttpStatusCode.Conflict,
+        )
     }
 }

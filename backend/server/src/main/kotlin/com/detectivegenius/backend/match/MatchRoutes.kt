@@ -3,6 +3,7 @@ package com.detectivegenius.backend.match
 import com.detectivegenius.backend.auth.AuthService
 import com.detectivegenius.backend.fail
 import com.detectivegenius.backend.handleFailures
+import com.detectivegenius.backend.receiveOrNull
 import com.detectivegenius.backend.requireSession
 import com.detectivegenius.backend.room.RoomFailure
 import com.detectivegenius.backend.room.RoomFailureCode
@@ -30,8 +31,34 @@ data class MatchSurface(val service: MatchService, val auth: AuthService)
 data class MatchDto(
     val matchId: String,
     val playerId: String,
+    /** The state this view reflects; send it back as `expectedVersion` to guard an intent. */
+    val stateVersion: Long,
+    /** What an intent did (`correct`, `round_advanced`, …), or null when this is a plain read. */
+    val outcome: String? = null,
     /** `WireEncoding.encodeView`'s allowlist, converted to JSON verbatim. */
     val view: JsonObject,
+)
+
+/**
+ * The intent body. Unknown fields are refused by the JSON configuration, so a client that sends
+ * `playerId` learns immediately that it is not a thing this API accepts.
+ */
+@Serializable
+data class IntentRequest(
+    val type: String,
+    val questions: List<String>? = null,
+    val answers: Map<String, String>? = null,
+    val challengeType: String? = null,
+    val singleSuspectId: String? = null,
+    val suspectPair: List<String>? = null,
+    val accusedPlayerId: String? = null,
+    val willType: String? = null,
+    val targetPlayerId: String? = null,
+    val payloadText: String? = null,
+    val isSelfInference: Boolean = false,
+    val willId: String? = null,
+    val answerText: String? = null,
+    val expectedVersion: Long? = null,
 )
 
 fun Route.matchRoutes(surface: MatchSurface) {
@@ -61,6 +88,37 @@ fun Route.matchRoutes(surface: MatchSurface) {
             }
         }
 
+        get("/match/snapshot") {
+            val caller = call.requireSession(surface.auth) ?: return@get
+            val code = call.parameters["code"] ?: return@get call.fail(
+                HttpStatusCode.BadRequest,
+                RoomFailureCode.INVALID_CODE,
+                RoomFailure.invalidCode().message,
+            )
+            call.handleFailures {
+                call.respond(HttpStatusCode.OK, surface.service.snapshotMeta(caller, code).toDto())
+            }
+        }
+
+        post("/match/intents") {
+            val caller = call.requireSession(surface.auth) ?: return@post
+            val code = call.parameters["code"] ?: return@post call.fail(
+                HttpStatusCode.BadRequest,
+                RoomFailureCode.INVALID_CODE,
+                RoomFailure.invalidCode().message,
+            )
+            val body = call.receiveOrNull<IntentRequest>()
+                ?: return@post call.fail(
+                    HttpStatusCode.BadRequest,
+                    "INVALID_BODY",
+                    "An intent needs a \"type\" and its fields.",
+                )
+            call.handleFailures {
+                val view = surface.service.intent(caller, code, body.toIntent(), call.callId)
+                call.respond(HttpStatusCode.OK, view.toDto())
+            }
+        }
+
         post("/match/abandon") {
             val caller = call.requireSession(surface.auth) ?: return@post
             val code = call.parameters["code"] ?: return@post call.fail(
@@ -76,8 +134,46 @@ fun Route.matchRoutes(surface: MatchSurface) {
     }
 }
 
-private fun MatchProjection.toDto(): MatchDto = MatchDto(
+@Serializable
+data class SnapshotMetaDto(
+    val matchId: String,
+    val stateVersion: Long,
+    val protocolVersion: Int,
+    val engineVersion: String,
+    val schemaVersion: Int,
+    val snapshots: Long,
+)
+
+private fun SnapshotMeta.toDto(): SnapshotMetaDto = SnapshotMetaDto(
+    matchId = matchId.toString(),
+    stateVersion = stateVersion,
+    protocolVersion = protocolVersion,
+    engineVersion = engineVersion,
+    schemaVersion = schemaVersion,
+    snapshots = snapshots,
+)
+
+private fun IntentRequest.toIntent(): MatchIntent = MatchIntent(
+    type = type,
+    questions = questions,
+    answers = answers,
+    challengeType = challengeType,
+    singleSuspectId = singleSuspectId,
+    suspectPair = suspectPair?.toSet(),
+    accusedPlayerId = accusedPlayerId,
+    willType = willType,
+    targetPlayerId = targetPlayerId,
+    payloadText = payloadText,
+    isSelfInference = isSelfInference,
+    willId = willId,
+    answerText = answerText,
+    expectedVersion = expectedVersion,
+)
+
+private fun MatchView.toDto(): MatchDto = MatchDto(
     matchId = matchId.toString(),
     playerId = playerId,
+    stateVersion = stateVersion,
+    outcome = outcome,
     view = JsonMapWriter.write(body) as JsonObject,
 )

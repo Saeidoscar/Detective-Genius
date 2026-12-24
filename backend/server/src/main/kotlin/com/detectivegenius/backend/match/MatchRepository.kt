@@ -15,9 +15,9 @@ class MatchRepository {
         connection.prepareStatement(
             """
             INSERT INTO matches (
-                id, room_id, status, protocol_version, engine_version, seats,
+                id, room_id, status, protocol_version, engine_version, seats, state_version,
                 started_at, updated_at, ended_at, end_reason
-            ) VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?)
             """.trimIndent(),
         ).use { statement ->
             statement.setObject(1, match.id)
@@ -26,10 +26,11 @@ class MatchRepository {
             statement.setInt(4, match.protocolVersion)
             statement.setString(5, match.engineVersion)
             statement.setString(6, seatsAsJson)
-            statement.setObject(7, timestamp(match.startedAt))
+            statement.setLong(7, match.stateVersion)
             statement.setObject(8, timestamp(match.startedAt))
-            statement.setObject(9, match.endedAt?.let { timestamp(it) })
-            statement.setString(10, match.endReason)
+            statement.setObject(9, timestamp(match.startedAt))
+            statement.setObject(10, match.endedAt?.let { timestamp(it) })
+            statement.setString(11, match.endReason)
             statement.executeUpdate()
         }
     }
@@ -63,6 +64,78 @@ class MatchRepository {
             statement.executeUpdate() > 0
         }
 
+    /** Appends the snapshot for [version]. The primary key makes a re-write a bug, not a race. */
+    fun insertSnapshot(
+        connection: Connection,
+        matchId: UUID,
+        version: Long,
+        schema: Int,
+        protocolVersion: Int,
+        engineVersion: String,
+        checksum: String,
+        stateAsJson: String,
+        now: Instant,
+    ) {
+        connection.prepareStatement(
+            """
+            INSERT INTO match_snapshots (
+                match_id, state_version, snapshot_schema, protocol_version, engine_version,
+                checksum, engine_state, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?)
+            """.trimIndent(),
+        ).use { statement ->
+            statement.setObject(1, matchId)
+            statement.setLong(2, version)
+            statement.setInt(3, schema)
+            statement.setInt(4, protocolVersion)
+            statement.setString(5, engineVersion)
+            statement.setString(6, checksum)
+            statement.setString(7, stateAsJson)
+            statement.setObject(8, timestamp(now))
+            statement.executeUpdate()
+        }
+    }
+
+    /** The newest snapshot for a match, if any. */
+    fun latestSnapshot(connection: Connection, matchId: UUID): SnapshotRow? =
+        connection.prepareStatement(
+            """
+            SELECT state_version, snapshot_schema, protocol_version, engine_version, checksum,
+                   engine_state::text AS engine_state
+            FROM match_snapshots WHERE match_id = ? ORDER BY state_version DESC LIMIT 1
+            """.trimIndent(),
+        ).use { statement ->
+            statement.setObject(1, matchId)
+            statement.executeQuery().use { rows ->
+                if (!rows.next()) return null
+                SnapshotRow(
+                    stateVersion = rows.getLong("state_version"),
+                    schema = rows.getInt("snapshot_schema"),
+                    protocolVersion = rows.getInt("protocol_version"),
+                    engineVersion = rows.getString("engine_version"),
+                    checksum = rows.getString("checksum"),
+                    state = rows.getString("engine_state"),
+                )
+            }
+        }
+
+    /** Records the version the newest snapshot holds. */
+    /** How many snapshots this match has stored. Used by the metadata route and its test. */
+    fun countSnapshots(connection: Connection, matchId: UUID): Long =
+        connection.prepareStatement("SELECT count(*) FROM match_snapshots WHERE match_id = ?").use { statement ->
+            statement.setObject(1, matchId)
+            statement.executeQuery().use { rows -> if (rows.next()) rows.getLong(1) else 0L }
+        }
+
+    fun setStateVersion(connection: Connection, matchId: UUID, version: Long, now: Instant): Boolean =
+        connection.prepareStatement("UPDATE matches SET state_version = ?, updated_at = ? WHERE id = ?")
+            .use { statement ->
+                statement.setLong(1, version)
+                statement.setObject(2, timestamp(now))
+                statement.setObject(3, matchId)
+                statement.executeUpdate() > 0
+            }
+
     private fun ResultSet.toMatch(): MatchRecord = MatchRecord(
         id = getObject("id", UUID::class.java),
         roomId = getObject("room_id", UUID::class.java),
@@ -70,6 +143,7 @@ class MatchRepository {
         protocolVersion = getInt("protocol_version"),
         engineVersion = getString("engine_version"),
         seats = parseSeats(getString("seats")),
+        stateVersion = getLong("state_version"),
         startedAt = instant(getObject("started_at", OffsetDateTime::class.java)),
         endedAt = getObject("ended_at", OffsetDateTime::class.java)?.let { instant(it) },
         endReason = getString("end_reason"),
@@ -97,9 +171,19 @@ class MatchRepository {
 
     private companion object {
         const val COLUMNS = "SELECT id, room_id, status, protocol_version, engine_version, " +
-            "seats::text AS seats, started_at, ended_at, end_reason FROM matches"
+            "seats::text AS seats, state_version, started_at, ended_at, end_reason FROM matches"
     }
 }
+
+/** One stored snapshot, exactly as the column holds it. */
+data class SnapshotRow(
+    val stateVersion: Long,
+    val schema: Int,
+    val protocolVersion: Int,
+    val engineVersion: String,
+    val checksum: String,
+    val state: String,
+)
 
 /** `JsonObject` for the column, as a string the repository can bind. */
 fun JsonObject.asJsonbText(): String = toString()
