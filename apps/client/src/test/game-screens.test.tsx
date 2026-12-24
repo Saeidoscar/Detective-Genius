@@ -245,7 +245,11 @@ describe('InvestigationScreen', () => {
       base({ isEliminated: true, pendingWill: { deadlineSeconds: 45 } }),
     )
 
-    expect(screen.getByRole('alert')).toHaveTextContent(/out of the round/i)
+    // An eliminated detective is told why, in the verdict letter rather than a
+    // bare red sentence. This host sends no reason, so the letter says it does
+    // not know rather than inventing one.
+    expect(screen.getByTestId('elimination-letter')).toBeInTheDocument()
+    expect(screen.getByText(/you are off this case/i)).toBeInTheDocument()
     await user.selectOptions(screen.getByLabelText(/^type$/i), 'ACCUSATION')
     await user.selectOptions(screen.getByLabelText(/^accuse$/i), 'p2')
     await user.type(screen.getByLabelText(/your words/i), 'It was Watson.')
@@ -411,6 +415,91 @@ describe('InvestigationScreen', () => {
     expect(within(stake).queryByText(/half the table naming him at once/i)).not.toBeInTheDocument()
   })
 
+  it('hands a player back their own papers, and only theirs', async () => {
+    // Reported from play: "players must be able to check again what they wrote,
+    // and to which questions — without seeing an answer."
+    await renderScreen(
+      <InvestigationScreen />,
+      base({
+        myQuestions: [
+          { text: 'Which of us last lied to the table?' },
+          { text: 'Who here would recognise my handwriting?' },
+          { text: 'Whose alibi would you trust with your keys?' },
+        ],
+        myAnswers: [
+          { questionText: 'Who keeps their promises?', answerText: 'Not the one asking.' },
+          { questionText: 'Who is always late?', answerText: 'The one with the best excuse.' },
+          { questionText: 'Who reads other people’s letters?', answerText: 'Everyone at this table.' },
+        ],
+      }),
+    )
+
+    const notebook = screen.getByTestId('notebook')
+    expect(within(notebook).getByText(/three questions i wrote/i)).toBeInTheDocument()
+    expect(within(notebook).getByText('Who here would recognise my handwriting?')).toBeInTheDocument()
+
+    // The replies, each under the question they answered.
+    const answers = screen.getByTestId('notebook-answers')
+    expect(within(answers).getByText('Who reads other people’s letters?')).toBeInTheDocument()
+    expect(within(answers).getByText('Everyone at this table.')).toBeInTheDocument()
+
+    // And never the answer to the player's own question: the engine does not send
+    // it, and the card says why.
+    expect(within(notebook).getByText(/travels inside another detective's sealed package/i)).toBeInTheDocument()
+  })
+
+  it('prints the name that solved a mystery beside the solved mark', async () => {
+    await renderScreen(
+      <InvestigationScreen />,
+      base({
+        solvedChallenges: ['Q1_WHO_ANSWERED_MY_QUESTIONS'],
+        solvedSuspects: { Q1_WHO_ANSWERED_MY_QUESTIONS: 'Watson' },
+      }),
+    )
+
+    expect(screen.getByTestId('solved-name-Q1_WHO_ANSWERED_MY_QUESTIONS')).toHaveTextContent(
+      'named Watson',
+    )
+    // The other three are still open, so they carry no name.
+    expect(screen.queryByTestId('solved-name-Q2_WHOSE_QUESTIONS_DID_I_ANSWER')).toBeNull()
+  })
+
+  it('explains why a detective was eliminated, in a letter', async () => {
+    await renderScreen(
+      <InvestigationScreen />,
+      base({ isEliminated: true, eliminationReason: 'COLLECTIVE_JOKER_IDENTIFICATION_PENALTY' }),
+    )
+
+    const letter = screen.getByTestId('elimination-letter')
+    expect(within(letter).getByText(/the half-wave took you with it/i)).toBeInTheDocument()
+    // The rule underneath, so the next case goes differently.
+    expect(within(letter).getByText(/fires once per case/i)).toBeInTheDocument()
+    expect(within(letter).getByText(/you stay at the table as a witness/i)).toBeInTheDocument()
+  })
+
+  it('keeps a dismissed verdict closed, so a passing phone does not re-read it', async () => {
+    const user = userEvent.setup()
+    await renderScreen(
+      <InvestigationScreen />,
+      // A different room pin, so the dismissal cannot leak into another test's
+      // meeting with the same verdict.
+      base({ roomPin: 'DG-0099', isEliminated: true, eliminationReason: 'ORDINARY_MISTAKES' }),
+    )
+    await user.click(screen.getByRole('button', { name: /understood/i }))
+    expect(screen.queryByTestId('elimination-letter')).toBeNull()
+  })
+
+  it('reads as one of two palettes, and the switch moves between them', async () => {
+    const user = userEvent.setup()
+    await renderScreen(<InvestigationScreen />, base())
+
+    // The header's switch is the same setting Settings writes.
+    const toggle = screen.getByRole('button', { name: /switch to/i })
+    const before = document.documentElement.dataset.dgTheme
+    await user.click(toggle)
+    expect(document.documentElement.dataset.dgTheme).not.toBe(before)
+  })
+
   it('sends public and private chat through the host', async () => {
     const user = userEvent.setup()
     const { intents } = await renderScreen(<InvestigationScreen />, base())
@@ -419,8 +508,8 @@ describe('InvestigationScreen', () => {
     await user.click(screen.getByRole('button', { name: /^send$/i }))
     expect(intents[0]).toEqual({ type: 'chat', text: 'Anyone seen the key?' })
 
-    await user.click(screen.getByRole('tab', { name: /secret whisper/i }))
-    await user.selectOptions(screen.getByLabelText(/private wire with/i), 'p2')
+    await user.click(screen.getByRole('tab', { name: /personal letter/i }))
+    await user.selectOptions(screen.getByLabelText(/send a letter to/i), 'p2')
     await user.type(screen.getByPlaceholderText(/message the table/i), 'Meet me in the hall')
     await user.click(screen.getByRole('button', { name: /^send$/i }))
     expect(intents[1]).toEqual({ type: 'chat', text: 'Meet me in the hall', to: 'p2' })

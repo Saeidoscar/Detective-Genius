@@ -148,6 +148,16 @@ export interface HostView {
   readonly players: readonly HostPlayerView[]
   readonly roundState: HostRoundView | null
   readonly assignedQuestionsToAnswer: readonly HostQuestionView[]
+  /**
+   * The player's own notebook: the questions they wrote, and the replies they
+   * gave to other people's. Their own words only — no answer to their own
+   * question ever arrives here, because that answer travels in someone else's
+   * sealed package.
+   */
+  readonly myQuestions: readonly string[]
+  readonly myAnswers: readonly { readonly questionText: string; readonly answerText: string }[]
+  /** Challenge name -> the suspect's nickname this seat named. */
+  readonly solvedSuspects: Readonly<Record<string, string>>
   readonly receivedPackages: readonly HostPackageView[]
   readonly publiclyRevealedPackages: readonly HostRevealedPackageView[]
   readonly solvedChallenges: readonly string[]
@@ -410,6 +420,27 @@ export function parseHostView(raw: unknown): HostView | null {
       const id = row ? str(row.id) : null
       return id === null ? [] : [{ id, text: str(row?.text) ?? '' }]
     }),
+    myQuestions: (Array.isArray(root.myQuestions) ? root.myQuestions : []).flatMap((entry) => {
+      const row = asRecord(entry)
+      const text = row ? str(row.text) : null
+      return text === null || text === '' ? [] : [text]
+    }),
+    myAnswers: (Array.isArray(root.myAnswers) ? root.myAnswers : []).flatMap((entry) => {
+      const row = asRecord(entry)
+      const questionText = row ? str(row.questionText) : null
+      const answerText = row ? str(row.answerText) : null
+      return questionText === null || answerText === null ? [] : [{ questionText, answerText }]
+    }),
+    solvedSuspects: (() => {
+      const map = asRecord(root.solvedSuspects)
+      if (map === null) return {}
+      const out: Record<string, string> = {}
+      for (const [challenge, name] of Object.entries(map)) {
+        const label = str(name)
+        if (label !== null && label !== '') out[challenge] = label
+      }
+      return out
+    })(),
     receivedPackages: (Array.isArray(root.receivedPackages) ? root.receivedPackages : []).flatMap(
       (entry) => {
         const row = asRecord(entry)

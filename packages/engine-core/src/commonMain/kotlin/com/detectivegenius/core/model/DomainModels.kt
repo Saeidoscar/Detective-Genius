@@ -142,6 +142,16 @@ data class PlayerProgress(
     val playerId: String,
     val role: PlayerRole = PlayerRole.DETECTIVE,
     val solvedChallenges: Set<ChallengeType> = emptySet(),
+    /**
+     * The name a detective gave when they cracked each mystery.
+     *
+     * Kept because the board must be able to say *whom* they named beside the
+     * solved mark — "I solved three, but which of the four did I pin on whom?" is
+     * a question every player asks a round later, and a tick mark cannot answer
+     * it. It is their own claim, not the solution: the solution stays in the
+     * engine, and this map never leaves the seat that guessed.
+     */
+    val solvedSuspects: Map<ChallengeType, String> = emptyMap(),
     val ordinaryMistakesUsed: Int = 0,
     val ordinaryMistakeAllowance: Int = 3,
     val bonusMistakeAllowance: Int = 0,

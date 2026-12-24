@@ -8,6 +8,7 @@ import { clearResume, readResume, type ResumeRecord } from '../../state/resume'
 import { useSession } from '../../state/session'
 import { BottomNav } from '../components/BottomNav'
 import { LanguageSwitch } from '../components/LanguageSwitch'
+import { ThemeToggle } from '../components/ThemeToggle'
 
 export function HomeScreen() {
   const { t } = useTranslation()
@@ -59,8 +60,10 @@ export function HomeScreen() {
           {t('app_brand')}
         </h1>
         <div className="dg-spacer" />
+        <ThemeToggle />
         <LanguageSwitch />
       </header>
+      <hr className="dg-rule" />
 
       <p className="dg-muted">{t('home_how_to_play')}</p>
 
@@ -158,7 +161,7 @@ export function HomeScreen() {
         <section className="dg-panel dg-field">
           {/* A guest joins a host device, not a room code: the host's address is
               what the host screen displays. Port defaults to 8099. */}
-          <label className="dg-heading" htmlFor="host-address">
+          <label className="dg-field-label" htmlFor="host-address">
             {t('join_room_host_ip')}
           </label>
           <input
@@ -173,7 +176,7 @@ export function HomeScreen() {
             aria-describedby={connectionError !== null ? 'join-error' : undefined}
           />
           {/* The pin is what makes a room a room: the host rejects a join without it. */}
-          <label className="dg-heading" htmlFor="join-pin">
+          <label className="dg-field-label" htmlFor="join-pin">
             {t('v2_join_room_code')}
           </label>
           <input
@@ -185,7 +188,7 @@ export function HomeScreen() {
             autoComplete="off"
             spellCheck={false}
           />
-          <label className="dg-heading" htmlFor="join-nickname">
+          <label className="dg-field-label" htmlFor="join-nickname">
             {t('join_room_nickname')}
           </label>
           <input

@@ -28,6 +28,25 @@ data class AssignedQuestionDto(
     val text: String
 )
 
+/**
+ * A question this player wrote, in their own words.
+ *
+ * The notebook exists because a case takes an evening: by the third round nobody
+ * remembers which three questions they wrote or what they replied to a stranger's
+ * question, and asking the host again is impossible — the answering screen is
+ * gone. The card carries no answer: the answer to your own question went into
+ * somebody else's package, and pulling it here would hand out evidence.
+ */
+data class MyQuestionDto(
+    val text: String
+)
+
+/** A question this player answered for somebody else, and the reply they gave. */
+data class MyAnswerDto(
+    val questionText: String,
+    val answerText: String
+)
+
 data class PlayerSummaryDto(
     val id: String,
     val nickname: String,
@@ -78,6 +97,11 @@ data class ClientPlayerViewDto(
     val players: List<PlayerSummaryDto>,
     val roundState: RoundState? = null,
     val assignedQuestionsToAnswer: List<AssignedQuestionDto> = emptyList(),
+    /** The player's own papers: what they wrote, and what they replied. */
+    val myQuestions: List<MyQuestionDto> = emptyList(),
+    val myAnswers: List<MyAnswerDto> = emptyList(),
+    /** Challenge name -> the suspect's nickname this player named. Their own claim. */
+    val solvedSuspects: Map<String, String> = emptyMap(),
     val receivedPackages: List<ClientPackageDto> = emptyList(),
     val publiclyRevealedPackages: List<PublicRevealedPackage> = emptyList(),
     val solvedChallenges: Set<ChallengeType> = emptySet(),

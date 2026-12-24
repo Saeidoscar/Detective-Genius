@@ -366,6 +366,62 @@ asserts both halves of that disclosure in one test.
 and the wire allowlist), `host-api.test.ts` (parser), `game-screens.test.tsx` (the
 board prints "2 / 4" and flips to "spent").
 
+**V2-21 — A player could not remember their own papers.** `medium` · ✅ **CLOSED (2026-12-23)**
+Reported from play: "players must be able to check again what they wrote — what they answered, to which
+questions, and which questions they wrote — without seeing an answer." By the second round the answering
+screen is gone and there was no way back to it. The board now carries a notebook (`MyNotebook`) fed by
+`myQuestions` and `myAnswers` on the projection: the player's three questions and the three replies they
+wrote, in their own words. The answer to their own question is deliberately absent — it travelled into
+another detective's sealed package, and copying it here would hand out evidence nobody earned.
+*Evidence:* `EngineTestSuite.testNotebookHandsBackMyOwnPapers` (own texts only, and no answer to the
+player's own questions anywhere in the wire payload), `game-screens.test.tsx` (both sections render,
+and the card says why the answers are missing).
+
+**V2-22 — An elimination had no reason.** `high` · ✅ **CLOSED (2026-12-23)**
+Reported from play: "after they are eliminated they must see why, in a letter that comes onto the
+screen." Being thrown out was a red sentence and nothing else; the player had just lost their seat and
+the game never said which rule caught them. `EliminationLetter` turns `eliminationReason` into a
+document: what happened, the rule underneath, and the reminder that the board stays open as a witness.
+Five reasons plus an honest "the host did not say", dismissed per room and per player.
+*Evidence:* `game-screens.test.tsx` (the half-wave verdict, the rule line, and a dismissed verdict
+staying closed).
+
+**V2-23 — The Persian read like a translation.** `high` · ✅ **CLOSED (2026-12-23)**
+Owner ruling: "the Persian texts were weak and unclear — make them better, clearer, friendlier."
+The player-facing corpus was a mix of V1 slang, literal renderings of the English wire metaphor
+("بی‌سیم دورهمی"), and inconsistent nouns for the same object. 204 strings across every screen a player
+meets were rewritten in plain, warm Persian with one vocabulary (پرونده، کارآگاه، صندلی، پاکت، موج) and
+the wire metaphor retired — the private channel is now «نامهٔ شخصی» and the public room «گفت‌وگوی میز».
+The corpus rules still hold: no Latin beyond the allowlist, no rule formula in copy, identical
+placeholders in both languages (`locales.test.ts`).
+
+**V2-25 — The design named a typeface it never loaded.** `high` · ✅ **CLOSED (2026-12-24)**
+`tokens.css` asked for `Vazirmatn` but nothing ever fetched it, so the shipped app rendered in whatever
+the phone had: a different game on every device, and none of them the one designed. Four OFL faces are
+now bundled, self-hosted and precached: Vazirmatn Variable (body, Arabic + Latin subsets), Lalezar
+(Persian display), Cinzel Variable (Latin display, inscriptional capitals), Gulzar (the calligraphic hand
+on letters, verdicts and the commission). The display face switches with `<html lang>`, never leaks into
+a form control, and the whole set costs ~420 KB once — no network afterwards.
+*Evidence:* `apps/client/src/styles/fonts.css` (the four imports), `tokens.css` (`--dg-font-display-*`
+and `--dg-font-letter`, switched by `:root[lang='en']`), `check-budget` (display style stays within the
+150 KB JS/CSS budget) and the precache manifest carrying the woff2 files.
+
+**V2-26 — The Persian was correct but unproof-read, and held to no rule.** `medium` · ✅ **CLOSED (2026-12-24)**
+Second pass on the Persian, this time against the language's own data: every token checked against
+`shahind/Persian-Words-Database` and `b00f/lilak`'s lexicon (typos fixed, the rest confirmed), and the
+register fixed from `rasoolims/Shekasteh` — colloquial in tone, standard in spelling, one voice (`تو`).
+The rules that came out of that reading are enforced by `src/test/persian.test.ts`: half-spaces in
+`می‌شود` compounds, Persian punctuation only, Persian `ی/ک`, Persian digits outside declared addresses,
+no stray whitespace, no `شما`, and no return of V1's «بی‌سیم» metaphor.
+
+**V2-24 — The interface was one colour and one mood.** `medium` · ✅ **CLOSED (2026-12-23)**
+Owner ruling: "expand the palette, it is dull and monochrome; I do not want minimal — a maximalist
+traditional-Achaemenid Iranian theme, in both night and day." The theme switch existed but swapped a few
+values; night is now lapis, gold leaf, turquoise and pomegranate, day is ivory, terracotta and saffron,
+with the ornament layer (tile band, lozenge rule, iwan arch, gold-leaf bevel, wax seals) drawn in
+gradients and borders so it downloads nothing over a hotspot. `data-dg-theme` remains the single switch,
+and the toggle now sits in the header of the hub and the board as well as in Settings.
+
 **V2-17 — A pass-the-phone case had no chat at all.** `high` · ✅ **CLOSED (2026-12-17)**
 Played report: "there is no public or private chatrooms. Need to add both." The
 local transport refused the intent and the panel was not rendered. Chat is now

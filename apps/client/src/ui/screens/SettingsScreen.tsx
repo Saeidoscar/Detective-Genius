@@ -34,9 +34,11 @@ export function SettingsScreen() {
     { id: 'fa', labelKey: 'ui_persian_fa' },
     { id: 'en', labelKey: 'ui_en' },
   ]
-  const themes: readonly { id: Theme; labelKey: string }[] = [
-    { id: 'dark', labelKey: 'ui_dark_mode' },
-    { id: 'light', labelKey: 'ui_light_mode' },
+  // Night and day are the two palettes the stylesheet actually carries: lapis
+  // and gold leaf, or ivory and terracotta. Same layout, same type, two moods.
+  const themes: readonly { id: Theme; labelKey: string; glyph: string }[] = [
+    { id: 'dark', labelKey: 'ui_dark_mode', glyph: '🌙' },
+    { id: 'light', labelKey: 'ui_light_mode', glyph: '☀️' },
   ]
 
   return (
@@ -81,7 +83,7 @@ export function SettingsScreen() {
               aria-pressed={settings.theme === entry.id}
               onClick={() => update({ theme: entry.id })}
             >
-              {t(entry.labelKey)}
+              <span aria-hidden="true">{entry.glyph}</span> {t(entry.labelKey)}
             </button>
           ))}
         </div>

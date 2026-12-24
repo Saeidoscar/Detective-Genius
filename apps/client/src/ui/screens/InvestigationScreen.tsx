@@ -6,9 +6,12 @@ import { sendHostIntent } from '../../state/lanJoin'
 import { isLocalTable } from '../../state/localGame'
 import { useSession } from '../../state/session'
 import { ChatPanel } from '../components/ChatPanel'
+import { EliminationLetter } from '../components/EliminationLetter'
 import { JokerLetter } from '../components/JokerLetter'
 import { LanguageSwitch } from '../components/LanguageSwitch'
 import { LocalTurnBar } from '../components/LocalTurn'
+import { MyNotebook } from '../components/MyNotebook'
+import { ThemeToggle } from '../components/ThemeToggle'
 import type { HostView } from '../../transport/hostApi'
 
 /**
@@ -168,17 +171,23 @@ export function InvestigationScreen() {
       <header className="dg-row">
         <h2 className="dg-heading">{t('v2_investigation_title')}</h2>
         <div className="dg-spacer" />
+        <ThemeToggle />
         <LanguageSwitch />
       </header>
+      <hr className="dg-rule" />
 
       {/* The Joker's commission arrives before anything else on this screen. */}
       <JokerLetter host={host} />
 
-      {eliminated ? (
-        <p className="dg-error" role="alert">
-          {t('v2_eliminated_banner')}
-        </p>
-      ) : null}
+      {/*
+        The letter explains the rule that caught them. It sits above the board
+        because an eliminated detective can still watch — and read — everything
+        the board shows, but should never have to guess why they left.
+      */}
+      {eliminated ? <EliminationLetter host={host} /> : null}
+
+      {/* A detective's own papers, one tap away and out of the way. */}
+      <MyNotebook host={host} />
 
       <section className="dg-panel">
         <p className="dg-row">
@@ -253,10 +262,18 @@ export function InvestigationScreen() {
         <ul className="dg-list">
           {MYSTERIES.map((mystery) => {
             const solved = host.solvedChallenges.includes(mystery.type)
+            // The name this seat named when it cracked the mystery. The engine
+            // keeps their own claim and sends it back to them only.
+            const named = host.solvedSuspects[mystery.type]
             return (
               <li key={mystery.type} className="dg-row">
                 <span>{t(mystery.label)}</span>
-                <span className={solved ? 'dg-tag dg-tag--gold' : 'dg-tag'}>
+                {solved && named !== undefined ? (
+                  <span className="dg-solved-name" data-testid={`solved-name-${mystery.type}`}>
+                    {t('board_solved_by_name', { name: named })}
+                  </span>
+                ) : null}
+                <span className={solved ? 'dg-tag dg-tag--turquoise' : 'dg-tag'}>
                   {solved ? t('v2_solved') : t('v2_unsolved')}
                 </span>
                 <button
@@ -326,7 +343,7 @@ export function InvestigationScreen() {
             {t('v2_will_title')}
           </h3>
           <p className="dg-muted">{t('v2_will_intro')}</p>
-          <label className="dg-heading" htmlFor="will-type">
+          <label className="dg-field-label" htmlFor="will-type">
             {t('v2_will_type')}
             <select
               id="will-type"
@@ -344,7 +361,7 @@ export function InvestigationScreen() {
             </select>
           </label>
           {willType === 'ACCUSATION' ? (
-            <label className="dg-heading" htmlFor="will-target">
+            <label className="dg-field-label" htmlFor="will-target">
               {t('v2_will_target')}
               <select
                 id="will-target"
@@ -363,7 +380,7 @@ export function InvestigationScreen() {
               </select>
             </label>
           ) : null}
-          <label className="dg-heading" htmlFor="will-text">
+          <label className="dg-field-label" htmlFor="will-text">
             {t('v2_will_payload')}
             <input
               id="will-text"

@@ -1,0 +1,38 @@
+/*
+ * The type of the court.
+ *
+ * Four faces, all self-hosted and all OFL, so the game has a voice with no
+ * network and no licence to think about at three in the morning:
+ *
+ *   Vazirmatn (variable)  body text, Persian and Latin. A modern text face with
+ *                         a real weight axis; the app previously *named* it but
+ *                         never loaded it, so every player saw their phone's
+ *                         fallback. Only the Arabic and Latin subsets are pulled
+ *                         in — the rest of the family stays out of the bundle.
+ *   Lalezar               display headings in Persian. A warm, fat, high-contrast
+ *                         face drawn for Persian — the voice of a poster, not a
+ *                         form. Latin glyphs included, so mixed headings survive.
+ *   Cinzel (variable)     display headings in English. Roman inscriptional
+ *                         capitals: the lettering of a stone doorway, which is
+ *                         exactly the register the Achaemenid palette is after.
+ *   Gulzar                the calligraphic face on letters and verdicts — a
+ *                         Nastaliq-flavoured hand, used only where a document is
+ *                         meant to look written by a person.
+ *
+ * Each package ships its own @font-face rules with `unicode-range`, so a browser
+ * fetches a subset only when a glyph needs it, and `font-display: swap` keeps the
+ * first paint instant on a slow phone.
+ */
+
+/* Body: Arabic first (the game's default language), then Latin. */
+@import '@fontsource-variable/vazirmatn';
+
+/* Persian display: Arabic and Latin only — no Vietnamese, no Latin-ext. */
+@import '@fontsource/lalezar/arabic-400.css';
+@import '@fontsource/lalezar/latin-400.css';
+
+/* English display: inscriptional Roman capitals. */
+@import '@fontsource-variable/cinzel';
+
+/* The hand on documents: Arabic only; it is never asked to set Latin. */
+@import '@fontsource/gulzar/arabic-400.css';

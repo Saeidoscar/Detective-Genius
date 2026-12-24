@@ -141,12 +141,21 @@
             "kind": "ci",
             "path": "apps/client/src/test/game-screens.test.tsx",
             "job": "React client"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/persian.test.ts",
+            "job": "React client"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/styles/fonts.css"
           }
         ]
       },
       "status": "verified-ci",
       "register": "I18N-2",
-      "note": "Purity is asserted in both directions on every screen V2 actually has (eight), and the two corpora have identical key sets (611/611). The new gameplay screens are covered by the Persian render test, including RTL direction and Persian digits."
+      "note": "Persian is a first language, not a translation. The player-facing corpus was rewritten twice: once for warmth and clarity after the play-test ruling, then proof-read against the language's own data — `shahind/Persian-Words-Database` (~700k words) and `b00f/lilak`'s morphology lexicon for spelling, and `rasoolims/Shekasteh` for the register (colloquial in tone, standard on the page, one voice: تو). The corpus rules are mechanical: no Latin beyond the declared allowlist, no rule formula in copy, identical placeholders in both languages, plus the house-style gate in `src/test/persian.test.ts` (half-spaces, Persian punctuation and digits, no stray whitespace, no return of the retired wire metaphor)."
     },
     {
       "id": "ROOM-1",
@@ -460,7 +469,7 @@
       },
       "status": "partial",
       "register": "ENG-3",
-      "note": "The case board renders round, host deadline, remaining mistakes, solved/open mysteries, the dealt package, public evidence and the Joker’s public stake (eliminations so far / needed, wave armed or spent). Nothing is computed client-side (guarded by src/test/no-rules.test.ts); the stake arrives in the projection like every other fact. `table` is the read-only fallback used when the host is V1’s relay."
+      "note": "The case board renders round, host deadline, remaining mistakes, solved/open mysteries, the dealt package, public evidence and the Joker's public stake (eliminations so far / needed, wave armed or spent). A solved mystery also prints **the name that seat named** — \"a tick answers how many, never whom\". Nothing is computed client-side (guarded by src/test/no-rules.test.ts); the stake and the names arrive in the projection like every other fact. A new **notebook** hands a player back their own three questions and the three replies they wrote, and never the answer to their own question, which travels in another detective's sealed package."
     },
     {
       "id": "PKG-1",
@@ -540,7 +549,7 @@
       },
       "status": "partial",
       "register": "CLI-3",
-      "note": "Public and private chat through `/api/v2/intent` — and, since the pass-the-phone defect, in a local case as well. The audience rule lives in `ChatLog` (`packages/engine-core/src/commonMain/kotlin/com/detectivegenius/core/protocol/ChatLog.kt`) and the lines travel inside the per-player projection, so on one phone a sealed line is visible only to its two seats. `local-game.test.ts` walks the phone round the table and proves a third detective never sees it."
+      "note": "Two rooms with different objects. The public room is table talk; the private channel is a **personal letter** — folded paper with a wax seal, unfolding when it arrives — after the owner ruled that the \"secret whisper\" should read as an Iranian missive rather than a chat bubble. Delivery is unchanged and still the host's decision: `ChatLog` gives a public line to the room and a private line to exactly its sender and recipient, and the panel can only render what it was given."
     },
     {
       "id": "ACC-1",
@@ -582,7 +591,7 @@
       },
       "status": "partial",
       "register": "HOST-01",
-      "note": "Accusation is a secret intent (`accuseJoker`) sent with the named player; the host alone decides whether it is right, and the reveal is host-driven. The Joker’s commission is a document: the engine issues a `JokerLetter` the moment the role is dealt, the client renders it as a sealed letter on the question, answering and investigation screens, and nobody else receives it. The half-wave fires **once per case** (owner decision 2026-12-17): half the table, rounded up, naming him at the same time is thrown out together, and afterwards a correct accusation is safe. The stake — how many eliminations he needs, how many have happened, whether the wave is spent — is public to every seat."
+      "note": "Accusation is a secret intent (`accuseJoker`) sent with the named player; the host alone decides whether it is right, and the reveal is host-driven. The Joker’s commission is a document: the engine issues a `JokerLetter` the moment the role is dealt, the client renders it as a sealed letter on the question, answering and investigation screens, and nobody else receives it. The half-wave fires **once per case** (owner decision 2026-12-17): half the table, rounded up, naming him at the same time is thrown out together, and afterwards a correct accusation is safe. The stake — how many eliminations he needs, how many have happened, whether the wave is spent — is public to every seat. The accusation panel shows the Golden Envelope state, and an eliminated accuser meets the reason for their removal in the verdict letter rather than having to infer it."
     },
     {
       "id": "WILL-1",
@@ -653,7 +662,7 @@
       },
       "status": "partial",
       "register": "ENG-3",
-      "note": "An eliminated player keeps watching: the banner states the host’s verdict, the board stays readable, chat and the will remain available."
+      "note": "Being thrown out is a **letter, not a red sentence**: the verdict names the rule that caught the player — spent mistakes, a missed round qualification, a second wrong accusation, or the one-shot half-wave — says it in plain words, prints the rule underneath so the next case goes differently, and reminds them the board stays open as a witness. It is dismissed per room and per player, so a phone that changes hands does not re-read someone else's verdict."
     },
     {
       "id": "WIN-1",
@@ -721,12 +730,17 @@
             "kind": "ci",
             "path": "apps/client/src/test/profile-settings.test.tsx",
             "job": "React client"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/game-screens.test.tsx",
+            "job": "React client"
           }
         ]
       },
       "status": "partial",
       "register": "CLI-3",
-      "note": "All four V1 switches exist and do something: language, dark/light theme (document attribute, applied before first paint), sound cues and haptics — the latter two are read on every cue and persisted. V1’s developer card (fast-forward clock, force Joker) is deliberately not ported: it wrote game state from the client."
+      "note": "Language, night/day, sound and haptics, each applied on the spot and remembered. Night and day are now real palettes rather than a few swapped values: lapis lazuli, gold leaf, turquoise and pomegranate for the night, ivory, terracotta and saffron for the day, with the same layout and type scale underneath. The switch also sits in the header of the hub and the board, because a table plays at noon as often as at midnight."
     },
     {
       "id": "RESUME-1",

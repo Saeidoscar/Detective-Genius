@@ -1,15 +1,20 @@
 @import './tokens.css';
 
 /* ==========================================================================
- * Detective Genius — the noir surface
+ * Detective Genius — a Persian court, at night and at noon
  *
- * One stylesheet, one palette, one scale. Every value here comes from
- * `tokens.css`; the numbers in this file are rhythm (space, size, motion), not
- * colour, so the light theme is a token swap and nothing else.
+ * One stylesheet, one scale, two palettes. Every colour here comes from
+ * `tokens.css`; the numbers in this file are rhythm (space, size, motion).
  *
- * The look is V1's: deep ink, oxblood, brass. What changes is the craft — a
- * single type scale, cards that read as physical objects, controls that answer
- * the finger, and layout that survives a 320 px screen and a Persian one.
+ * The look after the play-test ruling is maximalist on purpose: lapis and gold
+ * leaf, turquoise tile, pomegranate, saffron. Ornament is drawn with gradients
+ * and borders rather than images, so a 320-pixel phone downloads nothing extra
+ * and the two moods stay a token swap.
+ *
+ * Conventions used below:
+ *   `--dg-ornament-*`  the geometric weaves (lozenge, tile grid, rope)
+ *   `.dg-arch`         a panel that ends in a pointed iwan arch
+ *   `.dg-rule`         a divider with a lozenge at its centre
  * ========================================================================== */
 
 * { box-sizing: border-box; }
@@ -17,10 +22,7 @@
 html, body, #root { height: 100%; margin: 0; }
 
 body {
-  background:
-    radial-gradient(120% 60% at 50% -16%, rgba(194, 162, 90, 0.16), transparent 62%),
-    radial-gradient(90% 50% at 110% 108%, rgba(110, 34, 43, 0.22), transparent 60%),
-    var(--dg-ink);
+  background: var(--dg-body-backdrop);
   background-attachment: fixed;
   color: var(--dg-text);
   font-family: var(--dg-font-body);
@@ -37,12 +39,10 @@ body::before {
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  opacity: 0.035;
-  background-image: repeating-linear-gradient(
-    0deg,
-    currentColor 0 1px,
-    transparent 1px 3px
-  );
+  opacity: 0.04;
+  background-image:
+    repeating-linear-gradient(0deg, currentColor 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 5px);
 }
 
 /* --- layout --------------------------------------------------------------- */
@@ -90,7 +90,8 @@ body::before {
   align-items: center;
   gap: var(--dg-space-3);
   font-family: var(--dg-font-display);
-  font-size: 1.5rem;
+  font-size: 1.65rem;
+  line-height: 1.4;
   font-weight: 700;
   letter-spacing: 0.01em;
   color: var(--dg-text);
@@ -108,7 +109,13 @@ body::before {
 
 .dg-heading {
   font-family: var(--dg-font-display);
-  color: var(--dg-gold);
+  /* Lalezar is drawn tall and heavy; it needs air above and below, and it has a
+     single weight, so asking for bold would only buy a synthesised smear. */
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: 0;
+  color: var(--dg-gold-bright);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.28);
   margin: 0;
   font-size: 1.0625rem;
   font-weight: 600;
@@ -141,6 +148,32 @@ body::before {
 }
 
 /* A gold hairline along the top edge of a highlighted card. */
+/* An inlaid hairline: the card is a panel of tilework, not a rounded box. */
+.dg-panel {
+  position: relative;
+}
+
+.dg-panel::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px solid rgba(216, 169, 67, 0.16);
+  border-radius: calc(var(--dg-radius) - 4px);
+  pointer-events: none;
+}
+
+[data-dg-theme='light'] .dg-panel::after { border-color: rgba(165, 118, 29, 0.16); }
+
+/* The stake is the one number a table plans against; give it a coin. */
+.dg-stake .dg-stake__number {
+  padding: 2px 10px;
+  border: 1px solid var(--dg-gold-deep);
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 30% 25%, rgba(245, 211, 131, 0.35), transparent 60%),
+    rgba(216, 169, 67, 0.1);
+}
+
 .dg-panel--accent { border-color: var(--dg-gold-deep); }
 .dg-panel--accent::before {
   content: '';
@@ -469,7 +502,7 @@ select.dg-input { cursor: pointer; }
   max-width: 86%;
   padding: 8px 12px;
   border-radius: 14px 14px 14px 4px;
-  background: var(--dg-ink);
+  background: var(--dg-ink-raised);
   border: 1px solid var(--dg-ink-line);
   font-size: 0.9375rem;
 }
@@ -480,6 +513,37 @@ select.dg-input { cursor: pointer; }
   border-color: var(--dg-gold-deep);
 }
 .dg-chat__who { display: block; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dg-text-muted); }
+
+/* A form label must not set a display face on the control inside it. */
+.dg-field-label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dg-space-1);
+  font-family: var(--dg-font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--dg-gold);
+}
+
+.dg-input,
+.dg-btn,
+select,
+option,
+textarea,
+input {
+  font-family: var(--dg-font-body);
+}
+
+/* English headings are set in capitals by the face itself; give them air. */
+:root[lang='en'] .dg-heading {
+  font-weight: 600;
+  letter-spacing: 0.035em;
+  line-height: 1.35;
+}
+
+:root[lang='en'] .dg-brand {
+  letter-spacing: 0.04em;
+}
 
 /* --- visually hidden ------------------------------------------------------ */
 
@@ -686,7 +750,7 @@ select.dg-input { cursor: pointer; }
 
 .dg-letter__title {
   margin: 0;
-  font-family: var(--dg-font-display);
+  font-family: var(--dg-font-letter);
   font-size: clamp(1.4rem, 6vw, 1.9rem);
   line-height: 1.2;
   color: var(--dg-gold-bright);
@@ -728,4 +792,311 @@ select.dg-input { cursor: pointer; }
   width: 4.25rem;
   text-align: center;
   font-size: 1.25rem;
+}
+
+/* ==========================================================================
+ * The court: ornament, arches, gold leaf
+ *
+ * Everything below is drawn with gradients, borders and one pseudo-element per
+ * object. No background images: the whole ornament layer costs no bytes on a
+ * phone over a hotspot, and it re-colours itself when the theme flips.
+ * ========================================================================== */
+
+/* A rope-and-lozenge band under a screen's header. */
+.dg-rule {
+  height: 8px;
+  margin: 0;
+  border: 0;
+  background:
+    radial-gradient(circle at 50% 50%, var(--dg-gold) 0 2.5px, transparent 2.6px) 0 0 / 16px 8px repeat-x,
+    linear-gradient(90deg, transparent, var(--dg-gold-deep) 18%, var(--dg-gold-deep) 82%, transparent);
+  background-size: 16px 8px, 100% 1px;
+  background-position: 0 3px, 0 4px;
+  background-repeat: repeat-x, no-repeat;
+  opacity: 0.75;
+}
+
+/* A panel that ends in a pointed arch, for documents that should read as built. */
+.dg-arch {
+  border-radius: var(--dg-radius-arch);
+  border-top-width: 2px;
+  border-top-color: var(--dg-gold-deep);
+  background:
+    linear-gradient(180deg, rgba(216, 169, 67, 0.12), transparent 40%),
+    var(--dg-ink-panel);
+}
+
+/* Gold-leaf buttons: a bevel, a leaf, and a shadow that answers the finger. */
+.dg-btn--gold,
+.dg-btn--primary {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.35), transparent 46%),
+    linear-gradient(180deg, var(--dg-gold-bright), var(--dg-gold) 58%, var(--dg-gold-deep));
+  color: var(--dg-text-on-gold);
+  border-color: var(--dg-gold-bright);
+  box-shadow: var(--dg-shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.dg-btn--gold:hover:not(:disabled),
+.dg-btn--primary:hover:not(:disabled) {
+  filter: brightness(1.06) saturate(1.05);
+}
+
+/* Coloured tags, so a board of eight players is not eight identical pills. */
+.dg-tag--lapis { color: var(--dg-lapis); border-color: var(--dg-lapis); background: rgba(47, 99, 184, 0.14); }
+.dg-tag--turquoise { color: var(--dg-turquoise); border-color: var(--dg-turquoise); background: rgba(60, 189, 178, 0.14); }
+.dg-tag--pomegranate { color: var(--dg-pomegranate); border-color: var(--dg-pomegranate); background: rgba(176, 37, 64, 0.16); }
+.dg-tag--saffron { color: var(--dg-saffron); border-color: var(--dg-saffron); background: rgba(233, 169, 44, 0.16); }
+[data-dg-theme='light'] .dg-tag--lapis { color: var(--dg-lapis-deep); }
+[data-dg-theme='light'] .dg-tag--turquoise { color: var(--dg-turquoise); }
+
+/* A tile band at the top of the app, in the colours of a tiled iwan. */
+.dg-screen::before {
+  content: '';
+  display: block;
+  height: 6px;
+  margin: calc(var(--dg-space-1) * -1) 0 var(--dg-space-1);
+  border-radius: 999px;
+  background:
+    repeating-linear-gradient(90deg,
+      var(--dg-lapis) 0 10px,
+      var(--dg-gold) 10px 14px,
+      var(--dg-turquoise) 14px 24px,
+      var(--dg-pomegranate) 24px 28px);
+  opacity: 0.7;
+}
+
+/* ...except on a pass-the-phone cover, which is a held breath, not a hall. */
+.dg-cover::before { display: none; }
+
+/* --- the player's notebook ------------------------------------------------- */
+
+/*
+ * "Which three questions did I write, and what did I reply to that stranger?"
+ * A case runs long enough to forget, and the screens that held the answers are
+ * gone by the second round. This is that memory, on paper.
+ */
+.dg-notebook {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dg-space-3);
+  padding: var(--dg-space-3);
+  border: 1px solid var(--dg-gold-deep);
+  border-radius: var(--dg-radius-lg) var(--dg-radius-lg) 6px 6px;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 27px, rgba(120, 90, 40, 0.18) 27px 28px),
+    var(--dg-paper);
+  color: var(--dg-paper-ink);
+  box-shadow: var(--dg-shadow-md);
+}
+
+.dg-notebook .dg-heading { color: var(--dg-paper-ink); text-shadow: none; }
+.dg-notebook .dg-muted { color: rgba(43, 31, 16, 0.66); }
+
+.dg-notebook__page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dg-space-1);
+  padding: var(--dg-space-2) var(--dg-space-3);
+  border-inline-start: 3px solid var(--dg-pomegranate);
+  background: rgba(255, 255, 255, 0.34);
+  border-radius: 4px 10px 10px 4px;
+}
+
+[dir='rtl'] .dg-notebook__page { border-radius: 10px 4px 4px 10px; }
+
+.dg-notebook__text {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.dg-notebook__reply {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--dg-lapis-deep);
+}
+
+.dg-notebook__reply::before {
+  content: '↳ ';
+  opacity: 0.55;
+}
+
+/* --- personal letters ------------------------------------------------------ */
+
+/*
+ * The private channel is a letter, not a chat bubble. Reported from play: the
+ * secret whisper should read as a personal letter with the look of an Iranian
+ * missive — folded paper, a ruled border, a wax seal in the corner. The mechanics
+ * do not change: the host still decides who may read a line.
+ */
+.dg-letters {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--dg-space-2);
+}
+
+.dg-missive {
+  position: relative;
+  padding: var(--dg-space-3) var(--dg-space-3) var(--dg-space-2);
+  border: 1px solid var(--dg-gold-deep);
+  border-radius: 4px;
+  background: var(--dg-paper);
+  color: var(--dg-paper-ink);
+  box-shadow: var(--dg-shadow-sm);
+  animation: dg-unfold 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dg-missive::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(165, 118, 29, 0.35);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+/* The wax seal: a pomegranate-red disc with a gold rim. */
+.dg-missive::after {
+  content: '';
+  position: absolute;
+  top: -7px;
+  inset-inline-end: 14px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 30%, rgba(255, 255, 255, 0.55), transparent 52%),
+    radial-gradient(circle at 50% 50%, var(--dg-pomegranate) 0 62%, var(--dg-gold) 63% 100%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.28);
+}
+
+.dg-missive--mine::after {
+  background:
+    radial-gradient(circle at 34% 30%, rgba(255, 255, 255, 0.55), transparent 52%),
+    radial-gradient(circle at 50% 50%, var(--dg-lapis) 0 62%, var(--dg-gold) 63% 100%);
+}
+
+.dg-missive__who {
+  display: block;
+  margin-bottom: 2px;
+  font-family: var(--dg-font-display);
+  font-size: 0.9rem;
+  letter-spacing: 0.06em;
+  color: var(--dg-pomegranate);
+}
+
+.dg-missive__text {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.85;
+}
+
+@keyframes dg-unfold {
+  from { opacity: 0; transform: translateY(6px) scaleY(0.94); }
+  to { opacity: 1; transform: none; }
+}
+
+/* --- the elimination letter ------------------------------------------------ */
+
+/*
+ * Being thrown out of a case used to be a red bar and no explanation. A player
+ * who leaves needs to know *why* they left — and the why is the rule that just
+ * caught them, so the letter repeats it in words they can act on next time.
+ */
+.dg-verdict {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--dg-space-3);
+  padding: var(--dg-space-4);
+  border: 2px solid var(--dg-pomegranate);
+  border-radius: var(--dg-radius-lg);
+  background: var(--dg-paper);
+  color: var(--dg-paper-ink);
+  box-shadow: var(--dg-shadow-lg);
+  animation: dg-unfold 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dg-verdict::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(176, 37, 64, 0.32);
+  border-radius: calc(var(--dg-radius-lg) - 6px);
+  pointer-events: none;
+}
+
+.dg-verdict__kicker {
+  margin: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dg-pomegranate);
+}
+
+.dg-verdict__title {
+  margin: 0;
+  font-family: var(--dg-font-letter);
+  font-size: clamp(1.35rem, 5.5vw, 1.8rem);
+  line-height: 1.2;
+  color: var(--dg-paper-ink);
+}
+
+.dg-verdict__body { margin: 0; line-height: 1.7; }
+
+.dg-verdict__rule {
+  margin: 0;
+  padding-top: var(--dg-space-2);
+  border-top: 1px solid rgba(36, 26, 13, 0.2);
+  font-size: 0.875rem;
+  color: rgba(36, 26, 13, 0.72);
+}
+
+/* --- the day/night switch in a header -------------------------------------- */
+
+.dg-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 2.75rem;
+  padding: 0 var(--dg-space-3);
+  border: 1px solid var(--dg-gold-deep);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(216, 169, 67, 0.18), rgba(216, 169, 67, 0.04));
+  color: var(--dg-gold-bright);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: border-color 140ms ease, transform 90ms ease;
+}
+
+.dg-theme-toggle:hover { border-color: var(--dg-gold); }
+.dg-theme-toggle:active { transform: translateY(1px); }
+
+.dg-theme-toggle__glyph { font-size: 1.05rem; line-height: 1; }
+
+/* A solved mystery keeps the name it was solved with. */
+.dg-solved-name {
+  font-size: 0.8125rem;
+  color: var(--dg-turquoise);
+  font-weight: 600;
+}
+
+[data-dg-theme='light'] .dg-solved-name { color: var(--dg-turquoise); }
+
+/* The chat's two rooms are different objects, so they read as different objects. */
+.dg-room-label {
+  margin: 0;
+  font-family: var(--dg-font-display);
+  font-size: 0.9375rem;
+  color: var(--dg-gold-bright);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dg-missive, .dg-verdict { animation: none; }
 }

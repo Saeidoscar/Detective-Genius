@@ -1,41 +1,158 @@
 /*
- * Design tokens carried over from the V1 web layer (app/src/main/assets/www/dg/tokens.css).
- * Same noir palette, same type stack, so V2 looks like the product users already know.
- * Names are the V1 names: no new colour system was invented for the rewrite.
+ * Design tokens — the palette of a Persian court.
+ *
+ * V1 shipped one noir set and a light theme that only swapped a handful of
+ * values. This is the same idea, widened: lapis lazuli and turquoise for the
+ * night, saffron and ivory for the day, gold leaf over both. Every surface in
+ * `app.css` reads these names, so the two moods are a token swap and nothing
+ * else — one layout, one type scale, two palettes.
+ *
+ * The names are V1's where the concept survives (`--dg-ink`, `--dg-gold`), so
+ * nothing that already worked had to be rewritten. The additions are the colours
+ * of the old Persian crafts: `--dg-lapis` (کاشی لاجوردی), `--dg-turquoise`
+ * (فیروزه), `--dg-pomegranate` (انار), `--dg-saffron` (زعفران), `--dg-terracotta`
+ * (گل اخرا) and `--dg-ivory` (عاج).
+ */
+/*
+ * Type. The body face carries both scripts; the display face changes with the
+ * language, because a Persian poster face and a Roman inscriptional face are two
+ * different instruments and only one of them is right at a time.
+ *
+ * `fonts.css` loads the files; this is where they are chosen.
  */
 :root {
-  --dg-ink: #0b0d12;
-  --dg-ink-raised: #11141b;
-  --dg-ink-panel: #171b24;
-  --dg-ink-line: #2b323f;
-  --dg-gold: #c2a25a;
-  --dg-gold-bright: #e0c888;
-  --dg-gold-deep: #8a6f35;
-  --dg-oxblood: #6e222b;
-  --dg-oxblood-deep: #4a161d;
-  --dg-crimson: #a33a45;
-  --dg-emerald: #4c7a61;
-  --dg-amber: #c08a3e;
-  --dg-danger: #9b2b33;
-  --dg-text: #ede8dc;
-  --dg-text-muted: #847c6d;
-  --dg-text-on-gold: #17130b;
-
-  --dg-font-body: 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, system-ui, sans-serif;
-  --dg-font-display: 'Vazirmatn', Georgia, 'Times New Roman', serif;
+  --dg-font-body: 'Vazirmatn Variable', 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, system-ui, sans-serif;
+  --dg-font-display-persian: 'Lalezar', 'Vazirmatn Variable', 'Iowan Old Style', Georgia, serif;
+  --dg-font-display-latin: 'Cinzel Variable', 'Cinzel', 'Vazirmatn Variable', Georgia, serif;
+  --dg-font-display: var(--dg-font-display-persian);
+  /* The hand on letters and verdicts. Falls back to the display face in English,
+     where a Nastaliq face has no glyphs to offer. */
+  --dg-font-letter: 'Gulzar', 'Lalezar', 'Vazirmatn Variable', serif;
 
   --dg-radius: 14px;
   --dg-radius-lg: 18px;
+  --dg-radius-arch: 26px 26px 14px 14px;
   --dg-space-1: 4px;
   --dg-space-2: 8px;
   --dg-space-3: 16px;
   --dg-space-4: 24px;
   --dg-space-5: 32px;
+}
 
-  /* Elevation: three steps, used as depth, never as decoration. */
+/* ==========================================================================
+ * Night — a tiled hall lit by one lamp: deep lapis, gold leaf, turquoise.
+ * ========================================================================== */
+
+:root,
+[data-dg-theme='dark'] {
+  --dg-ink: #080f26;
+  --dg-ink-raised: #0d1834;
+  --dg-ink-panel: #122040;
+  --dg-ink-line: #2a3f6f;
+  --dg-ink-veil: rgba(8, 15, 38, 0.82);
+
+  --dg-gold: #d8a943;
+  --dg-gold-bright: #f5d383;
+  --dg-gold-deep: #8f6a22;
+
+  --dg-lapis: #2f63b8;
+  --dg-lapis-deep: #16295c;
+  --dg-turquoise: #3cbdb2;
+  --dg-turquoise-deep: #1c6b66;
+  --dg-pomegranate: #b02540;
+  --dg-saffron: #e9a92c;
+  --dg-terracotta: #c06237;
+  --dg-ivory: #f6ecd4;
+
+  --dg-oxblood: #6e222b;
+  --dg-oxblood-deep: #4a161d;
+  --dg-crimson: #cc4657;
+  --dg-emerald: #3fa47c;
+  --dg-amber: #d99a3c;
+  --dg-danger: #c33b46;
+
+  --dg-text: #f4ead1;
+  --dg-text-muted: #b3a685;
+  --dg-text-on-gold: #14100a;
+
   --dg-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
   --dg-shadow-md: 0 12px 28px rgba(0, 0, 0, 0.5);
   --dg-shadow-lg: 0 24px 48px rgba(0, 0, 0, 0.55);
 
+  /* The tile behind everything: a lapis field, a lamp overhead, brass at the
+     foot, and one repeating lozenge weave at 45°. */
+  --dg-body-backdrop:
+    radial-gradient(120% 62% at 50% -14%, rgba(216, 169, 67, 0.2), transparent 60%),
+    radial-gradient(70% 46% at 106% 104%, rgba(176, 37, 64, 0.24), transparent 62%),
+    radial-gradient(60% 40% at -6% 88%, rgba(60, 189, 178, 0.14), transparent 60%),
+    repeating-linear-gradient(45deg, rgba(245, 211, 131, 0.045) 0 2px, transparent 2px 14px),
+    repeating-linear-gradient(-45deg, rgba(47, 99, 184, 0.1) 0 2px, transparent 2px 14px),
+    var(--dg-ink);
+
+  --dg-paper: linear-gradient(180deg, #f7ecd2 0%, #efdfbe 62%, #e7d3ab 100%);
+  --dg-paper-ink: #241a0d;
+
   color-scheme: dark;
+}
+
+/* English headings speak with the inscriptional voice, and their letters take a
+   little air: capitals set tight look like a warning sign, not a doorway. */
+:root[lang='en'] {
+  --dg-font-display: var(--dg-font-display-latin);
+  --dg-font-letter: var(--dg-font-display-latin);
+}
+
+
+/* ==========================================================================
+ * Day — the same hall at noon: ivory plaster, terracotta, lapis ink.
+ * ========================================================================== */
+
+[data-dg-theme='light'] {
+  --dg-ink: #f6ecd6;
+  --dg-ink-raised: #fdf6e6;
+  --dg-ink-panel: #fffaf0;
+  --dg-ink-line: #d5bd92;
+  --dg-ink-veil: rgba(253, 246, 230, 0.86);
+
+  --dg-gold: #a5761d;
+  --dg-gold-bright: #7d5510;
+  --dg-gold-deep: #dcc088;
+
+  --dg-lapis: #1f4a94;
+  --dg-lapis-deep: #123066;
+  --dg-turquoise: #0f7a72;
+  --dg-turquoise-deep: #9cd6cf;
+  --dg-pomegranate: #93202f;
+  --dg-saffron: #b8790f;
+  --dg-terracotta: #a34d2a;
+  --dg-ivory: #fffaf0;
+
+  --dg-oxblood: #7a2530;
+  --dg-oxblood-deep: #591a22;
+  --dg-crimson: #a8283c;
+  --dg-emerald: #2f7256;
+  --dg-amber: #a4700f;
+  --dg-danger: #a5212d;
+
+  --dg-text: #261b0c;
+  --dg-text-muted: #6d5c40;
+  --dg-text-on-gold: #fff8e6;
+
+  --dg-shadow-sm: 0 1px 2px rgba(38, 27, 12, 0.14);
+  --dg-shadow-md: 0 10px 24px rgba(38, 27, 12, 0.18);
+  --dg-shadow-lg: 0 20px 44px rgba(38, 27, 12, 0.22);
+
+  --dg-body-backdrop:
+    radial-gradient(120% 60% at 50% -12%, rgba(216, 169, 67, 0.35), transparent 62%),
+    radial-gradient(70% 44% at 104% 104%, rgba(163, 77, 42, 0.16), transparent 60%),
+    radial-gradient(56% 38% at -6% 86%, rgba(15, 122, 114, 0.12), transparent 58%),
+    repeating-linear-gradient(45deg, rgba(31, 74, 148, 0.05) 0 2px, transparent 2px 14px),
+    repeating-linear-gradient(-45deg, rgba(165, 118, 29, 0.07) 0 2px, transparent 2px 14px),
+    var(--dg-ink);
+
+  /* A letter read by daylight: warmer paper, still ink-dark type. */
+  --dg-paper: linear-gradient(180deg, #fffaf0 0%, #f8eed8 60%, #f0e2c4 100%);
+  --dg-paper-ink: #2b1f10;
+
+  color-scheme: light;
 }
