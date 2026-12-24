@@ -38,7 +38,10 @@ suspend fun ApplicationCall.fail(status: HttpStatusCode, code: String, message: 
 suspend fun ApplicationCall.handleFailures(block: suspend () -> Unit) {
     try {
         block()
-    } catch (failure: ApiFailure) {
+    } catch (thrown: Exception) {
+        // Anything that is not one of ours is not our answer to give: rethrow it so the
+        // status pages turn it into the `INTERNAL` envelope with a request id.
+        val failure = thrown as? ApiFailure ?: throw thrown
         failure.retryAfterSeconds?.let { seconds ->
             response.header(HttpHeaders.RetryAfter, seconds.toString())
         }
@@ -71,7 +74,8 @@ suspend fun ApplicationCall.requireSession(service: AuthService): AuthenticatedS
     }
     return try {
         service.authenticate(token)
-    } catch (failure: ApiFailure) {
+    } catch (thrown: Exception) {
+        val failure = thrown as? ApiFailure ?: throw thrown
         fail(HttpStatusCode.Unauthorized, failure.code, failure.message)
         null
     }

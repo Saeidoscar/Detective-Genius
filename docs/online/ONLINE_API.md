@@ -229,6 +229,7 @@ statement exposed for the scheduler Phase 6 adds.
 | `PROFILE_INVALID` | 400 | A field failed its rule; the message says which rule |
 | `INVALID_BODY` | 400 | Missing, unparseable, or containing unknown fields |
 | `INVALID_SESSION_ID` | 400 | The path segment is not a UUID |
+| `INVALID_ACCOUNT_ID` | 400 | The member path segment is not an account id |
 | `NOT_FOUND` | 404 | No such endpoint or session |
 | `PAYLOAD_TOO_LARGE` | 413 | Declared body over `MAX_REQUEST_BYTES` (1 MB) |
 | `INVALID_ROOM_CODE` | 400 | Not six characters from the code alphabet (also the answer for look-alikes) |

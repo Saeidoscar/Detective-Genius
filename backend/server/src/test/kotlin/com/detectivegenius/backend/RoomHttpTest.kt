@@ -444,7 +444,10 @@ class RoomHttpTest {
         val host = client.guest("host")
         val guest = client.guest("guest")
         val code = client.roomCode(host)
-        val hostAccount = json(client.room(host, code).bodyAsText()).members().first().text("accountId")
+        val hostAccount = json(client.room(host, code).bodyAsText())
+            .members()
+            .first { it.text("role") == "OWNER" }
+            .text("accountId")
         client.join(guest, code)
         val guestAccount = json(client.room(host, code).bodyAsText())
             .members()
@@ -503,11 +506,15 @@ class RoomHttpTest {
         assertEquals(HttpStatusCode.Conflict, join.status)
         assertEquals("ROOM_NOT_ACTIVE", errorCode(join))
 
-        // The host can still see what happened to their room.
+        // The host can still see what happened, because they were a member: the seat rows
+        // are kept on expiry so the answer is "expired", not "unknown".
         val view = client.room(host, code)
         assertEquals(HttpStatusCode.OK, view.status)
         assertEquals("EXPIRED", json(view.bodyAsText()).text("status"))
-        assertEquals(0L, database.scalarLong("SELECT count(*) FROM room_members WHERE left_at IS NULL"))
+        assertEquals("EXPIRED", database.roomStatus(code))
+        // But an expired room is not a room you are "in": it leaves the resume list, so it
+        // cannot count against the per-account limits either.
+        assertEquals(0, json(client.rooms(host).bodyAsText())["rooms"]!!.jsonArray.size)
     }
 
     @Test
