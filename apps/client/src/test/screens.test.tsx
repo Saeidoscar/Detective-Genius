@@ -111,10 +111,34 @@ describe('screens', () => {
     const user = userEvent.setup()
     useSession.setState({ screen: 'lobby', roomCode: lobbyView.roomCode, match: lobbyView })
     renderApp()
+    // Leaving is a two-tap decision by default (settings → "Confirm before
+    // leaving"), and the second tap is a labelled choice, not a timeout.
     await user.click(screen.getByRole('button', { name: /Back/ }))
+    expect(screen.getByText(/leave the case you are in/i)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Leave$/ }))
     expect(useSession.getState().screen).toBe('home')
     // Leaving is final: the rejoin offer goes too.
     expect(localStorage.getItem('dg:v2:resume')).toBeNull()
+  })
+
+  it('leaves on one tap when the player turned the guard off', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('dg:v2:settings', JSON.stringify({ confirmLeaveMatch: false }))
+    useSession.setState({ screen: 'lobby', roomCode: lobbyView.roomCode, match: lobbyView })
+    renderApp()
+
+    await user.click(screen.getByRole('button', { name: /Back/ }))
+    expect(useSession.getState().screen).toBe('home')
+  })
+
+  it('drops the hub hint when the player turned hints off', async () => {
+    const first = await renderApp()
+    expect(screen.getByText(/how to play/i)).toBeInTheDocument()
+    first.unmount()
+
+    localStorage.setItem('dg:v2:settings', JSON.stringify({ showTutorialHints: false }))
+    await renderApp()
+    expect(screen.queryByText(/how to play/i)).not.toBeInTheDocument()
   })
 
   it('says when the link to the host is degraded', () => {

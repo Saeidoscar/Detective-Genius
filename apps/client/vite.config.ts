@@ -36,9 +36,10 @@ export default defineConfig({
       ],
       // A floor, not a target: register item TEST-5 asks for a number to regress
       // against. Raise these when coverage rises; never lower them to go green.
-      // Measured 2026-12-17: 92.9 / 86.7 / 81.7 / 92.9. The floor sits a few
-      // points below so ordinary refactors do not fail the build, and a real
-      // regression does.
+      // Measured 2026-12-17, after the dossier screens were driven end to end in
+      // `test/dossier-ui` and `test/history-archive`: 94.2 / 85.1 / 83.3 / 94.2.
+      // The floor sits a point or two below so ordinary refactors do not fail the
+      // build, and a real regression does.
       thresholds: { statements: 90, branches: 84, functions: 78, lines: 90 },
     },
   },

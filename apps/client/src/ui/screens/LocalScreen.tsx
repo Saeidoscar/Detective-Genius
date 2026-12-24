@@ -5,6 +5,7 @@ import { leaveLocalGame, startLocalGame, type LocalPlayerSeed } from '../../stat
 import { useSession } from '../../state/session'
 import { BottomNav } from '../components/BottomNav'
 import { LanguageSwitch } from '../components/LanguageSwitch'
+import { LeaveMatchButton } from '../components/LeaveMatchButton'
 
 /**
  * Seating the table for a game on one device.
@@ -148,16 +149,13 @@ export function LocalScreen() {
         >
           {t('local_deal')}
         </button>
-        <button
-          type="button"
-          className="dg-btn dg-btn--ghost"
-          onClick={() => {
+        <LeaveMatchButton
+          label={t('local_back_home')}
+          onLeave={() => {
             leaveLocalGame()
             goHome()
           }}
-        >
-          {t('local_back_home')}
-        </button>
+        />
       </div>
 
       <BottomNav />

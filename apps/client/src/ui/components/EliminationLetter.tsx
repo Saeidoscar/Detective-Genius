@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { equippedAsset, readInventory } from '../../state/cosmetics'
+import { readProfile } from '../../state/profile'
 import type { HostView } from '../../transport/hostApi'
 
 /**
@@ -39,6 +41,15 @@ function alreadyRead(host: HostView): boolean {
 
 export function EliminationLetter({ host }: { readonly host: HostView }) {
   const { t } = useTranslation()
+  const inventory = readInventory()
+  const profile = readProfile()
+  // Paper and envelope are the player's own stationery: a verdict is the one
+  // document they keep, so it is written on the paper they chose. The seal never
+  // encodes anything — two players with the same style are not the same role.
+  const envelope = equippedAsset('envelope', inventory)
+  const paper = equippedAsset('letter-paper', inventory)
+  const signatureStyle = equippedAsset('signature-style', inventory)
+  const signatureEnabled = profile.signature.enabled && profile.signature.text.trim() !== ''
   const [dismissed, setDismissed] = useState(() => alreadyRead(host))
 
   if (!host.isEliminated || host.phase === 'FINISHED' || dismissed) return null
@@ -60,6 +71,8 @@ export function EliminationLetter({ host }: { readonly host: HostView }) {
     <article
       className="dg-verdict"
       data-testid="elimination-letter"
+      data-envelope={envelope}
+      data-paper={paper}
       role="region"
       aria-labelledby="verdict-title"
     >
@@ -70,6 +83,11 @@ export function EliminationLetter({ host }: { readonly host: HostView }) {
       <p className="dg-verdict__body">{t(`verdict_body_${suffix}`)}</p>
       <p className="dg-verdict__rule">{t(`verdict_rule_${suffix}`)}</p>
       <p className="dg-verdict__body">{t('verdict_after')}</p>
+      {signatureEnabled ? (
+        <p className="dg-verdict__signature" data-signature={signatureStyle}>
+          {profile.signature.text}
+        </p>
+      ) : null}
       <button type="button" className="dg-btn dg-btn--gold" onClick={close}>
         {t('verdict_dismiss')}
       </button>

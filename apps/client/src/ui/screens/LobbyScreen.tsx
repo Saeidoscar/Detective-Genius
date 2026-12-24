@@ -3,6 +3,7 @@ import { leaveLan, sendHostIntent } from '../../state/lanJoin'
 import { useSession } from '../../state/session'
 import { PlayerRow } from '../components/PlayerRow'
 import { LanguageSwitch } from '../components/LanguageSwitch'
+import { LeaveMatchButton } from '../components/LeaveMatchButton'
 
 export function LobbyScreen() {
   const { t } = useTranslation()
@@ -102,17 +103,16 @@ export function LobbyScreen() {
 
       <div className="dg-spacer" />
 
-      <button
-        type="button"
-        className="dg-btn dg-btn--ghost"
-        onClick={() => {
-          // Back means leave: the host is told, and the rejoin offer is dropped.
+      {/* Back means leave: the host is told, and the rejoin offer is dropped.
+          The guard the player chose is read by the button, at click time. */}
+      <LeaveMatchButton
+        label={t('btn_back')}
+        confirmLabel={t('leave_confirm_yes')}
+        onLeave={() => {
           leaveLan()
           goHome()
         }}
-      >
-        {t('btn_back')}
-      </button>
+      />
     </main>
   )
 }

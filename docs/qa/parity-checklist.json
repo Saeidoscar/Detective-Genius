@@ -1081,6 +1081,137 @@
       "status": "partial",
       "register": "CLI-3",
       "note": "The bar is back on the hub screens and hidden during a match, as in V1. V1’s third tab was the Clue Coin store, which is exempt (#33) and has no economy; V2 puts Settings there instead, so no tab is dead."
+    },
+    {
+      "id": "PROF-2",
+      "flow": "Cosmetics studio: portrait, frame, backdrop, letters, table talk, signature",
+      "kind": "v2-only",
+      "v1": {
+        "screens": [],
+        "evidence": []
+      },
+      "v2": {
+        "screens": [
+          "studio"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/StudioScreen.tsx"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/components/AvatarStudio.tsx"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/components/CosmeticPicker.tsx"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/state/cosmetics.ts"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/identity-overhaul.test.tsx",
+            "job": "React client"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/a11y.test.tsx",
+            "job": "React client"
+          }
+        ]
+      },
+      "status": "verified-ci",
+      "register": "PAR-1",
+      "note": "V1 had a flat avatar tray and no catalog. V2 keeps all 22 V1 avatar ids and their protocol meaning, and adds one cosmetic catalog in `state/cosmetics.ts` (frames, backdrops, titles, reaction sets, wallpapers, envelopes, letter papers, headwear, accessories, signature hands and emblems) with one metadata shape, an unlock reason per item, and an inventory that keeps a grant when a catalog loses the item and falls back to the category default when an equipped id disappears. `frame-phantom` is the one `future-store` item: visible, described, and impossible to equip, because no store exists. Everything here is local display only — no cosmetic is sent to another seat, and no cosmetic is read by the engine. The studio is a draft editor: a portrait is stored when it is worn, not when it is tapped. The screens are lazily imported, so none of this is in the launch payload."
+    },
+    {
+      "id": "Q-3",
+      "flow": "Question archive: named sets of exactly three, with JSON portability",
+      "kind": "v2-only",
+      "v1": {
+        "screens": [],
+        "evidence": []
+      },
+      "v2": {
+        "screens": [
+          "archive"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/ArchiveScreen.tsx"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/components/QuestionSetEditor.tsx"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/state/questionSets.ts"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/identity-overhaul.test.tsx",
+            "job": "React client"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/profile-settings.test.tsx",
+            "job": "React client"
+          }
+        ]
+      },
+      "status": "verified-ci",
+      "register": "PAR-1",
+      "note": "V1 kept one anonymous bank of three questions. V2 keeps the three-question contract (the host still rejects any other count) and makes the bank a set of named sets: create, edit, duplicate, archive, choose the default. Empty slots are preserved rather than compacted, a set with a gap or a repeat cannot be saved, and the last set cannot be deleted. Export writes `{format, schemaVersion, exportedAt, sets}`; import accepts only that shape, rejects a set that is not three string questions, counts what is already present, and always creates new sets — it never overwrites one. Authoring still submits through the existing host intent; the archive only decides what the form starts with (migration proven in `profile-settings.test.tsx`)."
+    },
+    {
+      "id": "HIST-1",
+      "flow": "Match record: versioned history, real statistics, JSON export and validated merge",
+      "kind": "v2-only",
+      "v1": {
+        "screens": [],
+        "evidence": []
+      },
+      "v2": {
+        "screens": [
+          "history"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/HistoryScreen.tsx"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/components/HistoryArchive.tsx"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/state/history.ts"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/state/dataExport.ts"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/identity-overhaul.test.tsx",
+            "job": "React client"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/profile-settings.test.tsx",
+            "job": "React client"
+          }
+        ]
+      },
+      "status": "verified-ci",
+      "register": "PAR-1",
+      "note": "V1 kept no per-match history; V2 kept a flat `{roomPin, at, won}` array capped at 50. Schema 2 is a versioned record carrying only what a finished `HostView` could verify: pin, moment, this seat's outcome, and — when published — player count, mode, winning side, duration and the name worn. v1 lines migrate in place (the winning side stays `unknown` because v1 never recorded it) and retention is a stated 200, exportable before it bites. Statistics (games, wins, losses, win rate, streaks, per-mode counts, average duration) are derived from the records and nothing else; an unknown outcome breaks a streak instead of extending it. Export is an explicit field-by-field allowlist and is tested as one; import validates the format and schema, refuses a record with no outcome, counts duplicates by match id, and flags everything it accepts as `imported` so it is never presented as a verified result. The Android share sheet path itself has not been exercised on a device (PAR-1)."
     }
   ]
 }

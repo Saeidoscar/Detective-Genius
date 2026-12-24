@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { formatNumber } from '../../i18n/format'
 import { useLanguage } from '../../i18n/useLanguage'
+import { equippedAsset, readInventory } from '../../state/cosmetics'
 import { useSession } from '../../state/session'
 import type { HostView } from '../../transport/hostApi'
 
@@ -25,6 +26,9 @@ import type { HostView } from '../../transport/hostApi'
 export function JokerLetter({ host }: { host: HostView }) {
   const { t } = useTranslation()
   const language = useLanguage()
+  const inventory = readInventory()
+  const envelope = equippedAsset('envelope', inventory)
+  const paper = equippedAsset('letter-paper', inventory)
   const readLetters = useSession((state) => state.readLetters)
   const setLetterFolded = useSession((state) => state.setLetterFolded)
 
@@ -48,7 +52,12 @@ export function JokerLetter({ host }: { host: HostView }) {
   }
 
   return (
-    <section className="dg-panel dg-letter" aria-labelledby="joker-letter-heading">
+    <section
+      className="dg-panel dg-letter"
+      data-envelope={envelope}
+      data-paper={paper}
+      aria-labelledby="joker-letter-heading"
+    >
       <p className="dg-eyebrow">{t('joker_letter_eyebrow')}</p>
       <h2 className="dg-heading dg-letter__title" id="joker-letter-heading">
         {t('joker_letter_title')}

@@ -4,6 +4,7 @@ import { isLanJoinEnabled } from '../../config'
 import { joinHostRoom } from '../../state/lanJoin'
 import { leaveLocalGame } from '../../state/localGame'
 import { readProfile } from '../../state/profile'
+import { readSettings } from '../../state/settings'
 import { clearResume, readResume, type ResumeRecord } from '../../state/resume'
 import { useSession } from '../../state/session'
 import { BottomNav } from '../components/BottomNav'
@@ -18,6 +19,10 @@ export function HomeScreen() {
   const connectionError = useSession((s) => s.connectionError)
   // The profile is where a call-sign is chosen once; the join form starts there.
   const [profile] = useState(() => readProfile())
+  // Read once per mount, the way the rest of the hub reads its stores: coming
+  // back from settings is a fresh mount, so the switch takes effect with no
+  // subscription and no second source of truth.
+  const [hints] = useState(() => readSettings().showTutorialHints)
   const [address, setAddress] = useState('')
   const [pin, setPin] = useState('')
   const [nickname, setNickname] = useState(profile.nickname)
@@ -65,7 +70,7 @@ export function HomeScreen() {
       </header>
       <hr className="dg-rule" />
 
-      <p className="dg-muted">{t('home_how_to_play')}</p>
+      {hints ? <p className="dg-muted">{t('home_how_to_play')}</p> : null}
 
       {/*
         V1's three mode cards, kept as the hub's shape. What each one can honestly

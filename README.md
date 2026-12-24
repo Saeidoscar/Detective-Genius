@@ -105,8 +105,9 @@ is one edit in one language.
 
 ## Languages and type
 
-- English and Persian, complete and identical: **737 translation keys** per language, same key
-  set, and `language.test.tsx` fails if a screen renders a single string in the wrong language.
+- English and Persian, complete and identical: **1103 translation keys** per language, same key
+  set — including every cosmetic's name, asserted against the catalog itself — and
+  `language.test.tsx` fails if a screen renders a single string in the wrong language.
 - Persian is RTL throughout, written in a colloquial-but-standard register (one voice, `تو`,
   house vocabulary پرونده / معمّا / مُهر / نامهٔ شخصی) and enforced by `src/test/persian.test.ts`:
   half-spaces, verb forms, digits and punctuation are checked, not left to taste.
@@ -139,15 +140,18 @@ app that never shipped — the runtime is a WebView — so `gradle :app:assemble
 cd apps/client
 npm ci
 npm run dev          # Vite dev server (web build; no multiplayer, ADR-0009)
-npm test             # 204 tests, 22 files, 1 deliberately skipped live-host test
+npm test             # 239 tests, 23 files, 1 deliberately skipped live-host test
 npm run build        # strict typecheck + production bundle + precache manifest
 npm run check:shell  # package id, cleartext policy, no committed keys
 npm run check:pwa    # manifest, icons, no API caching
 node scripts/check-budget.mjs
 ```
 
-Current size: **126.4 KB gzipped** of an initial budget of 150 KB, of which the lazy-loaded engine
-is 44.5 KB (budget 60 KB) and the stylesheet 6.3 KB.
+Current size: **148.6 KB gzipped** of a launch budget of 150 KB. The five hub screens (the dossier,
+the studio, the question archive, the record and settings) are lazily imported and cost 14.4 KB
+together against their own 40 KB budget; the lazy engine chunk is 44.5 KB of its 60 KB; the
+stylesheet is 8.9 KB. `scripts/check-budget.mjs` reports the three separately, because they are
+three different promises.
 
 ### Suites, parity and the release guard
 
@@ -176,7 +180,7 @@ in CI.
 ## Repository guide
 
 ```
-apps/client/        V2 React + TypeScript client (11 screens, 2 locales, PWA + Capacitor shell)
+apps/client/        V2 React + TypeScript client (14 screens, 2 locales, PWA + Capacitor shell)
 app/               V1 Android app: WebView host, JS bridge, the frozen index.html (ships today)
 packages/engine-core/  Canonical Kotlin Multiplatform rules, DTOs and tests — the only rules
 networking/        LAN host/client transport (Ktor-free HTTP) and its suite
@@ -198,6 +202,7 @@ and `git show` if you want the original text back.
 |---|---|
 | What are the rules, exactly? | [`docs/gameplay/CANONICAL_RULES.md`](docs/gameplay/CANONICAL_RULES.md) · [`RULE_CHANGELOG.md`](docs/gameplay/RULE_CHANGELOG.md) |
 | What does V2 do versus V1? | [`docs/qa/PARITY_MATRIX.md`](docs/qa/PARITY_MATRIX.md) (generated) · [`PARITY_RUNBOOK.md`](docs/qa/PARITY_RUNBOOK.md) |
+| What is the profile / dossier system? | [`docs/product/IDENTITY_SYSTEM.md`](docs/product/IDENTITY_SYSTEM.md) |
 | What is still broken? | [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) |
 | What must the owner do? | [`docs/OWNER_ACTIONS.md`](docs/OWNER_ACTIONS.md) |
 | How is it built? | [`docs/architecture/BUILD.md`](docs/architecture/BUILD.md) · [`SYSTEM_OVERVIEW.md`](docs/architecture/SYSTEM_OVERVIEW.md) · [`docs/architecture/decisions/`](docs/architecture/decisions) |

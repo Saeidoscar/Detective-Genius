@@ -18,6 +18,8 @@ export type Screen =
   | 'profile'
   | 'settings'
   | 'local'
+  /** The dossier's three sub-screens: customization, question archive, record. */
+  | 'studio' | 'archive' | 'history'
   | 'lobby' | 'questions' | 'answering' | 'investigation' | 'table' | 'finished'
 
 /**
@@ -61,8 +63,8 @@ interface SessionState {
   setLanguageChoice: (language: Language) => void
   goToLobby: (roomCode: string, nickname: string) => void
   goHome: () => void
-  /** Hub navigation (bottom bar). Never used to leave a live match. */
-  goTo: (screen: 'home' | 'profile' | 'settings') => void
+  /** Hub navigation (bottom bar and the dossier's own links). */
+  goTo: (screen: 'home' | 'profile' | 'settings' | 'studio' | 'archive' | 'history') => void
   setMatch: (match: MatchView) => void
   setHost: (host: HostView) => void
   pushEvents: (events: readonly HostEvent[]) => void
