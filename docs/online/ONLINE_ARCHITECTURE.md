@@ -232,7 +232,7 @@ guess which contract it is talking to (`plan §4.3`).
 
 | Claim | Evidence |
 |---|---|
-| Every criterion is a test, against a real PostgreSQL and the real engine | CI run `__RUN__`, job `Backend (Ktor + PostgreSQL)`: **__CASES__ cases, 0 failed, 0 skipped** in __FILES__ report files |
+| Every criterion is a test, against a real PostgreSQL and the real engine | CI run `51674723419`, job `Backend (Ktor + PostgreSQL)`: **123 cases, 0 failed, 0 skipped** in 9 report files (`AppConfigTest` 15, `ServerHttpTest` 11, `DatabaseMigrationTest` 5, `TokensAndRulesTest` 16, `AuthHttpTest` 26, `RoomCodesTest` 10, `RoomHttpTest` 25, `MatchModelTest` 8, `MatchHttpTest` 7) |
 | The engine's rules decide who may start | `MatchModelTest.the engine refuses a table that is too small, odd, or not ready` (three refusals, no database) and `MatchHttpTest.only the host may start…` (`"At least 4 players required."` is the response body) |
 | A table that is not all-ready is refused for that reason | `MatchHttpTest.an unready table is refused with the readiness rule` |
 | Four ready seats start a match, once | `MatchHttpTest.four ready seats start a match, and the room records it` — 201, room `IN_PROGRESS`, `protocol_version = 2` from the engine, `engine_version` = the build, `current_match_id` set, a second start is `MATCH_ALREADY_STARTED` |
