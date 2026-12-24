@@ -156,8 +156,10 @@ class RoundClockTest {
             val view = json(match(seat, code).bodyAsText())["view"]!!.jsonObject
             val pending = view["assignedQuestionsToAnswer"] as List<*>
             assertEquals(3, pending.size)
+            // These entries come from a JSON body, so their values are JsonElements — not the
+            // Kotlin `Map<String, Any?>` the in-process tests read from `MatchView.body`.
             val answers = pending.joinToString(",") { entry ->
-                val id = (entry as Map<*, *>)["id"] as String
+                val id = (entry as JsonObject)["id"]!!.jsonPrimitive.content
                 "\"$id\":\"an answer to $id\""
             }
             val response = intent(seat, code, """{"type":"SUBMIT_ANSWERS","answers":{$answers}}""")

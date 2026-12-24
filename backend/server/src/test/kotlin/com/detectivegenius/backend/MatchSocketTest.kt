@@ -303,7 +303,11 @@ class MatchSocketTest {
             // engine's own blinding, not a transport filter.
             val seats = view["players"] as List<*>
             assertEquals(4, seats.size)
-            assertTrue(seats.all { (it as Map<*, *>)["role"] == "DETECTIVE" })
+            // JSON, so each entry is a JsonObject: compare the primitive, not the element.
+            assertTrue(
+                seats.all { (it as JsonObject)["role"]!!.jsonPrimitive.content == "DETECTIVE" },
+                "a live match shows every seat as a detective",
+            )
 
             sendFrame("""{"type":"INTENT","intent":${questions("host over the socket")}}""")
             val afterIntent = nextOfType("STATE", "socket intent")
