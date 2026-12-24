@@ -1,6 +1,11 @@
 plugins {
-    alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.kotlin.serialization)
+    // Pinned to the Kotlin version `packages/engine-core` already puts on this
+    // build's plugin classpath (it declares `kotlin("multiplatform") version
+    // "2.5.0"` directly). Requesting the catalog's 2.0.0 here made Gradle refuse the
+    // build: "the plugin is already on the classpath with an unknown version".
+    // One Kotlin version for the JVM modules, chosen by the module that already set it.
+    kotlin("jvm") version "2.5.0"
+    kotlin("plugin.serialization") version "2.5.0"
     application
 }
 

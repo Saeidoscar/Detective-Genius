@@ -170,9 +170,10 @@ jobs:
           set -e
           tail -n 60 /tmp/backend-build.log
           if [ "$status" -ne 0 ]; then
-            grep -m 10 -E "^e: |^FAILURE:|What went wrong|Could not resolve|Could not find|error:|Caused by" /tmp/backend-build.log \
-              | head -10 \
-              | while IFS= read -r line; do echo "::error::${line}"; done
+            {
+              grep -m 8 -E "^e: |FAILURE:|Could not resolve|Could not find|Caused by" /tmp/backend-build.log || true
+              grep -A 4 "What went wrong" /tmp/backend-build.log || true
+            } | head -14 | while IFS= read -r line; do echo "::error::${line}"; done
             exit "$status"
           fi
 
