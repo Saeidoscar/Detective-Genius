@@ -65,8 +65,7 @@ data class MetaResponse(
  *
  * The internet API lives under `/api/v1/` on purpose: the LAN host's `/api/v2/...`
  * routes keep their meaning, and a client is never asked to guess which contract it
- * is talking to (plan §4.3). (Written without a trailing asterisk: inside a KDoc
- * block comment, `/*` opens a nested comment and the file stops compiling.) No environment name, no hostname, no build path.
+ * is talking to (plan §4.3). No environment name, no hostname, no build path.
  */
 fun Route.metaRoutes(config: AppConfig) {
     get("/api/v1/meta") {
