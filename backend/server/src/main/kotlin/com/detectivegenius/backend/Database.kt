@@ -52,10 +52,14 @@ class Database(private val config: DatabaseConfig) : AutoCloseable {
         .load()
 
     fun migrate(): MigrationOutcome {
-        val result = flyway().migrate()
-        val version = result.targetSchemaVersion ?: "none"
-        logger.info("flyway: {} migration(s) applied, schema now {}", result.migrationsExecuted, version)
-        return MigrationOutcome(applied = result.migrationsExecuted, currentVersion = version)
+        val flyway = flyway()
+        val result = flyway.migrate()
+        // Not `result.targetSchemaVersion`: on a no-op migrate it is null, which read
+        // as "no schema" in the first CI run against a real database. Ask Flyway what
+        // it applied instead of reporting what the call returned.
+        val current = flyway.info().current()?.version?.version ?: "none"
+        logger.info("flyway: {} migration(s) applied, schema now {}", result.migrationsExecuted, current)
+        return MigrationOutcome(applied = result.migrationsExecuted, currentVersion = current)
     }
 
     fun probe(): ProbeResult {

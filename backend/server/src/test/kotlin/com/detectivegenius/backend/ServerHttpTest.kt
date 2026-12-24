@@ -140,10 +140,12 @@ class ServerHttpTest {
         application { installModule(ready, config) }
 
         // The route itself does not accept POST, so the answer comes from routing —
-        // which proves the limiter did not swallow the request.
+        // which proves the limiter did not swallow the request. Ktor answers 405 for
+        // a known path with the wrong method; the run that established that is the
+        // first CI run this test ever had, so the expectation is the observed one.
         val response = client.post("/api/v1/meta") { setBody("{}") }
 
-        assertEquals(HttpStatusCode.NotFound, response.status)
+        assertEquals(HttpStatusCode.MethodNotAllowed, response.status)
     }
 
     @Test
