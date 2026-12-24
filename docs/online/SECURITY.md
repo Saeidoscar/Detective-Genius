@@ -85,7 +85,26 @@ write down. The threat this design does **not** address is a code leaked to a th
 party: they can join if there is a seat — which is why the host can remove them, and why
 Phase 6's live view shows every join.
 
+## The Joker's answer key never leaves the server
+
+Phase 4 is where a projection stops being hypothetical: `EngineMatch` renders
+`createClientView` through `WireEncoding.encodeView`, and the transport's only job is to turn
+that map into JSON. Two consequences worth stating:
+
+- the Joker-only fields are **omitted**, not nulled, for everyone else — so a detective's
+  payload cannot even tell that the field exists (`WireEncoding` writes them inside
+  `if (view.isJoker)`);
+- the field that *is* per-player (`isJoker`) comes from the engine's own view, and the player
+  id that selects the view comes from the session. There is no request body field that can
+  change whose view is rendered.
+
+The full answer key (`jokerCompleteDatabase`) is now a live value inside the backend process.
+That raises the bar for what may be logged: audit metadata for `match.started` carries the
+match id, the room code, the seat count and both versions — never a snapshot, never a player's
+hand, never the key.
+
 ## Input, output and SQL
+
 
 
 - Every statement is parameterised; a nickname that reads like SQL is stored as a nickname,
@@ -108,7 +127,8 @@ Phase 6's live view shows every join.
   `session.revoked`, `session.reuse_detected`, `profile.updated`, and Phase 3's
   `room.created`, `room.joined`, `room.left`, `room.cancelled`, `room.member_removed`.
   It is not a second copy of the profile: field *names* only, never values, and room
-  metadata is the code and the seat counts, never a token.
+  metadata is the code and the seat counts, never a token; Phase 4 adds `match.started` and
+  `match.abandoned`, with the match id and a reason string.
 
 ## Deferred, and why
 
@@ -134,10 +154,10 @@ Phase 6's live view shows every join.
 | SQL injection strings are treated as data | ✅ Phase 2 |
 | No bearer token in a database column, log or body | ✅ Phase 2 |
 | Player A cannot read Player B's private view | ⏳ Phase 6 (no private view exists yet) |
-| Ordinary detective cannot obtain the Joker database | ⏳ Phase 4–5 |
-| Cannot submit an intent for another player | ⏳ Phase 4 |
+| Ordinary detective cannot obtain the Joker database | ✅ Phase 4 for the projection — `MatchHttpTest.each player reads their own view…` asserts a detective's payload does not name `jokerLetter` or `jokerCompleteDatabase`; Phase 5 must keep that true once intents and snapshots exist |
+| Cannot submit an intent for another player | ✅ Phase 4 for reads: no route takes a player id, so a caller can only read the seat the session belongs to (`MatchHttpTest.each player reads their own view…`); intents arrive in Phase 5 with the same rule |
 | Player outside a room cannot subscribe to its events | ⏳ Phase 6 |
 | Room code alone cannot authorize membership | ⏳ Phase 3 |
 | Private message is not broadcast to others | ⏳ Phase 6 |
-| Client cannot forge a winner | ⏳ Phase 4–5 |
+| Client cannot forge a winner | ⏳ Phase 5 (no intents yet; the winner is the engine's field and is never read from a request) |
 | Replayed idempotency key applies once | ⏳ Phase 5 |

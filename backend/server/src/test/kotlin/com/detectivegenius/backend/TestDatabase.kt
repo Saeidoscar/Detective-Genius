@@ -46,8 +46,11 @@ internal object TestDatabase {
             connection.createStatement().use { statement ->
                 // Phase 3's tables included: a test that leaves a room behind would make
                 // the next one's capacity assertions lie.
+                // `matches` is listed even though `rooms` cascades to it: a reader should not
+                // have to reason about cascade order to know what a fresh test starts from.
                 statement.execute(
-                    "TRUNCATE audit_events, room_members, rooms, auth_sessions, player_profiles, accounts CASCADE",
+                    "TRUNCATE audit_events, matches, room_members, rooms, auth_sessions, " +
+                        "player_profiles, accounts CASCADE",
                 )
             }
         }
@@ -57,6 +60,14 @@ internal object TestDatabase {
     fun close() {
         shared?.close()
         shared = null
+    }
+}
+
+/** A single text value from a query, or `null` when the query returned no row. */
+internal fun Database.string(sql: String, vararg parameters: Any?): String? = withConnection { connection ->
+    connection.prepareStatement(sql).use { statement ->
+        parameters.forEachIndexed { index, value -> statement.setObject(index + 1, value) }
+        statement.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
     }
 }
 

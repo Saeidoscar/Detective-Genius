@@ -35,7 +35,7 @@ class DatabaseMigrationTest {
 
         Database(assertNotNull(config)).use { database ->
             val first = database.migrate()
-            assertEquals("3", first.currentVersion, "Phase 3 is the current schema version")
+            assertEquals("4", first.currentVersion, "Phase 4 is the current schema version")
 
             // Readiness is derived from the schema, not from a flag set at boot.
             val probe = database.probe()
@@ -45,17 +45,17 @@ class DatabaseMigrationTest {
             // Running again is a no-op: migrations are versioned, not re-applied.
             val second = database.migrate()
             assertEquals(0, second.applied)
-            assertEquals("3", second.currentVersion)
+            assertEquals("4", second.currentVersion)
 
             val tables = tablesIn(config)
             assertTrue(
                 tables.containsAll(
                     setOf(
                         "accounts", "player_profiles", "auth_sessions", "audit_events",
-                        "rooms", "room_members", "flyway_schema_history",
+                        "rooms", "room_members", "matches", "flyway_schema_history",
                     ),
                 ),
-                "expected the Phase 1–3 tables, found: $tables",
+                "expected the Phase 1–4 tables, found: $tables",
             )
         }
     }
@@ -255,6 +255,107 @@ class DatabaseMigrationTest {
                 statement.execute(
                     "DELETE FROM accounts WHERE id IN ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2')",
                 )
+            }
+        }
+    }
+
+    @Test
+    fun `the match schema allows one running match per room and refuses a self-contradicting row`() {
+        val config = configOrNull()
+        assumeTrue(config != null, "no PostgreSQL configured; set DATABASE_URL/USER/PASSWORD to run this")
+
+        Database(assertNotNull(config)).use { it.migrate() }
+
+        DriverManager.getConnection(config!!.url, config.user, config.password).use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute(
+                    """
+                    INSERT INTO accounts (id, is_guest, status) VALUES
+                        ('00000000-0000-0000-0000-0000000000b1', true, 'active')
+                    ON CONFLICT (id) DO NOTHING
+                    """.trimIndent(),
+                )
+                statement.execute("DELETE FROM matches WHERE room_id IN (SELECT id FROM rooms WHERE code = 'ZQ7XM2')")
+                statement.execute("DELETE FROM rooms WHERE code = 'ZQ7XM2'")
+                statement.execute(
+                    """
+                    INSERT INTO rooms (
+                        id, code, owner_account_id, status, visibility, capacity,
+                        protocol_version, created_at, updated_at, expires_at
+                    ) VALUES (
+                        '00000000-0000-0000-0000-0000000000c1', 'ZQ7XM2',
+                        '00000000-0000-0000-0000-0000000000b1', 'WAITING', 'CODE', 6, 1,
+                        now(), now(), now() + interval '2 hours'
+                    )
+                    """.trimIndent(),
+                )
+            }
+
+            fun insertMatch(
+                id: String,
+                status: String = "IN_PROGRESS",
+                endedAt: String? = null,
+                reason: String? = null,
+            ) = runCatching {
+                connection.prepareStatement(
+                    """
+                    INSERT INTO matches (
+                        id, room_id, status, protocol_version, engine_version, seats,
+                        started_at, updated_at, ended_at, end_reason
+                    ) VALUES (
+                        CAST(? AS uuid), '00000000-0000-0000-0000-0000000000c1', ?, 2, 'test',
+                        '{}'::jsonb, now(), now(), CAST(? AS timestamptz), ?
+                    )
+                    """.trimIndent(),
+                ).use { statement ->
+                    statement.setString(1, id)
+                    statement.setString(2, status)
+                    statement.setString(3, endedAt)
+                    statement.setString(4, reason)
+                    statement.executeUpdate()
+                }
+            }
+
+            fun expect(label: String, expectedSuccess: Boolean, attempt: Result<Int>) {
+                assertEquals(
+                    expectedSuccess,
+                    attempt.isSuccess,
+                    "$label: ${attempt.exceptionOrNull()?.message ?: "accepted"}",
+                )
+            }
+
+            expect("a running match", true, insertMatch("00000000-0000-0000-0000-0000000000d1"))
+            // One running match per room, enforced by the partial unique index.
+            expect("a second running match in the same room", false, insertMatch("00000000-0000-0000-0000-0000000000d2"))
+            // A match that is over must say when, and a running one must not.
+            expect(
+                "a running match with an end time",
+                false,
+                insertMatch("00000000-0000-0000-0000-0000000000d3", endedAt = "2026-01-01T00:00:00Z", reason = "done"),
+            )
+            expect(
+                "an abandoned match with no end time",
+                false,
+                insertMatch("00000000-0000-0000-0000-0000000000d4", status = "ABANDONED"),
+            )
+
+            // The room may name a match; it may not name a match that does not exist.
+            val danglingPointer = runCatching {
+                connection.createStatement().use { statement ->
+                    statement.execute(
+                        "UPDATE rooms SET current_match_id = '00000000-0000-0000-0000-0000000000ff' WHERE code = 'ZQ7XM2'",
+                    )
+                }
+            }
+            assertTrue(
+                danglingPointer.isFailure,
+                "rooms.current_match_id must be a real match or null",
+            )
+
+            connection.createStatement().use { statement ->
+                statement.execute("DELETE FROM matches WHERE room_id = '00000000-0000-0000-0000-0000000000c1'")
+                statement.execute("DELETE FROM rooms WHERE code = 'ZQ7XM2'")
+                statement.execute("DELETE FROM accounts WHERE id = '00000000-0000-0000-0000-0000000000b1'")
             }
         }
     }

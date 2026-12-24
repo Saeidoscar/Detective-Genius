@@ -47,6 +47,14 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.logback.classic)
 
+    /*
+     * The canonical rules (Phase 4). Consumed from `packages/engine-core` through the
+     * composite build in `backend/settings.gradle.kts`; nothing about the game is
+     * re-implemented here. Same Kotlin 2.5.0 compiler on both sides, which is why this is a
+     * substitution and not a version bridge.
+     */
+    implementation("com.detectivegenius:engine-core")
+
     implementation(libs.hikari)
     implementation(libs.postgresql)
     implementation(libs.flyway.core)

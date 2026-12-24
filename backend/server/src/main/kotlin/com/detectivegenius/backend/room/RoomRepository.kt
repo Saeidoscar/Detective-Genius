@@ -81,6 +81,18 @@ class RoomRepository {
         }
     }
 
+    /** Points a room at the match that is now running in it (Phase 4). */
+    fun setCurrentMatch(connection: Connection, roomId: UUID, matchId: UUID, now: Instant) {
+        connection.prepareStatement(
+            "UPDATE rooms SET current_match_id = ?, updated_at = ? WHERE id = ?",
+        ).use { statement ->
+            statement.setObject(1, matchId)
+            statement.setObject(2, timestamp(now))
+            statement.setObject(3, roomId)
+            statement.executeUpdate()
+        }
+    }
+
     /** WAITING rooms past their expiry become EXPIRED. Returns how many. */
     fun expireWaitingRooms(connection: Connection, now: Instant): Int =
         connection.prepareStatement(

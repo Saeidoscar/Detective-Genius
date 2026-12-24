@@ -1,8 +1,8 @@
 # Online API
 
-**Status:** Phase 3. Identity and rooms exist over HTTP; matches (Phases 4–6) and the
-WebSocket transport (Phase 6) are not built, and this file says nothing about them
-beyond where they will live. Base path is `/api/v1`; the LAN host's `/api/v2` is a
+**Status:** Phase 4. Identity, rooms and the start of a match exist over HTTP; match
+intents (Phase 5) and the WebSocket transport (Phase 6) are not built, and this file says
+nothing about them beyond where they will live. Base path is `/api/v1`; the LAN host's `/api/v2` is a
 different contract and is documented in `docs/architecture/`.
 
 ## Conventions
@@ -199,9 +199,9 @@ information a client should be told, not have hidden.
 { "ready": true }
 ```
 
-`200` with the room view. A member's own ready flag; the host's is refused (a host who
-is also a player would need two flags to say one thing). Persisted, so a restart keeps
-it and the host's screen still shows who is ready.
+`200` with the room view. A member's own ready flag, the host's included — the host
+plays a seat like anybody else, and the engine's start rule counts every seat. Persisted,
+so a restart keeps it and the host's screen still shows who is ready.
 
 ### `DELETE /api/v1/rooms/{code}/members/{accountId}`
 
@@ -217,6 +217,58 @@ room operation first runs one indexed `UPDATE` that marks waiting rooms past
 `expires_at` as `EXPIRED`, so there is no timer to miss, no scheduler to be down, and
 a restart cannot leave a room waiting forever. `RoomService.sweepExpired` is the same
 statement exposed for the scheduler Phase 6 adds.
+
+## Matches
+
+Starting is a room action, and the rules are the engine's: at least 4 seats, an **even**
+number of seats, and every seat ready (`ValidationRules.canStartGame`). A refusal carries
+the engine's own sentence, because a paraphrase here would be a second rule set.
+
+### `POST /api/v1/rooms/{code}/start`
+
+Host only. `201 Created`:
+
+```json
+{ "matchId": "…", "playerId": "<yours>", "view": { "phase": "QUESTION_CREATION", … } }
+```
+
+`view` is `WireEncoding.encodeView` — the engine's per-player allowlist, converted to JSON
+and passed through unchanged. Nothing is added by the transport, which is why a detective's
+payload does not contain `jokerLetter` or `jokerCompleteDatabase`: those keys are only ever
+written for the Joker.
+
+Refusals: `403 MATCH_FORBIDDEN` (not the host), `409 MATCH_NOT_STARTABLE` (the engine's
+reason, verbatim), `409 MATCH_ALREADY_STARTED`, `409 ROOM_NOT_ACTIVE`, `404 ROOM_NOT_FOUND`.
+The room moves `WAITING → IN_PROGRESS` and records the match in `rooms.current_match_id`.
+
+### `GET /api/v1/rooms/{code}/match`
+
+The caller's own projection: `{ "matchId", "playerId", "view" }`. There is **no** route that
+takes a player id, so "read another player's view" is not a check that can be forgotten —
+the id comes from the session.
+
+`404 ROOM_NOT_FOUND` for a non-member (the same answer an unknown code gets),
+`404 MATCH_NOT_FOUND` when nothing has started, `409 MATCH_NOT_ACTIVE` when the match is
+over, and `409 MATCH_UNAVAILABLE` when the match cannot be resumed — see below.
+
+### `POST /api/v1/rooms/{code}/match/abandon`
+
+Host only, `204`. Ends the match (`ABANDONED`) and finishes the room in one transaction.
+This exists because Phase 4 matches have no natural ending yet: Phase 5 adds intents,
+rounds and winners, and this route is what keeps a room from being unclosable in the
+meantime.
+
+### What a restart does, and why it says so
+
+A match lives in the process that started it. The database records that it started, which
+seats were in it, which protocol and engine version started it — but **not** the engine's
+state: the snapshot codec arrives in Phase 5, and a JSON column nothing can read back would
+be a promise rather than a recovery.
+
+So after a restart, the first read of that match closes it (`ABANDONED`,
+`end_reason = server_restart`), finishes the room, and answers `409 MATCH_UNAVAILABLE`. A
+player sees an end, not a room that hangs. When Phase 5 lands, this branch becomes a
+restore, and `end_reason` is what tells the two histories apart.
 
 ## Error codes
 
@@ -240,6 +292,12 @@ statement exposed for the scheduler Phase 6 adds.
 | `TOO_MANY_ROOMS` | 409 | The per-account owned/joined ceiling |
 | `INVALID_ROOM` | 400 | A room field failed its rule (capacity outside 4–20, malformed body) |
 | `UNSUPPORTED` | 400 | A documented field the phase does not implement, e.g. `PUBLIC` |
+| `MATCH_FORBIDDEN` | 403 | The host's action, attempted by a player |
+| `MATCH_NOT_FOUND` | 404 | Nothing has started in that room |
+| `MATCH_NOT_STARTABLE` | 409 | The engine refused the table; its sentence is the message |
+| `MATCH_ALREADY_STARTED` | 409 | One match per room at a time |
+| `MATCH_NOT_ACTIVE` | 409 | The match is over |
+| `MATCH_UNAVAILABLE` | 409 | The match cannot be resumed in this process (a restart) |
 | `INTERNAL` | 500 | The server failed; the message carries a request id, nothing else |
 
 `SESSION_INVALID` and `SESSION_EXPIRED` are the only two distinctions a client gets,
