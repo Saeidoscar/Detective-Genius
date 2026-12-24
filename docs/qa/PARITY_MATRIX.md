@@ -152,7 +152,7 @@ node scripts/check-parity.mjs --write
 - No phantom screen: every V2 screen in `App.tsx` has a component and a row.
 - No phantom evidence: every cited path and CI job exists.
 - No unsupported claim: "parity" requires a recorded device run; "verified-ci" requires a CI job.
-- Both corpora identical: 1103 keys in en, 1103 in fa.
+- Both corpora identical: 1106 keys in en, 1106 in fa.
 - Rules implementations: 2 (packages/engine-core (canonical); app/src/main/assets/www/index.html (V1, frozen)).
   The V1 copy is counted debt: it disappears with the legacy move, and this number must become 1.
 
