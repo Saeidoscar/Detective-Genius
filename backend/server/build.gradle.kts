@@ -43,6 +43,8 @@ dependencies {
     implementation(libs.ktor.server.default.headers)
     implementation(libs.ktor.server.status.pages)
     implementation(libs.ktor.server.cors)
+    /* Phase 6: the socket. Same Ktor version as the rest, from the one catalog. */
+    implementation(libs.ktor.server.websockets)
 
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.logback.classic)
@@ -62,6 +64,7 @@ dependencies {
 
     testImplementation(kotlin("test"))
     testImplementation(libs.ktor.server.test.host)
+    testImplementation(libs.ktor.client.websockets)
     testImplementation(libs.kotlinx.coroutines.core)
 }
 

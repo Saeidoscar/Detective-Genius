@@ -42,6 +42,13 @@ class MatchRepository {
             statement.executeQuery().use { rows -> if (rows.next()) rows.toMatch() else null }
         }
 
+    /** One match by id — what a clock tick and a socket push need, without a room code. */
+    fun findById(connection: Connection, matchId: UUID): MatchRecord? =
+        connection.prepareStatement("$COLUMNS WHERE id = ?").use { statement ->
+            statement.setObject(1, matchId)
+            statement.executeQuery().use { rows -> if (rows.next()) rows.toMatch() else null }
+        }
+
     /** The most recent match in this room, whatever its state. */
     fun latestByRoom(connection: Connection, roomId: UUID): MatchRecord? =
         connection.prepareStatement("$COLUMNS WHERE room_id = ? ORDER BY started_at DESC LIMIT 1").use { statement ->

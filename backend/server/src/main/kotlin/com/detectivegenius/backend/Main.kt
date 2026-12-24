@@ -5,9 +5,18 @@ import com.detectivegenius.backend.auth.AuthSurface
 import com.detectivegenius.backend.auth.RateLimiter
 import com.detectivegenius.backend.match.MatchService
 import com.detectivegenius.backend.match.MatchSurface
+import com.detectivegenius.backend.realtime.MatchHub
+import com.detectivegenius.backend.realtime.MatchSocket
+import com.detectivegenius.backend.realtime.RealtimeSettings
+import com.detectivegenius.backend.realtime.RealtimeSurface
+import com.detectivegenius.backend.realtime.RoundClock
 import com.detectivegenius.backend.room.RoomService
 import com.detectivegenius.backend.room.RoomSurface
 import io.ktor.server.engine.embeddedServer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import io.ktor.server.netty.Netty
 import org.slf4j.LoggerFactory
 import kotlin.system.exitProcess
@@ -78,16 +87,48 @@ fun main() {
         )
     }
 
+    // The socket's registry comes first: the match service nudges it after every accepted
+    // mutation, and the socket route reads from it. One instance, one process (see ONL-5).
+    val hub = MatchHub()
+    val realtimeSettings = RealtimeSettings(
+        // A socket frame is a small JSON object; the HTTP cap is the ceiling, not the target.
+        maxFrameBytes = config.maxRequestBytes.coerceAtMost(64L * 1024),
+        maxFrameChars = config.maxRequestBytes.coerceAtMost(64L * 1024).toInt(),
+        // The clock runs in production and not in tests: a test that wants a tick asks for one.
+        clockInterval = java.time.Duration.ofSeconds(5),
+    )
+
     // Matches need rooms and identity, and they carry the build version so a future resume
     // can refuse a snapshot written by another engine build.
-    val matchSurface = roomSurface?.let { _ ->
+    val matchService = roomSurface?.let { _ ->
+        MatchService(
+            database = requireNotNull(database),
+            engineVersion = config.buildVersion,
+            events = hub,
+        )
+    }
+    val matchSurface = matchService?.let { service ->
         MatchSurface(
-            service = MatchService(
-                database = requireNotNull(database),
-                engineVersion = config.buildVersion,
-            ),
+            service = service,
             auth = requireNotNull(authSurface).service,
         )
+    }
+
+    // The round clock's scope outlives any single request; it is cancelled with the process,
+    // after the server stops taking connections.
+    val realtimeScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val realtimeSurface = matchService?.let { service ->
+        RealtimeSurface(
+            socket = MatchSocket(
+                auth = requireNotNull(authSurface).service,
+                matches = service,
+                hub = hub,
+                // Its own limiter instance: a socket budget must not spend the room-join budget.
+                limiter = RateLimiter(),
+                settings = realtimeSettings,
+            ),
+            roundClock = RoundClock(service, realtimeSettings),
+        ).also { surface -> surface.roundClock.start(realtimeScope) }
     }
 
     val server = embeddedServer(
@@ -95,12 +136,16 @@ fun main() {
         host = config.host,
         port = config.port,
     ) {
-        detectiveGeniusModule(config, ServerDeps(readiness, authSurface, roomSurface, matchSurface))
+        detectiveGeniusModule(
+            config,
+            ServerDeps(readiness, authSurface, roomSurface, matchSurface, realtimeSurface),
+        )
     }
 
     Runtime.getRuntime().addShutdownHook(
         Thread {
             log.info("shutting down (env {})", config.environment.label)
+            runCatching { realtimeScope.cancel() }
             runCatching { server.stop(1_000, 5_000) }
             runCatching { database?.close() }
         },

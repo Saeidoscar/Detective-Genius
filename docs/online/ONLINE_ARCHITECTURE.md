@@ -1,11 +1,11 @@
 # Online architecture
 
-**Status:** Phase 5 implemented (CI evidence at the end of this file). Phases 6–10 are not built;
+**Status:** Phase 6 implemented (CI evidence at the end of this file). Phases 7–10 are not built;
 every capability below is marked with what actually exists. The plan of record is
 `DETECTIVE_GENIUS_ONLINE_MULTIPLAYER_WSL2_MASTER_PLAN.md`; the reconnaissance is
 [`BASELINE_AUDIT.md`](BASELINE_AUDIT.md).
 
-## What exists after Phase 5
+## What exists after Phase 6
 
 ```
 backend/                            its own Gradle build (not a subproject of the APK build)
@@ -28,9 +28,14 @@ backend/                            its own Gradle build (not a subproject of th
       AuthSettings.kt               lifetimes and limits
     ApiHttp.kt                      the shared HTTP layer: failures, bearer tokens, sessions
     audit/AuditLog.kt               the one writer of audit_events, for identity and rooms
+    realtime/
+      MatchSocket.kt                GET /api/v1/ws: AUTH, SUBSCRIBE, INTENT, CHAT, PING
+      MatchHub.kt                   who is watching which match: nudge, never fan out a view
+      RoundClock.kt                 the server-owned round clock (5 s ticks, cheap when idle)
+      RealtimeModel.kt              frames, close reasons, limits, the chat line
     match/
       MatchRoutes.kt                /start, /match, /match/intents, /match/snapshot, /match/abandon
-      MatchService.kt               start, intend, project, restore, abandon — the one mutation path
+      MatchService.kt               start, intend, project, restore, abandon, tick — the one mutation path
       EngineMatch.kt                one live match: the engine, seated, per-player projection
       SnapshotCodec.kt              GameSessionSnapshot <-> checksummed JSON envelope, by hand
       MatchRepository.kt            every match and snapshot statement
@@ -68,7 +73,9 @@ deploy/
 | Rooms: codes, join-by-code, capacity, lifecycle, owner actions, ready state, expiry | ✅ implemented (Phase 3) |
 | A match started from a room, with the engine's rules and per-player projections | ✅ implemented (Phase 4) |
 | Match intents over HTTP, `stateVersion`, and resume from a verified snapshot | ✅ implemented (Phase 5) |
-| Rounds resolved by a timer, winners announced, WebSocket, client online mode | ❌ not built (Phases 6–8) |
+| WebSocket transport of the same intents and projections, with per-connection limits | ✅ implemented (Phase 6) |
+| Server-owned round clock; a case the engine ends is recorded as finished | ✅ implemented (Phase 6) |
+| Table chat (ephemeral, unlogged), presence semantics, client online mode | ⏳ chat relayed only; presence `ONL-13`; client is Phase 7 |
 | Dockerfile / Compose service for the backend | ❌ deliberately absent — added when the image builds and its health check passes (plan §12) |
 
 `/api/v1/meta` answers with `features.guestAccounts` true only when the auth surface is wired (a
@@ -175,6 +182,7 @@ Exit codes are part of the supervisor contract: **2** = invalid environment (no 
 | POST | `/api/v1/rooms/{code}/match/intents` | 200 + projection + `outcome`; `409` with the engine's sentence |
 | GET | `/api/v1/rooms/{code}/match/snapshot` | snapshot metadata only — never the state |
 | POST | `/api/v1/rooms/{code}/match/abandon` | owner only, `204` |
+| GET | `/api/v1/ws` | WebSocket upgrade: `AUTH` → `SUBSCRIBE` → `STATE`/`INTENT`/`CHAT` |
 
 The wire contract, error codes and rate limits are in [`ONLINE_API.md`](ONLINE_API.md); the
 reasoning behind the token model is in [`SECURITY.md`](SECURITY.md).
@@ -296,7 +304,72 @@ guess which contract it is talking to (`plan §4.3`).
     the unique `(match_id, state_version)` key would turn the second write into a failed insert
     rather than a silent fork. One instance is the deployment assumption until Phase 9.
 
+## Decisions taken in Phase 6
+
+1. **The socket is a transport, not an API.** `INTENT` frames call `MatchService.intent` — the same
+   function the HTTP route calls — and `STATE` frames carry `WireEncoding`'s projection unchanged.
+   There is no second rule path and no second DTO for the engine's view, so the two transports
+   cannot drift into different games.
+2. **A token never travels in a URL.** The connection opens anonymous and must `AUTH` within 5 s
+   (rejected: `?access_token=`, and the `Sec-WebSocket-Protocol` trick). An unauthenticated socket is
+   closed with a reason, not left half-open.
+3. **A subscriber is a seat, re-checked on every push.** `SUBSCRIBE` runs the HTTP membership check;
+   each push re-reads membership, because "removed from the room" must stop the stream rather than
+   mute it. A push is *never* a shared payload: the hub sends a nudge, the connection pulls its own
+   projection.
+4. **Coalescing, not queueing.** The refresh channel is conflated: ten intents in a hundred
+   milliseconds produce one push carrying the last state. Chat is the exception — a conversation is
+   not a state — and it gets a bounded channel that drops the oldest under backpressure rather than
+   growing without end.
+5. **Every frame has a budget.** 64 KiB (capped by `maxRequestBytes`), 120 frames per 10 s per
+   account, 10 chat lines per 10 s, 200 characters per line, one match per connection. Each refusal
+   names its reason in a `CLOSED` frame *and* in the close code — the frame is the contract, because
+   a WebSocket close code is best-effort by specification and a client that branches on the frame
+   keeps working through a proxy that drops it.
+6. **The round clock belongs to the server.** A coroutine ticks every 5 s and calls
+   `MatchService.tick()`, which asks the engine `isRoundTimedOut` and, only if the answer is yes,
+   pays for a database round trip. `ADVANCE_TIMEOUTS` stays as the manual form — and as the way a
+   test drives the same code path without waiting five minutes.
+7. **The clock only ticks what it holds.** A match is restored the first time it is read, so a tick
+   never acts on unverified state. The cost is stated: after a restart, a match nobody has read yet
+   is not ticking — see decision 10.
+8. **An ending the engine reaches is `FINISHED`, not `ABANDONED`.** When a guess wins the case or a
+   round clock decides it, the match row, the room and an audit event (`match.finished`) move in the
+   same transaction as the snapshot — because a match that is finished in every projection and
+   `IN_PROGRESS` in the table is a bug waiting for a restart to expose it.
+9. **Chat is table talk, and it is nowhere.** Every seat of the match receives it; it is written to
+   no table, no log line, no audit event, and a restart loses it. Private channels — a will's
+   question to one player, anything the Joker alone may read — are *not* in this protocol: they need
+   an audience rule the engine does not have yet (`ONL-14`).
+10. **Limits, stated rather than hidden.** The clock is per process (a second replica would need
+    `ONL-5`'s shared state); the hub is in-process, so a socket on instance A does not hear about a
+    match on instance B; a process that has just restarted only ticks matches somebody has read; and
+    presence (`isConnected`) is still nobody's job (`ONL-13`).
+
 ## Evidence
+
+### Phase 6 (the socket and the clock)
+
+| Claim | Evidence |
+|---|---|
+| Every criterion is a test, against a real PostgreSQL and the real engine | CI run [`51687421464`](https://github.com/Saeidoscar/Detective-Genius/actions/runs/51687421464) — 11/11 jobs green; the backend suite is now **147 cases in 13 report files** (135 in 11 before this phase): `MatchSocketTest` +9, `RoundClockTest` +3 |
+| An anonymous connection is closed, not left waiting | `MatchSocketTest.a connection that never authenticates is closed instead of waiting forever` — `ERROR AUTH_REQUIRED`, `CLOSED auth_required`, then the socket is gone |
+| A bad token gets the HTTP refusal, not a new one | `…a token that is not a session is refused…` — `SESSION_INVALID`, `CLOSED auth_failed`, socket gone |
+| The socket is not a way around the room's door | `…authenticating is not subscribing, and a stranger cannot subscribe` — `ROOM_NOT_FOUND`, and `NOT_SUBSCRIBED` for an intent before subscribing |
+| A subscriber sees its own view, and its intent moves the match | `…a subscriber sees its own state, and its intent moves the match` — `SUBSCRIBED` at version 1, `STATE` at 2 with `outcome: questions_submitted`, `matches.state_version = 2`, and the duplicate publish carries the same version |
+| An intent over HTTP wakes the sockets | `…an intent sent over HTTP wakes the sockets watching that match` — the watcher receives version 2 with *its own* empty `myQuestions` |
+| Chat reaches the table and is written nowhere | `…chat reaches the table and is written nowhere` — two sockets, trimmed text, the seat's nickname, and no audit row containing the line |
+| A frame flood is refused with a reason and a close | `…a frame flood is answered with the reason and then a close` — three `PONG`s, then `RATE_LIMITED`, `CLOSED rate_limited`, socket gone |
+| A frame over the cap is refused before parsing | `…a frame over the character cap is refused before it is parsed` — `FRAME_TOO_LARGE` in both the error and the `CLOSED` frame |
+| A match that ends is pushed as final, then the socket closes | `…a match that ends is pushed as final and then the socket closes` — `STATE finished: true`, then `CLOSED match_over` |
+| An idle tick writes nothing and wakes nobody | `RoundClockTest.a tick with nothing expired writes nothing and tells nobody` — version and snapshot count unchanged, zero publications |
+| An expired round is resolved exactly once, from a restore | `RoundClockTest.an expired round is resolved exactly once, by a service that had to restore it` — the snapshot's deadline is doctored (and re-checksummed), a fresh service restores it, `tick()` answers 1 then 0, one version, one snapshot, one push |
+| A case the clock ends is `FINISHED`, not `ABANDONED` | `RoundClockTest.a case the clock ends is finished, not abandoned` — `matches.status = FINISHED` with the engine's reason, room `FINISHED`, one `match.finished` audit event, and the HTTP read refuses with `MATCH_NOT_ACTIVE` |
+
+What it does **not** prove: that a browser client can hold a socket open (no client yet — Phase 7),
+that a second server instance would push to a socket on the first (`ONL-5`), that a disconnected
+player is treated as absent (`ONL-13`), or that private chat can be implemented without an audience
+rule the engine does not have (`ONL-14`).
 
 ### Phase 5 (intents and resume)
 
@@ -409,18 +482,14 @@ What it does **not** prove: that this runs on a WSL2 machine (no such machine wa
 `RUNBOOK_WSL2.md`), that a Docker image exists (it does not yet), or that any client can reach the
 backend (there is nothing to reach yet).
 
-## What Phase 6 adds
+## What Phase 7 adds
 
-A socket, and a clock that belongs to the server rather than to the next request: a WebSocket
-transport that carries the *same* intents and the *same* projections (the engine's view is already
-the payload, so this is transport, not a second API), authentication on the connection, per-message
-limits, and a timer that resolves round expiry without waiting for somebody to act.
+The client, finally: the web app signing in, creating and joining a room, and playing a case over
+`/api/v1` and `/api/v1/ws` — with the room's lobby, the question/answer phase, the investigation, and
+the ending — instead of the local-only mode it has today. The same engine runs on both sides (the
+server's copy is canonical, the client's is a view), so the work is transport and screens, not rules.
 
-The seams Phase 5 leaves for it: `MatchService.intent` is the single mutation path (a socket handler
-calls it, it does not re-implement it), `MatchView.stateVersion` is what a subscriber can be told it
-missed, and `ADVANCE_TIMEOUTS` already exists as the manual form of what the timer will do.
-
-Chat is **not** in this phase: `ChatLog` decides who may read a message, the engine does not store
-it, and the snapshot has no `chatLog` field — so a chat over the socket needs a decision first about
-where it lives (and whether a restart may lose it). That decision is Phase 6's opening question, not
-an accident of this one.
+The seams Phase 6 leaves for it: `STATE` frames already carry exactly what a client renders
+(`WireEncoding`'s projection), `stateVersion` is a key a client can dedupe on, and the close reasons
+(`match_over`, `rate_limited`, `auth_required`) are the three reconnect decisions a client has to get
+right. `ONL-1` (#149) is the issue this phase closes.

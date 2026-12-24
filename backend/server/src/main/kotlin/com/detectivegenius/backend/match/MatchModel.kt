@@ -54,7 +54,36 @@ data class MatchView(
     val stateVersion: Long,
     val outcome: String?,
     val body: Map<String, Any?>,
+    /**
+     * The case is over — the match row ended, or the engine finished and the row is about to.
+     *
+     * Read by the socket so it can send the final state and close, instead of leaving a client
+     * waiting for a round that will never move.
+     */
+    val finished: Boolean = false,
 )
+
+/**
+ * Something accepted changed a match's state.
+ *
+ * The service calls this *after* the transaction committed, so a subscriber is never told about a
+ * version that could still roll back. Delivery is the subscriber's business: this is a nudge, not
+ * a payload, and the payload a player receives is always their own fresh projection.
+ */
+data class MatchUpdate(
+    val matchId: UUID,
+    val stateVersion: Long,
+    val finished: Boolean,
+)
+
+fun interface MatchEvents {
+    fun published(update: MatchUpdate)
+
+    companion object {
+        /** The default: nobody is listening (HTTP only, and every test that does not care). */
+        val NONE: MatchEvents = MatchEvents { }
+    }
+}
 
 /**
  * What the snapshot trail looks like, without the trail.
@@ -115,6 +144,9 @@ fun seatsJson(seats: List<RoomMemberView>): JsonObject =
 object MatchAuditEvents {
     const val MATCH_STARTED = "match.started"
     const val MATCH_ABANDONED = "match.abandoned"
+
+    /** The case reached its own ending — a winner, or a round clock that decided it. */
+    const val MATCH_FINISHED = "match.finished"
 }
 
 object MatchFailureCode {

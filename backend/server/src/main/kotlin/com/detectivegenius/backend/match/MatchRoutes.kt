@@ -35,6 +35,8 @@ data class MatchDto(
     val stateVersion: Long,
     /** What an intent did (`correct`, `round_advanced`, …), or null when this is a plain read. */
     val outcome: String? = null,
+    /** The case is over: this view is final and no further intent will be accepted. */
+    val finished: Boolean = false,
     /** `WireEncoding.encodeView`'s allowlist, converted to JSON verbatim. */
     val view: JsonObject,
 )
@@ -153,7 +155,8 @@ private fun SnapshotMeta.toDto(): SnapshotMetaDto = SnapshotMetaDto(
     snapshots = snapshots,
 )
 
-private fun IntentRequest.toIntent(): MatchIntent = MatchIntent(
+/** The socket accepts the same body; one conversion, so the two surfaces cannot drift. */
+internal fun IntentRequest.toIntent(): MatchIntent = MatchIntent(
     type = type,
     questions = questions,
     answers = answers,
@@ -175,5 +178,6 @@ private fun MatchView.toDto(): MatchDto = MatchDto(
     playerId = playerId,
     stateVersion = stateVersion,
     outcome = outcome,
+    finished = finished,
     view = JsonMapWriter.write(body) as JsonObject,
 )
