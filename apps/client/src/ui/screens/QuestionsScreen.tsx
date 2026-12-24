@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { JokerLetter } from '../components/JokerLetter'
 import { LanguageSwitch } from '../components/LanguageSwitch'
 import { sendHostIntent } from '../../state/lanJoin'
-import { readProfile, SAVED_QUESTION_COUNT } from '../../state/profile'
+import { profileQuestions, readProfile, SAVED_QUESTION_COUNT } from '../../state/profile'
 import { useSession } from '../../state/session'
 
 /** How many questions each detective writes. A rule? No — the host rejects any other count. */
@@ -23,7 +23,7 @@ export function QuestionsScreen() {
   // Pre-filled from the question bank the profile keeps, so a regular player does
   // not retype three questions every match — V1's saved-bank behaviour.
   const [texts, setTexts] = useState<string[]>(() => {
-    const saved = readProfile().savedQuestions.slice(0, SAVED_QUESTION_COUNT)
+    const saved = profileQuestions(readProfile()).slice(0, SAVED_QUESTION_COUNT)
     return Array.from({ length: QUESTIONS_PER_PLAYER }, (_, index) => saved[index] ?? '')
   })
 

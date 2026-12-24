@@ -6,6 +6,7 @@ import { useSession } from '../../state/session'
 import { PlayerRow } from '../components/PlayerRow'
 import { LanguageSwitch } from '../components/LanguageSwitch'
 import type { MatchPhase } from '../../transport/types'
+import { LeaveMatchButton } from '../components/LeaveMatchButton'
 
 const PHASE_LABEL_KEY: Record<MatchPhase, string> = {
   lobby: 'v2_phase_lobby',
@@ -31,16 +32,13 @@ export function TableScreen() {
       <main className="dg-screen">
         <h2 className="dg-heading">{t('v2_table_title')}</h2>
         <p className="dg-muted">{t('v2_waiting_for_players')}</p>
-        <button
-          type="button"
-          className="dg-btn dg-btn--ghost"
-          onClick={() => {
+        <LeaveMatchButton
+          label={t('btn_back')}
+          onLeave={() => {
             leaveLan()
             goHome()
           }}
-        >
-          {t('btn_back')}
-        </button>
+        />
       </main>
     )
   }
@@ -81,16 +79,13 @@ export function TableScreen() {
 
       <div className="dg-spacer" />
 
-      <button
-        type="button"
-        className="dg-btn dg-btn--ghost"
-        onClick={() => {
+      <LeaveMatchButton
+        label={t('btn_back')}
+        onLeave={() => {
           leaveLan()
           goHome()
         }}
-      >
-        {t('btn_back')}
-      </button>
+      />
     </main>
   )
 }

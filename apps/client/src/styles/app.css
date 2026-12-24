@@ -1100,3 +1100,375 @@ input {
 @media (prefers-reduced-motion: reduce) {
   .dg-missive, .dg-verdict { animation: none; }
 }
+
+/* ==========================================================================
+ * The identity overhaul
+ *
+ * One catalog, one set of surfaces. Every cosmetic resolves to a CSS custom
+ * property on a `data-*` attribute, so the stylesheet carries an id — never a
+ * URL and never markup — and a skin costs a handful of declarations instead of
+ * an image. Unknown ids simply fail to match and the surface keeps its token,
+ * which is the fallback the inventory promises.
+ *
+ * Logical properties only (`inset-inline`, `padding-block`, `border-start`), so
+ * the Persian build is the same stylesheet turned around.
+ * ========================================================================== */
+
+/* --- the dossier's identity card ------------------------------------------ */
+
+.dg-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--dg-space-3);
+  padding: var(--dg-space-3);
+  border: 1px solid var(--dg-ink-line);
+  border-radius: var(--dg-radius-arch);
+  background: var(--dg-backdrop, linear-gradient(180deg, var(--dg-ink-raised), var(--dg-ink)));
+  box-shadow: var(--dg-shadow-md);
+}
+
+.dg-identity--compact { padding: var(--dg-space-2); gap: var(--dg-space-2); }
+
+.dg-identity__portrait {
+  position: relative;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  border: var(--dg-frame-weight, 2px) var(--dg-frame-style, solid) var(--dg-frame-color, var(--dg-gold));
+  background: radial-gradient(circle at 50% 28%, var(--dg-ink-panel), var(--dg-ink));
+  box-shadow:
+    inset 0 0 18px rgba(0, 0, 0, 0.35),
+    0 0 0 var(--dg-frame-ring, 0) var(--dg-frame-halo, transparent);
+}
+
+.dg-identity--compact .dg-identity__portrait { width: 64px; height: 64px; }
+.dg-identity__glyph { font-size: 2.5rem; line-height: 1; }
+.dg-identity--compact .dg-identity__glyph { font-size: 1.9rem; }
+
+.dg-identity__headwear,
+.dg-identity__accessory {
+  position: absolute;
+  font-size: 1.05rem;
+  line-height: 1;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+.dg-identity__headwear { inset-block-start: -4px; inset-inline-end: -2px; }
+.dg-identity__accessory { inset-block-end: -2px; inset-inline-start: -2px; }
+
+.dg-identity__text { min-width: 0; flex: 1; }
+.dg-identity__name {
+  margin: 0;
+  font-family: var(--dg-font-display);
+  font-size: clamp(1.15rem, 5vw, 1.45rem);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.dg-identity__title { margin: 2px 0 0; font-size: 0.8125rem; font-weight: 700; color: var(--dg-gold-bright); }
+.dg-identity__motto { margin: 4px 0 0; font-style: italic; overflow-wrap: anywhere; }
+.dg-identity__note { margin: 4px 0 0; font-size: 0.75rem; }
+.dg-identity__seal { position: absolute; inset-block-start: 4px; inset-inline-end: 10px; font-size: 1.1rem; opacity: 0.8; }
+
+/* Frames: a ring, its weight and an optional halo of zero blur. */
+[data-frame='frame-brass'] { --dg-frame-color: #b98d3f; }
+[data-frame='frame-vintage'] { --dg-frame-color: #a08a5c; --dg-frame-style: double; --dg-frame-weight: 4px; }
+[data-frame='frame-velvet'] { --dg-frame-color: #34497f; --dg-frame-weight: 5px; }
+[data-frame='frame-redacted'] { --dg-frame-color: #26262b; --dg-frame-style: dashed; }
+[data-frame='frame-royal'] { --dg-frame-color: #d8a943; --dg-frame-weight: 3px; --dg-frame-ring: 4px; --dg-frame-halo: rgba(216, 169, 67, 0.3); }
+[data-frame='frame-raven'] { --dg-frame-color: #4b4b58; --dg-frame-weight: 4px; }
+[data-frame='frame-verdict'] { --dg-frame-color: #f5d383; --dg-frame-weight: 3px; --dg-frame-ring: 5px; --dg-frame-halo: rgba(245, 211, 131, 0.45); }
+[data-frame='frame-phantom'] { --dg-frame-color: #8578b8; --dg-frame-style: dotted; --dg-frame-weight: 4px; }
+
+/* Backdrops: card-wide gradients, no images, so nothing to download. */
+[data-backdrop='bg-ink'] { --dg-backdrop: radial-gradient(120% 100% at 20% 0%, #1b2b52, var(--dg-ink) 62%); }
+[data-backdrop='bg-news'] {
+  --dg-backdrop:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0 2px, transparent 2px 7px),
+    linear-gradient(180deg, var(--dg-ink-raised), var(--dg-ink));
+}
+[data-backdrop='bg-ivory'] {
+  --dg-backdrop: linear-gradient(180deg, #f8efd9, #e6d3a9);
+  --dg-identity-ink: #241a0d;
+  --dg-identity-muted: rgba(36, 26, 13, 0.72);
+}
+[data-backdrop='bg-rain'] {
+  --dg-backdrop:
+    repeating-linear-gradient(102deg, rgba(150, 190, 240, 0.12) 0 1px, transparent 1px 10px),
+    linear-gradient(180deg, #16213c, #0a1226);
+}
+[data-backdrop='bg-shelves'] {
+  --dg-backdrop:
+    repeating-linear-gradient(180deg, rgba(194, 162, 90, 0.12) 0 2px, transparent 2px 22px),
+    linear-gradient(180deg, #2b2318, #14100a);
+}
+[data-backdrop='bg-wall'] { --dg-backdrop: radial-gradient(90% 70% at 30% 20%, #47372a, #1a1410 70%); }
+[data-backdrop='bg-burgundy'] { --dg-backdrop: linear-gradient(180deg, #4a1d24, #201014); }
+[data-backdrop='bg-fog'] { --dg-backdrop: linear-gradient(180deg, #4c5566, #20242c); }
+
+.dg-identity[data-backdrop='bg-ivory'] { color: var(--dg-identity-ink); }
+.dg-identity[data-backdrop='bg-ivory'] .dg-muted,
+.dg-identity[data-backdrop='bg-ivory'] .dg-eyebrow { color: var(--dg-identity-muted); }
+.dg-identity[data-backdrop='bg-ivory'] .dg-identity__title { color: #7d5510; }
+
+/* --- the studio's catalog -------------------------------------------------- */
+
+.dg-cosmetics {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(142px, 1fr));
+  gap: var(--dg-space-2);
+}
+
+.dg-cosmetic {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-height: 44px;
+  padding: var(--dg-space-2);
+  border: 1px solid var(--dg-ink-line);
+  border-radius: var(--dg-radius);
+  background: linear-gradient(180deg, var(--dg-ink-panel), var(--dg-ink));
+  color: var(--dg-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 120ms ease, transform 90ms ease;
+}
+
+.dg-cosmetic:active { transform: scale(0.985); }
+.dg-cosmetic--equipped { border-color: var(--dg-gold); box-shadow: 0 0 0 1px var(--dg-gold) inset; }
+.dg-cosmetic--locked { opacity: 0.62; cursor: not-allowed; }
+.dg-cosmetic:focus-visible { outline: 2px solid var(--dg-gold); outline-offset: 2px; }
+
+.dg-cosmetic__swatch {
+  display: block;
+  height: 46px;
+  border-radius: 10px;
+  border: 1px solid var(--dg-ink-line);
+  background: var(--dg-backdrop, var(--dg-ink-panel));
+  overflow: hidden;
+}
+.dg-cosmetic__field {
+  display: block;
+  height: 100%;
+  border: var(--dg-frame-weight, 0) var(--dg-frame-style, solid) var(--dg-frame-color, transparent);
+  background-color: var(--dg-envelope, transparent);
+  background-image: var(--dg-wallpaper, none);
+}
+.dg-cosmetic__paper { display: block; height: 100%; background: var(--dg-paper); }
+.dg-cosmetic__glyphs { display: grid; place-items: center; height: 100%; font-size: 1rem; letter-spacing: 2px; }
+.dg-cosmetic__name { font-weight: 600; font-size: 0.8125rem; line-height: 1.25; }
+.dg-cosmetic__desc { font-size: 0.6875rem; line-height: 1.35; color: var(--dg-text-muted); }
+.dg-cosmetic__state { font-size: 0.6875rem; font-weight: 700; color: var(--dg-gold-bright); }
+.dg-cosmetic--equipped .dg-cosmetic__state { color: var(--dg-turquoise); }
+
+.dg-tag--rarity { align-self: start; }
+.dg-tag--common { color: var(--dg-text-muted); }
+.dg-tag--uncommon { color: var(--dg-turquoise); border-color: var(--dg-turquoise-deep); }
+.dg-tag--rare { color: var(--dg-lapis); border-color: var(--dg-lapis); }
+.dg-tag--epic { color: var(--dg-pomegranate); border-color: var(--dg-pomegranate); }
+.dg-tag--legendary { color: var(--dg-gold-bright); border-color: var(--dg-gold); background: rgba(216, 169, 67, 0.14); }
+
+[data-dg-theme='light'] .dg-tag--rare { color: var(--dg-lapis-deep); }
+[data-dg-theme='light'] .dg-tag--legendary { color: #6b4a0c; }
+
+.dg-avatars--recent { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+
+/* --- settings: sections, choices, notes ------------------------------------ */
+
+.dg-setting { padding-block: var(--dg-space-2); }
+.dg-setting + .dg-setting { border-block-start: 1px solid var(--dg-ink-line); }
+.dg-setting__note { margin: 2px 0 0; font-size: 0.75rem; }
+
+.dg-confirm {
+  padding: var(--dg-space-2);
+  border: 1px solid var(--dg-danger);
+  border-radius: var(--dg-radius);
+  background: rgba(195, 59, 70, 0.12);
+}
+
+.dg-counter { display: block; margin-block-start: 2px; font-size: 0.6875rem; color: var(--dg-text-muted); text-align: end; }
+.dg-error-text { display: block; margin-block-start: 2px; font-size: 0.75rem; font-weight: 600; color: var(--dg-crimson); }
+[data-dg-theme='light'] .dg-error-text { color: #8c1f2b; }
+
+.dg-input--area { min-height: 62px; resize: vertical; line-height: 1.5; }
+.dg-panel--tight { padding: var(--dg-space-2) var(--dg-space-3); gap: var(--dg-space-2); }
+
+.dg-stats--grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: var(--dg-space-2);
+}
+.dg-stats--grid > div {
+  padding: var(--dg-space-2);
+  border: 1px solid var(--dg-ink-line);
+  border-radius: var(--dg-radius);
+  background: rgba(255, 255, 255, 0.015);
+}
+.dg-stats--grid dt { font-size: 0.6875rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--dg-text-muted); }
+.dg-stats--grid dd { margin: 2px 0 0; font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.dg-qset-preview {
+  margin: 0;
+  padding-inline-start: 1.35em;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+/* --- table talk: wallpaper and reactions ---------------------------------- */
+
+.dg-chat-surface {
+  padding: var(--dg-space-2);
+  border: 1px solid var(--dg-ink-line);
+  border-radius: var(--dg-radius);
+  background-color: rgba(0, 0, 0, 0.16);
+  background-image: var(--dg-wallpaper, none);
+  background-size: 100% 100%;
+}
+
+[data-wallpaper='wall-rain'] { --dg-wallpaper: repeating-linear-gradient(104deg, rgba(140, 180, 235, 0.11) 0 1px, transparent 1px 9px); }
+[data-wallpaper='wall-paper'] {
+  --dg-wallpaper:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 18px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 22px);
+}
+[data-wallpaper='wall-archive'] { --dg-wallpaper: repeating-linear-gradient(180deg, rgba(194, 162, 90, 0.1) 0 2px, transparent 2px 24px); }
+[data-wallpaper='wall-city'] { --dg-wallpaper: linear-gradient(180deg, rgba(10, 14, 30, 0.5), transparent 55%), repeating-linear-gradient(90deg, rgba(245, 211, 131, 0.08) 0 3px, transparent 3px 26px); }
+[data-wallpaper='wall-ink'] { --dg-wallpaper: radial-gradient(circle at 30% 20%, rgba(120, 140, 190, 0.14), transparent 60%), radial-gradient(circle at 70% 80%, rgba(20, 40, 80, 0.28), transparent 55%); }
+[data-wallpaper='wall-velvet'] { --dg-wallpaper: linear-gradient(160deg, rgba(122, 31, 43, 0.35), rgba(32, 16, 20, 0.5)); }
+[data-wallpaper='wall-charcoal'] { --dg-wallpaper: linear-gradient(180deg, #14161a, #0a0b0d); }
+
+.dg-reactions { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.dg-reaction {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--dg-ink-line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  color: inherit;
+  font: inherit;
+  font-size: 1.125rem;
+  cursor: pointer;
+  transition: border-color 120ms ease, transform 90ms ease;
+}
+.dg-reaction:active { transform: scale(0.94); }
+.dg-reaction:focus-visible { outline: 2px solid var(--dg-gold); outline-offset: 2px; }
+
+/* --- stationery: envelope, paper, hand ------------------------------------ */
+
+[data-envelope='env-cream'] { --dg-envelope: #b98d3f; }
+[data-envelope='env-midnight'] { --dg-envelope: #1b2033; }
+[data-envelope='env-kraft'] { --dg-envelope: #a8814c; }
+[data-envelope='env-wax'] { --dg-envelope: #7a1f2b; }
+[data-envelope='env-confidential'] { --dg-envelope: #a92b2b; }
+[data-envelope='env-rain'] { --dg-envelope: #6f7f8f; }
+
+.dg-letter[data-envelope],
+.dg-verdict[data-envelope] { border-color: var(--dg-envelope, rgba(194, 162, 90, 0.42)); }
+.dg-letter[data-envelope]::before,
+.dg-verdict[data-envelope]::before { border-color: var(--dg-envelope, rgba(194, 162, 90, 0.22)); opacity: 0.55; }
+
+[data-paper='paper-cream'] { --dg-paper: linear-gradient(180deg, #f8efd9, #efdfbb); --dg-paper-ink: #241a0d; }
+[data-paper='paper-typewriter'] {
+  --dg-paper:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 26px),
+    linear-gradient(180deg, #f7f1e1, #eae0c7);
+  --dg-paper-ink: #241a0d;
+}
+[data-paper='paper-aged'] { --dg-paper: radial-gradient(120% 90% at 10% 0%, #ecd9ab, #d8bd88); --dg-paper-ink: #2a1d0c; }
+[data-paper='paper-ivory'] { --dg-paper: linear-gradient(180deg, #fcf6e7, #f1e6cc); --dg-paper-ink: #241a0d; }
+[data-paper='paper-burgundy'] { --dg-paper: linear-gradient(180deg, #4a1d24, #2e1218); --dg-paper-ink: #f6ecd4; }
+
+.dg-verdict[data-paper],
+.dg-signature__preview[data-paper] { background: var(--dg-paper); color: var(--dg-paper-ink); }
+
+/* A letter on real paper keeps its ink legible: the gold of the night theme is
+   unreadable on cream, so the light papers get a dark ink of their own. */
+.dg-letter[data-paper] { background: var(--dg-paper); color: var(--dg-paper-ink); }
+.dg-letter[data-paper]::before { border-color: rgba(36, 26, 13, 0.2); }
+.dg-letter[data-paper]:not([data-paper='paper-burgundy']) .dg-letter__title,
+.dg-letter[data-paper]:not([data-paper='paper-burgundy']) .dg-eyebrow { color: #6b4a0c; }
+.dg-letter[data-paper]:not([data-paper='paper-burgundy']) .dg-muted,
+.dg-letter[data-paper]:not([data-paper='paper-burgundy']) .dg-letter__address,
+.dg-letter[data-paper]:not([data-paper='paper-burgundy']) .dg-letter__seal { color: rgba(36, 26, 13, 0.72); }
+
+/*
+ * The signature's hand. Four faces, all already in the bundle: no new font file
+ * and no system-font guesswork beyond a monospace fallback.
+ */
+[data-signature='sig-calligraphic'] { font-family: var(--dg-font-letter); }
+[data-signature='sig-roman'] { font-family: var(--dg-font-display-latin); letter-spacing: 0.09em; }
+[data-signature='sig-typewriter'] { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; letter-spacing: 0.02em; }
+[data-signature='sig-poster'] { font-family: var(--dg-font-display-persian); letter-spacing: 0.01em; }
+
+.dg-signature { display: flex; flex-direction: column; gap: var(--dg-space-2); }
+.dg-signature__preview {
+  padding: var(--dg-space-3);
+  border: 1px solid var(--dg-envelope, rgba(194, 162, 90, 0.42));
+  border-radius: var(--dg-radius);
+  background: var(--dg-paper);
+  color: var(--dg-paper-ink);
+}
+.dg-signature__preview .dg-eyebrow,
+.dg-signature__preview .dg-muted { color: rgba(36, 26, 13, 0.66); }
+.dg-signature__line { margin: 0; font-size: 1.25rem; line-height: 1.5; overflow-wrap: anywhere; }
+.dg-signature__emblem { font-size: 0.9em; opacity: 0.85; }
+
+.dg-verdict__signature {
+  margin: 0;
+  padding-block-start: var(--dg-space-2);
+  border-block-start: 1px dashed rgba(36, 26, 13, 0.28);
+  font-size: 1.05rem;
+  align-self: end;
+}
+.dg-missive__signature { margin: 2px 0 0; font-size: 0.8125rem; opacity: 0.82; }
+
+/* --- the switches the settings screen claims ------------------------------ */
+
+/*
+ * Every attribute below is written by `applySettings` and read here. That is the
+ * whole contract: a control that writes no attribute, or an attribute nothing
+ * reads, is a switch that does nothing — and this build does not ship those.
+ */
+
+:root[data-dg-accent='lapis'] { --dg-gold: #4a80d6; --dg-gold-bright: #b4cdf6; --dg-gold-deep: #24406d; }
+:root[data-dg-accent='pomegranate'] { --dg-gold: #c94a60; --dg-gold-bright: #f4b2bd; --dg-gold-deep: #71202d; }
+:root[data-dg-accent='jade'] { --dg-gold: #37ac8a; --dg-gold-bright: #a9e8d5; --dg-gold-deep: #1b5d4a; }
+:root[data-dg-theme='light'][data-dg-accent='lapis'] { --dg-gold: #1f4a94; --dg-gold-bright: #163a75; --dg-gold-deep: #c6d7f0; }
+:root[data-dg-theme='light'][data-dg-accent='pomegranate'] { --dg-gold: #93202f; --dg-gold-bright: #7a1a27; --dg-gold-deep: #eec6cb; }
+:root[data-dg-theme='light'][data-dg-accent='jade'] { --dg-gold: #10685a; --dg-gold-bright: #0c5449; --dg-gold-deep: #c2e3da; }
+
+[data-dg-text-scale='small'] body { font-size: 13.5px; }
+[data-dg-text-scale='large'] body { font-size: 17px; }
+
+:root[data-dg-density='compact'] { --dg-space-3: 10px; --dg-space-4: 16px; --dg-space-5: 22px; }
+
+[data-dg-contrast='high'] { --dg-text-muted: #e6dcc2; --dg-ink-line: #57749f; }
+[data-dg-theme='light'][data-dg-contrast='high'] { --dg-text-muted: #4a3d22; --dg-ink-line: #8a6f3c; }
+[data-dg-contrast='high'] .dg-panel,
+[data-dg-contrast='high'] .dg-chat__bubble { border-width: 2px; }
+
+[data-dg-decor='off'] body::before,
+[data-dg-decor='off'] .dg-panel::after,
+[data-dg-decor='off'] .dg-letter::before,
+[data-dg-decor='off'] .dg-verdict::before { display: none; }
+
+[data-dg-motion='reduced'] *,
+[data-dg-motion='reduced'] *::before,
+[data-dg-motion='reduced'] *::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+}

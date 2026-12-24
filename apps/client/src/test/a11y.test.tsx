@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react'
+import { act, render, waitFor } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
@@ -50,6 +50,11 @@ const STATES: readonly State[] = [
     name: 'table without state',
     apply: () => useSession.setState({ screen: 'table', match: null as MatchView | null }),
   },
+  { name: 'settings', apply: () => useSession.setState({ screen: 'settings', match: null }) },
+  { name: 'profile', apply: () => useSession.setState({ screen: 'profile', match: null }) },
+  { name: 'studio', apply: () => useSession.setState({ screen: 'studio', match: null }) },
+  { name: 'archive', apply: () => useSession.setState({ screen: 'archive', match: null }) },
+  { name: 'history', apply: () => useSession.setState({ screen: 'history', match: null }) },
 ]
 
 async function renderState(language: 'fa' | 'en', state: State) {
@@ -66,11 +71,19 @@ async function renderState(language: 'fa' | 'en', state: State) {
     })
   }
   if (state.lanJoin === true) vi.stubEnv('VITE_LAN_JOIN', 'true')
-  return render(
+  const rendered = render(
     <I18nextProvider i18n={i18n}>
       <App />
     </I18nextProvider>,
   )
+  // The hub screens are lazily imported, so a state that opens one renders a
+  // quiet placeholder for a microtask first. Every assertion below has to see
+  // the real screen: an invariant checked against a fallback passes without
+  // proving anything.
+  await waitFor(() => {
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull()
+  })
+  return rendered
 }
 
 /** The accessible-name algorithm, in the subset these screens use. */
@@ -174,6 +187,16 @@ describe('accessibility invariants', () => {
       const { unmount } = await renderState('en', state)
       expect(document.querySelectorAll('h1'), name).toHaveLength(0)
       expect(document.querySelectorAll('h2').length, name).toBeGreaterThan(0)
+      unmount()
+    }
+
+    // The hubs — settings, the dossier, the studio and the two archives — are
+    // destinations in their own right, so each owns exactly one h1 and sections
+    // beneath it. A screen with no h1 is a screen a screen reader cannot name.
+    for (const name of ['settings', 'profile', 'studio', 'archive', 'history']) {
+      const state = STATES.find((s) => s.name === name) as State
+      const { unmount } = await renderState('en', state)
+      expect(document.querySelectorAll('h1'), name).toHaveLength(1)
       unmount()
     }
   })

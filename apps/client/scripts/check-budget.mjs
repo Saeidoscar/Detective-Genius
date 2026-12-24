@@ -5,31 +5,45 @@
  * A number nobody enforces is a wish. This fails CI when the client grows past
  * its allowance, so weight is a decision rather than an accident.
  *
- * Current: ~114 KB gzipped initial (React + i18next + both locale corpora).
- * Budget:  150 KB gzipped initial — room for the animation layer M6 wants, not
- *          enough room to quietly ship a charting library or a second copy of
- *          React.
+ * Three budgets, because three different promises are being made:
  *
- * Two budgets, because two things are being promised. The entry payload is what
- * every launch downloads: that is the 150 KB. The local engine is a lazily
- * imported chunk (the canonical Kotlin rules compiled to JavaScript) that only
- * loads when somebody deals a pass-the-phone case; it gets its own smaller
- * allowance and its own line, so it cannot grow by hiding inside the first
- * number — and cannot be used to smuggle unrelated code into the app either.
+ *  - **Launch payload — 150 KB gzipped.** The entry chunk (`index-*.js`) plus
+ *    the entry stylesheet (`index-*.css`): what a tap on the icon has to fetch
+ *    and parse before the first screen paints. This is the number a player on a
+ *    three-year-old Android phone actually feels.
+ *  - **Deferred chunks — 40 KB gzipped, all together.** The hub screens (the
+ *    dossier, the studio, the question archive, the record, settings) are
+ *    reached by a tap, never by a launch, so they are loaded on the tap. They
+ *    are still capped: splitting a screen out is a way to keep it off the
+ *    launch path, not a way to stop counting it.
+ *  - **The local engine — 60 KB gzipped.** The canonical Kotlin rules compiled
+ *    to JavaScript, lazily imported when somebody deals a pass-the-phone case.
+ *    It has its own allowance so it cannot grow by hiding inside the first
+ *    number, and cannot be used to smuggle unrelated code into the app either.
+ *
+ * The previous version of this file added every asset together and called the
+ * total "initial", which quietly counted lazy chunks against the launch budget.
+ * Splitting a screen then bought nothing — the metric was measuring the app, not
+ * the launch — and the number it reported was simply not the thing the comment
+ * above it promised. Each row is now labelled with the promise it keeps.
  */
 import { gzipSync } from 'node:zlib'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-const BUDGET_BYTES = 150 * 1024
-/** The lazy pass-the-phone engine chunk, fetched only when a local case is dealt. */
-const ENGINE_CHUNK = /^engine-.*\.js$/
+const LAUNCH_BUDGET_BYTES = 150 * 1024
+const DEFERRED_BUDGET_BYTES = 40 * 1024
 const ENGINE_BUDGET_BYTES = 60 * 1024
+
+const ENTRY_CHUNK = /^index-.*\.(js|css)$/
+const ENGINE_CHUNK = /^engine-.*\.js$/
 const ASSETS = new URL('../dist/assets/', import.meta.url).pathname
 
-let total = 0
+let launchTotal = 0
+let deferredTotal = 0
 let engineTotal = 0
-const rows = []
+const launchRows = []
+const deferredRows = []
 const engineRows = []
 
 for (const file of readdirSync(ASSETS)) {
@@ -40,33 +54,37 @@ for (const file of readdirSync(ASSETS)) {
   if (ENGINE_CHUNK.test(file)) {
     engineTotal += gzipped
     engineRows.push([file, gzipped])
-    continue
+  } else if (ENTRY_CHUNK.test(file)) {
+    launchTotal += gzipped
+    launchRows.push([file, gzipped])
+  } else {
+    deferredTotal += gzipped
+    deferredRows.push([file, gzipped])
   }
-  total += gzipped
-  rows.push([file, gzipped])
 }
 
-if (rows.length === 0) {
-  console.error('no built assets found — run `npm run build` first')
+if (launchRows.length === 0) {
+  console.error('no entry chunk found — run `npm run build` first')
   process.exit(1)
 }
 
-for (const [file, size] of rows.sort((a, b) => b[1] - a[1])) {
-  console.log(`  ${(size / 1024).toFixed(1).padStart(7)} KB gz  ${file}`)
-}
-console.log(`  ${(total / 1024).toFixed(1).padStart(7)} KB gz  initial payload (budget ${BUDGET_BYTES / 1024} KB)`)
-for (const [file, size] of engineRows) {
-  console.log(`  ${(size / 1024).toFixed(1).padStart(7)} KB gz  ${file} (lazy, budget ${ENGINE_BUDGET_BYTES / 1024} KB)`)
-}
+const row = ([file, size], budget) =>
+  `  ${(size / 1024).toFixed(1).padStart(7)} KB gz  ${file}${budget === undefined ? '' : ` (budget ${budget / 1024} KB)`}`
+
+for (const entry of launchRows.sort((a, b) => b[1] - a[1])) console.log(row(entry))
+console.log(row(['launch payload', launchTotal], LAUNCH_BUDGET_BYTES))
+for (const entry of deferredRows.sort((a, b) => b[1] - a[1])) console.log(row(entry))
+console.log(row(['deferred chunks', deferredTotal], DEFERRED_BUDGET_BYTES))
+for (const entry of engineRows) console.log(row(entry, ENGINE_BUDGET_BYTES))
+console.log(row(['local engine', engineTotal], ENGINE_BUDGET_BYTES))
 
 let failed = false
-if (total > BUDGET_BYTES) {
-  console.error(`\nFAIL: initial payload is ${(total / 1024).toFixed(1)} KB gz, over the ${BUDGET_BYTES / 1024} KB budget.`)
+const fail = (label, total, budget) => {
+  console.error(`\nFAIL: ${label} is ${(total / 1024).toFixed(1)} KB gz, over the ${budget / 1024} KB budget.`)
   failed = true
 }
-if (engineTotal > ENGINE_BUDGET_BYTES) {
-  console.error(`\nFAIL: the local engine chunk is ${(engineTotal / 1024).toFixed(1)} KB gz, over its ${ENGINE_BUDGET_BYTES / 1024} KB budget.`)
-  failed = true
-}
+if (launchTotal > LAUNCH_BUDGET_BYTES) fail('the launch payload', launchTotal, LAUNCH_BUDGET_BYTES)
+if (deferredTotal > DEFERRED_BUDGET_BYTES) fail('the deferred chunks', deferredTotal, DEFERRED_BUDGET_BYTES)
+if (engineTotal > ENGINE_BUDGET_BYTES) fail('the local engine chunk', engineTotal, ENGINE_BUDGET_BYTES)
 if (failed) process.exit(1)
 console.log('PASS: within budget')

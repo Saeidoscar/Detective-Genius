@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { formatNumber } from '../../i18n/format'
 import { useLanguage } from '../../i18n/useLanguage'
 import { sendHostIntent } from '../../state/lanJoin'
+import { equippedAsset, equippedItem, reactionGlyphs, readInventory } from '../../state/cosmetics'
+import { readProfile } from '../../state/profile'
 import { useSession } from '../../state/session'
 import type { HostChatEvent } from '../../transport/hostApi'
 
@@ -25,6 +27,13 @@ export function ChatPanel() {
   const language = useLanguage()
   const host = useSession((state) => state.host)
   const chat = useSession((state) => state.chat)
+  const inventory = readInventory()
+  const profile = readProfile()
+  // The wallpaper is a *local* display preference: one player's choice must not
+  // repaint another player's table, so it never leaves this device.
+  const wallpaper = equippedAsset('chat-wallpaper', inventory)
+  const signatureEnabled = profile.signature.enabled && profile.signature.text.trim() !== ''
+  const signatureStyle = equippedAsset('signature-style', inventory)
   const [tab, setTab] = useState<'public' | 'private'>('public')
   const [recipient, setRecipient] = useState('')
   const [text, setText] = useState('')
@@ -112,6 +121,7 @@ export function ChatPanel() {
         <p className="dg-room-label">{t('letters_room_heading')}</p>
       ) : null}
 
+      <div className="dg-chat-surface" data-wallpaper={wallpaper}>
       {tab === 'private' ? (
         <ul className="dg-letters" data-testid="chat-messages">
           {visible.length === 0 ? (
@@ -128,6 +138,11 @@ export function ChatPanel() {
                     {mine ? t('letters_from_you') : t('letters_from', { name: message.senderNickname })}
                   </span>
                   <p className="dg-missive__text">{message.text}</p>
+                  {mine && signatureEnabled ? (
+                    <p className="dg-missive__signature" data-signature={signatureStyle}>
+                      {profile.signature.text}
+                    </p>
+                  ) : null}
                 </li>
               )
             })
@@ -152,6 +167,26 @@ export function ChatPanel() {
           )}
         </ul>
       )}
+      </div>
+
+      {/* The reaction tray writes into the composer: chat is text on the wire,
+          and a glyph appended to a line is a real message rather than a fake
+          reaction packet the host would have to learn. */}
+      <ul className="dg-reactions" aria-label={t('chat_reactions_label')}>
+        {reactionGlyphs(inventory).map((glyph) => (
+          <li key={glyph}>
+            <button
+              type="button"
+              className="dg-reaction"
+              aria-label={t('chat_reaction_insert', { glyph })}
+              onClick={() => setText((value) => `${value}${glyph}`)}
+            >
+              <span aria-hidden="true">{glyph}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="dg-muted">{t('chat_set_note', { name: t(equippedItem('emoji-set', inventory)?.nameKey ?? '') })}</p>
 
       <div className="dg-row">
         <label className="dg-visually-hidden" htmlFor="chat-input">

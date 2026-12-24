@@ -13,3 +13,11 @@
 export function isLanJoinEnabled(): boolean {
   return import.meta.env.VITE_LAN_JOIN === 'true'
 }
+
+/**
+ * The version a file export records. It is the Android `versionName`
+ * (`apps/client/android/app/build.gradle`), not the npm package version: the
+ * package is private and never published, so its `0.0.0` would be a lie in an
+ * export a player keeps.
+ */
+export const APP_VERSION = '2.0.0'
