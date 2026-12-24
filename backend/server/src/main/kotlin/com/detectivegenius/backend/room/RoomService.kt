@@ -228,9 +228,16 @@ class RoomService(
 
         database.inTransaction { connection ->
             val room = repository.lockRoomByCode(connection, code) ?: throw RoomFailure.notFound()
-            val member = repository.findMember(connection, room.id, caller.account.id)
-            if (member == null || !member.present) throw RoomFailure.notFound()
-            if (member.role != RoomRole.OWNER) throw RoomFailure.forbidden("Only the host can close this room.")
+
+            // The owner is asked before membership is: closing a room empties it, so after
+            // the first close the host's own seat is gone. A membership-first check would
+            // answer 404 "no such room" to the one person who owns it — and "already
+            // closed" is the answer they need.
+            if (room.ownerAccountId != caller.account.id) {
+                val member = repository.findMember(connection, room.id, caller.account.id)
+                if (member == null || !member.present) throw RoomFailure.notFound()
+                throw RoomFailure.forbidden("Only the host can close this room.")
+            }
             if (room.status != RoomStatus.WAITING) throw RoomFailure.notActive()
 
             closeRoom(connection, room, RoomStatus.CANCELLED, RoomAuditEvents.ROOM_CANCELLED, requestId, now)

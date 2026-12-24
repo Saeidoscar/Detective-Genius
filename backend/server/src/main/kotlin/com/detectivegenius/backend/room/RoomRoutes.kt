@@ -98,7 +98,7 @@ fun Route.roomRoutes(surface: RoomSurface) {
                 val code = call.parameters["code"] ?: return@get call.fail(
                     HttpStatusCode.BadRequest,
                     RoomFailureCode.INVALID_CODE,
-                    "A room code is six characters, like ABC-DEF.",
+                    RoomFailure.invalidCode().message,
                 )
                 call.handleFailures {
                     call.respond(service.view(caller, code).toDto())
@@ -110,7 +110,7 @@ fun Route.roomRoutes(surface: RoomSurface) {
                 val code = call.parameters["code"] ?: return@post call.fail(
                     HttpStatusCode.BadRequest,
                     RoomFailureCode.INVALID_CODE,
-                    "A room code is six characters, like ABC-DEF.",
+                    RoomFailure.invalidCode().message,
                 )
                 call.handleFailures {
                     val view = service.join(caller, code, call.clientKey(), call.callId)
@@ -123,7 +123,7 @@ fun Route.roomRoutes(surface: RoomSurface) {
                 val code = call.parameters["code"] ?: return@post call.fail(
                     HttpStatusCode.BadRequest,
                     RoomFailureCode.INVALID_CODE,
-                    "A room code is six characters, like ABC-DEF.",
+                    RoomFailure.invalidCode().message,
                 )
                 call.handleFailures {
                     service.leave(caller, code, call.callId)
@@ -136,7 +136,7 @@ fun Route.roomRoutes(surface: RoomSurface) {
                 val code = call.parameters["code"] ?: return@post call.fail(
                     HttpStatusCode.BadRequest,
                     RoomFailureCode.INVALID_CODE,
-                    "A room code is six characters, like ABC-DEF.",
+                    RoomFailure.invalidCode().message,
                 )
                 call.handleFailures {
                     service.cancel(caller, code, call.callId)
@@ -149,7 +149,7 @@ fun Route.roomRoutes(surface: RoomSurface) {
                 val code = call.parameters["code"] ?: return@patch call.fail(
                     HttpStatusCode.BadRequest,
                     RoomFailureCode.INVALID_CODE,
-                    "A room code is six characters, like ABC-DEF.",
+                    RoomFailure.invalidCode().message,
                 )
                 val body = call.receiveOrNull<ReadyRequest>()
                     ?: return@patch call.fail(HttpStatusCode.BadRequest, "INVALID_BODY", "Say whether you are ready.")
@@ -163,7 +163,7 @@ fun Route.roomRoutes(surface: RoomSurface) {
                 val code = call.parameters["code"] ?: return@delete call.fail(
                     HttpStatusCode.BadRequest,
                     RoomFailureCode.INVALID_CODE,
-                    "A room code is six characters, like ABC-DEF.",
+                    RoomFailure.invalidCode().message,
                 )
                 val target = call.parameters["accountId"]?.let { raw ->
                     runCatching { UUID.fromString(raw) }.getOrNull()

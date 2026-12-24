@@ -8,6 +8,7 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receive
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
+import io.ktor.util.AttributeKey
 import kotlinx.serialization.SerializationException
 
 /**
@@ -26,8 +27,21 @@ interface ApiFailure {
     val retryAfterSeconds: Long?
 }
 
+/**
+ * The envelope this request has already decided on.
+ *
+ * `StatusPages` answers a 404 with the one generic body, and that handler runs *after* a route
+ * has responded — which rewrote a deliberate `ROOM_NOT_FOUND` into `NOT_FOUND`, erasing the
+ * difference between "not your room" and "no such route". Stowing the envelope here lets the
+ * handler repeat the route's answer instead of inventing one, on either side of whatever the
+ * plugin decides to do.
+ */
+val ApiEnvelope: AttributeKey<ErrorEnvelope> = AttributeKey("dgApiEnvelope")
+
 suspend fun ApplicationCall.fail(status: HttpStatusCode, code: String, message: String) {
-    respond(status, ErrorEnvelope(ApiError(code, message)))
+    val envelope = ErrorEnvelope(ApiError(code, message))
+    attributes.put(ApiEnvelope, envelope)
+    respond(status, envelope)
 }
 
 /**

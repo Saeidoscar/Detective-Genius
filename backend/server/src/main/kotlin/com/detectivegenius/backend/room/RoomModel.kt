@@ -167,7 +167,9 @@ class RoomFailure(
 
         fun invalidCode() = RoomFailure(
             RoomFailureCode.INVALID_CODE,
-            "A room code is six characters, like ABC-DEF.",
+            // No example code in the message: six characters that look like a code are
+            // exactly the thing a player would try to type.
+            "A room code is six characters; dashes and spaces are ignored.",
             HttpStatusCode.BadRequest,
         )
 
