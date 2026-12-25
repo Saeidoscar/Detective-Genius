@@ -1,0 +1,213 @@
+package com.detectivegenius.backend
+
+import io.ktor.server.application.ApplicationCall
+import io.ktor.util.AttributeKey
+import java.net.InetAddress
+
+/**
+ * Who is allowed to tell this server where a request came from.
+ *
+ * `X-Forwarded-For` is a **client-writable header**, so honouring it unconditionally is a gift to
+ * whoever wants an unlimited rate-limit budget: send a different value every request and every
+ * request is a new bucket. Phase 3 refused to look at it for exactly that reason
+ * ("deliberately the remote address only ... a Phase 9 concern with a proxy to configure").
+ *
+ * So the rule is the one every reverse proxy in front of a public service uses, stated once:
+ *
+ *   1. If the immediate peer is **not** in [ranges], the header is ignored completely and the peer
+ *      address is the client. A direct caller cannot name itself.
+ *   2. If the peer **is** trusted, the header is a chain (`client, proxy1, proxy2`, each hop
+ *      appending). It is read from the **right**, hopping over trusted proxies, and the first
+ *      address that is not a trusted proxy is the client. Everything to the left of that address is
+ *      whatever the client sent, which is why it is never used: an attacker may write any prefix.
+ *   3. A malformed or missing chain falls back to the peer — the safe answer, not the interesting
+ *      one.
+ *
+ * That asymmetry matters. With `X-Forwarded-For: 1.2.3.4, 203.0.113.9` arriving from a trusted
+ * proxy, the real client is `203.0.113.9` (the rightmost untrusted hop); `1.2.3.4` is a string the
+ * attacker typed. Reading the header left-to-right — which is the common shortcut — would let that
+ * attacker pick their own bucket, which is exactly the hole this class exists to close (`ONL-6`).
+ *
+ * IPv4 and IPv6 are both supported, with any prefix length; a bare address is a `/32` or `/128`.
+ */
+class ProxyTrust private constructor(private val ranges: List<Range>) {
+
+    val isConfigured: Boolean get() = ranges.isNotEmpty()
+
+    /** The ranges, as written (for a log line, never for a decision). */
+    fun describe(): String = ranges.joinToString(",") { it.text }
+
+    /**
+     * The client's address: the peer itself, or the rightmost forwarded hop that is not a proxy.
+     *
+     * [peer] and every entry of [forwarded] are strings because that is what HTTP and Ktor give us;
+     * anything that does not parse is treated as "not a trusted proxy", and the peer wins.
+     */
+    fun clientAddress(peer: String, forwarded: List<String>): String {
+        val hops = forwarded
+            .flatMap { header -> header.split(',') }
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        if (hops.isEmpty()) return peer
+        if (!isTrusted(peer)) return peer
+
+        // Right to left: every trusted proxy appended one address, so the first address that is
+        // not a proxy is the closest thing to the client this server can prove.
+        for (hop in hops.asReversed()) {
+            if (!isTrusted(hop)) return bareHost(hop)
+        }
+        // Every hop is a proxy. The leftmost is the furthest upstream this chain claims, and it is
+        // the best available answer even though the chain is all we have to go on.
+        return bareHost(hops.first())
+    }
+
+    private fun isTrusted(address: String): Boolean {
+        val host = bareHost(address)
+        val parsed = decode(host) ?: return false
+        return ranges.any { it.contains(parsed) }
+    }
+
+    /** One address or CIDR block. Immutable, small, and compared bit-wise. */
+    private class Range(val text: String, private val network: ByteArray, private val prefixBits: Int) {
+        fun contains(address: ByteArray): Boolean {
+            if (address.size != network.size) return false
+            var bits = prefixBits
+            var index = 0
+            while (bits >= 8) {
+                if (address[index] != network[index]) return false
+                index++
+                bits -= 8
+            }
+            if (bits == 0) return true
+            val mask = (0xFF shl (8 - bits)) and 0xFF
+            return (address[index].toInt() and mask) == (network[index].toInt() and mask)
+        }
+    }
+
+    companion object {
+        /** Nothing is trusted: every request is its peer, exactly as before Phase 9. */
+        val NONE = ProxyTrust(emptyList())
+
+        /**
+         * Parse `TRUSTED_PROXIES`: comma-separated addresses or CIDR blocks.
+         *
+         * Returns `null` for the whole value if **any** entry is unusable. A partially parsed trust
+         * list is worse than a missing one — an operator who typo'd the proxy's address would get a
+         * server that silently trusts a different set than they wrote, so the caller turns this into
+         * a startup refusal naming the bad entry.
+         */
+        fun parse(raw: String): Result<ProxyTrust> {
+            val entries = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+            if (entries.isEmpty()) return Result.success(NONE)
+            val ranges = mutableListOf<Range>()
+            for (entry in entries) {
+                val range = parseRange(entry) ?: return Result.failure(
+                    IllegalArgumentException("'$entry' is not an address or a CIDR block (e.g. 10.0.0.0/8 or 203.0.113.7)"),
+                )
+                ranges += range
+            }
+            return Result.success(ProxyTrust(ranges))
+        }
+
+        private fun parseRange(text: String): Range? {
+            val parts = text.split('/', limit = 2)
+            val host = bareHost(parts[0])
+            val address = decode(host) ?: return null
+            val maxBits = address.size * 8
+            val prefixBits = if (parts.size == 1) maxBits else parts[1].toIntOrNull() ?: return null
+            if (prefixBits !in 0..maxBits) return null
+            val network = ByteArray(address.size)
+            for (index in address.indices) {
+                val bitsSoFar = index * 8
+                val mask = when {
+                    prefixBits >= bitsSoFar + 8 -> 0xFF
+                    prefixBits <= bitsSoFar -> 0
+                    else -> (0xFF shl (8 - (prefixBits - bitsSoFar))) and 0xFF
+                }
+                network[index] = (address[index].toInt() and mask).toByte()
+            }
+            return Range(text, network, prefixBits)
+        }
+
+        /**
+         * `[2001:db8::1]:443` and `203.0.113.9:51423` are both legal in a forwarded list, and
+         * `for="[2001:db8::1]"` is legal in `Forwarded`. None of the port or quoting is part of the
+         * address, and leaving it in would make every hop untrusted.
+         */
+        internal fun bareHost(raw: String): String {
+            var value = raw.trim().trim('"')
+            if (value.startsWith("[")) {
+                val end = value.indexOf(']')
+                return if (end > 0) value.substring(1, end) else value.removePrefix("[").removeSuffix("]")
+            }
+            // One colon is a v4-with-port; two or more is a v6 address, which needs no peeling.
+            val colons = value.count { it == ':' }
+            if (colons == 1) {
+                val host = value.substringBefore(':')
+                val port = value.substringAfter(':')
+                if (port.isNotEmpty() && port.all { it.isDigit() }) value = host
+            }
+            return value
+        }
+
+        private fun decode(host: String): ByteArray? {
+            if (host.isEmpty()) return null
+            // `InetAddress.getByName` would resolve a *name*, which would make this a DNS lookup per
+            // request and a new way to make the server talk to the network. Only literals here.
+            if (host.any { it.isLetter() && it !in "abcdefABCDEF" }) return null
+            if (!host.contains(':') && !host.all { it.isDigit() || it == '.' }) return null
+            return runCatching { InetAddress.getByName(host).address }.getOrNull()
+        }
+    }
+}
+
+/**
+ * Where [clientKey] finds the trust list: the module puts it here once, at install time.
+ *
+ * An attribute rather than a parameter because [clientKey] is called from routes and from the
+ * socket's rate limiter, both of which have a call and nothing else. A request with no attribute —
+ * a test that mounted only a slice of the module — trusts nobody, which is the safe default.
+ */
+val TrustedProxiesKey: AttributeKey<ProxyTrust> = AttributeKey("dgTrustedProxies")
+
+/**
+ * The rate-limit key for an unauthenticated request.
+ *
+ * The peer address, unless the peer is a configured proxy and forwarded an address that is not one
+ * either — see [ProxyTrust]. Both headers a proxy might use are read: `X-Forwarded-For` first
+ * because it is what every reverse proxy emits, then RFC 7239 `Forwarded` for the ones that prefer
+ * it. Neither is read for a peer that is not trusted.
+ */
+fun ApplicationCall.clientKey(): String {
+    val trust = application.attributes.getOrNull(TrustedProxiesKey) ?: return request.local.remoteHost
+    // `X-Forwarded-For` wins when both are present: it is what every reverse proxy emits, and mixing
+    // two chains would invent an order neither sender claimed. `Forwarded` is the RFC 7239 fallback
+    // for the proxies that prefer it (Caddy writes both).
+    val forwarded = request.headers.getAll(X_FORWARDED_FOR).orEmpty().ifEmpty {
+        request.headers.getAll(FORWARDED_HEADER).orEmpty().map(::forwardedForOf)
+    }
+    return trust.clientAddress(peer = request.local.remoteHost, forwarded = forwarded)
+}
+
+/**
+ * `for=203.0.113.9;proto=https` → `203.0.113.9`.
+ *
+ * RFC 7239 allows parameters and quoting; only the `for=` element is an address, and a header
+ * without one is dropped rather than guessed at.
+ */
+private fun forwardedForOf(header: String): String =
+    header.split(';')
+        .map { it.trim() }
+        .firstOrNull { it.startsWith("for=", ignoreCase = true) }
+        ?.substringAfter('=')
+        ?.trim()
+        .orEmpty()
+
+/**
+ * Both header names are spelled out rather than imported.
+ *
+ * Ktor 2.x has no stable constant for either (`HttpHeaders` covers the standard set), and a name that
+ * does not compile is a phase that does not build; a literal cannot drift.
+ */
+private const val X_FORWARDED_FOR = "X-Forwarded-For"
+private const val FORWARDED_HEADER = "Forwarded"

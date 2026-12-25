@@ -164,6 +164,12 @@ fun main() {
         if (roomSurface == null) "disabled" else "rooms",
         if (matchSurface == null) "disabled" else "engine ${config.buildVersion}",
     )
+    // Said out loud at boot, because the failure it prevents is silent: without trust, every
+    // request behind a proxy shares the proxy's address as its rate-limit key.
+    log.info(
+        "proxy trust: {}",
+        if (config.trustedProxies.isConfigured) config.trustedProxies.describe() else "none (forwarded headers are ignored)",
+    )
 
     server.start(wait = true)
 }

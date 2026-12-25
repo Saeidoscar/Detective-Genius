@@ -90,6 +90,12 @@ fun Route.metaRoutes(config: AppConfig, deps: ServerDeps) {
                     "matches" to (deps.matches != null),
                     "realtime" to (deps.realtime != null),
                     "matchHistory" to false,
+                    /**
+                     * Not a capability a client uses: an operator's answer to "is this instance
+                     * behind a proxy it trusts?". Without it, `ONL-6` — every client sharing one
+                     * rate-limit bucket — is visible only as inexplicable 429s.
+                     */
+                    "proxyHeaders" to config.trustedProxies.isConfigured,
                 ),
             ),
         )

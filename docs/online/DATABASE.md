@@ -200,7 +200,7 @@ it.
 
 ## Testing
 
-`DatabaseMigrationTest` runs against a real PostgreSQL, at version 5:
+`DatabaseMigrationTest` runs against a real PostgreSQL, at version 6:
 
 - migrate an empty database to the current version, then assert the tables exist;
 - run `migrate()` again and assert **zero** migrations were applied (versioning, not re-application);
@@ -217,11 +217,31 @@ it.
 - version 5's promises: the same state version cannot be stored twice, a checksum that is not
   64 hex characters is refused, version zero is refused, and `matches.state_version` defaults
   to zero for a row that never stored a snapshot.
+- version 6's promise: a ban is one row per (room, account), a host cannot ban themselves, a reason
+  over 200 characters is refused, and deleting a room takes its bans with it.
 
 It is skipped when `DATABASE_URL`, `DATABASE_USER` and `DATABASE_PASSWORD` are absent, and CI always
 supplies all three from a service container — the skip is the laptop case, never the gate.
 
 ## Backups
 
-Not implemented. A restore test is Phase 9 work, and until it exists this document does not claim
-durability for anything beyond the container's volume.
+Implemented in Phase 9, and proved the only way a backup can be proved: by restoring one.
+
+| Piece | What it does |
+|---|---|
+| `scripts/backup-db.sh` | `pg_dump --format=custom --no-owner --no-privileges` into `dg-<UTC>.dump`, plus a `.sha256`. Written to a temporary name and renamed, so a half-written file never looks like a backup. The owner/privilege flags matter: a dump that only restores as its own user is a dump that fails on the day it is needed. |
+| `scripts/restore-db.sh` | Verifies the checksum, refuses a non-empty target, restores in **one transaction** (`--single-transaction --exit-on-error`), then asserts the schema version and prints every table's row count. A truncated dump cannot restore "successfully" into a smaller schema. |
+| `scripts/ci/restore-drill.sh` | The test: dump the CI database, restore into a second database, and compare the schema version, the table list and **every table's row count** between the two. It runs on every push, in the `Deployment` job. |
+
+What that proves: a dump of a live, migrated database restores into an empty one with the same
+schema and the same data, using tools whose version matches the server (the `postgres:17.2-alpine`
+image, not whatever `pg_dump` the runner happens to have).
+
+What it does not prove, and this document will not claim: that the backup happens on a schedule, that
+a copy exists off the host, or that a restore fits in an acceptable downtime window. Those are
+properties of a running deployment. [`DEPLOY.md`](DEPLOY.md) §5 says what to set up and §7 says what
+is still nobody's automation.
+
+The deployment assumption is **one database, one volume**. There is no read replica, no point-in-time
+recovery archive (`archive_mode`) and no automated failover; the recovery point objective is the
+backup interval, and saying otherwise would be a claim the code cannot support.

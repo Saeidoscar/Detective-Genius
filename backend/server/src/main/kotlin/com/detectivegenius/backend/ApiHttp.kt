@@ -96,15 +96,6 @@ suspend fun ApplicationCall.requireSession(service: AuthService): AuthenticatedS
 }
 
 /**
- * The rate-limit key for an unauthenticated request.
- *
- * Deliberately the remote address only: behind a proxy this must become the trusted
- * forwarded address, and that is a Phase 9 concern with a proxy to configure. Trusting
- * `X-Forwarded-For` before there is a proxy would let any client choose its own bucket.
- */
-fun ApplicationCall.clientKey(): String = request.local.remoteHost
-
-/**
  * Read a body, or `null` for "missing" and "wrong shape" alike.
  *
  * `inline` + `reified` because Ktor's `receive` is itself reified; the two `catch`

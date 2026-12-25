@@ -1,0 +1,44 @@
+# What the image build does not need to see.
+#
+# The build context is the repository root (the backend reaches up for the catalog and across for
+# the engine), so without this file every build would upload the whole checkout — including
+# `node_modules`, the Android SDK outputs and any local `.env` — to the daemon before copying the
+# three directories it actually reads.
+#
+# The rule: exclude everything, allow what the Dockerfile copies explicitly. A file that is not
+# copied cannot leak into a layer, and a document that is not copied cannot become one.
+
+# Version control and local tooling
+.git
+.gitignore
+.idea
+.gradle
+**/.gradle
+**/.kotlin
+**/build
+**/out
+**/.DS_Store
+
+# JavaScript and test trees (the online backend is Kotlin/JVM only)
+**/node_modules
+apps/client
+tests
+tools
+
+# Android shell and its artefacts
+app
+gradle/wrapper
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Local secrets and generated run files — never part of an image
+deploy/.env
+deploy/prod/.env
+**/*.env
+!**/.env.example
+**/backups
+dist
+coverage
+*.log

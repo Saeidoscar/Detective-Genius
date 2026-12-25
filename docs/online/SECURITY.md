@@ -59,9 +59,49 @@ directly rather than trusting the reviewers.
 
 In-process and fixed-window, which is honest for one instance and insufficient for
 several. The limiter is injected everywhere it is used, so moving it behind shared state
-is a constructor change, not a refactor. The client key is the remote address: trusting
-`X-Forwarded-For` before there is a proxy would let any caller choose its own bucket, so
-that stays a Phase 9 change with a proxy to configure.
+is a constructor change, not a refactor.
+
+The client key is the peer address, unless the peer is a configured proxy — see the next section.
+Trusting `X-Forwarded-For` unconditionally would let any caller choose its own bucket, so before
+Phase 9 there was no such setting and the header was ignored; now it is ignored for everyone who is
+not named in `TRUSTED_PROXIES`.
+
+## TLS, and what the proxy is trusted to say
+
+TLS terminates at the edge (Caddy, [`DEPLOY.md`](DEPLOY.md)), and the backend never sees a session
+key. Two things follow, and both are enforced rather than documented:
+
+**The server refuses a production deployment it cannot describe.** With `APP_ENV=production`, a
+`PUBLIC_BASE_URL` that is not `https`, a loopback `APP_HOST`, or a missing `DB_MIGRATE_ON_START` is
+a startup failure with exit code 2 and every problem listed at once — not a warning in a log nobody
+reads. HSTS, `X-Content-Type-Options` and `Referrer-Policy` are set by the edge, because that is the
+layer that knows it is speaking HTTPS.
+
+**Forwarded addresses are believed only from an allowlist.** `TRUSTED_PROXIES` names peers —
+addresses or CIDR blocks, never hostnames, because resolving a name a caller controls on every
+request would be its own vulnerability. The rules, all covered by `ProxyTrustTest`:
+
+| Situation | Result |
+|---|---|
+| Peer is not in the list | The header is ignored entirely; the peer is the client. A spoofed `X-Forwarded-For` buys nothing. |
+| Peer is trusted, chain `client, proxy` | Right-most untrusted hop wins: `client`. |
+| Peer is trusted, whole chain trusted | The left-most hop is the client (the only entry that came from outside). |
+| Missing, empty or malformed chain | The peer is the client — never a header that failed to parse. |
+| One unparsable entry in the list | Startup fails. A half-parsed allowlist silently trusts a different set than the one written. |
+
+The failure mode to keep in mind is the *wrong* one, and it is not a security hole but an
+availability one: if the proxy's address changes and `TRUSTED_PROXIES` is not updated, every client
+shares one bucket and the server answers `429` under almost no load. `/api/v1/meta` reports
+`proxyHeaders` so the deployment can tell which of the two states it is in, and `DEPLOY.md` pins the
+compose subnet for that reason.
+
+**Backups are as sensitive as the database.** `match_snapshots` stores the engine's state, which
+includes the answer key ([`DATABASE.md`](DATABASE.md)). A dump is therefore a file that would let
+anyone holding it read solutions: it is written with mode 600 on the host, it is never committed,
+`.gitignore` and `.dockerignore` keep dumps out of the repository and out of images, and copying one
+off the host is a decision to protect it there as well. There is no at-rest encryption in
+`scripts/backup-db.sh`; a deployment that needs it puts the dump on an encrypted volume or pipes it
+through `age`/`gpg`.
 
 ## A room code is a locator, not a credential
 
@@ -223,12 +263,12 @@ It is not a login indicator, and it must never be used for authorization.
 
 | Control | Phase | Note |
 |---|---|---|
-| HTTPS/WSS in production | 9 | The process refuses to start with a non-https `PUBLIC_BASE_URL`, but the certificate and tunnel are operational work. |
-| Trusted client IP behind a proxy | 9 | Needs a proxy to exist; see above. |
-| Shared rate-limit state | 9 | Needs more than one instance. |
+| HTTPS/WSS in production | 9 | **Done in Phase 9**: the edge terminates TLS and redirects HTTP, and the process still refuses a non-https `PUBLIC_BASE_URL`. |
+| Trusted client IP behind a proxy | 9 | **Done in Phase 9**: `ProxyTrust` + `TRUSTED_PROXIES`, measured end-to-end in `LocalServerTest` and in CI through a real container. |
+| Shared rate-limit state | 9+ | Still open and still honest: `ONL-5` (#153). Needs more than one instance to matter. |
 | Password/email accounts, account recovery, guest→account upgrade | after this milestone | The plan defers them explicitly (§5.2). |
-| Dependency and image scanning, secret rotation procedure | 9–10 | Container image does not exist yet. |
-| Backups and a restore test | 9 | Never claim durability without having restored one. |
+| Dependency and image scanning, secret rotation procedure | 10 | The image exists now (`backend/Dockerfile`), is built and smoke-tested in CI, but nothing scans its layers and no secret has been rotated. |
+| Backups and a restore test | 9 | **Done in Phase 9**: `scripts/backup-db.sh`, `scripts/restore-db.sh` and a drill in CI that dumps the CI database, restores it into a second one, and compares every table's row count. |
 | WebSocket authentication and per-message limits | 6 | Done in Phase 6 (`ONLINE_API.md`). |
 | A removed or banned player cannot keep watching, and is told why | 8 | `MatchSocketTest` — a kick, a ban and a leave each end the socket with their own reason. |
 

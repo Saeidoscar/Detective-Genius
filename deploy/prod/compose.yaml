@@ -1,0 +1,102 @@
+# The production shape: Caddy terminates TLS, the backend trusts exactly it, PostgreSQL has no door.
+#
+#   cd deploy/prod && cp ../.env.example .env   # then fill it in
+#   docker compose -f compose.yaml up -d
+#
+# Three services, three networks-facing decisions:
+#
+#   * `edge` (Caddy) is the only thing with a published port. It obtains and renews a certificate
+#     for `DOMAIN`, redirects plain HTTP to HTTPS, adds the headers a browser wants, serves the
+#     built web client, and proxies `/api/v1/**` — including the WebSocket upgrade — to `api`.
+#   * `api` publishes nothing. It is reachable only from `edge`, on the compose network, which is
+#     exactly what `TRUSTED_PROXIES` says: the subnet below, and nothing else. That pair of facts is
+#     what makes `X-Forwarded-For` worth reading (ONL-6) and keeps a spoofed header worthless from
+#     anywhere but the proxy.
+#   * `db` publishes nothing either, and keeps its data in a named volume. Backups are a script, not
+#     a sidecar: see docs/online/DEPLOY.md §5.
+#
+# Pinned images, no `latest`: a deployment that changes versions by accident is not a deployment.
+name: detective-genius
+
+services:
+  db:
+    image: postgres:17.2-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - dg_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks: [internal]
+
+  api:
+    image: ${SERVER_IMAGE:?pin an image tag — see docs/online/DEPLOY.md §3}
+    environment:
+      APP_ENV: production
+      APP_HOST: 0.0.0.0
+      APP_PORT: "8080"
+      PUBLIC_BASE_URL: https://${DOMAIN:?set DOMAIN in .env}
+      CORS_ALLOWED_ORIGINS: https://${DOMAIN}
+      # The database is a service name on this network, not an address on the internet.
+      DATABASE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
+      DATABASE_USER: ${POSTGRES_USER}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      # Stated, never guessed: the process refuses to start in production without it.
+      DB_MIGRATE_ON_START: ${DB_MIGRATE_ON_START:-true}
+      # The compose network's own subnet. Anything else — including a request that claims another
+      # address — is a client whose word about itself is worth nothing.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.30.0.0/24}
+      BUILD_VERSION: ${BUILD_VERSION:-unknown}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8080/health/live > /dev/null || exit 1"]
+      interval: 15s
+      timeout: 3s
+      start_period: 40s
+      retries: 4
+    restart: unless-stopped
+    networks: [internal]
+
+  edge:
+    image: caddy:2.8-alpine
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The web client: `apps/client/dist` from a build with VITE_ONLINE_API=https://$DOMAIN.
+      - ${CLIENT_DIST:-./client-dist}:/srv:ro
+      - dg_caddy_data:/data
+      - dg_caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [internal]
+
+networks:
+  internal:
+    # Pinned on purpose: TRUSTED_PROXIES names this subnet, and a `docker compose up` that invented
+    # a different one would silently stop trusting the proxy — every client would share one
+    # rate-limit bucket, which is the failure ONL-6 describes and nobody would see.
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  dg_pgdata:
+  dg_caddy_data:
+  dg_caddy_config:

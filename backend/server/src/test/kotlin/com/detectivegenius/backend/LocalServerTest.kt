@@ -108,9 +108,16 @@ class LocalServerTest {
      * `resolvedConnectors` is a suspend call on an engine that has to be running already, and a race
      * for a port that nothing else on a CI runner wants is not a race worth the API.
      */
-    private fun start(corsAllowedOrigins: List<String> = listOf(browserOrigin)): Running {
+    private fun start(
+        corsAllowedOrigins: List<String> = listOf(browserOrigin),
+        trustedProxies: ProxyTrust = ProxyTrust.NONE,
+    ): Running {
         val (database, databaseConfig) = TestDatabase.require()
-        val config = testConfig(database = databaseConfig, corsAllowedOrigins = corsAllowedOrigins)
+        val config = testConfig(
+            database = databaseConfig,
+            corsAllowedOrigins = corsAllowedOrigins,
+            trustedProxies = trustedProxies,
+        )
         val port = ServerSocket(0).use { it.localPort }
         // The engine's type is inferred rather than named: `EmbeddedServer` is not on this module's
         // test classpath (only `embeddedServer` is, through `ktor-server-netty`), and naming a type
@@ -198,6 +205,39 @@ class LocalServerTest {
     private fun ready(baseUrl: String, token: String, code: String) {
         val response = request("$baseUrl/api/v1/rooms/$code/me", "PATCH", """{"ready":true}""", token, null)
         assertEquals(200, response.statusCode(), response.body())
+    }
+
+    /**
+     * A guest sign-in with a `X-Forwarded-For` header, returning the status.
+     *
+     * The header is written by anybody who can open a socket, so what it is *worth* is exactly what
+     * these two tests measure, over a real TCP peer (`127.0.0.1`).
+     */
+    private fun guestBehindProxy(baseUrl: String, forwarded: String, label: String): Int {
+        val builder = HttpRequest.newBuilder(URI.create("$baseUrl/api/v1/auth/guest"))
+            .timeout(Duration.ofSeconds(10))
+            .header("Content-Type", "application/json")
+            .header("X-Forwarded-For", forwarded)
+            .POST(HttpRequest.BodyPublishers.ofString("""{"deviceLabel":"$label","locale":"en"}"""))
+        return http.send(builder.build(), HttpResponse.BodyHandlers.ofString()).statusCode()
+    }
+
+    /**
+     * Signs guests in from [forwarded] until the limiter refuses, and returns how many got through.
+     *
+     * Counting rather than asserting "the eleventh fails" makes the test say what it means: the
+     * number of guests one forwarded address may create is the bucket, and the bucket is the thing
+     * ONL-6 is about.
+     */
+    private fun guestsUntilRefused(baseUrl: String, forwarded: String): Int {
+        var allowed = 0
+        while (allowed < 100) {
+            val status = guestBehindProxy(baseUrl, forwarded, "guest $allowed")
+            if (status == 429) return allowed
+            assertEquals(201, status, "guest creation answered $status for $forwarded")
+            allowed++
+        }
+        return allowed
     }
 
     private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
@@ -378,6 +418,63 @@ class LocalServerTest {
             val projection = json(snapshot.body())
             assertEquals("2", projection.text("stateVersion"))
             assertNotNull(projection["view"], "the read must carry the caller's own projection")
+        }
+    }
+
+    // --- behind a proxy (Phase 9) --------------------------------------------
+
+    @Test
+    fun `behind a trusted proxy the forwarded address is the rate-limit bucket`() {
+        // 127.0.0.1 is the peer here *and* the proxy we say we are behind. In a real deployment
+        // this is Caddy's address or its compose subnet.
+        start(trustedProxies = ProxyTrust.parse("127.0.0.1, ::1").getOrThrow()).use { running ->
+            val first = guestsUntilRefused(running.baseUrl, "203.0.113.1")
+
+            // The default guest budget, pinned: ten an hour per address.
+            assertEquals(10, first, "the bucket for 203.0.113.1 should be exactly the default limit")
+
+            // A different forwarded address is a different client, so it has its own budget. This
+            // is the whole point of trusting the header: without this, ten guests behind a proxy
+            // would lock out every player on the internet (ONL-6).
+            assertEquals(
+                201,
+                guestBehindProxy(running.baseUrl, "203.0.113.2", "somebody else"),
+                "a second client behind the same proxy must not inherit the first one's refusal",
+            )
+            // And the first address is still refused, because its own window is spent.
+            assertEquals(429, guestBehindProxy(running.baseUrl, "203.0.113.1", "again"))
+        }
+    }
+
+    @Test
+    fun `without trust the same header changes nothing, which is why it is opt-in`() {
+        start().use { running ->
+            val first = guestsUntilRefused(running.baseUrl, "203.0.113.1")
+            assertEquals(10, first)
+
+            // The header is a client's wish when the peer is not a configured proxy. A caller who
+            // could choose their own bucket would have no rate limit at all.
+            assertEquals(
+                429,
+                guestBehindProxy(running.baseUrl, "203.0.113.2", "same bucket"),
+                "an untrusted header must not buy a new budget",
+            )
+        }
+    }
+
+    @Test
+    fun `meta tells an operator whether forwarded headers are trusted`() {
+        start().use { running ->
+            val features = json(request("${running.baseUrl}/api/v1/meta", "GET", null, null, null).body())
+                .get("features")!!
+                .jsonObject
+            assertEquals("false", features["proxyHeaders"]!!.jsonPrimitive.content)
+        }
+        start(trustedProxies = ProxyTrust.parse("127.0.0.1").getOrThrow()).use { running ->
+            val features = json(request("${running.baseUrl}/api/v1/meta", "GET", null, null, null).body())
+                .get("features")!!
+                .jsonObject
+            assertEquals("true", features["proxyHeaders"]!!.jsonPrimitive.content)
         }
     }
 }

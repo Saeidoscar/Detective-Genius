@@ -33,3 +33,11 @@ tests/pwa/test-results/
 
 # Local deployment values (names live in deploy/.env.example)
 deploy/.env
+
+# Database dumps: a backup of `match_snapshots` is a backup of the answer key
+# (docs/online/SECURITY.md). Never in the repository, anywhere, under any name.
+*.dump
+*.dump.sha256
+deploy/prod/.env
+deploy/prod/backups/
+deploy/prod/client-dist/

@@ -207,6 +207,138 @@ jobs:
           cat /tmp/backend-out.log
           [ "$status" = "2" ] || { echo "::error::expected exit 2 for an invalid production environment, got $status"; exit 1; }
 
+  # Phase 9. Everything here is about the deployment being *believably* deployable:
+  #
+  #   * the image builds from this commit, in a container, with no toolchain on the runner;
+  #   * the built image starts with a production environment, migrates a real database, and
+  #     answers `/health/ready` over TCP;
+  #   * it trusts the proxy it is told about (`meta.features.proxyHeaders`) and shuts down
+  #     cleanly when it is asked to;
+  #   * the production compose file is valid without being started;
+  #   * and a dump of what the image wrote restores into an empty database with the same
+  #     tables and the same rows — the restore test DATABASE.md refused to claim before now.
+  #
+  # The image is built *before* the toolchain steps would run: `Dockerfile` carries its own
+  # Gradle and JDK, so a runner with no Java proves the image is self-contained.
+  deploy:
+    name: Deployment (image, proxy, restore drill)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.2-alpine
+        env:
+          POSTGRES_DB: detective_genius
+          POSTGRES_USER: dg_ci
+          POSTGRES_PASSWORD: dg_ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dg_ci -d detective_genius"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: jdbc:postgresql://127.0.0.1:5432/detective_genius
+      DATABASE_USER: dg_ci
+      DATABASE_PASSWORD: dg_ci_only
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: |
+          set -o pipefail
+          docker build -f backend/Dockerfile -t dg-backend:ci . 2>&1 | tail -25
+
+      - name: Run it the way production does, and wait for readiness
+        run: |
+          set -euo pipefail
+          # `--network host` so the container reaches the service container on 127.0.0.1, which
+          # is also what makes `TRUSTED_PROXIES=127.0.0.1` truthful in this run.
+          docker run -d --name dg_ci_api --network host \
+            -e APP_ENV=production \
+            -e APP_HOST=0.0.0.0 \
+            -e APP_PORT=8080 \
+            -e PUBLIC_BASE_URL=https://ci.example.test \
+            -e CORS_ALLOWED_ORIGINS=https://ci.example.test \
+            -e DATABASE_URL="$DATABASE_URL" \
+            -e DATABASE_USER="$DATABASE_USER" \
+            -e DATABASE_PASSWORD="$DATABASE_PASSWORD" \
+            -e DB_MIGRATE_ON_START=true \
+            -e TRUSTED_PROXIES=127.0.0.1 \
+            -e BUILD_VERSION="$GITHUB_SHA" \
+            dg-backend:ci
+
+          for attempt in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8080/health/ready; then
+              echo "ready after ${attempt}s"
+              curl -sS http://127.0.0.1:8080/health/ready
+              exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' dg_ci_api)" != "true" ]; then
+              echo "::error::the container exited before it was ready"
+              docker logs dg_ci_api
+              exit 1
+            fi
+            sleep 1
+          done
+          echo "::error::the container was never ready"
+          docker logs dg_ci_api
+          exit 1
+
+      - name: It migrates, it tells the truth about its surfaces, and it trusts the proxy
+        run: |
+          set -euo pipefail
+          meta=$(curl -fsS http://127.0.0.1:8080/api/v1/meta)
+          echo "$meta"
+          python3 - "$meta" <<'PY'
+          import json, sys
+          body = json.loads(sys.argv[1])
+          features = body["features"]
+          for name in ("guestAccounts", "rooms", "matches", "realtime", "proxyHeaders"):
+              assert features[name] is True, f"{name} should be true in a full deployment: {features}"
+          assert body["protocolVersions"] == [2], body["protocolVersions"]
+          assert "ci.example.test" not in json.dumps(features), "meta must not leak the deployment"
+          print("meta: every surface is wired, and the proxy list is in effect")
+          PY
+
+          # A guest sign-in through the container, so the image is not merely *up*.
+          code=$(curl -sS -o /tmp/guest.json -w '%{http_code}' \
+            -H 'Content-Type: application/json' \
+            -H 'X-Forwarded-For: 203.0.113.9' \
+            -d '{"deviceLabel":"ci","locale":"en"}' \
+            http://127.0.0.1:8080/api/v1/auth/guest)
+          cat /tmp/guest.json
+          [ "$code" = "201" ] || { echo "::error::guest sign-in answered $code"; exit 1; }
+
+      - name: A dump of what it wrote restores somewhere else
+        run: bash scripts/ci/restore-drill.sh
+
+      - name: It stops when it is told to, and says so
+        run: |
+          set -euo pipefail
+          docker stop --time 20 dg_ci_api > /dev/null
+          code=$(docker inspect -f '{{.State.ExitCode}}' dg_ci_api)
+          docker logs dg_ci_api | tail -20
+          # 137 is the kernel doing it for us: that would mean the shutdown hook hung.
+          if [ "$code" = "137" ]; then
+            echo "::error::the container had to be killed; the shutdown hook did not finish"
+            exit 1
+          fi
+          docker logs dg_ci_api 2>&1 | grep -q "shutting down" \
+            || { echo "::error::the process never logged its shutdown"; exit 1; }
+          docker logs dg_ci_api 2>&1 | grep -q "proxy trust: 127.0.0.1" \
+            || { echo "::error::the startup log did not state the proxy trust it is using"; exit 1; }
+          echo "stopped with exit code $code after running its hook"
+
+      - name: The production compose file is valid without being started
+        run: |
+          set -euo pipefail
+          DOMAIN=detective.example ACME_EMAIL=ops@example.test \
+          POSTGRES_DB=detective_genius POSTGRES_USER=dg POSTGRES_PASSWORD=placeholder \
+          SERVER_IMAGE=dg-backend:ci \
+            docker compose -f deploy/prod/compose.yaml config --quiet
+          echo "compose: valid"
+
   # M6. The static checks assert shape; this asserts behaviour in a real
   # browser: the worker installs, the app opens with no network, and multiplayer
   # traffic is NOT served from cache. Stale game state is worse than an error,

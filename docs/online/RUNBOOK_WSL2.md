@@ -155,12 +155,23 @@ bash scripts/check-secrets.sh
 cd apps/client && npm ci && npm test && npm run typecheck && npm run build
 ```
 
-## 6. Reaching it from a phone (later phases)
+## 6. Reaching it from a phone, and reaching it from the internet
 
-Nothing in Phase 1 is reachable by a client: there are no rooms, no sessions, no socket. When
-Phases 2–3 land, the plan's tunnel checklist applies (`plan §13.3`): an HTTPS tunnel to **8080
-only**, PostgreSQL never exposed, CORS from the real origin, and a second device on mobile data.
-The LAN host on `8099` stays a separate, cleartext, home-network tool — never the tunnel target.
+There are two different things here, and they are not the same machine.
+
+**A phone on your own network.** Point the phone at the laptop's LAN address
+(`http://192.168.x.y:8080`) and add that origin to `CORS_ALLOWED_ORIGINS`. This is a development
+convenience: plain HTTP, no certificate, and it works because you are on the same network. The LAN
+game host on `8099` stays a separate, cleartext, home-network tool — never exposed.
+
+**Anyone on the internet.** That is a deployment, not a tunnel to this laptop: TLS at an edge, the
+backend behind it with `TRUSTED_PROXIES` set, and PostgreSQL with no published port. The whole
+procedure is [`DEPLOY.md`](DEPLOY.md), and it deliberately does not run on a machine you close at
+night. An ad-hoc tunnel to this laptop is the thing that gets a home address onto a blocklist.
+
+If you do try a temporary tunnel anyway: port **8080 only**, never 5432, set `PUBLIC_BASE_URL` and
+`CORS_ALLOWED_ORIGINS` to the tunnel's https origin (production refuses anything else), and set
+`TRUSTED_PROXIES` to the tunnel's address — otherwise every visitor shares one rate-limit bucket.
 
 ## Troubleshooting
 
@@ -173,3 +184,5 @@ The LAN host on `8099` stays a separate, cleartext, home-network tool — never 
 | `rooms` missing | rooms do not exist yet | Phase 3; not a bug |
 | A refresh answers 401 right after a successful one | the first token was already consumed | rotation is single-use by design; use the token from the latest response |
 | 429 on guest creation | rate limit (10/hour by default) | wait, or raise `RATE_LIMIT_GUEST_PER_HOUR` locally |
+| 429 under almost no load, right after putting a proxy in front | `TRUSTED_PROXIES` does not name the proxy, so every client shares the proxy's address as its bucket | set it to the proxy's address or subnet; `/api/v1/meta` reports `proxyHeaders: false` while this is true |
+| `meta.features.proxyHeaders` is `true` but addresses still look identical | the allowlist matches the *wrong* peer: a subnet that does not contain the proxy | check the proxy's actual address on the network, not the one you expected |
