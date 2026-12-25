@@ -45,7 +45,7 @@ jobs:
       # Actions log download is not always reachable. Keep it as an artifact.
       - name: Suite logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: suite-logs
           path: /tmp/dg-*.log
@@ -110,7 +110,7 @@ jobs:
         run: npm run check:pwa
 
       - name: Upload build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: client-dist-${{ github.sha }}
           path: apps/client/dist
@@ -419,7 +419,7 @@ jobs:
       # artifact is worth having.
       - name: Keep the PWA report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pwa-e2e-report-${{ github.sha }}
           path: |
@@ -580,7 +580,7 @@ jobs:
           done
 
       - name: Upload shell APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: shell-apk-${{ github.sha }}
           path: apps/client/android/app/build/outputs/apk/debug/*.apk
@@ -589,7 +589,7 @@ jobs:
       # What the owner downloads: the same build, named as the plan asks, with
       # its checksum and the install/test instructions beside it.
       - name: Upload the owner test build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: DetectiveGenius-V2-test-${{ github.sha }}
           path: artifacts/android/
@@ -729,7 +729,7 @@ jobs:
           PY
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: apk-${{ github.sha }}
           path: release/*.apk
