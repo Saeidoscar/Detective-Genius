@@ -168,18 +168,38 @@ class ProxyTrustTest {
     // --- the peer itself -----------------------------------------------------
 
     @Test
-    fun `the peer is its address, never the reverse-resolved name the engine reports`() {
-        // Netty's `remoteHost` is `InetSocketAddress.hostName` — a reverse DNS lookup. For loopback
-        // it answers "localhost", which is not an address and therefore cannot be compared against
-        // the allowlist. CI caught exactly this: trust was configured and never applied.
-        assertEquals("127.0.0.1", peerAddress(remoteAddress = "127.0.0.1", remoteHost = "localhost"))
-        assertEquals("2001:db8::9", peerAddress("2001:db8::9", "some.reverse.name"))
-        // An engine that reports no address at all: fall back to the name it did give, which is
-        // untrusted by construction, rather than to a constant that would merge every client.
-        assertEquals("localhost", peerAddress(remoteAddress = "unknown", remoteHost = "localhost"))
-        assertEquals("localhost", peerAddress(remoteAddress = "", remoteHost = "localhost"))
-        // Neither: a value that says so, instead of an empty string that would be a bucket.
-        assertEquals("unknown", peerAddress(remoteAddress = "", remoteHost = "  "))
+    fun `the peer is an address, worked out from whatever the engine reported`() {
+        // A literal wins, whatever the other field says.
+        assertEquals("127.0.0.1", peerAddress("127.0.0.1", "localhost") { null })
+        assertEquals("2001:db8::9", peerAddress("2001:db8::9", "some.reverse.name") { null })
+
+        // The CI case, exactly: the engine reported "localhost" in *both* fields, and a listener that
+        // refuses names treated its own proxy as a stranger on that connection — one shared bucket.
+        assertEquals("127.0.0.1", peerAddress("localhost", "localhost") { "127.0.0.1" })
+        assertEquals("127.0.0.1", peerAddress("unknown", "localhost") { "127.0.0.1" })
+
+        // Mapped and expanded spellings both come out as addresses.
+        assertEquals("127.0.0.1", peerAddress("::ffff:127.0.0.1", "localhost") { null })
+        assertEquals("127.0.0.1", peerAddress("0:0:0:0:0:ffff:7f00:1", "localhost") { null })
+    }
+
+    @Test
+    fun `an unresolvable name is kept, and is then untrusted rather than shared`() {
+        // Nothing resolved: the reported string is still that client's own bucket, and it can never
+        // match the allowlist because it does not parse.
+        assertEquals("localhost", peerAddress("localhost", "localhost") { null })
+        assertEquals("some-name", peerAddress("some-name", "") { null })
+        // Neither field carries anything usable.
+        assertEquals("unknown", peerAddress("", "  ") { null })
+        assertEquals("unknown", peerAddress("unknown", "unknown") { null })
+    }
+
+    @Test
+    fun `a dotted name is never resolved, because its owner writes the answer`() {
+        // The default resolver refuses dotted names, so an FQDN cannot decide which address its
+        // connection claims to come from. This is environment-independent: nothing is looked up.
+        assertEquals("proxy.internal", peerAddress("proxy.internal", ""))
+        assertEquals("127.0.0.1", peerAddress("127.0.0.1", "proxy.internal"))
     }
 
     @Test

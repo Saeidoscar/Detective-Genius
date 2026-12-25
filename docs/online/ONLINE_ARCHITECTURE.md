@@ -482,12 +482,15 @@ single seam rather than five.
    environment, waits for `/health/ready` over TCP, asserts every `meta.features` flag including
    `proxyHeaders`, signs in a guest through the container, dumps the database it wrote, and then stops
    it and checks the shutdown hook ran instead of the kernel doing it.
-9. **The peer is an address, not a name.** Ktor's `RequestConnectionPoint.remoteHost` is
-   `InetSocketAddress.hostName` on Netty — a reverse DNS lookup that answers `localhost` for every
-   loopback connection and the connecting party's own PTR record otherwise. A name is not evidence
-   and cannot be compared with a CIDR block, so `clientKey()` reads `remoteAddress` (the literal) and
-   falls back to the name only when no address is reported at all. CI found this the hard way: the
-   first version trusted the host name, trust was configured, and every client still shared a bucket.
+9. **The peer is an address, so a reported name is resolved — narrowly.** Ktor's
+   `RequestConnectionPoint.remoteHost` is `InetSocketAddress.hostName` on Netty (a reverse DNS
+   answer), and `remoteAddress` is not reliably a literal either: CI saw the same listener report
+   `127.0.0.1` on one connection and `localhost` on the next, which made trust work intermittently —
+   `ONL-6`'s shared bucket, on some requests only. So a reported name is resolved, but **only a
+   single-label one** (`localhost`, a container name): a dotted name is published by the owner of the
+   connecting address, and resolving it forward would let that owner choose what their connection
+   claims to be. The lookup is cached per name, and a numeric peer — the normal case behind a proxy —
+   resolves nothing at all. What is left of the risk is `ONL-18`.
 10. **`::ffff:127.0.0.1` is `127.0.0.1`.** A dual-stack listener reports an IPv4 client in its
     mapped IPv6 form, so an allowlist entry written as `127.0.0.1` would never match the proxy — the
     setting would look right and do nothing (`ONL-6`, for the third time in this phase, and each time

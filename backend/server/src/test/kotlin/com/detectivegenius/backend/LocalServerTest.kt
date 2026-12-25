@@ -496,7 +496,9 @@ class LocalServerTest {
 
     @Test
     fun `the trust list decides the key, and an untrusted header is not part of it`() {
-        start(trustedProxies = ProxyTrust.parse("127.0.0.1").getOrThrow()).use { running ->
+        // 127.0.0.1 *and* ::1: this listener reports its loopback peer as the name "localhost", and
+        // which address that resolves to is the machine's business, not this test's.
+        start(trustedProxies = ProxyTrust.parse("127.0.0.1, ::1").getOrThrow()).use { running ->
             // Behind a proxy we configured: the forwarded address *is* the client.
             val single = clientKeyOf(running.baseUrl, "203.0.113.1")
             assertEquals("203.0.113.1", single.key, "$single")

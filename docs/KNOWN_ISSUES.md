@@ -127,6 +127,15 @@ CI builds the image and runs it (start, migrate, serve, shut down), but nothing 
 registry, signs it, or scans its layers for known vulnerabilities. `SERVER_IMAGE` in the production
 compose file is therefore a value the operator has to build and host themselves.
 
+**ONL-18 — A single-label peer name is resolved on the request path.** `low` · *Phase 9*
+When the engine reports the peer as a name rather than an address (Netty does this for loopback on
+some connections), `clientKey()` resolves it — single-label names only, once per name, cached. That is
+what makes a trusted-proxy deployment work at all, and it leaves one narrow door: whoever can publish
+a *single-label* name that resolves to the proxy's address would be treated as the proxy. No DNS-based
+reverse record can reach it (dotted names are refused), so exploiting it needs control of the host's
+own name resolution, which is a compromised machine already. The trade is deliberate: refusing to
+resolve made a correctly configured deployment silently share one rate-limit bucket.
+
 ---
 
 ## 4. Engine & protocol

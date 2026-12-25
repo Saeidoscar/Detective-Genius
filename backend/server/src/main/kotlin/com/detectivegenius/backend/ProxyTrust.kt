@@ -237,34 +237,67 @@ fun ApplicationCall.clientKey(): String {
 }
 
 /**
- * The peer's **address**, never the reverse-resolved name the engine may hand us instead.
+ * The peer's **address**, worked out from what the engine reports.
  *
- * Ktor's `RequestConnectionPoint.remoteHost` is `InetSocketAddress.hostName`, which is
- * `InetAddress.getHostName` — a **reverse DNS lookup**. For every loopback connection it answers
- * `localhost`, and for a public address it answers whatever PTR record the owner of that address
- * published. A name cannot be compared against a CIDR block, and a name published by the connecting
- * party is not evidence, so a name is never passed to [ProxyTrust]: `remoteAddress` is the literal,
- * and it wins whenever it is one.
+ * Two things were learned about that report the hard way, both in CI:
  *
- * The fallbacks are ordered by how much they claim: an address, then whatever string the engine
- * reported (untrusted by definition, because it will not parse), then a constant. That last one
- * means "no address available" rather than "everyone is the same client" — it can only be reached by
- * an engine that reports neither, which is a test double, not a deployment.
+ *  1. `remoteHost` is `InetSocketAddress.hostName` on Netty — a **reverse DNS lookup** — so it is a
+ *     name for loopback (`localhost`) and a PTR record for anything else. A name cannot be compared
+ *     against a CIDR block.
+ *  2. `remoteAddress` is not always a literal either: the same listener reported `127.0.0.1` on one
+ *     connection and `localhost` on the next, which is why the first version of this trusted the
+ *     proxy on some requests and treated it as a stranger on others (`ONL-6`, intermittently).
  *
- * Found in CI: with the peer read as a host name, a trusted-proxy deployment looked *unconfigured*
- * (`ONL-6`'s silent failure) because `127.0.0.1` arrived as `localhost`.
+ * So the peer is resolved to an address, and **only single-label names are resolved** — `localhost`,
+ * a container name, a hostname in `/etc/hosts`. A dotted name is refused: a reverse record is
+ * published by the owner of the connecting address, and resolving one forward would let that owner
+ * decide what address their connection claims to have. Resolution is cached per name (with a negative
+ * entry for a failure), so it happens once per distinct peer name rather than once per request; a
+ * numeric peer never resolves anything at all.
+ *
+ * [resolve] is injectable so the tests are deterministic — an assertion about the loopback name
+ * should not depend on the machine's name service.
  */
-internal fun peerAddress(remoteAddress: String, remoteHost: String): String {
+internal fun peerAddress(
+    remoteAddress: String,
+    remoteHost: String,
+    resolve: (String) -> String? = ::resolvePeerName,
+): String {
     val candidates = listOf(remoteAddress, remoteHost)
-    candidates.firstOrNull { ProxyTrust.isAddress(it) }?.let { return it }
-    // No literal: take whatever the engine reported, unless it is a placeholder like "unknown" —
-    // that one constant would be a single bucket for every client, which is the failure mode this
-    // whole file exists to avoid.
+    candidates.firstOrNull { ProxyTrust.isAddress(it) }?.let { return ProxyTrust.canonical(it) }
+    for (candidate in candidates) {
+        val name = candidate.trim()
+        if (name.isEmpty() || name.lowercase() in PLACEHOLDER_HOSTS) continue
+        resolve(name)?.let { return ProxyTrust.canonical(it) }
+    }
+    // Nothing resolved. The reported string is still a stable bucket per client, and it is untrusted
+    // by construction because it will not parse as an address.
     return candidates.firstOrNull { it.isNotBlank() && it.lowercase() !in PLACEHOLDER_HOSTS } ?: "unknown"
 }
 
+/**
+ * Single-label names, resolved once each.
+ *
+ * The cache is what keeps this off the request path: the alternative — hundreds of loopback
+ * connections each doing a name lookup — is a denial-of-service vector of our own making. A failure is
+ * cached too (as `null`), so an unresolvable name costs one lookup, not one per request.
+ */
+private val peerNames = java.util.concurrent.ConcurrentHashMap<String, String>()
+private const val MAX_PEER_NAMES = 1_024
+
+private fun resolvePeerName(name: String): String? {
+    // A dotted name is an FQDN (or an address that failed to parse); neither is something this
+    // server should resolve on a connection's behalf. Same for anything with a colon in it.
+    if (name.contains('.') || name.contains(':')) return null
+    if (peerNames.size > MAX_PEER_NAMES) peerNames.clear()
+    val cached = peerNames.computeIfAbsent(name.lowercase()) { key ->
+        runCatching { java.net.InetAddress.getByName(key).hostAddress }.getOrDefault("")
+    }
+    return cached.ifEmpty { null }
+}
+
 /** What an engine writes when it has no address to report. Never a client identity. */
-private val PLACEHOLDER_HOSTS = setOf("unknown", "-")
+private val PLACEHOLDER_HOSTS = setOf("unknown", "-", "")
 
 /**
  * `for=203.0.113.9;proto=https` → `203.0.113.9`.
