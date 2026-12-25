@@ -352,8 +352,11 @@ jobs:
           fi
           docker logs dg_ci_api 2>&1 | grep -q "shutting down" \
             || { echo "::error::the process never logged its shutdown"; exit 1; }
-          docker logs dg_ci_api 2>&1 | grep -q "proxy trust: 127.0.0.1" \
-            || { echo "::error::the startup log did not state the proxy trust it is using"; exit 1; }
+          # The line exists in both states ("proxy trust: <list>" or "proxy trust: none (...)"); that
+          # the list is actually the configured one is asserted against `/api/v1/meta` above, where
+          # the answer is a fact rather than a log format.
+          docker logs dg_ci_api 2>&1 | grep -q "proxy trust: " \
+            || { echo "::error::the startup log did not state the proxy trust it is using"; docker logs dg_ci_api 2>&1 | tail -20; exit 1; }
           echo "stopped with exit code $code after running its hook"
 
       - name: The production compose file is valid without being started

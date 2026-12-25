@@ -204,11 +204,15 @@ class ProxyTrust private constructor(private val ranges: List<Range>) {
 }
 
 /**
- * Where [clientKey] finds the trust list: the module puts it here once, at install time.
+ * Where [clientKey] finds the trust list: `detectiveGeniusModule` puts it on every call as it enters
+ * the pipeline.
  *
- * An attribute rather than a parameter because [clientKey] is called from routes and from the
- * socket's rate limiter, both of which have a call and nothing else. A request with no attribute —
- * a test that mounted only a slice of the module — trusts nobody, which is the safe default.
+ * A per-call attribute rather than a parameter because [clientKey] is called from routes and from
+ * the socket, both of which have a call and nothing else. The call's own attribute map is the one
+ * contract the whole request path shares; the application-level map is a different (and deprecated)
+ * corner of Ktor 2.x, and getting that wrong is a deployment that configures its proxy and silently
+ * ignores it. A call with no attribute — a test that mounted only a slice of the module — trusts
+ * nobody, which is the safe default.
  */
 val TrustedProxiesKey: AttributeKey<ProxyTrust> = AttributeKey("dgTrustedProxies")
 
@@ -222,7 +226,7 @@ val TrustedProxiesKey: AttributeKey<ProxyTrust> = AttributeKey("dgTrustedProxies
  */
 fun ApplicationCall.clientKey(): String {
     val peer = peerAddress(request.local.remoteAddress, request.local.remoteHost)
-    val trust = application.attributes.getOrNull(TrustedProxiesKey) ?: return peer
+    val trust = attributes.getOrNull(TrustedProxiesKey) ?: return peer
     // `X-Forwarded-For` wins when both are present: it is what every reverse proxy emits, and mixing
     // two chains would invent an order neither sender claimed. `Forwarded` is the RFC 7239 fallback
     // for the proxies that prefer it (Caddy writes both).

@@ -65,10 +65,17 @@ data class ServerDeps(
  * returns a request id, and readiness reports a phrase rather than a DSN.
  */
 fun Application.detectiveGeniusModule(config: AppConfig, deps: ServerDeps) {
-    // The one place the trust list enters the request path. `clientKey()` reads it from here, so a
-    // route cannot find itself trusting a header nobody configured, and a test that mounts the
-    // module without one trusts nothing.
-    attributes.put(TrustedProxiesKey, config.trustedProxies)
+    // The trust list reaches each call through the pipeline's own attribute map: `clientKey()` reads
+    // `call.attributes`, so a route cannot find itself trusting a header nobody configured, and a
+    // test that mounts the module without one trusts nothing.
+    //
+    // Per call rather than once on the application on purpose. `call.attributes` is the map the
+    // request path is guaranteed to share; the application-level one is a different contract (and a
+    // deprecated corner of Ktor 2.x), and CI showed the difference as a deployment that configured
+    // its proxy and ignored it.
+    intercept(ApplicationCallPipeline.Setup) {
+        call.attributes.put(TrustedProxiesKey, config.trustedProxies)
+    }
 
     install(CallId) {
         header(HttpHeaders.XRequestId)
