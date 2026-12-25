@@ -159,6 +159,7 @@ object MatchFailureCode {
     const val REJECTED = "MATCH_REJECTED"
     const val INVALID_INTENT = "INVALID_INTENT"
     const val STALE = "MATCH_STALE_STATE"
+    const val RATE_LIMITED = "RATE_LIMITED"
 }
 
 /**
@@ -172,9 +173,8 @@ class MatchFailure(
     override val code: String,
     override val message: String,
     override val status: HttpStatusCode,
+    override val retryAfterSeconds: Long? = null,
 ) : RuntimeException(message), ApiFailure {
-
-    override val retryAfterSeconds: Long? get() = null
 
     companion object {
         fun notFound() = MatchFailure(
@@ -222,6 +222,14 @@ class MatchFailure(
             MatchFailureCode.INVALID_INTENT,
             message,
             HttpStatusCode.BadRequest,
+        )
+
+        /** The caller is submitting intents faster than the budget allows (`ONL-12`). */
+        fun rateLimited(retryAfterSeconds: Long) = MatchFailure(
+            MatchFailureCode.RATE_LIMITED,
+            "Too many actions. Try again in $retryAfterSeconds seconds.",
+            HttpStatusCode.TooManyRequests,
+            retryAfterSeconds,
         )
 
         /** The caller's view of the state is older than the state. */

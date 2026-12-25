@@ -1,6 +1,7 @@
 # Online architecture
 
-**Status:** Phases 1–9 implemented (CI evidence at the end of this file). Phase 10 is not built;
+**Status:** Phases 1–9 implemented (CI evidence at the end of this file), plus an operator-hardening
+pass whose audit is [`V2_AUDIT.md`](V2_AUDIT.md). **There is no Phase 10 in the plan of record**;
 every capability below is marked with what actually exists. Phase 9 is the
 deployment phase: TLS at an edge, a trusted-proxy allowlist for forwarded addresses, backups with a
 restore drill, and the production compose file — see [`DEPLOY.md`](DEPLOY.md). The plan of record is
@@ -339,10 +340,13 @@ in this repository runs two of them (see [`DEPLOY.md`](DEPLOY.md) §8).
    `MatchService.tick()`, which asks the engine `isRoundTimedOut` and, only if the answer is yes,
    pays for a database round trip. `ADVANCE_TIMEOUTS` stays as the manual form — and as the way a
    test drives the same code path without waiting five minutes.
-7. **The clock only ticks what it holds.** `tick()` walks `MatchService.runtimes` — matches this
-   process has loaded, each an engine restored from its snapshot — so a tick never acts on unverified
-   state. There is no query that scans for passed deadlines: the cost is that after a restart a match
-   nobody has read again is not ticking (`ONL-16`).
+7. **The clock only ticks what it holds — and something fills that set after a restart.** `tick()`
+   walks `MatchService.runtimes` — matches this process has loaded, each an engine restored from its
+   snapshot — so a tick never acts on unverified state. There is still no query that scans for passed
+   deadlines. Two things fill the set: a read restores the match it touched, and `warmUp()` restores
+   up to 200 running matches from the table at boot and once a minute (in housekeeping). Before that
+   second caller existed, a table whose server rebooted sat frozen until a player opened the board
+   (`ONL-16`).
 8. **An ending the engine reaches is `FINISHED`, not `ABANDONED`.** When a guess wins the case or a
    round clock decides it, the match row, the room and an audit event (`match.finished`) move in the
    same transaction as the snapshot — because a match that is finished in every projection and
@@ -354,8 +358,9 @@ in this repository runs two of them (see [`DEPLOY.md`](DEPLOY.md) §8).
 10. **Limits, stated rather than hidden.** The hub is in-process, so a socket on instance A does not
     hear about a match on instance B — it learns when it next sends a frame, because every handler
     pulls its own projection (`ONL-15`); rate limits and the loaded-engine cache are per process too
-    (`ONL-5`); a process that has just restarted only ticks matches somebody has read (`ONL-16`);
-    every accepted intent still writes a snapshot row (`ONL-12`); and presence (`isConnected`) is
+    (`ONL-5`); a restarted process is repaired by housekeeping rather than by a reader, and the snapshot
+    trail is bounded to the newest 32 versions with intents budgeted per account per room (the
+    operator-hardening pass); and presence (`isConnected`) is
     was nobody's job at the time — Phase 8 gave it an owner (`ONL-13`), and what is left of that item
     is the per-process part, which is `ONL-15`.
 
@@ -500,6 +505,24 @@ single seam rather than five.
    the engine cache are in-process (`ONL-5`, `ONL-15`). `DEPLOY.md` §8 lists what this deployment is
    not, so nobody reads "production" and invents a second replica.
 
+### Operator hardening (after Phase 9)
+
+The audit is [`V2_AUDIT.md`](V2_AUDIT.md); this is what it changed. Five register items, one theme:
+they all only happen when nobody is sending a request, which is exactly the state a laptop server is
+in most of the time.
+
+| Claim | Evidence |
+|---|---|
+| A waiting room expires without anybody opening a room | `HousekeepingTest` — `one pass does both jobs, and reports what it did`; the caller is `Main`'s housekeeping loop, and `RoomService.sweepExpired` is the statement |
+| A restart is repaired at boot, not at the first player | `HousekeepingTest` — `the loop runs before it waits, so a restart is repaired at boot`; `MatchUpkeepTest` — `a restart picks the match up itself, and a round does not come back expired` (`warmUp()` answers 1, then 0) |
+| One job failing does not stop the other, or the loop | `HousekeepingTest` — `a job that throws does not stop the other one`, `the loop keeps running after a pass that failed` |
+| The snapshot trail is bounded, and the newest row still restores | `MatchUpkeepTest` — `the snapshot trail is bounded, and the newest snapshot still restores the match` (retention 3, five versions, the oldest two gone, `min(state_version) = version - 2`) |
+| A round whose deadline passed while the process was down comes back with time on it | `MatchUpkeepTest` — the same test: `tick()` answers 0 and the projection's `deadlineEpochMillis` is in the future |
+| …and the same restart *does* expire the round with the grace switched off | `MatchUpkeepTest` — `without a grace the same restart still expires the round, which is what the grace changes`; `RoundClockTest` pins `resumeGrace = ZERO` for the same reason |
+| A round with time left is not lengthened | `ResumeClockTest` — `a round with time left is not lengthened by a restart` (identity), `a round that has already been resolved is left alone…`, `a round with no clock is not given one` |
+| The rebase moves `startedAt` as well as the deadline | `ResumeClockTest` — `a round whose clock ran out while the process was down is given a grace window` (the engine measures elapsed time from both) |
+| An intent flood is refused before the match lock, with `Retry-After`, and writes nothing | `MatchUpkeepTest` — `one player's intents are bounded, and a refused one changes nothing` (`429 RATE_LIMITED`, `Retry-After > 0`, version unchanged) |
+
 ### Phase 9 (hosting, backups, and the deployment)
 
 | Claim | Evidence |
@@ -541,10 +564,10 @@ that the image was pushed to a registry or scanned, or that this deployment surv
 | A case the clock ends is `FINISHED`, not `ABANDONED` | `RoundClockTest.a case the clock ends is finished, not abandoned` — `matches.status = FINISHED` with the engine's reason, room `FINISHED`, one `match.finished` audit event, and the HTTP read refuses with `MATCH_NOT_ACTIVE` |
 
 What it does **not** prove: that a browser client can hold a socket open (no client yet — Phase 7),
-that a second server instance would push to a socket on the first (`ONL-15`), that a restarted
-process notices an expired match nobody has read (`ONL-16`), that a disconnected player is treated as
-absent (`ONL-13`), or that private chat can be implemented without an audience rule the engine does
-not have (`ONL-14`).
+that a second server instance would push to a socket on the first (`ONL-15`), that a disconnected
+player is treated as absent (`ONL-13`), or that private chat can be implemented without an audience
+rule the engine does not have (`ONL-14`). That a restarted process notices a match nobody has read is
+no longer in this list: the operator-hardening pass made the process read it itself (`ONL-16`).
 
 ### Phase 5 (intents and resume)
 

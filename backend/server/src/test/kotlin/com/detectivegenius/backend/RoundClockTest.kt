@@ -35,6 +35,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
@@ -65,7 +66,16 @@ class RoundClockTest {
     private class Rig(database: Database, val events: RecordingEvents) {
         val auth = AuthService(database = database, settings = AuthSettings(), limiter = RateLimiter())
         val rooms = RoomService(database = database, policy = RoomPolicy(), limiter = RateLimiter())
-        val matches = MatchService(database = database, engineVersion = "test-build", events = events)
+        // `resumeGrace = ZERO`: this file is about what the clock does to a round whose time ran
+        // out, so the outage forgiveness `ONL-10` added is switched off here and measured in
+        // `MatchUpkeepTest`. Without that, an expired snapshot would be given time back on restore
+        // and the clock would have nothing to resolve.
+        val matches = MatchService(
+            database = database,
+            engineVersion = "test-build",
+            events = events,
+            resumeGrace = Duration.ZERO,
+        )
 
     }
 
@@ -296,7 +306,12 @@ class RoundClockTest {
         expireLatestSnapshot(database, matchId)
 
         // A fresh service — the old one never saw the clock move — restores and ticks.
-        val restarted = MatchService(database = database, engineVersion = "test-build", events = events)
+        val restarted = MatchService(
+            database = database,
+            engineVersion = "test-build",
+            events = events,
+            resumeGrace = Duration.ZERO,
+        )
         runBlocking {
             val caller = rig.auth.authenticate(host)
             val restored = restarted.projection(caller, code)
@@ -328,7 +343,12 @@ class RoundClockTest {
         // Round 3 expiring without a winner is the engine's own ending: the Joker wins.
         expireLatestSnapshot(database, matchId, round = "ROUND_3")
 
-        val restarted = MatchService(database = database, engineVersion = "test-build", events = events)
+        val restarted = MatchService(
+            database = database,
+            engineVersion = "test-build",
+            events = events,
+            resumeGrace = Duration.ZERO,
+        )
         runBlocking {
             val caller = rig.auth.authenticate(host)
             restarted.projection(caller, code)
