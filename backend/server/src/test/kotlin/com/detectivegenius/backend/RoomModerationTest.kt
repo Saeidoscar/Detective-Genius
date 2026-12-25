@@ -181,7 +181,7 @@ class RoomModerationTest {
     }
 
     @Test
-    fun `a kick is not a ban: the difference is one row`() = testApplication {
+    fun `a kick is not a ban, and the difference is one row`() = testApplication {
         val (database, _) = TestDatabase.require()
         application { mount(database) }
         val host = client.guest("host")
@@ -305,7 +305,7 @@ class RoomModerationTest {
     }
 
     @Test
-    fun `a stranger learns nothing: every ban route answers the room's own 404`() = testApplication {
+    fun `a stranger learns nothing, because every ban route answers the room's own 404`() = testApplication {
         val (database, _) = TestDatabase.require()
         application { mount(database) }
         val host = client.guest("host")
@@ -326,7 +326,7 @@ class RoomModerationTest {
     }
 
     @Test
-    fun `a ban needs a seat: an unknown account is the room's 404`() = testApplication {
+    fun `a ban needs a seat, so an unknown account gets the room's 404`() = testApplication {
         val (database, _) = TestDatabase.require()
         application { mount(database) }
         val host = client.guest("host")
