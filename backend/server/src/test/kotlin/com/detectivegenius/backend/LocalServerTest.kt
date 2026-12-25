@@ -257,11 +257,12 @@ class LocalServerTest {
      * ONL-6 is about.
      */
     /**
-     * A guest from a throwaway address, so the measurement below is steady state.
+     * A guest from a throwaway forwarded address, so a *trusted* listener is measured at steady state.
      *
-     * A listener's first request is the one where the engine still knows least about the connection;
-     * CI showed that as one extra guest in the bucket. That is a real fact about first requests and
-     * not the thing these two tests are about, so they measure from the second request onwards.
+     * Only meaningful when the header is believed: the warm-up then spends its own budget
+     * (`203.0.113.250`) and nothing else's. Without trust every request shares the peer's bucket, so
+     * a warm-up would cost the measurement one guest instead of priming it — which is why the
+     * untrusted test does not call this.
      */
     private fun warmUp(baseUrl: String) {
         assertEquals(201, guestBehindProxy(baseUrl, "203.0.113.250", "warm-up"))
@@ -552,7 +553,8 @@ class LocalServerTest {
     @Test
     fun `without trust the same header changes nothing, which is why it is opt-in`() {
         start().use { running ->
-            warmUp(running.baseUrl)
+            // No warm-up: with no proxy configured, the warm-up would spend a guest from the same
+            // bucket this measures.
             val first = guestsUntilRefused(running.baseUrl, "203.0.113.1")
             assertEquals(AuthSettings().guestPerHour, first)
 
