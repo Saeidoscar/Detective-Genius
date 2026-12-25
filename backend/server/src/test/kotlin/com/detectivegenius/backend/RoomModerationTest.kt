@@ -299,9 +299,9 @@ class RoomModerationTest {
         assertEquals("ROOM_FORBIDDEN", errorCode(byPlayer))
         assertEquals(HttpStatusCode.Forbidden, listByPlayer.status)
         assertEquals(HttpStatusCode.Forbidden, liftByPlayer.status)
-        // A refused attempt changes nothing.
+        // A refused attempt changes nothing: three seats, three members, no ban.
         assertEquals(0L, database.banCount(code))
-        assertEquals(2, json(client.room(host, code).bodyAsText()).members().size)
+        assertEquals(3, json(client.room(host, code).bodyAsText()).members().size)
     }
 
     @Test
