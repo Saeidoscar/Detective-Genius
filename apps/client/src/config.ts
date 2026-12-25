@@ -21,3 +21,23 @@ export function isLanJoinEnabled(): boolean {
  * export a player keeps.
  */
 export const APP_VERSION = '2.0.0'
+
+/**
+ * Where the online server is by default.
+ *
+ * `VITE_ONLINE_API` is *public build data*: it may name an origin and nothing else — never a token,
+ * never a database URL (plan §17 rules 9 and 10). Unset, the online door points at the loopback
+ * server a developer starts with `scripts/run-local-server.sh`, which is the only address that
+ * works without a domain.
+ *
+ * A page served over `https` may still call `http://localhost`: browsers treat loopback as a
+ * potentially-trustworthy origin, so this is not mixed content. An arbitrary `http://` LAN address
+ * *is*, which is why LAN join stays in the native shell (ADR-0009) while this door works in the web
+ * build.
+ */
+export function onlineApiDefault(): string {
+  const configured = import.meta.env.VITE_ONLINE_API
+  return typeof configured === 'string' && configured.trim() !== ''
+    ? configured.trim().replace(/\/+$/, '')
+    : 'http://localhost:8080'
+}

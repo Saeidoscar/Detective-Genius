@@ -89,11 +89,15 @@ class ServerHttpTest {
         assertEquals(HttpStatusCode.OK, response.status)
         assertEquals("detective-genius-backend", body["service"]!!.jsonPrimitive.content)
         assertEquals("v1", body["apiVersion"]!!.jsonPrimitive.content)
-        assertEquals(1, body["protocolVersions"]!!.jsonArray.size)
+        // The engine's wire protocol, which Phase 6 moved to 2. A client that renders `view`
+        // has to be able to check the number it renders against.
+        assertEquals(listOf("2"), body["protocolVersions"]!!.jsonArray.map { it.jsonPrimitive.content })
 
         val features = body["features"]!!.jsonObject
         features.forEach { (name, value) ->
-            assertFalse(value.jsonPrimitive.content.toBoolean(), "$name must not be claimed in Phase 1")
+            // This app has no surfaces at all, so every flag is false — including realtime,
+            // which is why the flag is now derived from the deps instead of hard-coded.
+            assertFalse(value.jsonPrimitive.content.toBoolean(), "$name must not be claimed without a surface")
         }
     }
 
@@ -171,6 +175,7 @@ class ServerHttpTest {
 internal fun testConfig(
     maxRequestBytes: Long = AppConfig.DEFAULT_MAX_REQUEST_BYTES,
     database: DatabaseConfig? = null,
+    corsAllowedOrigins: List<String> = emptyList(),
 ): AppConfig = AppConfig(
     environment = AppConfig.Environment.TEST,
     host = "127.0.0.1",
@@ -178,7 +183,7 @@ internal fun testConfig(
     publicBaseUrl = "http://localhost:8080",
     database = database,
     migrateOnStart = false,
-    corsAllowedOrigins = emptyList(),
+    corsAllowedOrigins = corsAllowedOrigins,
     logLevel = "INFO",
     maxRequestBytes = maxRequestBytes,
     buildVersion = "test",

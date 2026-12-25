@@ -945,7 +945,7 @@
     },
     {
       "id": "ONLINE-1",
-      "flow": "Online multiplayer entry: private room by code",
+      "flow": "Online multiplayer entry: a guest session, a private room by code, and a case played over the internet API",
       "kind": "parity",
       "v1": {
         "screens": [
@@ -958,7 +958,8 @@
       },
       "v2": {
         "screens": [
-          "home"
+          "home",
+          "online"
         ],
         "evidence": [
           {
@@ -967,18 +968,36 @@
           },
           {
             "kind": "code",
-            "path": "apps/client/src/state/lanJoin.ts"
+            "path": "apps/client/src/ui/screens/OnlineScreen.tsx"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/transport/onlineApi.ts"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/state/online.ts"
           },
           {
             "kind": "ci",
-            "path": "apps/client/src/test/lobby-home.test.tsx",
+            "path": "apps/client/src/test/online-api.test.ts",
             "job": "React client"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/online-lobby.test.tsx",
+            "job": "React client"
+          },
+          {
+            "kind": "ci",
+            "path": "backend/server/src/test/kotlin/com/detectivegenius/backend/LocalServerTest.kt",
+            "job": "Backend (Ktor + PostgreSQL)"
           }
         ]
       },
-      "status": "partial",
+      "status": "verified-ci",
       "register": "CLI-3",
-      "note": "In V1, “online” is a modal whose quick-join fills the PIN field and goes to the same LAN join — there is no internet backend in the bundle. V2 keeps the card, points it at the room join, and the room is authoritative. A real internet mode is a new backend, not a port."
+      "note": "In V1, \"online\" was a modal whose quick-join filled the PIN field and went to the same LAN join — there was no internet backend in the bundle. Phase 7 built the other half: a guest session against /api/v1, a room by code, and the case over /api/v1 + /api/v1/ws, which is what this row now cites. It stays 🟦 rather than ✅ because no device run has recorded the flow end to end (PAR-1)."
     },
     {
       "id": "LOCAL-1",

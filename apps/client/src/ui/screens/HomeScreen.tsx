@@ -15,6 +15,7 @@ export function HomeScreen() {
   const { t } = useTranslation()
   const goToLobby = useSession((s) => s.goToLobby)
   const startLocal = useSession((s) => s.startLocal)
+  const goOnline = useSession((s) => s.goOnline)
   const setConnectionError = useSession((s) => s.setConnectionError)
   const connectionError = useSession((s) => s.connectionError)
   // The profile is where a call-sign is chosen once; the join form starts there.
@@ -88,11 +89,15 @@ export function HomeScreen() {
           </li>
           <li className="dg-panel">
             <h3 className="dg-heading">{t('mode_multiplayer_title')}</h3>
-            <p className="dg-muted">{t('v2_mode_online_desc')}</p>
-            {/* Online play in this build *is* the LAN room: the pin field below. */}
-            <a className="dg-btn dg-btn--ghost" href="#host-address">
-              {t('v2_mode_online_cta')}
-            </a>
+            <p className="dg-muted">{t('home_mode_online_body')}</p>
+            {/*
+              The door to the online server. It used to be an anchor to the LAN pin field, which
+              only exists in the native shell — in the web build it scrolled to a section that was
+              not rendered. A button that opens a screen is honest in both builds.
+            */}
+            <button type="button" className="dg-btn dg-btn--ghost" onClick={goOnline}>
+              {t('home_mode_online_cta')}
+            </button>
           </li>
           <li className="dg-panel">
             <h3 className="dg-heading">{t('mode_local_title')}</h3>

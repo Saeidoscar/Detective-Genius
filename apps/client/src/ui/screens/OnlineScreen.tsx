@@ -1,0 +1,229 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { onlineApiDefault } from '../../config'
+import { useOnline } from '../../state/online'
+import { useSession } from '../../state/session'
+import { readProfile } from '../../state/profile'
+import { LanguageSwitch } from '../components/LanguageSwitch'
+
+/**
+ * The online door: sign in as a guest, open a room or join one by its code.
+ *
+ * There is no separate "online lobby" component because there is no separate lobby *state*: this
+ * screen renders `useOnline`, which renders the server's `members` array. Which seats are ready,
+ * whether the room may start and who may start it are the server's answers — the owner's Start
+ * button is never disabled by arithmetic here, and when the engine refuses a start its own sentence
+ * is what appears.
+ *
+ * Once the case starts, the socket takes over and the game screens render instead: this screen is
+ * only the door.
+ */
+export function OnlineScreen() {
+  const { t } = useTranslation()
+  const [profile] = useState(() => readProfile())
+  const [address, setAddress] = useState(() => onlineApiDefault())
+  const [nickname, setNickname] = useState(profile.nickname)
+  const [code, setCode] = useState('')
+  const goHome = useSession((state) => state.goHome)
+
+  const online = useOnline()
+  const inLobby = online.status === 'lobby'
+
+  if (inLobby) {
+    const you = online.members.find((member) => member.accountId === online.credentials?.accountId)
+    return (
+      <main className="dg-screen">
+        <header className="dg-row">
+          <h2 className="dg-heading">{t('online_lobby_title')}</h2>
+          <div className="dg-spacer" />
+          <LanguageSwitch />
+        </header>
+
+        <section className="dg-panel" aria-labelledby="online-room-heading">
+          <p className="dg-muted" id="online-room-heading">
+            {t('online_room_code')}
+          </p>
+          <p className="dg-brand" aria-label={t('v2_room_code_aria')} data-testid="online-room-code">
+            {online.code ?? '—'}
+          </p>
+          <p className="dg-muted">{t('online_room_share', { address: online.address })}</p>
+        </section>
+
+        {online.error === null ? null : (
+          <p className="dg-error" role="alert">
+            {online.error}
+          </p>
+        )}
+
+        <section aria-labelledby="online-members-heading">
+          <h3 className="dg-heading" id="online-members-heading">
+            {t('lobby_players_heading')}
+          </h3>
+          <ul className="dg-list">
+            {online.members.map((member) => (
+              <li className="dg-row" key={member.accountId}>
+                <span>
+                  {member.nickname}
+                  {member.accountId === online.credentials?.accountId ? ` (${t('online_you')})` : ''}
+                </span>
+                <div className="dg-spacer" />
+                {member.role === 'OWNER' ? (
+                  <span className="dg-badge">{t('online_owner')}</span>
+                ) : null}
+                <span className="dg-muted">
+                  {member.ready ? t('online_ready') : t('online_not_ready')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="dg-panel" aria-labelledby="online-actions-heading">
+          <h3 className="dg-heading" id="online-actions-heading">
+            {t('v2_lobby_actions')}
+          </h3>
+          {online.isOwner ? (
+            <>
+              <button
+                type="button"
+                className="dg-btn dg-btn--gold"
+                disabled={online.busy}
+                onClick={() => void online.start()}
+              >
+                {t('v2_start_game')}
+              </button>
+              <p className="dg-muted">{t('online_owner_hint')}</p>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="dg-btn dg-btn--gold"
+              disabled={online.busy}
+              onClick={() => void online.toggleReady()}
+            >
+              {you?.ready ? t('v2_ready_off') : t('v2_ready_on')}
+            </button>
+          )}
+        </section>
+
+        <div className="dg-spacer" />
+
+        <button
+          type="button"
+          className="dg-btn"
+          onClick={() => {
+            online.leave()
+            goHome()
+          }}
+        >
+          {t('online_leave')}
+        </button>
+      </main>
+    )
+  }
+
+  return (
+    <main className="dg-screen">
+      <header className="dg-row">
+        <h2 className="dg-heading">{t('online_title')}</h2>
+        <div className="dg-spacer" />
+        <LanguageSwitch />
+      </header>
+
+      <p className="dg-muted">{t('online_intro')}</p>
+
+      <section className="dg-panel" aria-labelledby="online-connect-heading">
+        <h3 className="dg-heading" id="online-connect-heading">
+          {t('online_connect_heading')}
+        </h3>
+
+        <label className="dg-muted" htmlFor="online-address">
+          {t('online_address_label')}
+        </label>
+        <input
+          id="online-address"
+          className="dg-input"
+          value={address}
+          onChange={(event) => setAddress(event.target.value)}
+          autoComplete="url"
+          inputMode="url"
+        />
+
+        <label className="dg-muted" htmlFor="online-nickname">
+          {t('online_nickname_label')}
+        </label>
+        <input
+          id="online-nickname"
+          className="dg-input"
+          value={nickname}
+          maxLength={24}
+          onChange={(event) => setNickname(event.target.value)}
+        />
+      </section>
+
+      {online.error === null ? null : (
+        <p className="dg-error" role="alert">
+          {online.error}
+        </p>
+      )}
+
+      <section className="dg-panel" aria-labelledby="online-open-heading">
+        <h3 className="dg-heading" id="online-open-heading">
+          {t('online_open_heading')}
+        </h3>
+        <button
+          type="button"
+          className="dg-btn dg-btn--gold"
+          disabled={online.busy}
+          onClick={() => void online.createRoom(address, nickname)}
+        >
+          {t('online_create')}
+        </button>
+      </section>
+
+      <section className="dg-panel" aria-labelledby="online-join-heading">
+        <h3 className="dg-heading" id="online-join-heading">
+          {t('online_join_heading')}
+        </h3>
+        <label className="dg-muted" htmlFor="online-code">
+          {t('online_code_label')}
+        </label>
+        <input
+          id="online-code"
+          className="dg-input"
+          value={code}
+          maxLength={8}
+          onChange={(event) => setCode(event.target.value.toUpperCase())}
+          autoCapitalize="characters"
+        />
+        <button
+          type="button"
+          className="dg-btn dg-btn--gold"
+          disabled={online.busy || code.trim() === ''}
+          onClick={() => void online.joinRoom(address, nickname, code)}
+        >
+          {t('online_join')}
+        </button>
+      </section>
+
+      {online.busy ? (
+        <p className="dg-muted" role="status">
+          {t('common_loading')}
+        </p>
+      ) : null}
+
+      <div className="dg-spacer" />
+
+      <button
+        type="button"
+        className="dg-btn"
+        onClick={() => {
+          online.leave()
+          goHome()
+        }}
+      >
+        {t('btn_back')}
+      </button>
+    </main>
+  )
+}

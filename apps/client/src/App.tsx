@@ -26,6 +26,14 @@ import { TableScreen } from './ui/screens/TableScreen'
  * imports them back.
  */
 const loadProfile = () => import('./ui/screens/ProfileScreen').then((m) => ({ default: m.ProfileScreen }))
+/**
+ * The online door is deferred like the hub screens, and for the same reason: it carries a
+ * transport (HTTP + socket client), and a player who is opening a pass-the-phone case should not
+ * pay for the online code's parse before the home screen paints. The launch budget is 150 KB gz and
+ * `check-budget.mjs` failed at 154.3 KB when this was a static import — the budget is the honest
+ * measurement, not an opinion.
+ */
+const loadOnline = () => import('./ui/screens/OnlineScreen').then((m) => ({ default: m.OnlineScreen }))
 const loadStudio = () => import('./ui/screens/StudioScreen').then((m) => ({ default: m.StudioScreen }))
 const loadArchive = () => import('./ui/screens/ArchiveScreen').then((m) => ({ default: m.ArchiveScreen }))
 const loadHistory = () => import('./ui/screens/HistoryScreen').then((m) => ({ default: m.HistoryScreen }))
@@ -36,6 +44,7 @@ const StudioScreen = lazy(loadStudio)
 const ArchiveScreen = lazy(loadArchive)
 const HistoryScreen = lazy(loadHistory)
 const SettingsScreen = lazy(loadSettings)
+const OnlineScreen = lazy(loadOnline)
 
 export function App() {
   const screen = useSession((s) => s.screen)
@@ -59,6 +68,7 @@ export function App() {
         {!handingOver && screen === 'onboarding' ? <OnboardingScreen /> : null}
         {!handingOver && screen === 'home' ? <HomeScreen /> : null}
         <Suspense fallback={<ChunkFallback />}>
+          {!handingOver && screen === 'online' ? <OnlineScreen /> : null}
           {!handingOver && screen === 'profile' ? <ProfileScreen /> : null}
           {!handingOver && screen === 'settings' ? <SettingsScreen /> : null}
           {!handingOver && screen === 'studio' ? <StudioScreen /> : null}
@@ -86,7 +96,13 @@ export function App() {
 function ChunkFallback() {
   const { t } = useTranslation()
   const screen = useSession((s) => s.screen)
-  const hub = screen === 'profile' || screen === 'settings' || screen === 'studio' || screen === 'archive' || screen === 'history'
+  const hub =
+    screen === 'online' ||
+    screen === 'profile' ||
+    screen === 'settings' ||
+    screen === 'studio' ||
+    screen === 'archive' ||
+    screen === 'history'
   if (!hub) return null
   return (
     <main className="dg-screen" aria-busy="true">

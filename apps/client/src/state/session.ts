@@ -21,6 +21,8 @@ export type Screen =
   /** The dossier's three sub-screens: customization, question archive, record. */
   | 'studio' | 'archive' | 'history'
   | 'lobby' | 'questions' | 'answering' | 'investigation' | 'table' | 'finished'
+  /** The online door: sign in, open or join a room. Before a match, so not a host screen. */
+  | 'online'
 
 /**
  * Whose hand the phone is in, for a pass-the-phone game.
@@ -65,6 +67,8 @@ interface SessionState {
   goHome: () => void
   /** Hub navigation (bottom bar and the dossier's own links). */
   goTo: (screen: 'home' | 'profile' | 'settings' | 'studio' | 'archive' | 'history') => void
+  /** Opens the online door. Nothing is joined yet: the screen signs in and asks for a room. */
+  goOnline: () => void
   setMatch: (match: MatchView) => void
   setHost: (host: HostView) => void
   pushEvents: (events: readonly HostEvent[]) => void
@@ -125,6 +129,18 @@ export const useSession = create<SessionState>()((set) => ({
   },
   goToLobby: (roomCode, nickname) => set({ screen: 'lobby', roomCode, nickname }),
   goTo: (screen) => set({ screen }),
+  goOnline: () =>
+    set({
+      screen: 'online',
+      roomCode: null,
+      match: null,
+      host: null,
+      chat: [],
+      readLetters: [],
+      actionError: null,
+      connectionError: null,
+      connection: 'connected',
+    }),
   startLocal: () =>
     set({
       screen: 'local',

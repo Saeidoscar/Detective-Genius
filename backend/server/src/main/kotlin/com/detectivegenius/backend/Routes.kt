@@ -1,5 +1,6 @@
 package com.detectivegenius.backend
 
+import com.detectivegenius.core.protocol.CURRENT_PROTOCOL_VERSION
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.call
 import io.ktor.server.response.respond
@@ -73,15 +74,21 @@ fun Route.metaRoutes(config: AppConfig, deps: ServerDeps) {
             MetaResponse(
                 service = "detective-genius-backend",
                 apiVersion = "v1",
-                protocolVersions = listOf(1),
+                // The engine's wire protocol, not the HTTP path: a `view` this server sends is
+                // `CURRENT_PROTOCOL_VERSION`'s shape, and a client that renders one must check
+                // this number rather than discover a difference from a field that failed to
+                // parse. Phase 6 moved it to 2 (the socket and the clock); before that it was 1.
+                protocolVersions = listOf(CURRENT_PROTOCOL_VERSION),
                 buildVersion = config.buildVersion,
-                // True only where a route really exists: identity, rooms and matches are
-                // wired when a database is, and realtime/history are not built yet (§17 rule 6).
+                // True only where a route really exists: identity, rooms, matches and the
+                // socket are wired when a database is, and history is not built yet (§17
+                // rule 6). Phase 6 built the socket and left this flag at false; a client
+                // reading meta to decide whether to open one would have been told no.
                 features = mapOf(
                     "guestAccounts" to (deps.auth != null),
                     "rooms" to (deps.rooms != null),
                     "matches" to (deps.matches != null),
-                    "realtime" to false,
+                    "realtime" to (deps.realtime != null),
                     "matchHistory" to false,
                 ),
             ),

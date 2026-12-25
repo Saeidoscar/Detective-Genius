@@ -36,6 +36,31 @@ def load(directory: str) -> list[str]:
     ]
 
 
+FRAME = re.compile(r"at ([\w$.<>]+\([^)]*\))")
+
+
+def stack_hint(text: str, after: int) -> str:
+    """The first few stack frames after a failure element, for the annotation's message.
+
+    The `message` attribute of a JUnit `<failure>` is often only the exception's class — a
+    `NullPointerException` says nothing about *where*, and the throwable's trace is the element's
+    text. Four frames are enough to name the file and line; the rest is noise in a checks API.
+    """
+    window = text[after:]
+    end = window.find("</failure>")
+    if end == -1:
+        end = window.find("</error>")
+    inner = window if end == -1 else window[:end]
+    frames = FRAME.findall(html.unescape(inner))
+    unique: list[str] = []
+    for frame in frames:
+        if frame not in unique:
+            unique.append(frame)
+        if len(unique) == 4:
+            break
+    return " · ".join(unique)
+
+
 def annotate(directory: str, limit: int) -> int:
     emitted = 0
     considered = 0
@@ -47,7 +72,10 @@ def annotate(directory: str, limit: int) -> int:
             if emitted >= limit:
                 continue
             message = " ".join(html.unescape(message).split())[:380]
-            print(f"::error title={klass.rsplit('.', 1)[-1]}.{name}::{message}")
+            hint = stack_hint(text, match.end())
+            if hint:
+                message = f"{message} — {hint}"
+            print(f"::error title={klass.rsplit('.', 1)[-1]}.{name}::{message[:900]}")
             emitted += 1
 
     if considered == 0:
