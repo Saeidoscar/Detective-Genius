@@ -539,7 +539,7 @@ wired to real behaviour rather than described.
 | The locale corpus still holds in both languages | `apps/client/src/test/locales.test.ts` — identical key sets, identical placeholders, no Latin words in Persian beyond the declared allowlist (23 new keys, en + fa) |
 | A real listener, a real CORS answer, a real WebSocket upgrade | `LocalServerTest` (Kotlin, 2) — Netty on a free port; the browser preflight for `POST /rooms` with an `Authorization` header; `meta` answering `realtime: true`, `protocolVersions: [2]`; four guests signing in, seating a room, starting a match, and receiving a `STATE` pushed by an HTTP intent over a negotiated socket |
 | `meta` tells the truth about what is wired | `ServerHttpTest.meta names the API version and claims no capability it does not have` — protocol `2`, every flag false without surfaces — and `LocalServerTest` for the flags with them |
-| CI | run `PENDING` on this branch; the suite counts are in the report |
+| CI | run [`51739020929`](https://github.com/Saeidoscar/Detective-Genius/actions/runs/51739020929) — **11/11 jobs green**. Backend: **149 cases in 14 report files** (147 in 13 before this phase — `LocalServerTest` +2, and `ServerHttpTest`'s meta assertion rewritten). Client: **311 passed, 1 skipped** (295 before — `online-api.test.ts` 33, `online-state.test.ts` 10, `online-lobby.test.tsx` 4, and the first version of each already counted), branch coverage 85.05% against an 84% floor, launch bundle back under its 150 KB budget by deferring the door |
 
 What it does **not** prove: that a phone browser keeps a socket alive through a background tab (a
 device run, `PAR-1`), that a second server instance pushes to a socket on the first (`ONL-15`), that
