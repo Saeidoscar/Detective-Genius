@@ -103,7 +103,7 @@ class RoomJoinThrottleTest {
 
         // …and the real code does not get through either, which is the point: a blocked caller is
         // refused before the rooms table is touched at all.
-        val onTheRealCode = assertFailsWith<RoomFailure> { runBlocking { restarted.join(guest, room.code, "guest-key", null) } }
+        val onTheRealCode = assertFailsWith<RoomFailure> { runBlocking { restarted.join(guest, room.room.code, "guest-key", null) } }
         assertEquals(RoomFailureCode.RATE_LIMITED, onTheRealCode.code)
     }
 
@@ -154,12 +154,12 @@ class RoomJoinThrottleTest {
         repeat(backoff.missesBeforeBlock) { index ->
             runCatching { runBlocking { rooms.join(one, wrong(index), "one-key", null) } }
         }
-        val blocked = assertFailsWith<RoomFailure> { runBlocking { rooms.join(one, room.code, "one-key", null) } }
+        val blocked = assertFailsWith<RoomFailure> { runBlocking { rooms.join(one, room.room.code, "one-key", null) } }
         assertEquals(RoomFailureCode.RATE_LIMITED, blocked.code)
 
         // …and the neighbour at another address walks in: the record is keyed by client key.
-        val joined = runBlocking { rooms.join(two, room.code, "two-key", null) }
-        assertEquals(room.code, joined.code)
+        val joined = runBlocking { rooms.join(two, room.room.code, "two-key", null) }
+        assertEquals(room.room.code, joined.room.code)
 
         // A success forgets the record — "a punishment, not a mark" is a row that is gone.
         assertEquals(0L, database.scalarLong("SELECT count(*) FROM room_join_throttle WHERE client_key = 'two-key'"))
