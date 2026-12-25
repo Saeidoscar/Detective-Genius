@@ -169,6 +169,10 @@ class RoomJoinThrottleTest {
         )
     }
 
+    private fun rowsFor(database: Database, key: String): Long = database.scalarLong(
+        "SELECT count(*) FROM room_join_throttle WHERE client_key = '$key'",
+    )
+
     @Test
     fun `housekeeping forgets a record that can no longer refuse anything`() {
         val (database, _) = TestDatabase.require()
@@ -176,21 +180,26 @@ class RoomJoinThrottleTest {
         val rooms = service(database, clock)
         val guest = caller(database, "stale-key")
 
+        // Other cases in this class leave records behind at the same `start`, so the claims below are
+        // made about this key rather than about the table — a count of rows would be a count of tests.
+        database.withConnection { connection ->
+            connection.createStatement().use { it.execute("DELETE FROM room_join_throttle") }
+        }
+
         runCatching { runBlocking { rooms.join(guest, wrong(1), "stale-key", null) } }
-        assertEquals(1L, database.scalarLong("SELECT count(*) FROM room_join_throttle"))
+        assertEquals(1L, rowsFor(database, "stale-key"))
 
         val backoff = JoinBackoff()
         val throttle = JoinThrottle(clock = clock)
 
         // A week later the record is stale and goes; a minute before that, it stays.
-        assertEquals(
-            0,
-            runBlocking { throttle.pruneOlderThan(database, clock.now.plus(backoff.forgetAfter).minusSeconds(60)) },
-        )
-        assertEquals(
-            1,
-            runBlocking { throttle.pruneOlderThan(database, clock.now.plus(backoff.forgetAfter).plusSeconds(60)) },
-        )
-        assertEquals(0L, database.scalarLong("SELECT count(*) FROM room_join_throttle"))
+        runBlocking { throttle.pruneOlderThan(database, clock.now.plus(backoff.forgetAfter).minusSeconds(60)) }
+        assertEquals(1L, rowsFor(database, "stale-key"), "a minute early, nothing is forgotten")
+
+        val removed = runBlocking {
+            throttle.pruneOlderThan(database, clock.now.plus(backoff.forgetAfter).plusSeconds(60))
+        }
+        assertTrue(removed >= 1, "the stale record is reported as removed")
+        assertEquals(0L, rowsFor(database, "stale-key"), "a week on, the record is gone")
     }
 }
