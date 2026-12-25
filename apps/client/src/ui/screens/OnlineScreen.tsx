@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { onlineApiDefault } from '../../config'
 import { useOnline } from '../../state/online'
@@ -34,6 +34,14 @@ export function OnlineScreen() {
 
   const online = useOnline()
   const inLobby = online.status === 'lobby'
+
+  // Asked once per mount, not on every render: a reload lands on this door, and the door asks the
+  // tab whether it was in a room. The answer is an offer, never a silent re-entry — a player who
+  // walked away from a room should not be put back in it by pressing refresh.
+  const findResume = online.findResume
+  useEffect(() => {
+    void findResume()
+  }, [findResume])
 
   if (inLobby) {
     const you = online.members.find((member) => member.accountId === online.credentials?.accountId)
@@ -160,6 +168,37 @@ export function OnlineScreen() {
       </header>
 
       <p className="dg-muted">{t('online_intro')}</p>
+
+      {online.offer === null ? null : (
+        <section
+          className="dg-panel"
+          aria-labelledby="online-resume-heading"
+          data-testid="online-resume-offer"
+        >
+          <h3 className="dg-heading" id="online-resume-heading">
+            {t('online_resume_heading')}
+          </h3>
+          <p className="dg-muted">{t('online_resume_body', { code: online.offer.roomCode })}</p>
+          <div className="dg-row">
+            <button
+              type="button"
+              className="dg-btn dg-btn--gold"
+              disabled={online.busy}
+              onClick={() => void online.resume()}
+            >
+              {t('online_resume_rejoin')}
+            </button>
+            <div className="dg-spacer" />
+            {/*
+              Forgetting is a first-class answer, not a dismissal: it deletes the record, so the next
+              reload does not ask again. A resume you cannot refuse is a session you cannot end.
+            */}
+            <button type="button" className="dg-btn" onClick={() => online.forgetResume()}>
+              {t('online_resume_forget')}
+            </button>
+          </div>
+        </section>
+      )}
 
       <section className="dg-panel" aria-labelledby="online-connect-heading">
         <h3 className="dg-heading" id="online-connect-heading">

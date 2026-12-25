@@ -57,7 +57,13 @@ export class OnlineRefusal extends Error {
   }
 }
 
-/** The tokens a guest session is worth. Never persisted: a reload signs in again. */
+/**
+ * The tokens a guest session is worth.
+ *
+ * Held in memory by the store, and — only for the online door's own tab-scoped record — written to
+ * `sessionStorage` so a reload lands on the same seat (`ONL-17`, and the argument in
+ * `state/onlineResume.ts`). Never `localStorage`, never a cookie this client cannot clear.
+ */
 export interface OnlineCredentials {
   readonly accountId: string
   readonly nickname: string
@@ -65,6 +71,11 @@ export interface OnlineCredentials {
   readonly refreshToken: string
   /** Epoch ms, from `accessExpiresAt`. Used to refresh *before* a request fails. */
   readonly accessExpiresAt: number
+  /**
+   * Epoch ms, from `refreshExpiresAt`. The server always sends it; absent only when the response was
+   * not one this parser understood, in which case a rememberer must not guess a lifetime.
+   */
+  readonly refreshExpiresAt?: number | null
 }
 
 export interface OnlineMember {
@@ -246,6 +257,7 @@ export async function signInGuest(
   const accessToken = body ? str(body.accessToken) : null
   const refreshToken = body ? str(body.refreshToken) : null
   const expiresAt = body ? instant(body.accessExpiresAt) : null
+  const refreshExpiresAt = body ? instant(body.refreshExpiresAt) : null
   const profile = body ? asRecord(body.profile) : null
   if (!body || accountId === null || accessToken === null || refreshToken === null) {
     throw new OnlineRefusal('BAD_RESPONSE', 'the server did not issue a session', answer.status)
@@ -256,6 +268,7 @@ export async function signInGuest(
     accessToken,
     refreshToken,
     accessExpiresAt: expiresAt ?? (options.now?.() ?? Date.now()) + 15 * 60 * 1000,
+    refreshExpiresAt,
   }
 }
 
@@ -273,6 +286,7 @@ export async function refreshSession(
   const accessToken = body ? str(body.accessToken) : null
   const refreshToken = body ? str(body.refreshToken) : null
   const expiresAt = body ? instant(body.accessExpiresAt) : null
+  const refreshExpiresAt = body ? instant(body.refreshExpiresAt) : null
   if (!body || accessToken === null || refreshToken === null) {
     throw new OnlineRefusal('BAD_RESPONSE', 'the server did not renew the session', answer.status)
   }
@@ -281,6 +295,7 @@ export async function refreshSession(
     accessToken,
     refreshToken,
     accessExpiresAt: expiresAt ?? (options.now?.() ?? Date.now()) + 15 * 60 * 1000,
+    refreshExpiresAt: refreshExpiresAt ?? credentials.refreshExpiresAt ?? null,
   }
 }
 
@@ -456,6 +471,14 @@ export interface OnlineTransportOptions {
   readonly socketFactory?: (url: string) => SocketLike
   readonly reconnectBaseMs?: number
   readonly pingIntervalMs?: number
+  /**
+   * Called after every silent refresh, with the rotated pair.
+   *
+   * A refresh token presented twice is treated as theft, so anything that remembered the old one has
+   * to be told: without this hook the stored record would replay a spent token on the next reload and
+   * lose the session it was meant to keep (`ONL-17`).
+   */
+  readonly onCredentials?: (credentials: OnlineCredentials) => void
   readonly scheduler?: {
     setTimeout: (handler: () => void, ms: number) => unknown
     clearTimeout: (handle: unknown) => void
@@ -770,6 +793,7 @@ export class OnlineTransport implements MatchTransport, HostLink {
 
   private async refreshCredentials(): Promise<void> {
     this.credentials = await refreshSession(this.baseUrl, this.credentials, this.requestOptions())
+    this.options.onCredentials?.(this.credentials)
   }
 
   private sendFrame(frame: Record<string, unknown>): void {

@@ -7,6 +7,7 @@ import {
   createRoom as createRoomRequest,
   joinRoom as joinRoomRequest,
   readRoom as readRoomRequest,
+  refreshSession,
   removeMember as removeMemberRequest,
   setReady as setReadyRequest,
   signInGuest,
@@ -16,6 +17,13 @@ import {
   type OnlineRoom,
 } from '../transport/onlineApi'
 import { setActiveHostLink } from './lanJoin'
+import {
+  clearOnlineMemory,
+  memoryFrom,
+  memoryToCredentials,
+  readOnlineMemory,
+  saveOnlineMemory,
+} from './onlineResume'
 import { useSession } from './session'
 
 /**
@@ -30,12 +38,21 @@ import { useSession } from './session'
  *     subscribe to, so the lobby polls `GET /rooms/{code}` (one request a second, the same cadence
  *     the LAN host uses) and the socket opens when `POST /start` returns the first projection.
  *
- * Nothing here is persisted: a reload signs in again, and the refresh token never reaches
- * `localStorage`. Keeping a guest's tokens out of storage is not an accident of the first version —
- * they are 15-minute credentials for an account nobody has claimed yet.
+ * One thing is persisted, and only in the tab (`ONL-17`): the session and the room it belongs to, in
+ * `sessionStorage`, so a reload lands back on the same seat instead of signing in as a stranger.
+ * `state/onlineResume.ts` argues the trade; this file's job is to write the record at the three
+ * moments it changes — a join, a rotated refresh token, and a leave — and to offer it back on the way
+ * in. Nothing durable ever goes to `localStorage`.
  */
 
 export type OnlineStatus = 'idle' | 'busy' | 'lobby' | 'playing'
+
+/** What the door offers back after a reload: where the server was, and which room. */
+export interface OnlineResumeOffer {
+  readonly address: string
+  readonly nickname: string
+  readonly roomCode: string
+}
 
 export interface OnlineState {
   /** Where the server is, as typed. Remembered in memory so a retry does not retype it. */
@@ -48,6 +65,14 @@ export interface OnlineState {
   /** The last refusal, already a sentence the server wrote for a player. */
   readonly error: string | null
   readonly busy: boolean
+  /**
+   * A room this tab was in before the page reloaded, if the server may still have a seat in it.
+   *
+   * An offer, not a claim: the room may have been closed, expired, started or filled in the
+   * meantime, and only the server can say. Accepting it re-joins the *same* account — the account id
+   * comes from the remembered session, so a resume never becomes a new identity.
+   */
+  readonly offer: OnlineResumeOffer | null
 
   createRoom: (address: string, nickname: string) => Promise<boolean>
   joinRoom: (address: string, nickname: string, code: string) => Promise<boolean>
@@ -61,10 +86,29 @@ export interface OnlineState {
   start: () => Promise<boolean>
   leave: () => void
   setError: (error: string | null) => void
+  /**
+   * Reads the tab's record once, at the door: sets `offer` when a reload could land back in a room.
+   * Called by the screen rather than by this module's initialiser, so importing the store never
+   * touches storage.
+   */
+  findResume: () => Promise<void>
+  /**
+   * Accepts the offer: same account, same room, a fresh `POST /join`.
+   *
+   * A refusal (the room closed, started, filled, or the session revoked) ends the offer and says so
+   * — it does not quietly sign in as somebody new, because an empty table under a familiar banner is
+   * a worse lie than a sentence. A network failure keeps the offer for a retry.
+   */
+  resume: () => Promise<boolean>
+  /** Drops the offer and forgets the record: "I am not going back to that room." */
+  forgetResume: () => void
 }
 
 /** The lobby's poll: a room has no socket until its match starts. */
 const LOBBY_POLL_MS = 1000
+
+/** Refresh a minute early: a token that expires mid-flight is a refusal the player would see. */
+const REFRESH_SLACK_MS = 60_000
 
 let pollHandle: ReturnType<typeof setInterval> | null = null
 let transport: OnlineTransport | null = null
@@ -94,6 +138,18 @@ export const useOnline = create<OnlineState>()((set, get) => {
       isOwner: own?.role === 'OWNER',
       status: 'lobby',
     })
+  }
+
+  /**
+   * Writes the tab's record — the session and the room it is for, together.
+   *
+   * Called at the three moments the pair changes: a join, a rotated refresh token, and (by way of
+   * `clearOnlineMemory`) a leave. There is no fourth path, which is what keeps the record from
+   * describing a session or a room that is no longer true.
+   */
+  function remember(credentials: OnlineCredentials, code: string): void {
+    const memory = memoryFrom(credentials, get().address, code)
+    if (memory !== null) saveOnlineMemory(memory)
   }
 
   /** Polls the room until the match starts or the player leaves. */
@@ -127,6 +183,7 @@ export const useOnline = create<OnlineState>()((set, get) => {
       set({ credentials })
       applyRoom(room)
       startPolling(baseUrl, credentials, room.code)
+      remember(credentials, room.code)
       return true
     } catch (error) {
       set({ error: describe(error), status: 'idle', credentials: null, code: null, members: [] })
@@ -145,6 +202,7 @@ export const useOnline = create<OnlineState>()((set, get) => {
     status: 'idle',
     error: null,
     busy: false,
+    offer: null,
 
     createRoom: (address, nickname) =>
       enter(address, nickname, (credentials) => createRoomRequest(get().address, credentials)),
@@ -186,6 +244,9 @@ export const useOnline = create<OnlineState>()((set, get) => {
           baseUrl: address,
           code,
           credentials,
+          // A refresh token presented twice is theft, so the record is rewritten the moment the
+          // link rotates the pair — otherwise a reload would replay a spent token.
+          onCredentials: (rotated) => remember(rotated, code),
           // The socket is opened here rather than at join time: before a match there is
           // nothing to subscribe to, and a subscription to nothing is an error to explain.
         })
@@ -210,6 +271,8 @@ export const useOnline = create<OnlineState>()((set, get) => {
       transport?.close()
       transport = null
       setActiveHostLink(null)
+      // A deliberate departure is the one thing a resume must never undo.
+      clearOnlineMemory()
       set({
         credentials: null,
         code: null,
@@ -218,10 +281,65 @@ export const useOnline = create<OnlineState>()((set, get) => {
         status: 'idle',
         error: null,
         busy: false,
+        offer: null,
       })
     },
 
     setError: (error) => set({ error }),
+
+    findResume: async () => {
+      const memory = readOnlineMemory()
+      set({
+        offer:
+          memory === null
+            ? null
+            : { address: memory.address, nickname: memory.nickname, roomCode: memory.roomCode },
+      })
+    },
+
+    resume: async () => {
+      const memory = readOnlineMemory()
+      if (memory === null) {
+        set({ offer: null })
+        return false
+      }
+
+      stopPolling()
+      set({ busy: true, error: null, address: memory.address, status: 'busy' })
+
+      let credentials = memoryToCredentials(memory)
+      try {
+        // The account is the remembered one, so the server puts the seat back where it was. If the
+        // access token aged out while the tab was closed, the refresh token buys a new pair before
+        // the join — a spent refresh token revokes, which is why the record is rewritten below.
+        if (credentials.accessExpiresAt - REFRESH_SLACK_MS <= Date.now()) {
+          credentials = await refreshSession(memory.address, credentials)
+        }
+        const room = await joinRoomRequest(memory.address, credentials, memory.roomCode)
+        set({ credentials, offer: null })
+        applyRoom(room)
+        startPolling(memory.address, credentials, room.code)
+        remember(credentials, room.code)
+        return true
+      } catch (error) {
+        // A refusal is an answer: the room closed, started, filled, or the session was revoked. The
+        // offer ends there, and this does NOT fall through to a fresh guest — an empty table under
+        // the room's name would be a worse lie than the server's sentence.
+        if (error instanceof OnlineRefusal && error.status !== 0) {
+          clearOnlineMemory()
+          set({ offer: null })
+        }
+        set({ error: describe(error), status: 'idle', credentials: null, code: null, members: [] })
+        return false
+      } finally {
+        set({ busy: false })
+      }
+    },
+
+    forgetResume: () => {
+      clearOnlineMemory()
+      set({ offer: null })
+    },
   }
 })
 
