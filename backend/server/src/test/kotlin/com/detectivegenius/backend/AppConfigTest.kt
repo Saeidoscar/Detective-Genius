@@ -134,6 +134,27 @@ class AppConfigTest {
     }
 
     @Test
+    fun `the audit retention window has a default, an explicit zero, and a limit`() {
+        // Ninety days: long enough for a support question, short enough for a laptop's disk.
+        assertEquals(90, AppConfig.fromEnvironment(emptyMap()).auditRetentionDays)
+        assertEquals(90, AppConfig.DEFAULT_AUDIT_RETENTION_DAYS)
+
+        // 0 is a decision, not a missing value, and it means "keep everything".
+        assertEquals(0, AppConfig.fromEnvironment(mapOf("AUDIT_RETENTION_DAYS" to "0")).auditRetentionDays)
+        assertEquals(30, AppConfig.fromEnvironment(mapOf("AUDIT_RETENTION_DAYS" to "30")).auditRetentionDays)
+
+        for (bad in listOf("-1", "ten", "3651")) {
+            val failure = assertFailsWith<ConfigException>("AUDIT_RETENTION_DAYS=$bad must be refused") {
+                AppConfig.fromEnvironment(mapOf("AUDIT_RETENTION_DAYS" to bad))
+            }
+            assertTrue(
+                failure.problems.any { it.contains("AUDIT_RETENTION_DAYS") },
+                "the problem names the variable: ${failure.problems}",
+            )
+        }
+    }
+
+    @Test
     fun `session lifetimes and rate limits have documented defaults`() {
         val auth = AppConfig.fromEnvironment(emptyMap()).auth
 

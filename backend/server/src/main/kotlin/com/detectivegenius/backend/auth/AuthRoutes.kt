@@ -12,6 +12,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.call
 import io.ktor.server.request.receive
+import io.ktor.server.request.uri
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -67,6 +68,28 @@ data class GuestRequest(val deviceLabel: String? = null, val locale: String? = n
 
 @Serializable
 data class RefreshRequest(val refreshToken: String)
+
+/** One audit event, as the subject may see it: no account id, because the subject is the account. */
+@Serializable
+data class AuditEventDto(
+    val id: String,
+    val type: String,
+    val requestId: String? = null,
+    val createdAt: String,
+    /** The writer's JSON, verbatim — reading it back must not depend on this file knowing the type. */
+    val metadata: String,
+)
+
+@Serializable
+data class AuditPageDto(
+    val events: List<AuditEventDto>,
+    val nextBefore: String? = null,
+    val nextBeforeId: String? = null,
+)
+
+/** A page's ceiling: the trail is evidence, not a bulk export (the operator has `psql`). */
+const val MAX_AUDIT_PAGE = 100
+const val DEFAULT_AUDIT_PAGE = 50
 
 @Serializable
 data class MeResponse(
@@ -177,6 +200,74 @@ fun Route.authRoutes(surface: AuthSurface) {
                     call.fail(HttpStatusCode.NotFound, "NOT_FOUND", "No such session.")
                 }
             }
+        }
+    }
+
+    /**
+     * The caller's own audit trail (`ONL-7`).
+     *
+     * Paged by `(before, beforeId)` rather than by an offset: events keep arriving, and an offset
+     * would skip or repeat rows while a reader pages through their own activity. `before` without
+     * `beforeId` is refused rather than guessed at, because the pair is one cursor.
+     */
+    get("/api/v1/me/audit") {
+        val caller = call.requireSession(service) ?: return@get
+        // Parsed from the raw query rather than through a Ktor accessor: this needs exactly the
+        // four values below, and `parseQueryString` is the one part of that API that has not moved
+        // between Ktor majors.
+        val query = io.ktor.http.parseQueryString(call.request.uri.substringAfter('?', "").substringBefore('#'))
+        val limit = query["limit"]?.let { raw ->
+            raw.toIntOrNull()?.takeIf { it in 1..MAX_AUDIT_PAGE }
+                ?: return@get call.fail(
+                    HttpStatusCode.BadRequest,
+                    "INVALID_QUERY",
+                    "limit must be a whole number between 1 and $MAX_AUDIT_PAGE.",
+                )
+        } ?: DEFAULT_AUDIT_PAGE
+        val beforeRaw = query["before"]
+        val beforeIdRaw = query["beforeId"]
+        if ((beforeRaw == null) != (beforeIdRaw == null)) {
+            return@get call.fail(
+                HttpStatusCode.BadRequest,
+                "INVALID_QUERY",
+                "before and beforeId are one cursor; send both or neither.",
+            )
+        }
+        val before = beforeRaw?.let { raw ->
+            runCatching { java.time.Instant.parse(raw) }.getOrNull()
+                ?: return@get call.fail(HttpStatusCode.BadRequest, "INVALID_QUERY", "before must be an ISO-8601 instant.")
+        }
+        val beforeId = beforeIdRaw?.let { raw ->
+            runCatching { UUID.fromString(raw) }.getOrNull()
+                ?: return@get call.fail(HttpStatusCode.BadRequest, "INVALID_QUERY", "beforeId must be a UUID.")
+        }
+        val eventType = query["type"]?.trim()?.takeUnless { it.isEmpty() }
+
+        call.handleFailures {
+            val events = service.myAudit(
+                caller = caller,
+                limit = limit,
+                before = before,
+                beforeId = beforeId,
+                eventType = eventType,
+            )
+            val last = events.lastOrNull()
+            call.respond(
+                AuditPageDto(
+                    events = events.map { row ->
+                        AuditEventDto(
+                            id = row.id.toString(),
+                            type = row.eventType,
+                            requestId = row.requestId,
+                            createdAt = row.createdAt.toString(),
+                            metadata = row.metadata,
+                        )
+                    },
+                    // Null means "there is no next page to ask for"; a short page says the same.
+                    nextBefore = last?.takeIf { events.size == limit }?.createdAt?.toString(),
+                    nextBeforeId = last?.takeIf { events.size == limit }?.id?.toString(),
+                ),
+            )
         }
     }
 

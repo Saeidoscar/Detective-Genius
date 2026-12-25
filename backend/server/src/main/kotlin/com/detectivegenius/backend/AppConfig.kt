@@ -51,6 +51,15 @@ data class AppConfig(
      * sets `TRUSTED_PROXIES` to that proxy's address or subnet.
      */
     val trustedProxies: ProxyTrust = ProxyTrust.NONE,
+    /**
+     * How long `audit_events` is kept (`ONL-7`).
+     *
+     * Ninety days by default: long enough for an incident to be investigated a quarter later, short
+     * enough that a laptop's disk is not a permanent record of every sign-in. `0` keeps everything
+     * forever, and says so in the boot log, because "the trail is unbounded" is a fact an operator
+     * should be told rather than discover.
+     */
+    val auditRetentionDays: Int = DEFAULT_AUDIT_RETENTION_DAYS,
 ) {
     enum class Environment(val label: String) {
         DEVELOPMENT("development"),
@@ -63,6 +72,9 @@ data class AppConfig(
     companion object {
         /** 1 MB, matching the LAN host's cap (`EmbeddedHttpServer.MAX_PAYLOAD_BYTES`). */
         const val DEFAULT_MAX_REQUEST_BYTES = 1_048_576L
+
+        /** Ninety days. See [AppConfig.auditRetentionDays] for why this number. */
+        const val DEFAULT_AUDIT_RETENTION_DAYS = 90
 
         private val LOG_LEVELS = setOf("TRACE", "DEBUG", "INFO", "WARN", "ERROR")
 
@@ -146,6 +158,14 @@ data class AppConfig(
                 }
             }
 
+            val auditRetentionDays = intInRange(
+                value("AUDIT_RETENTION_DAYS"),
+                DEFAULT_AUDIT_RETENTION_DAYS,
+                0..3_650,
+                "AUDIT_RETENTION_DAYS",
+                problems,
+            )
+
             val auth = authSettings({ name -> value(name) }, problems)
             val rooms = roomPolicy({ name -> value(name) }, problems)
 
@@ -194,6 +214,7 @@ data class AppConfig(
                 auth = auth,
                 rooms = rooms,
                 trustedProxies = trustedProxies,
+                auditRetentionDays = auditRetentionDays,
             )
         }
 

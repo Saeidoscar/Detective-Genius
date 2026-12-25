@@ -40,21 +40,25 @@ class HousekeepingTest {
         interval: Duration = Duration.ofMillis(5),
         rooms: Counter = Counter(),
         matches: Counter = Counter(),
+        audit: Counter = Counter(),
     ) = Housekeeping(
         interval = interval,
         warmUpMatches = matches.task("warm-up"),
         sweepRooms = rooms.task("sweep"),
+        pruneAudit = audit.task("prune-audit"),
     )
 
     @Test
-    fun `one pass does both jobs, and reports what it did`() = runBlocking {
+    fun `one pass does every job, and reports what it did`() = runBlocking {
         val rooms = Counter().apply { result = 2 }
         val matches = Counter().apply { result = 1 }
+        val audit = Counter().apply { result = 4 }
 
-        housekeeping(rooms = rooms, matches = matches).pass()
+        housekeeping(rooms = rooms, matches = matches, audit = audit).pass()
 
         assertEquals(listOf("sweep"), rooms.calls)
         assertEquals(listOf("warm-up"), matches.calls)
+        assertEquals(listOf("prune-audit"), audit.calls, "the retention window is enforced by the same loop")
     }
 
     @Test
@@ -63,10 +67,12 @@ class HousekeepingTest {
         val matches = Counter().apply { result = 3 }
 
         // Not thrown: housekeeping is a background loop, and one broken query must not end it.
-        housekeeping(rooms = rooms, matches = matches).pass()
+        val audit = Counter()
+        housekeeping(rooms = rooms, matches = matches, audit = audit).pass()
 
         assertEquals(listOf("sweep"), rooms.calls)
         assertEquals(listOf("warm-up"), matches.calls, "the sweep's failure must not skip the warm-up")
+        assertEquals(listOf("prune-audit"), audit.calls, "…nor the audit prune")
     }
 
     @Test
@@ -82,6 +88,7 @@ class HousekeepingTest {
                 1
             },
             sweepRooms = { 0 },
+            pruneAudit = { 0 },
         )
 
         val job = subject.start(scope)
@@ -110,6 +117,7 @@ class HousekeepingTest {
                 if (passes >= 2) second.complete(Unit)
                 0
             },
+            pruneAudit = { 0 },
         )
 
         val job = subject.start(scope)
@@ -134,6 +142,7 @@ class HousekeepingTest {
                 if (!ran.isCompleted) ran.complete(Unit)
                 0
             },
+            pruneAudit = { 0 },
         )
 
         val job = subject.start(scope)

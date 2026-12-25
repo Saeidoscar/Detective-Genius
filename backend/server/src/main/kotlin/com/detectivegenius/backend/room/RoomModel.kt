@@ -41,13 +41,16 @@ enum class RoomStatus {
 }
 
 /**
- * `CODE` is the only visibility Phase 3 implements: rooms are reachable by their code and
- * nothing lists them. `PUBLIC` exists in the schema because a lobby will need it, and the
- * route refuses it rather than accepting a setting whose meaning nothing honours yet.
+ * `CODE` is the only visibility there is: a room is reachable by its code and nothing lists it.
+ *
+ * `PUBLIC` used to be a second value in this enum and in the schema, and no route honoured it — the
+ * setting was refused with `400 UNSUPPORTED`, which meant the schema advertised something the service
+ * would not do (`ONL-3`). A lobby that lists discoverable rooms is a product decision with a privacy
+ * rule attached; until that exists, the value is gone from both halves, and the refusal below is a
+ * sentence about what this server does rather than a stub.
  */
 enum class RoomVisibility {
     CODE,
-    PUBLIC,
     ;
 
     companion object {

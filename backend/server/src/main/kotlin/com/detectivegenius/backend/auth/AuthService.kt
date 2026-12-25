@@ -1,7 +1,9 @@
 package com.detectivegenius.backend.auth
 
 import com.detectivegenius.backend.Database
+import com.detectivegenius.backend.audit.AuditEventRow
 import com.detectivegenius.backend.audit.AuditLog
+import com.detectivegenius.backend.audit.AuditTrail
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Clock
@@ -70,6 +72,7 @@ class AuthService(
     private val clock: Clock = Clock.systemUTC(),
     private val repository: AuthRepository = AuthRepository(),
     private val audit: AuditLog = AuditLog(),
+    private val trail: AuditTrail = AuditTrail(),
 ) {
 
     suspend fun bootstrapGuest(
@@ -305,6 +308,32 @@ class AuthService(
         val now = clock.instant()
         database.withConnection { connection ->
             repository.findProfile(connection, caller.account.id) ?: defaultProfile(caller.account.id, now)
+        }
+    }
+
+    /**
+     * The caller's own audit trail, newest first (`ONL-7`).
+     *
+     * The account id comes from the session, never from the request: "may I read these events" is
+     * answered by the query's `WHERE`, not by a check somebody could forget to write. A caller
+     * therefore cannot ask for another account's trail, because there is no parameter to put one in.
+     */
+    suspend fun myAudit(
+        caller: AuthenticatedSession,
+        limit: Int,
+        before: Instant?,
+        beforeId: UUID?,
+        eventType: String?,
+    ): List<AuditEventRow> = io {
+        database.withConnection { connection ->
+            trail.pageForAccount(
+                connection = connection,
+                accountId = caller.account.id,
+                eventType = eventType,
+                before = before,
+                beforeId = beforeId,
+                limit = limit,
+            )
         }
     }
 
