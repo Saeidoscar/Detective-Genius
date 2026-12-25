@@ -138,7 +138,18 @@ class LocalServerTest {
             // *why* a count came out wrong. Not part of the product surface: the module does not
             // define it, this test does.
             routing {
-                get("/test/client-key") { call.respondText(call.clientKey()) }
+                get("/test/client-key") {
+                    // The key, plus what the server saw when it computed it: when a key is not what
+                    // a test expected, the assertion message should be the answer, not a puzzle.
+                    call.respondText(
+                        listOf(
+                            call.clientKey(),
+                            call.request.local.remoteAddress,
+                            call.request.local.remoteHost,
+                            call.request.headers.getAll("X-Forwarded-For").orEmpty().joinToString(";"),
+                        ).joinToString("|"),
+                    )
+                }
             }
         }
         engine.start(wait = false)
@@ -457,32 +468,52 @@ class LocalServerTest {
 
     // --- behind a proxy (Phase 9) --------------------------------------------
 
-    /** The key the server would rate-limit this request by, as the server computes it. */
-    private fun clientKeyOf(baseUrl: String, forwarded: String?): String {
+    /** What the server would rate-limit a request by, and the peer it saw when it decided. */
+    private data class KeyProbe(
+        val key: String,
+        val remoteAddress: String,
+        val remoteHost: String,
+        val forwardedSeen: String,
+    ) {
+        override fun toString(): String =
+            "key=$key remoteAddress=$remoteAddress remoteHost=$remoteHost forwarded=$forwardedSeen"
+    }
+
+    private fun clientKeyOf(baseUrl: String, forwarded: String?): KeyProbe {
         val builder = HttpRequest.newBuilder(URI.create("$baseUrl/test/client-key"))
             .timeout(Duration.ofSeconds(10))
         forwarded?.let { builder.header("X-Forwarded-For", it) }
         val response = http.send(builder.GET().build(), HttpResponse.BodyHandlers.ofString())
         assertEquals(200, response.statusCode(), response.body())
-        return response.body()
+        val parts = response.body().split('|')
+        return KeyProbe(
+            key = parts.getOrElse(0) { "" },
+            remoteAddress = parts.getOrElse(1) { "" },
+            remoteHost = parts.getOrElse(2) { "" },
+            forwardedSeen = parts.getOrElse(3) { "" },
+        )
     }
 
     @Test
     fun `the trust list decides the key, and an untrusted header is not part of it`() {
         start(trustedProxies = ProxyTrust.parse("127.0.0.1").getOrThrow()).use { running ->
             // Behind a proxy we configured: the forwarded address *is* the client.
-            assertEquals("203.0.113.1", clientKeyOf(running.baseUrl, "203.0.113.1"))
+            val single = clientKeyOf(running.baseUrl, "203.0.113.1")
+            assertEquals("203.0.113.1", single.key, "$single")
             // Read from the right: the left-hand entry is whatever the client typed.
-            assertEquals("198.51.100.7", clientKeyOf(running.baseUrl, "1.2.3.4, 198.51.100.7"))
+            val chain = clientKeyOf(running.baseUrl, "1.2.3.4, 198.51.100.7")
+            assertEquals("198.51.100.7", chain.key, "$chain")
             // Two spellings of one address are one bucket.
-            assertEquals("203.0.113.9", clientKeyOf(running.baseUrl, "::ffff:203.0.113.9"))
+            val mapped = clientKeyOf(running.baseUrl, "::ffff:203.0.113.9")
+            assertEquals("203.0.113.9", mapped.key, "$mapped")
         }
 
         start().use { running ->
             // No configured proxy: the header is ignored, and the key is exactly what it is
             // without the header. This is the property the whole phase turns on.
             val withoutHeader = clientKeyOf(running.baseUrl, null)
-            assertEquals(withoutHeader, clientKeyOf(running.baseUrl, "203.0.113.1"))
+            val withHeader = clientKeyOf(running.baseUrl, "203.0.113.1")
+            assertEquals(withoutHeader.key, withHeader.key, "without=$withoutHeader with=$withHeader")
         }
     }
 
