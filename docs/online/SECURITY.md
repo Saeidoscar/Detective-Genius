@@ -39,6 +39,16 @@ directly rather than trusting the reviewers.
 - **`sessionStorage`** (opt-in adapter): survives a tab reload, dies with the tab, and is
   **not** shared between tabs. Still readable by XSS for the tab's lifetime; that is
   stated in the file and is why it is not the default.
+- **`sessionStorage`, on: the online door uses it** (`ONL-17`, `apps/client/src/state/onlineResume.ts`).
+  A guest who joins a room is a guest who has something to lose, and what they lost on every
+  reload was the seat the server was still holding. One record — session plus room code — is
+  written to the tab only, expires after twelve hours, is rewritten whenever the link rotates
+  the refresh token (a replay of a spent token revokes), and is deleted on a deliberate leave
+  or a refusal. The cost is stated plainly: **XSS on this origin can steal a live guest session
+  for as long as the tab lives**. The alternative is not "no token in storage" — it is a player
+  who cannot get back to their own table, which is the state this replaced. The tab-scoped
+  choice, not a cookie, is what keeps `localStorage`, the browser history and a device backup
+  out of it.
 - **never `localStorage`**: the plan forbids long-lived bearer tokens there (§5.2), and a
   test asserts the adapter does not touch it.
 - Android will use the platform keystore through the Capacitor shell; the interface is

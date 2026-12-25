@@ -11,6 +11,13 @@ afterEach(() => {
   } catch {
     /* storage may be mocked as throwing */
   }
+  // The online door's resume record is tab-scoped (`ONL-17`); a test that joins a room leaves one
+  // behind, and the next test's door would then offer a room it never joined.
+  try {
+    sessionStorage.clear()
+  } catch {
+    /* storage may be mocked as throwing */
+  }
 })
 
 /**

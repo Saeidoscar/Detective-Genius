@@ -380,6 +380,10 @@ jobs:
   pwa-e2e:
     name: PWA behaviour (real Chromium)
     runs-on: ubuntu-latest
+    # The harness gives itself two attempts with generous per-wait timeouts, because this job shares
+    # runners with two builds and a slow runner is not a regression. The cap is what stops a genuinely
+    # hung browser from occupying a runner for the default six hours.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -407,6 +411,22 @@ jobs:
       - name: Run the end-to-end checks
         working-directory: tests/pwa
         run: npm test
+
+      # TEST-8: the job failed once on `main` on a tree that had just passed it, and the only
+      # evidence was an exit code, because this job kept nothing. Now every run keeps the harness's
+      # report (attempt by attempt, with the browser's console and failed requests) and the
+      # screenshot of each failed attempt. `if: always()` on purpose: a failure is exactly when the
+      # artifact is worth having.
+      - name: Keep the PWA report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pwa-e2e-report-${{ github.sha }}
+          path: |
+            tests/pwa/report.json
+            tests/pwa/screenshots/
+          if-no-files-found: ignore
+          retention-days: 14
 
   # M8. The parity gate is a document *and* a check. The matrix is generated, so
   # this job fails if a claim in it stops being supported by the repository, if a

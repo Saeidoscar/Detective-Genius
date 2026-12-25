@@ -16,6 +16,8 @@ honest answer: stale, owner-only, or open.
 |---|---|
 | `ONL-3` #151 | `PUBLIC` is no longer a value: migration 8 makes `rooms.visibility` `CODE`-only, the enum drops it, and the route's refusal is now a sentence about what this server does. Its own "done when" allowed either a lobby or the removal; a lobby needs a privacy rule nobody has written. |
 | `ONL-7` #155 | The trail has both halves it was missing: **a subject's reader** (`GET /api/v1/me/audit`, scoped by the session, keyset-paged, no account id in the response or the query), **an operator's reader and export** (`scripts/audit-export.sh --account/--type/--since/--json`), and **a retention window** (`AUDIT_RETENTION_DAYS`, default 90, `0` = forever, enforced by housekeeping against a new `created_at` index). The isolation test is `AuditHttpTest.a guest reads its own trail, and never another account's`. |
+| `TEST-8` #172 | The PWA job failed once on `main` on a tree that had just passed. The cause was in the harness, not the runner: `navigator.serviceWorker.ready` resolves while the worker is still **`activating`**, and the check sampled `.state` immediately — a race that a fast runner won and a loaded one lost, on identical bytes. It now waits for the `statechange`, every check records separately (one failure no longer hides the rest), each run writes `report.json` + failure screenshots that CI uploads, and a second attempt reports a **flake** rather than a pass. Reproduced and fixed locally: 8/8 in one attempt, and a deliberately broken precache now yields five named failures instead of one unexplained exit code. |
+| `ONL-17` #170 | A reload forgot the seat. The online door now writes one tab-scoped record (`state/onlineResume.ts`): session **and** room, together, so it cannot half-agree; 12-hour life, `sessionStorage` only, rewritten on every token rotation, deleted on a leave or a refusal. The door offers the room back and re-joins the **same account**; `online-resume.test.ts` proves a stale offer never turns into a fresh guest. `SECURITY.md` states the XSS cost in one sentence instead of implying there is none. |
 | `ONL-4` #152 | Guessing a room code had no durable bound: `room_join_throttle` (migration 9) records misses per **client key** (never per code — that would confirm a code exists), blocks 20-in-10-minutes for 5 minutes, doubles the block to an hour, survives a restart, is cleared by a success and forgotten after a week. `RoomJoinThrottleTest` proves the restart case with a second service; `JoinBackoffTest` states the arithmetic. |
 | `ONL-8` #156 · `ONL-9` #159 · `ONL-10` #160 · `ONL-11` #161 · `ONL-12` #162 · `ONL-16` #167 | Closed by #174/#175: housekeeping (room expiry, match warm-up), a bounded snapshot trail, outage forgiveness for a restored round, resume across builds, and an intent budget. Each has a paired test showing what happens with the behaviour switched off. |
 
@@ -35,7 +37,7 @@ worked on.
 | `CLI-6` #70 — "pass-the-phone mode does not exist yet" | It exists and is wired: `state/localGame.ts`, `transport/LocalHostTransport.ts`, `transport/hostApi.ts`, with `test/local-game.test.ts` behind it and a shipped changelog entry. |
 | `I18N-2` #76 — "541 keys, 18 rendered" | 492 `t('…')` call sites in `apps/client/src` alone. The count in the issue has not been true since the client was rebuilt. |
 | `V-4` #57 — "the web build has no multiplayer at all" | The web build is the client that has an online lobby, an HTTP transport and a socket transport to a real server; `LocalHostTransport` gives it LAN hosting too. |
-| `TEST-1` #84 — "no end-to-end test of the client" | The `PWA behaviour (real Chromium)` job runs Playwright against the built app on every pull request. It is flaky (`TEST-8`), not absent. |
+| `TEST-1` #84 — "no end-to-end test of the client" | The `PWA behaviour (real Chromium)` job drives Chromium against the built app on every pull request, and since `TEST-8` it no longer flakes. Present, not absent. |
 | `ONL-18` — a single-label peer name is resolved | Present, deliberate, and documented as the price of `ONL-6` being fixed. `low`, and not a defect to remove without reintroducing the shared bucket. |
 
 ## 3. Owner-only — no repository change can close these
@@ -56,9 +58,7 @@ worked on.
 
 | Issue | Why it is next, and what it costs |
 |---|---|
-| `ONL-17` #170 — a reload signs in again | **The next change I would write.** The web client keeps guest tokens in memory on purpose; resuming needs a tab-scoped store plus a rejoin offer, and a security argument for both. Small, product-shaped, and the one a player notices. |
-| `TEST-8` #172 — the PWA job fails intermittently on `main` | Real, and only reproducible on a runner: next step is a trace artifact on failure, not a retry. |
-| `ONL-14` #164 — chat has one audience | Needs an audience rule in the engine, which is a rules change, not a route. |
+| `ONL-14` #164 — chat has one audience, and who may read it is a rules decision | **The next thing worth a conversation rather than a commit.** Needs an audience rule in the engine, which moves what a host can promise about a table; a route change would only pretend the question was technical. |
 | `ONL-5` #153 / `ONL-15` #166 — per-process limits and an in-process hub | The multi-instance design decision. One laptop needs neither. |
 | `CLI-5` #69, `CLI-8` #72, `CLI-9` #73, `CLI-1` #65, `CLI-3` #67 | Client structure work: `InMemoryTransport` is still test-only (verified), the bundle has finite headroom, and the accessibility/RTL audit has not been done. |
 | `REPO-1` #79, `REPO-2` #80, `REPO-4` #82, `ENG-1` #60, `ENG-3` #62, `ENG-4` #63, `ENG-5` #64 | Repository and engine-shape work. `ENG-5` is real and large: `app/src/main/assets/www/index.html` is still 10.7 k lines with the V1 rules inside it, and it is still what the V1 APK ships. |
@@ -67,11 +67,10 @@ worked on.
 ## 5. What this pass did not do, stated plainly
 
 - It did not close any GitHub issue: the integration is read-only for issues here, so the closing
-  evidence lives in this file and in the two pull requests' bodies.
-- It did not implement a public lobby (`ONL-3`'s other branch), a reload-resume, or durable code
-  backoff. Each is a decision or a design, and pretending otherwise would be a worse answer than a
-  list.
-- Of the sixty, **eight** are closed in code, **eight** are stale as written, **ten** are owner-only,
+  evidence lives in this file and in the three pull requests' bodies. The code does close them —
+  `ONL-3`, `ONL-4`, `ONL-7`, `ONL-8`, `ONL-9`, `ONL-10`, `ONL-11`, `ONL-12`, `ONL-16`, `ONL-17`,
+  `TEST-8` — the issue pages just need a click.
+- Of the sixty, **eleven** are closed in code, **eight** are stale as written, **ten** are owner-only,
   and the remainder are open with the reason recorded above. Eight of the "stale" ones being wrong is
   itself the finding: a tracker nobody reconciles drifts into fiction, and a fiction is worse than an
   empty board because it hides the work that is real.

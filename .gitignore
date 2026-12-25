@@ -27,6 +27,9 @@ apps/client/dist/
 apps/client/coverage/
 tests/pwa/playwright-report/
 tests/pwa/test-results/
+# The harness's own report and failure screenshots (TEST-8): produced every run, uploaded on failure.
+tests/pwa/report.json
+tests/pwa/screenshots/
 
 # Pinned Kotlin/JS compiler fetched by scripts/build-local-engine.sh
 .engine-toolchain/

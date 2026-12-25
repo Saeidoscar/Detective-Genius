@@ -153,11 +153,12 @@ npm run check:pwa    # manifest, icons, no API caching
 node scripts/check-budget.mjs
 ```
 
-Current size: **148.6 KB gzipped** of a launch budget of 150 KB. The five hub screens (the dossier,
-the studio, the question archive, the record and settings) are lazily imported and cost 14.4 KB
+Current size: **150.0 KB gzipped** of a launch budget of 152 KB. The five hub screens (the dossier,
+the studio, the question archive, the record and settings) are lazily imported and cost 21.2 KB
 together against their own 40 KB budget; the lazy engine chunk is 44.5 KB of its 60 KB; the
-stylesheet is 8.9 KB. `scripts/check-budget.mjs` reports the three separately, because they are
-three different promises.
+stylesheet is 9.0 KB. `scripts/check-budget.mjs` reports the three separately, because they are
+three different promises — and it states its headroom as a measured number, because the previous
+"about 1.5 KB" had drifted to 168 bytes by the time `ONL-17` needed four strings.
 
 ### Suites, parity and the release guard
 

@@ -199,7 +199,10 @@ Every member carries `isConnected`, and it is always present so a client can ren
 the value rather than from a missing key. It is **presence, not a claim about being online**: true
 means this account holds a socket subscribed to this room's *current match* in the process answering
 the request. A waiting room has no match, so it reports `false` for everybody — a poll is not
-presence. Multi-instance presence is `ONL-15`; a resume offer after a reload is `ONL-17`.
+presence. Multi-instance presence is `ONL-15`. A reload may offer the same seat back (`ONL-17`): the
+client remembers the session and the room in the tab and calls `POST /join` again with the *same*
+account, so the seat is the server's to restore — nothing is reconstructed client-side, and a room
+that has since closed or started ends the offer rather than inventing a player.
 
 ### `POST /api/v1/rooms/{code}/join`
 

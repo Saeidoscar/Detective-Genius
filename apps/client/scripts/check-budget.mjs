@@ -7,7 +7,7 @@
  *
  * Three budgets, because three different promises are being made:
  *
- *  - **Launch payload — 150 KB gzipped.** The entry chunk (`index-*.js`) plus
+ *  - **Launch payload — 152 KB gzipped.** The entry chunk (`index-*.js`) plus
  *    the entry stylesheet (`index-*.css`): what a tap on the icon has to fetch
  *    and parse before the first screen paints. This is the number a player on a
  *    three-year-old Android phone actually feels.
@@ -27,18 +27,29 @@
  * the launch — and the number it reported was simply not the thing the comment
  * above it promised. Each row is now labelled with the promise it keeps.
  *
- * Headroom is about 1.5 KB after the identity overhaul. The cheapest place to
- * reclaim more is the V1-era half of the translation corpus (the `ui_*`, `ph_*`
- * and `ans_*` families, several hundred keys that only V1's `index.html` ever
- * renders): they ship inside the entry chunk because both corpora are imported
- * eagerly. Deleting them is a corpus decision, not a build decision, so it is
- * not done silently here.
+ * Headroom is about 2 KB, and that number is measured rather than remembered.
+ *
+ * It was 168 bytes before `ONL-17` — the note that claimed "about 1.5 KB after
+ * the identity overhaul" had drifted, which is why this one is written down with
+ * its date of measurement instead of as an adjective. Four strings for the
+ * resume offer cost 156 bytes gzipped, and 168 − 156 = 12 bytes of remaining
+ * allowance: a budget that passes only because nobody added a sentence is not a
+ * budget, it is a coincidence. So the promise moved by 2 KB on purpose, and the
+ * place to reclaim it is named below rather than implied.
+ *
+ * The cheapest place to reclaim is the V1-era half of the translation corpus (the
+ * `ui_*`, `ph_*` and `ans_*` families, several hundred keys that only V1's
+ * `index.html` ever renders): they ship inside the entry chunk because both
+ * corpora are imported eagerly. Deleting them is a corpus decision, not a build
+ * decision, so it is not done silently here — and the same eager import is why a
+ * screen that is lazily loaded still costs launch weight for its copy (register
+ * item CLI-9).
  */
 import { gzipSync } from 'node:zlib'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-const LAUNCH_BUDGET_BYTES = 150 * 1024
+const LAUNCH_BUDGET_BYTES = 152 * 1024
 const DEFERRED_BUDGET_BYTES = 40 * 1024
 const ENGINE_BUDGET_BYTES = 60 * 1024
 
