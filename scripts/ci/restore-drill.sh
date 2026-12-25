@@ -60,13 +60,15 @@ trap cleanup EXIT
     echo "PGSSLMODE=${PGSSLMODE:-prefer}"
 } > "$PG_ENV"
 
+# `--user 0:0` and absolute paths are deliberate: the dump directory is a `mktemp -d` (mode 700,
+# owned by the runner user) and the scripts are named in full, so the container cannot fail on
+# either "permission denied" or "no such file" — two failures that look like a broken backup.
 pg_tool() {
-    docker run --rm --network host \
+    docker run --rm --network host --user 0:0 \
         --env-file "$PG_ENV" \
         -e PGDATABASE="$1" \
         -v "$REPO_ROOT:$REPO_ROOT" \
         -v "$DUMP_DIR:$DUMP_DIR" \
-        -w "$REPO_ROOT" \
         --entrypoint sh \
         "$PG_IMAGE" \
         -c "$2"
@@ -76,11 +78,16 @@ step() {
     printf '\n== %s\n' "$1"
 }
 
+# `set -x` while this file runs in CI: the annotated tail on failure then shows the exact command
+# that failed and what it printed, which is why the drill exists (a restore either happens or it
+# does not, and "exit 2" alone says nothing).
+if [[ "${DRILL_TRACE:-1}" == "1" ]]; then set -x; fi
+
 step "source: $DB_NAME on $DB_HOST:$DB_PORT"
 pg_tool "$DB_NAME" "psql --no-psqlrc --tuples-only --no-align -c \"SELECT 'schema version ' || coalesce(max(version),'0') FROM flyway_schema_history WHERE success;\""
 
 step "1/4 dump"
-pg_tool "$DB_NAME" "sh scripts/backup-db.sh $DUMP_DIR"
+pg_tool "$DB_NAME" "sh $REPO_ROOT/scripts/backup-db.sh $DUMP_DIR"
 
 DUMP_FILE=$(find "$DUMP_DIR" -maxdepth 1 -name 'dg-*.dump' -print -quit)
 if [[ -z "$DUMP_FILE" ]]; then
@@ -94,7 +101,7 @@ pg_tool postgres "psql --no-psqlrc -c 'DROP DATABASE IF EXISTS $RESTORE_DB' -c '
 
 step "3/4 restore (checksum, empty target, one transaction, schema version)"
 SOURCE_VERSION=$(pg_tool "$DB_NAME" "psql --no-psqlrc --tuples-only --no-align -c 'SELECT coalesce(max(version),0) FROM flyway_schema_history WHERE success;'" | tr -d '[:space:]')
-pg_tool "$RESTORE_DB" "sh scripts/restore-db.sh $DUMP_FILE --expect-version $SOURCE_VERSION"
+pg_tool "$RESTORE_DB" "sh $REPO_ROOT/scripts/restore-db.sh $DUMP_FILE --expect-version $SOURCE_VERSION"
 
 step "4/4 compare the two databases"
 # Every base table, and how many rows each holds, in one query per side. `information_schema` is the

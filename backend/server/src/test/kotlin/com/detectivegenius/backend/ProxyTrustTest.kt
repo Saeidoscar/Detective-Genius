@@ -142,6 +142,33 @@ class ProxyTrustTest {
         assertEquals("10.0.0.2", proxies.clientAddress("10.0.0.2", listOf("", "  ")))
     }
 
+    // --- the peer itself -----------------------------------------------------
+
+    @Test
+    fun `the peer is its address, never the reverse-resolved name the engine reports`() {
+        // Netty's `remoteHost` is `InetSocketAddress.hostName` — a reverse DNS lookup. For loopback
+        // it answers "localhost", which is not an address and therefore cannot be compared against
+        // the allowlist. CI caught exactly this: trust was configured and never applied.
+        assertEquals("127.0.0.1", peerAddress(remoteAddress = "127.0.0.1", remoteHost = "localhost"))
+        assertEquals("2001:db8::9", peerAddress("2001:db8::9", "some.reverse.name"))
+        // An engine that reports no address at all: fall back to the name it did give, which is
+        // untrusted by construction, rather than to a constant that would merge every client.
+        assertEquals("localhost", peerAddress(remoteAddress = "unknown", remoteHost = "localhost"))
+        assertEquals("localhost", peerAddress(remoteAddress = "", remoteHost = "localhost"))
+        // Neither: a value that says so, instead of an empty string that would be a bucket.
+        assertEquals("unknown", peerAddress(remoteAddress = "", remoteHost = "  "))
+    }
+
+    @Test
+    fun `a peer reported as a name is treated as untrusted, and cannot widen the allowlist`() {
+        val proxies = trust("127.0.0.1")
+
+        // "localhost" is not "127.0.0.1": a name that never parses is never trusted, so the header
+        // is ignored. Someone who can influence a reverse record must not be able to become the
+        // proxy.
+        assertEquals("localhost", proxies.clientAddress("localhost", listOf("203.0.113.5")))
+    }
+
     @Test
     fun `the description is what the operator wrote, for a log line`() {
         assertEquals("10.0.0.0/8,203.0.113.7", trust("10.0.0.0/8, 203.0.113.7").describe())

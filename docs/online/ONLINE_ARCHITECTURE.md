@@ -482,7 +482,13 @@ single seam rather than five.
    environment, waits for `/health/ready` over TCP, asserts every `meta.features` flag including
    `proxyHeaders`, signs in a guest through the container, dumps the database it wrote, and then stops
    it and checks the shutdown hook ran instead of the kernel doing it.
-9. **One instance, stated as a limit rather than a footnote.** The realtime hub, the rate limiter and
+9. **The peer is an address, not a name.** Ktor's `RequestConnectionPoint.remoteHost` is
+   `InetSocketAddress.hostName` on Netty — a reverse DNS lookup that answers `localhost` for every
+   loopback connection and the connecting party's own PTR record otherwise. A name is not evidence
+   and cannot be compared with a CIDR block, so `clientKey()` reads `remoteAddress` (the literal) and
+   falls back to the name only when no address is reported at all. CI found this the hard way: the
+   first version trusted the host name, trust was configured, and every client still shared a bucket.
+10. **One instance, stated as a limit rather than a footnote.** The realtime hub, the rate limiter and
    the engine cache are in-process (`ONL-5`, `ONL-15`). `DEPLOY.md` §8 lists what this deployment is
    not, so nobody reads "production" and invents a second replica.
 

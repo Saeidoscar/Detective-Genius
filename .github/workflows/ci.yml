@@ -311,7 +311,21 @@ jobs:
           [ "$code" = "201" ] || { echo "::error::guest sign-in answered $code"; exit 1; }
 
       - name: A dump of what it wrote restores somewhere else
-        run: bash scripts/ci/restore-drill.sh
+        # The drill's own output is the diagnosis, and this job's log blob is not always readable
+        # from where a failure is being fixed — so on failure the tail is lifted into `::error::`
+        # annotations, which travel over the checks API (the same reason the backend job does it).
+        run: |
+          set -o pipefail
+          set +e
+          bash scripts/ci/restore-drill.sh > /tmp/drill.log 2>&1
+          status=$?
+          set -e
+          tail -n 40 /tmp/drill.log
+          if [ "$status" -ne 0 ]; then
+            echo "::error::the restore drill exited $status"
+            tail -n 25 /tmp/drill.log | while IFS= read -r line; do echo "::error::${line}"; done
+            exit "$status"
+          fi
 
       - name: It stops when it is told to, and says so
         run: |

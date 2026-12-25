@@ -89,6 +89,12 @@ class ProxyTrust private constructor(private val ranges: List<Range>) {
         val NONE = ProxyTrust(emptyList())
 
         /**
+         * Whether [text] names an address rather than a host: the same rule the allowlist applies,
+         * used to pick the peer out of what the engine reports.
+         */
+        internal fun isAddress(text: String): Boolean = decode(bareHost(text)) != null
+
+        /**
          * Parse `TRUSTED_PROXIES`: comma-separated addresses or CIDR blocks.
          *
          * Returns `null` for the whole value if **any** entry is unusable. A partially parsed trust
@@ -179,15 +185,40 @@ val TrustedProxiesKey: AttributeKey<ProxyTrust> = AttributeKey("dgTrustedProxies
  * it. Neither is read for a peer that is not trusted.
  */
 fun ApplicationCall.clientKey(): String {
-    val trust = application.attributes.getOrNull(TrustedProxiesKey) ?: return request.local.remoteHost
+    val peer = peerAddress(request.local.remoteAddress, request.local.remoteHost)
+    val trust = application.attributes.getOrNull(TrustedProxiesKey) ?: return peer
     // `X-Forwarded-For` wins when both are present: it is what every reverse proxy emits, and mixing
     // two chains would invent an order neither sender claimed. `Forwarded` is the RFC 7239 fallback
     // for the proxies that prefer it (Caddy writes both).
     val forwarded = request.headers.getAll(X_FORWARDED_FOR).orEmpty().ifEmpty {
         request.headers.getAll(FORWARDED_HEADER).orEmpty().map(::forwardedForOf)
     }
-    return trust.clientAddress(peer = request.local.remoteHost, forwarded = forwarded)
+    return trust.clientAddress(peer = peer, forwarded = forwarded)
 }
+
+/**
+ * The peer's **address**, never the reverse-resolved name the engine may hand us instead.
+ *
+ * Ktor's `RequestConnectionPoint.remoteHost` is `InetSocketAddress.hostName`, which is
+ * `InetAddress.getHostName` — a **reverse DNS lookup**. For every loopback connection it answers
+ * `localhost`, and for a public address it answers whatever PTR record the owner of that address
+ * published. A name cannot be compared against a CIDR block, and a name published by the connecting
+ * party is not evidence, so a name is never passed to [ProxyTrust]: `remoteAddress` is the literal,
+ * and it wins whenever it is one.
+ *
+ * The fallbacks are ordered by how much they claim: an address, then whatever string the engine
+ * reported (untrusted by definition, because it will not parse), then a constant. That last one
+ * means "no address available" rather than "everyone is the same client" — it can only be reached by
+ * an engine that reports neither, which is a test double, not a deployment.
+ *
+ * Found in CI: with the peer read as a host name, a trusted-proxy deployment looked *unconfigured*
+ * (`ONL-6`'s silent failure) because `127.0.0.1` arrived as `localhost`.
+ */
+internal fun peerAddress(remoteAddress: String, remoteHost: String): String =
+    listOf(remoteAddress, remoteHost)
+        .firstOrNull { ProxyTrust.isAddress(it) }
+        ?: listOf(remoteAddress, remoteHost).firstOrNull { it.isNotBlank() }
+        ?: "unknown"
 
 /**
  * `for=203.0.113.9;proto=https` → `203.0.113.9`.

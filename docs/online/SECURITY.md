@@ -88,6 +88,7 @@ request would be its own vulnerability. The rules, all covered by `ProxyTrustTes
 | Peer is trusted, whole chain trusted | The left-most hop is the client (the only entry that came from outside). |
 | Missing, empty or malformed chain | The peer is the client — never a header that failed to parse. |
 | One unparsable entry in the list | Startup fails. A half-parsed allowlist silently trusts a different set than the one written. |
+| The engine reports the peer as a host name | The numeric address is used instead (`remoteAddress`), because `remoteHost` on Netty is a reverse DNS answer — `localhost` for loopback, a PTR record for anything else — and a name published by the connecting party is not evidence. |
 
 The failure mode to keep in mind is the *wrong* one, and it is not a security hole but an
 availability one: if the proxy's address changes and `TRUSTED_PROXIES` is not updated, every client
