@@ -1,5 +1,126 @@
 # Release notes
 
+## Repository snapshot — 2026-12-25 (an online server you can run, and a client that keeps your seat)
+
+**No new Android release.** The shipped app is unchanged — **1.0.1 (`versionCode` 2)**, package
+`com.detectivegenius`, same APK, same SHA-256 — and `v2.0.0-test.6` is still the newest test build.
+Everything below is in the tree and in CI, and would be in the next tag.
+
+The change of shape is that this repository is no longer only local games. It carries an **online
+service** — a Ktor server with PostgreSQL — that nobody has deployed. You run it on your own machine;
+the client holds its rooms. That is the whole ambition here: one laptop, four people, the same rules
+the phone already runs.
+
+### Headline
+
+| | 2026-12-17 snapshot | Now |
+|---|---|---|
+| A full case across the internet | ✗ | ✅ a service in `backend/` you run yourself |
+| A reload in an online room | a new guest, seat lost | ✅ the room is offered back, and the **same** account rejoins |
+| Guessing a room code | bounded only in memory — a restart reset it | ✅ durable and escalating (schema `V9`) |
+| Backend test cases | — | **228** in 23 report files, 0 failed, 0 skipped |
+| React tests | 204 in 22 files | **339** in 30 files, +1 deliberately skipped live-host test |
+| Translation keys per language | 737 | **1135**, identical key sets |
+| Launch payload (gzipped) | 126.4 KB of 150 | **150.0 KB** of 152 |
+| CI jobs on `main` | 10 | **12**, all green |
+| Parity rows played on a device | 0 of 26 | 0 of 26 · **5** verified in CI · 20 partial · 1 missing |
+
+### The online service — what it does, and what it deliberately is not
+
+- **Rooms with a code and nothing else to find them by.** A room is unlisted by construction: there
+  is no public lobby to browse, because a lobby is a directory of strangers. `CODE` is the only
+  visibility the schema and the enum have, and asking for a public room is a `400` that says so.
+- **Guest sessions.** `POST /auth/guest` issues a 15-minute access token and a 30-day refresh token;
+  refresh rotates and a replay revokes. No email, no password, no third-party sign-in, and no
+  account recovery — because there is nothing to recover.
+- **An authoritative match.** Intents go over HTTP and are answered with an outcome and a version;
+  `STATE` frames carry the same per-player projection the phone computes, so a client cannot tell
+  which transport it is on. Snapshots are written per accepted intent and pruned by housekeeping.
+- **Recovery that was tested by restarting.** A restored round re-anchors its deadline instead of
+  returning it expired (`ONL-10`), a deploy that changes the engine version does not end a table
+  (`ONL-11`), and the clock keeps ticking for a round nobody has re-read yet (`ONL-16`).
+- **Moderation.** The host can remove a player (who may rejoin) or **ban** them (who may not): a
+  reason, an audit row, `CLOSED reason: banned`, and `403 ROOM_BANNED` on the next join, decided
+  inside the room's row lock.
+- **An audit trail you can read.** `GET /api/v1/me/audit` is session-scoped and keyset-paged, with no
+  account id in the payload; `AUDIT_RETENTION_DAYS` defaults to 90 (`0` = forever, capped at 3650) and
+  `scripts/audit-export.sh` is the operator's reader.
+- **Limits that survive a restart.** Per-account and per-address buckets in memory, 120 intents per
+  minute per room, and one durable guard: twenty wrong room codes in ten minutes block that address
+  for five minutes, doubling to an hour, cleared by a success and forgotten after a week (`ONL-4`).
+  It is keyed by address and never by code — a per-code counter would answer "does this code exist?",
+  the one question a uniform `404` exists to refuse. `SECURITY.md` states the privacy cost in a
+  sentence instead of pretending there is none.
+- **Not public, not multi-replica, not hosted.** Everything binds loopback by default, production
+  refuses to start without its secrets, and a second replica is unsupported (`ONL-5`, `ONL-15`) —
+  on one machine it is not needed.
+
+### What the client gained
+
+- **An online door.** Sign in as a guest, open a room or join one by code, see who is present, remove
+  a player, ready up, start. The screen renders the server's roster and the server's refusals; it
+  computes no rule of its own.
+- **A reload that lands on your seat.** One tab-scoped record holds the session *and* the room, so a
+  refreshed page offers the room back and re-joins the same account. If the room has gone, the server's
+  sentence ends the offer — a stale offer never becomes a fresh identity (`ONL-17`).
+
+### Two fixes worth naming, because they were bugs
+
+- **The room code had no durable bound.** The only thing in front of six characters was an in-memory
+  limiter, so a deploy was a fresh allowance. Twenty misses in ten minutes now block the address for
+  five minutes, doubling to an hour, in `room_join_throttle` (migration `V9`); a successful join
+  deletes the row and housekeeping forgets it after seven days.
+- **The PWA gate lied.** It failed once on `main` on a tree that had just passed, and the only
+  evidence was an exit code. The cause was a race in the harness — `navigator.serviceWorker.ready`
+  resolves while the worker is still `activating` — reproduced locally on the first two attempts and
+  fixed by waiting for the state change. Every check now records separately, a failure uploads
+  `report.json` plus a screenshot, and a pass-on-retry is reported as a **flake** rather than green.
+
+### Verification for this snapshot
+
+- **CI on `main`** ([run 51810868102](https://github.com/Saeidoscar/Detective-Genius/actions/runs/51810868102)):
+  **12/12 jobs green** — backend, React client, PWA behaviour in real Chromium, Android shell, APK
+  reproducibility, engine on JS + Wasm, parity gate, deployment drill, secret scans.
+- **Backend:** 228 cases in 23 report files against a real PostgreSQL — 0 failed, 0 skipped.
+- **Client:** strict typecheck; 339 tests in 30 files (+1 skipped); launch payload 150.0 KB of 152 KB;
+  deferred 21.2 KB of 40; engine chunk 44.5 KB of 60.
+- **Parity gate:** no integrity errors, matrix up to date, gate **OPEN** at 0/26 device rows.
+
+### What is still open
+
+- **PAR-1 / #101** — 0 of 26 parity rows have been played on a device. `docs/qa/PARITY_RUNBOOK.md` is
+  the ~90-minute session that closes it; it needs your phone, not a commit.
+- **#125** — a phone cannot host a room by itself (the app can *join* and it can play pass-the-phone).
+- **RESUME-1** — resuming a killed on-device host. The online door resumes after a reload; the local
+  host has no such store yet.
+- **`ONL-14` / #164** — chat has exactly one audience, the whole table. Private channels need a rules
+  decision in the engine, so it is written up rather than guessed at.
+- **SEC-01 / A2** — the V1 signing identity is public in this repository. Rotate it and ship from
+  `DG_UPLOAD_*` (`docs/security/KEY_ROTATION.md`, owner decision, deadline 2027-01-31).
+
+### Wiring it to your laptop (when you get to it)
+
+Nothing here has been deployed, so this is the checklist rather than a claim:
+
+1. `cp deploy/.env.example deploy/.env`, set `POSTGRES_PASSWORD`. The file is untracked and holds the
+   database password and nothing else.
+2. `docker compose --env-file deploy/.env -f deploy/compose.yaml up -d postgres`, then
+   `scripts/run-local-server.sh`. Migrations `V1`→`V9` apply on start; the server prints the URLs it
+   listens on.
+3. `cd apps/client && npm run dev`, open `http://localhost:5173`, leave the door's address at
+   `http://localhost:8080`, and open a room. Four seats is four browser profiles — the cheapest table
+   on one machine, and each profile gets its own guest session.
+4. For a **phone on the same Wi-Fi**: restart the server as
+   `APP_HOST=0.0.0.0 CORS_ALLOWED_ORIGINS="http://localhost:5173,http://<laptop-ip>:5173"
+   scripts/run-local-server.sh`, and serve the client with `npm run dev -- --host 0.0.0.0`. The phone
+   opens `http://<laptop-ip>:5173` and points the door at `http://<laptop-ip>:8080`. That is cleartext
+   tokens on your own network and two firewall ports — nothing published, and `TRUSTED_PROXIES` stays
+   empty so each phone is its own rate-limit bucket. `docs/online/RUN_LOCAL.md` §5 is the walk-through.
+5. If it ever leaves your machine: `docs/online/DEPLOY.md` (Caddy at the edge, PostgreSQL unpublished,
+   `TRUSTED_PROXIES` pinned, `DB_MIGRATE_ON_START` stated), and a backup you have **restored** with
+   `scripts/restore-db.sh --expect-version 9` before you trust it.
+
+
 ## Repository snapshot — 2026-12-17 (V2 client complete enough to play, and a tidy tree)
 
 **No new Android release is created by this snapshot.** The shipped app is unchanged:
