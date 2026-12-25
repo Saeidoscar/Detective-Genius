@@ -7,7 +7,8 @@
 ### *Every answer is a clue. Every player is a suspect.*
 
 A social-deduction party game for 4–20 people: private evidence, a hidden Joker, and a case
-you can play on one phone passed round the table or over a shared Wi-Fi network.
+you can play on one phone passed round the table, over a shared Wi-Fi network, or online through
+a server you run yourself.
 
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?logo=android&logoColor=white)](#download)
 [![Languages](https://img.shields.io/badge/Languages-English%20%7C%20Persian-6c63ff)](#languages-and-type)
@@ -21,22 +22,25 @@ you can play on one phone passed round the table or over a shared Wi-Fi network.
 
 ## What this repository is
 
-Two things live here, and they are not the same product:
+Three things live here, and they are not the same product:
 
-| | Version | Package | State |
+| | Version | Package / shape | State |
 |---|---|---|---|
 | **V1 — the shipped game** | 1.0.1 (`versionCode` 2) | `com.detectivegenius` | Released, frozen. The APK in [`release/`](release/) and on the Releases page is this build, byte for byte |
 | **V2 — the client in this tree** | 2.0.0 | `com.detectivegenius.online` | Playable, not yet a released product. The newest debug-signed test build is in [`release/`](release/) and on the Releases page (`v2.0.0-test.6`) |
+| **The online service** | unversioned, unreleased | `backend/` (Ktor + PostgreSQL) and `deploy/` | **Runs; deployed nowhere.** It is the server the V2 client holds a room on. Nothing here is public until you run it — [`docs/online/RUN_LOCAL.md`](docs/online/RUN_LOCAL.md) is four commands, [`docs/online/DEPLOY.md`](docs/online/DEPLOY.md) is the machine you would leave it on |
 
 V2 is a React + TypeScript PWA over the canonical Kotlin engine, wrapped in Capacitor for
 Android. It installs *beside* V1 because it uses a different package id — updating V1 in place
 would break every saved game and every player's install.
 
-Both versions are a **local game**, not a hosted service. There is no matchmaking server, no
-account system, no payment, no cloud save, and no AI campaign: the Campaign and Store surfaces
-in the interface are labelled as unimplemented rather than pretending otherwise.
+The two APKs are **local games**: no matchmaking, no payment, no cloud save, no AI campaign — the
+Campaign and Store surfaces are labelled as unimplemented rather than pretending otherwise. The
+online service is a third thing, and it is deliberately modest: guest sessions only (no email, no
+password, no "sign in with"), one host that you run, and no cloud anything. Between the three there
+is no matchmaking queue, no store, and no analytics.
 
-## What you can play today (2026-12-17)
+## What you can play today (2026-12-25)
 
 - ✅ **A full case on one phone, offline.** Seat 4–8 detectives, deal the case, pass the phone
   for question writing, anonymous answering, the four mysteries, the Joker accusation and the
@@ -44,12 +48,23 @@ in the interface are labelled as unimplemented rather than pretending otherwise.
   JavaScript — so it works with no network at all.
 - ✅ **A full case across devices, with a laptop as host.** `./scripts/run-v2-host.sh` starts the
   real host from `networking/`; phones join it with the V2 client by address and room pin.
+- ✅ **A full case across the internet, through a server you run.** `backend/` issues guest
+  sessions, holds rooms, keeps an authoritative match with snapshots, and streams the same
+  per-player projections the on-phone rules produce. Two things are enforced in code rather than
+  promised: a room code cannot be guessed (twenty misses in ten minutes block the address for five,
+  doubling to an hour, remembered across restarts — migration `V9`), and a reload lands back on
+  **your** seat instead of signing in a stranger. One machine is enough; a second replica is not
+  supported and does not need to be (`ONL-5`, `ONL-15`). Proven in CI against a real listener and a
+  real socket (`LocalServerTest`), not yet by a person on a phone — the parity bullet below is the
+  scoreboard that keeps that distinction visible.
 - 🟨 **Hosting from the phone itself** is not implemented ([#125](https://github.com/Saeidoscar/Detective-Genius/issues/125)):
   the client speaks the wire, but the host still needs a foreground service inside the APK.
 - 🟨 **Resuming a case after the app is killed** is the one V1 flow V2 has not rebuilt
-  (`RESUME-1` in the parity matrix).
+  (`RESUME-1` in the parity matrix). The *online* door does resume after a page reload — the seat
+  is the server's, and the client keeps one tab-scoped record to ask for it back — but a killed
+  on-device host still has no store of its own.
 - ⬜ **Device parity is not claimed.** 0 of 26 flows have been played on a real device in this
-  repository; 4 are verified by an executed CI check, 21 are partial, 1 is missing. The matrix is
+  repository; 5 are verified by an executed CI check, 20 are partial, 1 is missing. The matrix is
   generated and graded, so this number cannot drift away from the code.
 
 ## Download
@@ -73,6 +88,10 @@ other because their package ids differ. Read the SHA-256 before installing eithe
 - **V2 test builds** are not for players who want a stable game: they are sideloadable snapshots
   of the migration, and `release.yml` refuses any `-test` tag, so one can never masquerade as a
   production release.
+- **The copy in `release/` is the `v2.0.0-test.6` build**, from `main` at `a90f357`. `main` has moved
+  well past it (the online service, the durable guess backoff, the reload resume), so if you want
+  those on a phone, cut the next tag — `docs/RELEASE.md` has the three-line procedure. Every CI run
+  also leaves a `DetectiveGenius-V2-test-<sha>` artifact built from that exact commit.
 
 > **Signing-key warning.** A release keystore and its password are in this repository
 > (`keystore/detectivegenius-release.jks`, `SEC-01`), so treat that signing identity as
@@ -111,7 +130,7 @@ is one edit in one language.
 
 ## Languages and type
 
-- English and Persian, complete and identical: **1103 translation keys** per language, same key
+- English and Persian, complete and identical: **1135 translation keys** per language, same key
   set — including every cosmetic's name, asserted against the catalog itself — and
   `language.test.tsx` fails if a screen renders a single string in the wrong language.
 - Persian is RTL throughout, written in a colloquial-but-standard register (one voice, `تو`,
@@ -127,7 +146,9 @@ is one edit in one language.
 
 Requirements: JDK 17, Node.js 18+ (CI uses 20 and 22), and — for the Android shell only — an
 Android SDK. `build-apk.sh` bootstraps its own JDK, `kotlinc`, `aapt2` and `android.jar`, so the
-V1 APK needs neither a system JDK nor the SDK.
+V1 APK needs neither a system JDK nor the SDK. The online service wants **JDK 21** and **Gradle
+8.14** (`backend/` is its own build and tracks no wrapper jar) plus Docker for PostgreSQL; none of
+that is needed to build or play the local games.
 
 ### The V1 APK (frozen — it must keep building)
 
@@ -145,8 +166,8 @@ app that never shipped — the runtime is a WebView — so `gradle :app:assemble
 ```bash
 cd apps/client
 npm ci
-npm run dev          # Vite dev server (web build; no multiplayer, ADR-0009)
-npm test             # 239 tests, 23 files, 1 deliberately skipped live-host test
+npm run dev          # Vite dev server: the web build is the *online* client (ADR-0009)
+npm test             # 339 tests, 30 files, 1 deliberately skipped live-host test
 npm run build        # strict typecheck + production bundle + precache manifest
 npm run check:shell  # package id, cleartext policy, no committed keys
 npm run check:pwa    # manifest, icons, no API caching
@@ -159,6 +180,27 @@ together against their own 40 KB budget; the lazy engine chunk is 44.5 KB of its
 stylesheet is 9.0 KB. `scripts/check-budget.mjs` reports the three separately, because they are
 three different promises — and it states its headroom as a measured number, because the previous
 "about 1.5 KB" had drifted to 168 bytes by the time `ONL-17` needed four strings.
+
+### The online server (the part you run yourself)
+
+```bash
+cp deploy/.env.example deploy/.env      # set POSTGRES_PASSWORD; the file is untracked
+docker compose --env-file deploy/.env -f deploy/compose.yaml up -d postgres
+scripts/run-local-server.sh             # Ktor on :8080, reads deploy/.env, derives DATABASE_*
+cd apps/client && npm run dev           # the client at http://localhost:5173
+```
+
+Migrations `V1` → `V9` apply in order when the server starts, so a fresh database is the same
+schema as a restored one. By default it binds loopback; to let a phone on your own Wi-Fi join, run it
+with `APP_HOST=0.0.0.0` and an origin in `CORS_ALLOWED_ORIGINS` (`docs/online/RUN_LOCAL.md` §5 says
+exactly what that accepts — cleartext tokens on your network, nothing published). What CI proves about this path is `LocalServerTest` — a real listener, a real CORS answer,
+a real WebSocket upgrade — with the suites underneath it, and the **228** backend cases (23 report
+files) that run against a real PostgreSQL on every push.
+
+When you decide to leave it running somewhere, `docs/online/DEPLOY.md` is the shape: one compose
+file, Caddy at the edge, PostgreSQL with no published port, `TRUSTED_PROXIES` pinned to the compose
+subnet, and a backup you have *restored* (`scripts/restore-db.sh --expect-version 9`). Production
+refuses to start without the secrets it needs rather than coming up half-configured.
 
 ### Suites, parity and the release guard
 
@@ -187,7 +229,9 @@ in CI.
 ## Repository guide
 
 ```
-apps/client/        V2 React + TypeScript client (14 screens, 2 locales, PWA + Capacitor shell)
+apps/client/        V2 React + TypeScript client (15 screens, 2 locales, PWA + Capacitor shell)
+backend/            The online service: Ktor routes, room/match/audit services, Flyway V1–V9
+deploy/             compose files, the edge config and the .env example for the service
 app/               V1 Android app: WebView host, JS bridge, the frozen index.html (ships today)
 packages/engine-core/  Canonical Kotlin Multiplatform rules, DTOs and tests — the only rules
 networking/        LAN host/client transport (Ktor-free HTTP) and its suite
@@ -210,11 +254,12 @@ and `git show` if you want the original text back.
 | What are the rules, exactly? | [`docs/gameplay/CANONICAL_RULES.md`](docs/gameplay/CANONICAL_RULES.md) · [`RULE_CHANGELOG.md`](docs/gameplay/RULE_CHANGELOG.md) |
 | What does V2 do versus V1? | [`docs/qa/PARITY_MATRIX.md`](docs/qa/PARITY_MATRIX.md) (generated) · [`PARITY_RUNBOOK.md`](docs/qa/PARITY_RUNBOOK.md) |
 | What is the profile / dossier system? | [`docs/product/IDENTITY_SYSTEM.md`](docs/product/IDENTITY_SYSTEM.md) |
-| What is still broken? | [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) |
+| What is still broken? | [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) · [`docs/online/ISSUE_TRIAGE.md`](docs/online/ISSUE_TRIAGE.md) |
 | What must the owner do? | [`docs/OWNER_ACTIONS.md`](docs/OWNER_ACTIONS.md) |
 | How is it built? | [`docs/architecture/BUILD.md`](docs/architecture/BUILD.md) · [`SYSTEM_OVERVIEW.md`](docs/architecture/SYSTEM_OVERVIEW.md) · [`docs/architecture/decisions/`](docs/architecture/decisions) |
 | How do I contribute? | [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`AGENTS.md`](AGENTS.md) |
 | How do I host a room from a laptop? | [`docs/operations/HOST_FROM_LAPTOP.md`](docs/operations/HOST_FROM_LAPTOP.md) |
+| How do I run the online server on my own machine? | [`docs/online/RUN_LOCAL.md`](docs/online/RUN_LOCAL.md) · [`DEPLOY.md`](docs/online/DEPLOY.md) · [`ONLINE_API.md`](docs/online/ONLINE_API.md) · [`SECURITY.md`](docs/online/SECURITY.md) |
 | How is a release cut? | [`docs/RELEASE.md`](docs/RELEASE.md) · [`docs/qa/RELEASE_CHECKLIST.md`](docs/qa/RELEASE_CHECKLIST.md) |
 | What changed, when? | [`CHANGELOG.md`](CHANGELOG.md) · [`RELEASE_NOTES.md`](RELEASE_NOTES.md) |
 | What about the patent? | [`docs/patent/README.md`](docs/patent/README.md) |

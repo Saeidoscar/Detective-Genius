@@ -92,6 +92,34 @@ code from the first, presses **I am ready**, and the owner presses **Start the g
 A socket is opened per seat at start. If you want to watch the server work, the log prints one line
 per accepted intent and one per resolved round.
 
+## 5. A phone on the same Wi-Fi (still loopback-class, still no TLS)
+
+The defaults above bind `127.0.0.1`, which is right for one machine and useless for a phone. To let a
+phone on your own network join, you are changing two things and accepting one:
+
+```bash
+# the server: listen on the LAN, and name the origin the phone will actually be on
+APP_HOST=0.0.0.0 \
+CORS_ALLOWED_ORIGINS="http://localhost:5173,http://<laptop-ip>:5173" \
+scripts/run-local-server.sh
+
+# the client, in a second terminal, served to the network
+cd apps/client && npm run dev -- --host 0.0.0.0
+```
+
+The phone opens `http://<laptop-ip>:5173`, leaves the door's address at `http://<laptop-ip>:8080`, and
+opens a room. The V2 test APK works too — it is the same client — and because the shell permits
+cleartext (`SEC-03`) it can reach `http://<laptop-ip>:8080` where a browser tab could not.
+
+What you are accepting: **no TLS**, so guest tokens cross your Wi-Fi in clear text, and your firewall
+now has to allow 8080 and 5173 on that interface. What you are *not* doing: publishing anything. The
+server still has no public port, `TRUSTED_PROXIES` is empty so each phone is its own rate-limit bucket
+(the durable room-code guard included), and pulling the plug ends it. Turning this into something a
+stranger can reach is a different document: [`DEPLOY.md`](DEPLOY.md).
+
+If the phone cannot reach it, it is almost always the host firewall, then `CORS_ALLOWED_ORIGINS`
+(the exact origin, including the port), then `APP_HOST` still being `127.0.0.1`.
+
 ## Troubleshooting
 
 | What you see | What it is |
@@ -118,8 +146,11 @@ per accepted intent and one per resolved round.
   either ends them with `snapshot_rejected` instead of restoring them under different rules.
 - **Chat is table talk.** It reaches every seat of the match and is written to no table, no log and
   no audit row (`ONL-14` covers private audiences).
-- **A reload signs in again.** Guest tokens live in memory, never in `localStorage`; a resume list
-  for the web client does not exist yet (`ONL-1` is the client, this is its next increment).
+- **A reload keeps your seat, in this tab only.** The door writes one tab-scoped record — session and
+  room code together — and offers the room back after a reload, re-joining the *same* account
+  (`ONL-17`). It dies with the tab, expires after twelve hours, is rewritten whenever a refresh token
+  rotates, and is deleted when you leave. Closing the tab is the same as signing out; nothing is
+  written to `localStorage`.
 - **A room is not publishable.** `visibility: PUBLIC` is refused, and the column no longer accepts it
   either: there is no lobby, so nothing lists a room (`ONL-3`). Share the code instead.
 - **Your own audit trail is readable.** `GET /api/v1/me/audit` returns what this account did (and
