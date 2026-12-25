@@ -101,7 +101,11 @@ fi
 echo "drill: dump is $DUMP_FILE"
 
 step "2/4 an empty database to restore into"
-pg_tool postgres "psql --no-psqlrc -c 'DROP DATABASE IF EXISTS $RESTORE_DB' -c 'CREATE DATABASE $RESTORE_DB'"
+# Two calls, one statement each, through the wrappers that exist for exactly this: `psql` with more
+# than one `-c` is one more thing to reason about (the first version of the drill failed here with no
+# message at all), and `DROP DATABASE` cannot run inside a transaction block.
+pg_tool postgres "dropdb --if-exists $RESTORE_DB"
+pg_tool postgres "createdb --owner $DATABASE_USER $RESTORE_DB"
 
 step "3/4 restore (checksum, empty target, one transaction, schema version)"
 SOURCE_VERSION=$(pg_tool "$DB_NAME" "psql --no-psqlrc --tuples-only --no-align -c 'SELECT coalesce(max(version),0) FROM flyway_schema_history WHERE success;'" | tr -d '[:space:]')

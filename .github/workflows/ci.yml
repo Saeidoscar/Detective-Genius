@@ -323,7 +323,19 @@ jobs:
           tail -n 40 /tmp/drill.log
           if [ "$status" -ne 0 ]; then
             echo "::error::the restore drill exited $status"
-            tail -n 25 /tmp/drill.log | while IFS= read -r line; do echo "::error::${line}"; done
+            # The tail, in a handful of chunked annotations with distinct line numbers: one long
+            # annotation is truncated by the API, and identical ones are de-duplicated, which is how
+            # a real error line disappears from exactly the place a fix is made from.
+            tail -n 30 /tmp/drill.log | awk '
+              { chunk = chunk $0 " | " }
+              NR % 5 == 0 { chunks[++n] = chunk; chunk = "" }
+              END {
+                if (chunk != "") chunks[++n] = chunk
+                start = (n > 6) ? n - 5 : 1
+                for (i = start; i <= n; i++) {
+                  print "::error file=scripts/ci/restore-drill.sh,line=" i "::" substr(chunks[i], 1, 3800)
+                }
+              }'
             exit "$status"
           fi
 
