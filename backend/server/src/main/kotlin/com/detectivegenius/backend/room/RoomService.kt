@@ -56,6 +56,11 @@ class RoomService(
      * honest answers rather than a lie about presence.
      */
     private val presence: RoomPresence? = null,
+    /**
+     * The durable half of the guess guard (`ONL-4`): the in-process windows below forget a restart,
+     * and a table does not.
+     */
+    private val throttle: JoinThrottle = JoinThrottle(),
 ) {
 
     suspend fun create(
@@ -122,66 +127,95 @@ class RoomService(
         requestId: String?,
     ): RoomView = io {
         // Two buckets: an account cannot hammer, and neither can one address with many
-        // accounts — which is what guessing a code actually looks like (§10.2).
+        // accounts — which is what guessing a code actually looks like (§10.2). They are in memory,
+        // so they are the cheap first refusal, not the durable one.
         requireQuota("room.join", caller.account.id.toString(), policy.joinPerMinute, Duration.ofMinutes(1))
         requireQuota("room.join.ip", clientKey, policy.joinPerMinute * 2, Duration.ofMinutes(1))
 
         val code = RoomCodes.normalize(rawCode) ?: throw RoomFailure.invalidCode()
         val now = clock.instant()
+
+        // The durable half (`ONL-4`): an address that has been guessing is refused before this
+        // request touches the rooms table at all, and the record it is refused by survives a restart.
+        val blockedFor = database.withConnection { connection -> throttle.blockedFor(connection, clientKey, now) }
+        if (blockedFor > 0) throw RoomFailure.throttled(blockedFor)
+
         sweepExpired(now)
 
-        database.inTransaction { connection ->
-            val room = repository.lockRoomByCode(connection, code) ?: throw RoomFailure.notFound()
+        try {
+                val view = database.inTransaction { connection ->
+                val room = repository.lockRoomByCode(connection, code) ?: throw RoomFailure.notFound()
 
-            // A ban is checked before the seat, and inside the lock: a room owner banning somebody
-            // and that somebody joining are two transactions on one row, so they cannot cross.
-            repository.findByAccount(connection, room.id, caller.account.id)?.let { ban ->
-                throw RoomFailure.banned(ban.reason)
-            }
+                // A ban is checked before the seat, and inside the lock: a room owner banning somebody
+                // and that somebody joining are two transactions on one row, so they cannot cross.
+                repository.findByAccount(connection, room.id, caller.account.id)?.let { ban ->
+                    throw RoomFailure.banned(ban.reason)
+                }
 
-            val existing = repository.findMember(connection, room.id, caller.account.id)
+                val existing = repository.findMember(connection, room.id, caller.account.id)
 
-            // Re-joining is not an error: a player who dropped out of the tab, or tapped
-            // twice, gets the same seat rather than a second one.
-            if (existing != null && existing.present) {
-                return@inTransaction viewOf(connection, room)
-            }
-            if (room.status != RoomStatus.WAITING) throw RoomFailure.notActive()
+                // Re-joining is not an error: a player who dropped out of the tab, or tapped
+                // twice, gets the same seat rather than a second one.
+                if (existing != null && existing.present) {
+                    return@inTransaction viewOf(connection, room)
+                }
+                if (room.status != RoomStatus.WAITING) throw RoomFailure.notActive()
 
-            val seated = repository.activeMemberCount(connection, room.id)
-            if (seated >= room.capacity) throw RoomFailure.full()
-            if (repository.activeMemberships(connection, caller.account.id) >= policy.maxActiveMembershipsPerAccount) {
-                throw RoomFailure.tooMany(
-                    "You are in ${policy.maxActiveMembershipsPerAccount} rooms already. Leave one first.",
+                val seated = repository.activeMemberCount(connection, room.id)
+                if (seated >= room.capacity) throw RoomFailure.full()
+                if (repository.activeMemberships(connection, caller.account.id) >= policy.maxActiveMembershipsPerAccount) {
+                    throw RoomFailure.tooMany(
+                        "You are in ${policy.maxActiveMembershipsPerAccount} rooms already. Leave one first.",
+                    )
+                }
+
+                if (existing == null) {
+                    repository.insertMember(
+                        connection,
+                        RoomMemberRecord(
+                            roomId = room.id,
+                            accountId = caller.account.id,
+                            playerId = caller.account.id,
+                            role = RoomRole.PLAYER,
+                            ready = false,
+                            joinedAt = now,
+                            leftAt = null,
+                        ),
+                    )
+                } else {
+                    repository.reactivateMember(connection, room.id, caller.account.id, RoomRole.PLAYER, now)
+                }
+                repository.touchRoom(connection, room.id, now)
+                audit.record(
+                    connection = connection,
+                    accountId = caller.account.id,
+                    eventType = RoomAuditEvents.ROOM_JOINED,
+                    requestId = requestId,
+                    metadata = mapOf("code" to room.code),
+                    now = now,
                 )
+                viewOf(connection, repository.findRoomById(connection, room.id) ?: room)
             }
+            // A success erases the record: the guess guard is a punishment, not a mark.
+            database.withConnection { connection -> throttle.clear(connection, clientKey) }
+            view
+        } catch (failure: RoomFailure) {
+            if (failure.code == RoomFailureCode.NOT_FOUND) recordMiss(clientKey, now)
+            throw failure
+        }
+    }
 
-            if (existing == null) {
-                repository.insertMember(
-                    connection,
-                    RoomMemberRecord(
-                        roomId = room.id,
-                        accountId = caller.account.id,
-                        playerId = caller.account.id,
-                        role = RoomRole.PLAYER,
-                        ready = false,
-                        joinedAt = now,
-                        leftAt = null,
-                    ),
-                )
-            } else {
-                repository.reactivateMember(connection, room.id, caller.account.id, RoomRole.PLAYER, now)
-            }
-            repository.touchRoom(connection, room.id, now)
-            audit.record(
-                connection = connection,
-                accountId = caller.account.id,
-                eventType = RoomAuditEvents.ROOM_JOINED,
-                requestId = requestId,
-                metadata = mapOf("code" to room.code),
-                now = now,
-            )
-            viewOf(connection, repository.findRoomById(connection, room.id) ?: room)
+    /**
+     * Records a wrong code, in its own transaction.
+     *
+     * Its own transaction because the join it came from is rolling back: a refusal written inside
+     * that transaction would vanish with it, and the counter would never count. A failure to record
+     * is swallowed rather than turned into a 500 — the caller still gets the 404 it earned, and the
+     * in-process windows above are still in front of this.
+     */
+    private suspend fun recordMiss(clientKey: String, now: Instant) {
+        runCatching {
+            database.inTransaction { connection -> throttle.recordMiss(connection, clientKey, now) }
         }
     }
 

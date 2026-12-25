@@ -16,6 +16,7 @@ honest answer: stale, owner-only, or open.
 |---|---|
 | `ONL-3` #151 | `PUBLIC` is no longer a value: migration 8 makes `rooms.visibility` `CODE`-only, the enum drops it, and the route's refusal is now a sentence about what this server does. Its own "done when" allowed either a lobby or the removal; a lobby needs a privacy rule nobody has written. |
 | `ONL-7` #155 | The trail has both halves it was missing: **a subject's reader** (`GET /api/v1/me/audit`, scoped by the session, keyset-paged, no account id in the response or the query), **an operator's reader and export** (`scripts/audit-export.sh --account/--type/--since/--json`), and **a retention window** (`AUDIT_RETENTION_DAYS`, default 90, `0` = forever, enforced by housekeeping against a new `created_at` index). The isolation test is `AuditHttpTest.a guest reads its own trail, and never another account's`. |
+| `ONL-4` #152 | Guessing a room code had no durable bound: `room_join_throttle` (migration 9) records misses per **client key** (never per code — that would confirm a code exists), blocks 20-in-10-minutes for 5 minutes, doubles the block to an hour, survives a restart, is cleared by a success and forgotten after a week. `RoomJoinThrottleTest` proves the restart case with a second service; `JoinBackoffTest` states the arithmetic. |
 | `ONL-8` #156 · `ONL-9` #159 · `ONL-10` #160 · `ONL-11` #161 · `ONL-12` #162 · `ONL-16` #167 | Closed by #174/#175: housekeeping (room expiry, match warm-up), a bounded snapshot trail, outage forgiveness for a restored round, resume across builds, and an intent budget. Each has a paired test showing what happens with the behaviour switched off. |
 
 These seven are the only ones in the sixty that a code change could honestly finish this week. The
@@ -55,8 +56,7 @@ worked on.
 
 | Issue | Why it is next, and what it costs |
 |---|---|
-| `ONL-4` #152 — no durable backoff on room-code guessing | The only security item left that is code. Needs a table (per client key, not per code — a code-keyed counter would confirm a code exists), an ageing rule, and a measured cost. **This is the next change I would write.** |
-| `ONL-17` #170 — a reload signs in again | The web client keeps guest tokens in memory on purpose; resuming needs a tab-scoped store plus a rejoin offer, and a security argument for both. Small, product-shaped. |
+| `ONL-17` #170 — a reload signs in again | **The next change I would write.** The web client keeps guest tokens in memory on purpose; resuming needs a tab-scoped store plus a rejoin offer, and a security argument for both. Small, product-shaped, and the one a player notices. |
 | `TEST-8` #172 — the PWA job fails intermittently on `main` | Real, and only reproducible on a runner: next step is a trace artifact on failure, not a retry. |
 | `ONL-14` #164 — chat has one audience | Needs an audience rule in the engine, which is a rules change, not a route. |
 | `ONL-5` #153 / `ONL-15` #166 — per-process limits and an in-process hub | The multi-instance design decision. One laptop needs neither. |
@@ -71,7 +71,7 @@ worked on.
 - It did not implement a public lobby (`ONL-3`'s other branch), a reload-resume, or durable code
   backoff. Each is a decision or a design, and pretending otherwise would be a worse answer than a
   list.
-- Of the sixty, **seven** are closed in code, **eight** are stale as written, **ten** are owner-only,
+- Of the sixty, **eight** are closed in code, **eight** are stale as written, **ten** are owner-only,
   and the remainder are open with the reason recorded above. Eight of the "stale" ones being wrong is
   itself the finding: a tracker nobody reconciles drifts into fiction, and a fiction is worse than an
   empty board because it hides the work that is real.

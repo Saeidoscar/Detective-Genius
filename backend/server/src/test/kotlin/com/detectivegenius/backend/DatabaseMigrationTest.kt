@@ -35,7 +35,7 @@ class DatabaseMigrationTest {
 
         Database(assertNotNull(config)).use { database ->
             val first = database.migrate()
-            assertEquals("8", first.currentVersion, "migration 7 indexes the audit trail by age, 8 drops PUBLIC")
+            assertEquals("9", first.currentVersion, "7 indexes the audit trail by age, 8 drops PUBLIC, 9 throttles guessing")
 
             // Readiness is derived from the schema, not from a flag set at boot.
             val probe = database.probe()
@@ -45,7 +45,7 @@ class DatabaseMigrationTest {
             // Running again is a no-op: migrations are versioned, not re-applied.
             val second = database.migrate()
             assertEquals(0, second.applied)
-            assertEquals("8", second.currentVersion)
+            assertEquals("9", second.currentVersion)
 
             val tables = tablesIn(config)
             assertTrue(

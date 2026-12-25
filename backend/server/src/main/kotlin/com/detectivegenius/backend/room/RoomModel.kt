@@ -299,6 +299,17 @@ class RoomFailure(
             HttpStatusCode.Conflict,
         )
 
+        /**
+         * A durable block, not a window (`ONL-4`). The sentence says how long, because a player who
+         * mistyped a code twice in a hurry deserves to know they are not banned.
+         */
+        fun throttled(retryAfterSeconds: Long) = RoomFailure(
+            RoomFailureCode.RATE_LIMITED,
+            "Too many wrong codes from this connection. Try again in ${maxOf(1, retryAfterSeconds / 60)} minute(s).",
+            HttpStatusCode.TooManyRequests,
+            retryAfterSeconds,
+        )
+
         fun rateLimited(retryAfterSeconds: Long) = RoomFailure(
             RoomFailureCode.RATE_LIMITED,
             "Too many attempts. Try again in $retryAfterSeconds seconds.",

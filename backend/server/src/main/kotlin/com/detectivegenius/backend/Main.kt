@@ -11,6 +11,7 @@ import com.detectivegenius.backend.realtime.RealtimeSettings
 import com.detectivegenius.backend.realtime.RealtimeSurface
 import com.detectivegenius.backend.audit.AuditTrail
 import com.detectivegenius.backend.realtime.RoundClock
+import com.detectivegenius.backend.room.JoinThrottle
 import com.detectivegenius.backend.room.RoomService
 import com.detectivegenius.backend.room.RoomSurface
 import io.ktor.server.engine.embeddedServer
@@ -138,12 +139,18 @@ fun main() {
     // by a restart. Both used to happen only when a player poked the API, which on a laptop that
     // is rebooted means "a room that stays joinable" and "a table that never moves again".
     val auditTrail = AuditTrail()
+    // The throttle's own retention is seven days (a record that cannot refuse anything is a log of
+    // typed mistakes); the audit window is the operator's number. Both are "old rows", one task.
+    val joinThrottle = JoinThrottle()
     val housekeeping = if (roomSurface != null && matchService != null) {
         Housekeeping(
             interval = HOUSEKEEPING_INTERVAL,
             sweepRooms = { roomSurface.service.sweepExpired() },
             warmUpMatches = { matchService.warmUp() },
-            pruneAudit = { auditTrail.pruneOlderThan(requireNotNull(database), config.auditRetentionDays) },
+            pruneHistory = {
+                val db = requireNotNull(database)
+                auditTrail.pruneOlderThan(db, config.auditRetentionDays) + joinThrottle.pruneOlderThan(db)
+            },
         ).also { it.start(realtimeScope) }
     } else {
         null
@@ -183,7 +190,7 @@ fun main() {
     // Said out loud at boot, because the failure it prevents is silent: without trust, every
     // request behind a proxy shares the proxy's address as its rate-limit key.
     log.info(
-        "housekeeping: {} (room expiry, match warm-up, audit retention {})",
+        "housekeeping: {} (room expiry, match warm-up, retention {})",
         housekeeping?.let { "every ${HOUSEKEEPING_INTERVAL.toSeconds()}s" } ?: "disabled",
         if (config.auditRetentionDays == 0) "off: audit events are kept forever" else "${config.auditRetentionDays}d",
     )

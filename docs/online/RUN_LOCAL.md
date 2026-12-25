@@ -102,7 +102,7 @@ per accepted intent and one per resolved round.
 | `exit code 3` | migrations failed; usually `DATABASE_URL` names a different database than compose created |
 | `ROOM_NOT_FOUND` when joining | the code is wrong, the room expired (`ROOM_TTL_MINUTES`, default 120), or its owner left (a room cannot outlive its owner) |
 | `409` on `POST /rooms` | three rooms owned, or five joined, per account |
-| `RATE_LIMITED` | 10 guests/hour per client, 10 room creates/hour, 30 joins/minute, 120 intents/minute per room — all in-process, so restarting the server clears them. An intent refusal carries `Retry-After` |
+| `RATE_LIMITED` | 10 guests/hour per client, 10 room creates/hour, 30 joins/minute, 120 intents/minute per room — all in-process, so restarting the server clears them. An intent refusal carries `Retry-After`. **Wrong room codes are the exception**: 20 misses in 10 minutes blocks the address for 5 (then 10, 20, 40, 60) minutes, and restarting does not clear it |
 
 ## What this does **not** do
 

@@ -45,7 +45,7 @@ class HousekeepingTest {
         interval = interval,
         warmUpMatches = matches.task("warm-up"),
         sweepRooms = rooms.task("sweep"),
-        pruneAudit = audit.task("prune-audit"),
+        pruneHistory = audit.task("prune-history"),
     )
 
     @Test
@@ -58,7 +58,7 @@ class HousekeepingTest {
 
         assertEquals(listOf("sweep"), rooms.calls)
         assertEquals(listOf("warm-up"), matches.calls)
-        assertEquals(listOf("prune-audit"), audit.calls, "the retention window is enforced by the same loop")
+        assertEquals(listOf("prune-history"), audit.calls, "the retention windows are enforced by the same loop")
     }
 
     @Test
@@ -72,7 +72,7 @@ class HousekeepingTest {
 
         assertEquals(listOf("sweep"), rooms.calls)
         assertEquals(listOf("warm-up"), matches.calls, "the sweep's failure must not skip the warm-up")
-        assertEquals(listOf("prune-audit"), audit.calls, "…nor the audit prune")
+        assertEquals(listOf("prune-history"), audit.calls, "…nor the retention prune")
     }
 
     @Test
@@ -88,7 +88,7 @@ class HousekeepingTest {
                 1
             },
             sweepRooms = { 0 },
-            pruneAudit = { 0 },
+            pruneHistory = { 0 },
         )
 
         val job = subject.start(scope)
@@ -117,7 +117,7 @@ class HousekeepingTest {
                 if (passes >= 2) second.complete(Unit)
                 0
             },
-            pruneAudit = { 0 },
+            pruneHistory = { 0 },
         )
 
         val job = subject.start(scope)
@@ -142,7 +142,7 @@ class HousekeepingTest {
                 if (!ran.isCompleted) ran.complete(Unit)
                 0
             },
-            pruneAudit = { 0 },
+            pruneHistory = { 0 },
         )
 
         val job = subject.start(scope)
