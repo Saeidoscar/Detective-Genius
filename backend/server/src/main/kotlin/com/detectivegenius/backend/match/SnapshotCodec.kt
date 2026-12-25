@@ -86,7 +86,18 @@ object SnapshotCodec {
      * Every refusal names its reason, because "cannot restore" without one is the kind of
      * message that turns a five-minute incident into an hour.
      */
-    fun decode(envelope: JsonObject, expectedEngineVersion: String): GameSessionSnapshot {
+    /**
+     * [acceptOtherBuilds] is the resume policy, and it has no default on purpose: a caller must say
+     * which trade it is making. `false` refuses a snapshot written by any other build; `true`
+     * accepts one whose **schema and protocol version match**, which is what a deploy needs — see
+     * `ONL-11` and `MatchService.resumeAcrossBuilds`. The gate that matters is above: a change to
+     * the snapshot shape bumps [SCHEMA], a change to the rules bumps the protocol version.
+     */
+    fun decode(
+        envelope: JsonObject,
+        expectedEngineVersion: String,
+        acceptOtherBuilds: Boolean,
+    ): GameSessionSnapshot {
         val schema = envelope.longOr("snapshotSchema", -1L)
         if (schema != SCHEMA.toLong()) {
             throw SnapshotRejected("snapshot schema $schema is not supported (expected $SCHEMA)")
@@ -98,7 +109,7 @@ object SnapshotCodec {
         }
 
         val engine = envelope.textOrNull("engineVersion")
-        if (engine != expectedEngineVersion) {
+        if (engine != expectedEngineVersion && !acceptOtherBuilds) {
             throw SnapshotRejected("snapshot was written by engine '$engine', this process is '$expectedEngineVersion'")
         }
 

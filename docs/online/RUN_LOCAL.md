@@ -113,6 +113,9 @@ per accepted intent and one per resolved round.
   rooms nobody is coming back to. The boot log says `housekeeping: every 60s`, and a pass that
   restored something says so. A round whose clock ran out during the downtime comes back with a
   two-minute grace rather than arriving already expired (`ONL-10`).
+- **A deploy keeps the table, as long as nothing about the state changed shape.** An update that
+  leaves the snapshot schema and protocol version alone resumes the running matches; one that changes
+  either ends them with `snapshot_rejected` instead of restoring them under different rules.
 - **Chat is table talk.** It reaches every seat of the match and is written to no table, no log and
   no audit row (`ONL-14` covers private audiences).
 - **A reload signs in again.** Guest tokens live in memory, never in `localStorage`; a resume list

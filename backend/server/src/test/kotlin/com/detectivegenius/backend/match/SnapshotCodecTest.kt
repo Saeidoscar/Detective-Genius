@@ -72,7 +72,7 @@ class SnapshotCodecTest {
         assertEquals(4, snapshot.packages.size)
 
         val envelope = SnapshotCodec.envelope(snapshot, engineVersion = "test-build")
-        val decoded = SnapshotCodec.decode(envelope, expectedEngineVersion = "test-build")
+        val decoded = SnapshotCodec.decode(envelope, expectedEngineVersion = "test-build", acceptOtherBuilds = false)
 
         assertEquals(snapshot, decoded, "the whole state must survive the codec")
     }
@@ -87,7 +87,7 @@ class SnapshotCodecTest {
         val reversed = JsonObject(envelope.entries.reversed().associate { it.key to it.value })
         assertEquals(SnapshotCodec.checksumOf(envelope), SnapshotCodec.checksumOf(reversed))
         // And the reversed tree still decodes: verification is over content, not shape.
-        assertEquals(match.snapshot(), SnapshotCodec.decode(reversed, "test-build"))
+        assertEquals(match.snapshot(), SnapshotCodec.decode(reversed, "test-build", acceptOtherBuilds = false))
     }
 
     @Test
@@ -102,7 +102,7 @@ class SnapshotCodecTest {
             },
         )
 
-        val refusal = assertFailsWith<SnapshotRejected> { SnapshotCodec.decode(tampered, "test-build") }
+        val refusal = assertFailsWith<SnapshotRejected> { SnapshotCodec.decode(tampered, "test-build", acceptOtherBuilds = false) }
         assertTrue(refusal.message!!.contains("checksum"), refusal.message)
     }
 
@@ -112,19 +112,32 @@ class SnapshotCodecTest {
         val snapshot = match.snapshot()
 
         val otherSchema = SnapshotCodec.envelope(snapshot, "test-build", protocolVersion = 1)
-        val protocolRefusal = assertFailsWith<SnapshotRejected> { SnapshotCodec.decode(otherSchema, "test-build") }
+        val protocolRefusal = assertFailsWith<SnapshotRejected> { SnapshotCodec.decode(otherSchema, "test-build", acceptOtherBuilds = false) }
         assertTrue(protocolRefusal.message!!.contains("protocol"), protocolRefusal.message)
 
         val engineRefusal = assertFailsWith<SnapshotRejected> {
-            SnapshotCodec.decode(SnapshotCodec.envelope(snapshot, "other-build"), "test-build")
+            SnapshotCodec.decode(
+                SnapshotCodec.envelope(snapshot, "other-build"),
+                "test-build",
+                acceptOtherBuilds = false,
+            )
         }
         assertTrue(engineRefusal.message!!.contains("engine"), engineRefusal.message)
+
+        // The same snapshot, on a build that accepts other builds: the schema and protocol still
+        // have to match, but the build number no longer evicts a live table (ONL-11).
+        val accepted = SnapshotCodec.decode(
+            SnapshotCodec.envelope(snapshot, "other-build"),
+            "test-build",
+            acceptOtherBuilds = true,
+        )
+        assertEquals(snapshot, accepted, "another build's snapshot is the same match, if the shape matches")
 
         // A hand-written envelope claiming a schema this build does not know.
         val futureSchema = Json.parseToJsonElement(
             """{"snapshotSchema":2,"engineVersion":"test-build","protocolVersion":2,"state":{},"checksum":"${"0".repeat(64)}"}""",
         ).jsonObject
-        val schemaRefusal = assertFailsWith<SnapshotRejected> { SnapshotCodec.decode(futureSchema, "test-build") }
+        val schemaRefusal = assertFailsWith<SnapshotRejected> { SnapshotCodec.decode(futureSchema, "test-build", acceptOtherBuilds = false) }
         assertTrue(schemaRefusal.message!!.contains("schema"), schemaRefusal.message)
     }
 
@@ -144,7 +157,7 @@ class SnapshotCodecTest {
             },
         )
 
-        val refusal = assertFailsWith<SnapshotRejected> { SnapshotCodec.decode(withoutQuestions, "test-build") }
+        val refusal = assertFailsWith<SnapshotRejected> { SnapshotCodec.decode(withoutQuestions, "test-build", acceptOtherBuilds = false) }
         assertTrue(refusal.message!!.contains("questions"), refusal.message)
     }
 }

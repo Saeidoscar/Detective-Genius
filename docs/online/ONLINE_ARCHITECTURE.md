@@ -522,6 +522,21 @@ in most of the time.
 | A round with time left is not lengthened | `ResumeClockTest` — `a round with time left is not lengthened by a restart` (identity), `a round that has already been resolved is left alone…`, `a round with no clock is not given one` |
 | The rebase moves `startedAt` as well as the deadline | `ResumeClockTest` — `a round whose clock ran out while the process was down is given a grace window` (the engine measures elapsed time from both) |
 | An intent flood is refused before the match lock, with `Retry-After`, and writes nothing | `MatchUpkeepTest` — `one player's intents are bounded, and a refused one changes nothing` (`429 RATE_LIMITED`, `Retry-After > 0`, version unchanged) |
+| A deploy resumes the live table, and a snapshot the build cannot read ends it with a reason | `MatchUpkeepTest` — `a deploy resumes the live table, and only a snapshot the build cannot read ends one`; `SnapshotCodecTest` — the accepting and refusing cases side by side |
+
+Three decisions were taken here, and each is a trade rather than a rule:
+
+- **A restart forgives the outage, not the round.** A restored round that has already expired gets
+  two minutes; a round with time left is returned by identity. The alternative — reset the round — was
+  rejected because it would let a deploy hand out fresh thinking time in the middle of a case.
+- **The snapshot trail is history, not a ledger.** The newest 32 versions are kept. A walk back
+  through the trail is a feature that does not exist, and paying for it forever on a laptop's disk is
+  the wrong default.
+- **A build is not a compatibility boundary; the snapshot schema and the protocol version are.** This
+  reverses the Phase 5 instinct that a different `engineVersion` must be refused: the engine version
+  is the commit, so that rule meant every release evicted every live table (`ONL-11`). The discipline
+  it moves to is that a change to the state's shape bumps `SnapshotCodec.SCHEMA`, and a change to the
+  rules bumps `CURRENT_PROTOCOL_VERSION`.
 
 ### Phase 9 (hosting, backups, and the deployment)
 

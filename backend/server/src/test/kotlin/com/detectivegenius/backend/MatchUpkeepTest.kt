@@ -56,16 +56,19 @@ class MatchUpkeepTest {
         grace: Duration = ResumeClock.GRACE,
         intentLimit: Int = 120,
         intentWindow: Duration = Duration.ofMinutes(1),
+        engineVersion: String = "test-build",
+        resumeAcrossBuilds: Boolean = true,
     ) {
         val auth = AuthService(database = database, settings = AuthSettings(), limiter = RateLimiter())
         val rooms = RoomService(database = database, policy = RoomPolicy(), limiter = RateLimiter())
         val matches = MatchService(
             database = database,
-            engineVersion = "test-build",
+            engineVersion = engineVersion,
             snapshotRetention = retention,
             resumeGrace = grace,
             intentLimit = intentLimit,
             intentWindow = intentWindow,
+            resumeAcrossBuilds = resumeAcrossBuilds,
         )
     }
 
@@ -341,6 +344,45 @@ class MatchUpkeepTest {
         val second = Rig(database, grace = Duration.ZERO)
         assertEquals(1, second.matches.warmUp())
         assertEquals(1, second.matches.tick(), "with no grace, the restored round is already over")
+    }
+
+    // --- ONL-11 --------------------------------------------------------------
+
+    @Test
+    fun `a deploy resumes the live table, and only a snapshot the build cannot read ends one`() = testApplication {
+        val (database, _) = TestDatabase.require()
+        val first = Rig(database)
+        application { mount(first) }
+
+        val host = client.guest("host")
+        val code = client.createRoom(host)
+        val others = client.seat(host, code)
+        val matchId = client.start(host, code)
+        client.investigation(host, code, others)
+
+        val id = "CAST(? AS uuid)"
+
+        // The deploy: same snapshot schema, same protocol version, different build — which is every
+        // ordinary release, because the engine version is the commit.
+        val deployed = Rig(database, engineVersion = "next-build")
+        assertEquals(1, deployed.matches.warmUp(), "a new build resumes the table instead of ending it")
+        assertEquals(
+            "IN_PROGRESS",
+            database.string("SELECT status FROM matches WHERE id = $id", matchId),
+            "the match row is untouched by a deploy",
+        )
+
+        // The policy this replaces: a strict build ends the match, with a reason that says why.
+        // Pinned here so the difference is a measurement, not a claim.
+        val strict = Rig(database, engineVersion = "third-build", resumeAcrossBuilds = false)
+        assertEquals(0, strict.matches.warmUp(), "a strict build restores nothing")
+        assertEquals(
+            "ABANDONED",
+            database.string("SELECT status FROM matches WHERE id = $id", matchId),
+        )
+        val reason = database.string("SELECT end_reason FROM matches WHERE id = $id", matchId)
+        assertNotNull(reason)
+        assertTrue(reason.startsWith("snapshot_rejected"), reason)
     }
 
     // --- ONL-12 --------------------------------------------------------------
