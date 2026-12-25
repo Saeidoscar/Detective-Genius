@@ -20,6 +20,13 @@
 #
 # Exit codes: 0 good, 1 anything failed, 2 the environment is not usable. Nothing is left half
 # written: the dump goes to a temporary name and is renamed when it is complete and hashed.
+# `set -o pipefail`, `[[ ]]` and `${!name}` are bash; under `sh` this file would fail with a bare
+# exit 2 and no message, which is how a backup gets believed for a year and then lost.
+if [ -z "${BASH_VERSION:-}" ]; then
+    echo "backup: run this with bash, not sh (bash scripts/backup-db.sh ...)" >&2
+    exit 2
+fi
+
 set -euo pipefail
 
 # 077, because a dump holds `match_snapshots` — the answer key — and the default umask would leave it

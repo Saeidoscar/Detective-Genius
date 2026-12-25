@@ -28,7 +28,11 @@ set -euo pipefail
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$REPO_ROOT"
 
-PG_IMAGE=${PG_IMAGE:-postgres:17.2-alpine}
+# The Debian flavour, not Alpine: the backup and restore scripts are bash (arrays, `[[ ]]`,
+# `pipefail`) and busybox `sh` cannot run them — it exits 2 without a word, which is exactly how the
+# first version of this drill failed. Same PostgreSQL 17 client, plus the shell the scripts are
+# written for.
+PG_IMAGE=${PG_IMAGE:-postgres:17.2-bookworm}
 DUMP_DIR=${DUMP_DIR:-$(mktemp -d)}
 RESTORE_DB=${RESTORE_DB:-dg_ci_restored}
 
@@ -69,7 +73,7 @@ pg_tool() {
         -e PGDATABASE="$1" \
         -v "$REPO_ROOT:$REPO_ROOT" \
         -v "$DUMP_DIR:$DUMP_DIR" \
-        --entrypoint sh \
+        --entrypoint bash \
         "$PG_IMAGE" \
         -c "$2"
 }
@@ -87,7 +91,7 @@ step "source: $DB_NAME on $DB_HOST:$DB_PORT"
 pg_tool "$DB_NAME" "psql --no-psqlrc --tuples-only --no-align -c \"SELECT 'schema version ' || coalesce(max(version),'0') FROM flyway_schema_history WHERE success;\""
 
 step "1/4 dump"
-pg_tool "$DB_NAME" "sh $REPO_ROOT/scripts/backup-db.sh $DUMP_DIR"
+pg_tool "$DB_NAME" "bash $REPO_ROOT/scripts/backup-db.sh $DUMP_DIR"
 
 DUMP_FILE=$(find "$DUMP_DIR" -maxdepth 1 -name 'dg-*.dump' -print -quit)
 if [[ -z "$DUMP_FILE" ]]; then
@@ -101,7 +105,7 @@ pg_tool postgres "psql --no-psqlrc -c 'DROP DATABASE IF EXISTS $RESTORE_DB' -c '
 
 step "3/4 restore (checksum, empty target, one transaction, schema version)"
 SOURCE_VERSION=$(pg_tool "$DB_NAME" "psql --no-psqlrc --tuples-only --no-align -c 'SELECT coalesce(max(version),0) FROM flyway_schema_history WHERE success;'" | tr -d '[:space:]')
-pg_tool "$RESTORE_DB" "sh $REPO_ROOT/scripts/restore-db.sh $DUMP_FILE --expect-version $SOURCE_VERSION"
+pg_tool "$RESTORE_DB" "bash $REPO_ROOT/scripts/restore-db.sh $DUMP_FILE --expect-version $SOURCE_VERSION"
 
 step "4/4 compare the two databases"
 # Every base table, and how many rows each holds, in one query per side. `information_schema` is the

@@ -214,11 +214,17 @@ fun ApplicationCall.clientKey(): String {
  * Found in CI: with the peer read as a host name, a trusted-proxy deployment looked *unconfigured*
  * (`ONL-6`'s silent failure) because `127.0.0.1` arrived as `localhost`.
  */
-internal fun peerAddress(remoteAddress: String, remoteHost: String): String =
-    listOf(remoteAddress, remoteHost)
-        .firstOrNull { ProxyTrust.isAddress(it) }
-        ?: listOf(remoteAddress, remoteHost).firstOrNull { it.isNotBlank() }
-        ?: "unknown"
+internal fun peerAddress(remoteAddress: String, remoteHost: String): String {
+    val candidates = listOf(remoteAddress, remoteHost)
+    candidates.firstOrNull { ProxyTrust.isAddress(it) }?.let { return it }
+    // No literal: take whatever the engine reported, unless it is a placeholder like "unknown" —
+    // that one constant would be a single bucket for every client, which is the failure mode this
+    // whole file exists to avoid.
+    return candidates.firstOrNull { it.isNotBlank() && it.lowercase() !in PLACEHOLDER_HOSTS } ?: "unknown"
+}
+
+/** What an engine writes when it has no address to report. Never a client identity. */
+private val PLACEHOLDER_HOSTS = setOf("unknown", "-")
 
 /**
  * `for=203.0.113.9;proto=https` → `203.0.113.9`.

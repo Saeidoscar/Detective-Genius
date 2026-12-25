@@ -230,14 +230,21 @@ class LocalServerTest {
      * ONL-6 is about.
      */
     private fun guestsUntilRefused(baseUrl: String, forwarded: String): Int {
-        var allowed = 0
-        while (allowed < 100) {
-            val status = guestBehindProxy(baseUrl, forwarded, "guest $allowed")
-            if (status == 429) return allowed
-            assertEquals(201, status, "guest creation answered $status for $forwarded")
-            allowed++
+        val statuses = mutableListOf<Int>()
+        while (statuses.size < 100) {
+            val status = guestBehindProxy(baseUrl, forwarded, "guest ${statuses.size}")
+            statuses += status
+            if (status == 429) break
+            assertEquals(201, status, "guest creation answered $status for $forwarded after $statuses")
         }
-        return allowed
+        // The whole sequence in the message: a count that disagrees with the configured budget is
+        // otherwise indistinguishable from a test that asked the wrong number of times.
+        assertEquals(
+            1,
+            statuses.count { it == 429 },
+            "the run must end on exactly one refusal, not on the safety limit: $statuses",
+        )
+        return statuses.count { it == 201 }
     }
 
     private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
@@ -431,6 +438,7 @@ class LocalServerTest {
             val first = guestsUntilRefused(running.baseUrl, "203.0.113.1")
 
             // The default guest budget, pinned: ten an hour per address.
+            // The default guest budget, pinned: `AuthSettings().guestPerHour`.
             assertEquals(10, first, "the bucket for 203.0.113.1 should be exactly the default limit")
 
             // A different forwarded address is a different client, so it has its own budget. This

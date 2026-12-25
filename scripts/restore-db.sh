@@ -20,6 +20,13 @@
 #      operator can compare them with what they remember.
 #
 # Exit codes: 0 restored and verified, 1 a check failed, 2 the environment is not usable.
+# `set -o pipefail`, `[[ ]]` and `${!name}` are bash; under `sh` this file would fail with a bare
+# exit 2 and no message, which is how a backup gets believed for a year and then lost.
+if [ -z "${BASH_VERSION:-}" ]; then
+    echo "restore: run this with bash, not sh (bash scripts/restore-db.sh ...)" >&2
+    exit 2
+fi
+
 set -euo pipefail
 
 DUMP=${1:-}
