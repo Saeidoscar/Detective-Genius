@@ -146,6 +146,32 @@ class MatchUpkeepTest {
     private fun questions(prefix: String): String =
         """{"type":"SUBMIT_QUESTIONS","questions":["${prefix}a is a question","${prefix}b is a question","${prefix}c is a question"]}"""
 
+    /**
+     * Plays four seats to `INVESTIGATION`: a question set each, then each seat answers the questions
+     * the engine assigned it. Nine versions — the start, four sets, four answer sets.
+     *
+     * The round clock (and therefore `ONL-10`) only exists from here: `roundState` is null until the
+     * engine starts the first round, so a doctored deadline means nothing before this point.
+     */
+    private suspend fun HttpClient.investigation(host: String, code: String, others: List<String>): Unit {
+        val seats = listOf(host) + others
+        seats.forEachIndexed { index, seat ->
+            val response = intent(seat, code, questions("p$index"))
+            assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+        }
+        seats.forEach { seat ->
+            val view = json(match(seat, code).bodyAsText()).view()
+            val pending = view["assignedQuestionsToAnswer"] as List<*>
+            assertEquals(3, pending.size, "the engine assigns three questions per seat")
+            val answers = pending.joinToString(",") { entry ->
+                val id = (entry as JsonObject)["id"]!!.jsonPrimitive.content
+                "\"$id\":\"an answer to $id\""
+            }
+            val response = intent(seat, code, """{"type":"SUBMIT_ANSWERS","answers":{$answers}}""")
+            assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+        }
+    }
+
     /** A seat of four, with a started match: host plus three others. */
     private suspend fun HttpClient.seat(host: String, code: String): List<String> {
         val others = (1..3).map { index ->
@@ -269,10 +295,8 @@ class MatchUpkeepTest {
         val others = client.seat(host, code)
         val matchId = client.start(host, code)
 
-        // Four question sets take the match into answering, and give it a round with a clock.
-        (listOf(host) + others).forEachIndexed { index, seat ->
-            assertEquals(HttpStatusCode.OK, client.intent(seat, code, questions("q$index")).status)
-        }
+        // Play to INVESTIGATION, which is where the engine starts a round and gives it a clock.
+        client.investigation(host, code, others)
 
         // The machine is off long enough for the round's clock to run out while it is off.
         expireLatestSnapshot(database, UUID.fromString(matchId))
@@ -309,9 +333,7 @@ class MatchUpkeepTest {
         val code = client.createRoom(host)
         val others = client.seat(host, code)
         val matchId = client.start(host, code)
-        (listOf(host) + others).forEachIndexed { index, seat ->
-            assertEquals(HttpStatusCode.OK, client.intent(seat, code, questions("q$index")).status)
-        }
+        client.investigation(host, code, others)
         expireLatestSnapshot(database, UUID.fromString(matchId))
 
         // `resumeGrace = ZERO` is the pre-fix behaviour, kept here so the fix is a measured

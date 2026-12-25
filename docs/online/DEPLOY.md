@@ -180,6 +180,7 @@ program written in a hurry. Two rules follow:
 | What version is running? | `meta.buildVersion` (the commit the image was built from) |
 | Certificate renewal | Caddy's job; `docker compose logs edge \| grep -i certificate` |
 | Restart one service | `docker compose restart api` (the socket closes; clients reconnect) |
+| Is housekeeping running? | the boot log says `housekeeping: every 60s`; a restart during a match logs `housekeeping restored N running match(es)` |
 
 Shutdown is graceful: SIGTERM stops the listener, ends in-flight requests (5 s grace), closes the
 database pool, and logs `shutting down`. A container that needs to be killed after the timeout is a

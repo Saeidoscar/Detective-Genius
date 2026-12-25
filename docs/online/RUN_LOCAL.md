@@ -102,14 +102,17 @@ per accepted intent and one per resolved round.
 | `exit code 3` | migrations failed; usually `DATABASE_URL` names a different database than compose created |
 | `ROOM_NOT_FOUND` when joining | the code is wrong, the room expired (`ROOM_TTL_MINUTES`, default 120), or its owner left (a room cannot outlive its owner) |
 | `409` on `POST /rooms` | three rooms owned, or five joined, per account |
-| `RATE_LIMITED` | 10 guests/hour per client, 10 room creates/hour, 30 joins/minute — all in-process, so restarting the server clears them |
+| `RATE_LIMITED` | 10 guests/hour per client, 10 room creates/hour, 30 joins/minute, 120 intents/minute per room — all in-process, so restarting the server clears them. An intent refusal carries `Retry-After` |
 
 ## What this does **not** do
 
 - **One process.** The hub and the round clock are in memory, so a second replica would not push to
   a socket on the first (`ONL-15`), and rate limits would double (`ONL-5`).
-- **A restart forgets the clock's work.** A match nobody reads again is not ticked (`ONL-16`);
-  matches themselves resume from their snapshot.
+- **A restart is repaired by the server, not by a player.** Housekeeping runs once at boot and then
+  every 60 s: it restores running matches (so their round clocks tick again) and expires waiting
+  rooms nobody is coming back to. The boot log says `housekeeping: every 60s`, and a pass that
+  restored something says so. A round whose clock ran out during the downtime comes back with a
+  two-minute grace rather than arriving already expired (`ONL-10`).
 - **Chat is table talk.** It reaches every seat of the match and is written to no table, no log and
   no audit row (`ONL-14` covers private audiences).
 - **A reload signs in again.** Guest tokens live in memory, never in `localStorage`; a resume list

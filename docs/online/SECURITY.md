@@ -54,7 +54,8 @@ directly rather than trusting the reviewers.
 | Room creation, per account | 10/hour | Phase 3 — implemented |
 | Room joins, per account | 30/minute | Phase 3 — implemented |
 | Room joins, per client address | 60/minute (2× the account bucket) | Phase 3 — implemented |
-| Chat, game intents | — | Phase 6 |
+| Chat, per account per match | 10 lines/10 s (socket) | Phase 6 — implemented |
+| Game intents, per account per room | 120/minute | added in the operator-hardening pass — refused **before** the match lock, with `Retry-After` |
 | Failed room-code cooldowns | — | inert: an unknown code and a forbidden room are the same 404, and the per-address join bucket already bounds guessing |
 
 In-process and fixed-window, which is honest for one instance and insufficient for

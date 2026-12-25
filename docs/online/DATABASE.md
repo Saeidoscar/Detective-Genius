@@ -42,7 +42,7 @@ once: no SQLite, no in-memory collections pretending to be storage, no ORM mutat
 | `rooms` | one row per room | `code` unique and shape-checked; `status` is the lifecycle of §6.1; `capacity` 4–20; `expires_at > created_at` |
 | `room_members` | one row per account per room, ever | `role ∈ (OWNER, PLAYER)`; `left_at` says whether the seat is live; one live owner per room |
 | `matches` | one row per started match | `status ∈ (IN_PROGRESS, FINISHED, ABANDONED)`; a unique partial index allows **one running match per room**; `protocol_version` is the engine's own constant; `seats` is account → engine player id; `state_version` is the newest snapshot's version, bumped with it |
-| `match_snapshots` | the engine's state, one row per accepted mutation | primary key `(match_id, state_version)`, so a version is written once; `engine_state` holds the checksummed envelope; **server only** — it contains the Joker's answer key |
+| `match_snapshots` | the engine's state, one row per accepted mutation | primary key `(match_id, state_version)`, so a version is written once; `engine_state` holds the checksummed envelope; the newest **32** versions per match are kept and older ones are pruned in the same transaction as the insert (`ONL-9`) — a restore only ever reads the newest, and the trail is history rather than a ledger; **server only** — it contains the Joker's answer key |
 | `room_bans` | one row per (room, banned account) | `PRIMARY KEY (room_id, account_id)`; `reason` ≤ 200 or NULL; a host cannot ban themself; `ON DELETE CASCADE` from `rooms`, so a ban dies with its room (Phase 8) |
 | `flyway_schema_history` | Flyway's own bookkeeping | never written by application code |
 

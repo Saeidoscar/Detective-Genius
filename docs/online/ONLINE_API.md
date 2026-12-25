@@ -526,6 +526,7 @@ revoked, this account vs another — is deliberately indistinguishable.
 | Room joins | account id | 30/minute | `RATE_LIMIT_ROOM_JOIN_PER_MINUTE` |
 | Room joins | client address | 60/minute (2× the account bucket) | derived from the above |
 | Bans | host account | 60/hour | `RoomPolicy.bansPerHour` (a field, not yet an env var) |
+| Game intents | account id + room code | 120/minute | `MatchService.intentLimit` (a field, not yet an env var) |
 
 Fixed windows, in process, one instance. A boundary can let `2 × limit` through; that
 is enough for abuse control and is written down rather than papered over. Multi-instance
