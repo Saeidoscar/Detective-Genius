@@ -46,6 +46,15 @@ directly rather than trusting the reviewers.
 
 ## Rate limits and abuse
 
+One limit is not in memory, and it is the one that stops a guesser: `room_join_throttle` stores a
+client key — an address, or a trusted proxy's forwarded address, the same key the in-process limiter
+already uses — beside a miss count and a block expiry. It is the only place in this schema where an
+address is persisted. It holds no account id, no request, no device label; a successful join deletes
+the row, a window that expires is forgotten by housekeeping after seven days, and the row cannot
+refuse anything after that. If you would rather not store addresses at all, the cost is `ONL-4`'s
+original behaviour: a restart is a fresh allowance, and a guesser who waits for your next deploy gets
+one.
+
 | Bucket | Default | Owner |
 |---|---|---|
 | Guest creation, per client | 10/hour | Phase 2 — implemented |
@@ -57,6 +66,7 @@ directly rather than trusting the reviewers.
 | Chat, per account per match | 10 lines/10 s (socket) | Phase 6 — implemented |
 | Game intents, per account per room | 120/minute | added in the operator-hardening pass — refused **before** the match lock, with `Retry-After` |
 | Audit trail reads | per account (own events only) | `ONL-7` — `GET /api/v1/me/audit` is scoped by the session, not by a parameter |
+| Wrong room codes, per client address | 20 misses/10 min → 5 min block, doubling to 60 min | `ONL-4` — **durable** (`room_join_throttle`), cleared by a successful join, record forgotten after 7 days |
 | Failed room-code cooldowns | — | inert: an unknown code and a forbidden room are the same 404, and the per-address join bucket already bounds guessing |
 
 In-process and fixed-window, which is honest for one instance and insufficient for

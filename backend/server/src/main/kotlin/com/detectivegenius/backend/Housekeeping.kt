@@ -38,12 +38,13 @@ class Housekeeping(
     /** Marks every waiting room past its expiry. Returns how many it expired. */
     private val sweepRooms: suspend () -> Int,
     /**
-     * Deletes audit events past the retention window. Returns how many went (`ONL-7`).
+     * Deletes rows past their retention window — audit events (`ONL-7`) and join-throttle records
+     * (`ONL-4`) — and returns how many went.
      *
-     * A task rather than a constant because the window is an operator's number, and because a table
-     * that only grows is a disk that fills — the two halves of the same item.
+     * One task rather than two because it is one idea: a table that only grows is a disk that fills.
+     * The windows differ and stay in their own classes; the loop does not need to know.
      */
-    private val pruneAudit: suspend () -> Int,
+    private val pruneHistory: suspend () -> Int,
     private val log: Logger = LoggerFactory.getLogger(Housekeeping::class.java),
 ) {
 
@@ -71,9 +72,9 @@ class Housekeeping(
         attempt("restore running matches") { warmUpMatches() }
             ?.takeIf { it > 0 }
             ?.let { log.info("housekeeping restored {} running match(es) after a restart", it) }
-        attempt("prune the audit trail") { pruneAudit() }
+        attempt("prune past the retention windows") { pruneHistory() }
             ?.takeIf { it > 0 }
-            ?.let { log.info("housekeeping pruned {} audit event(s) past the retention window", it) }
+            ?.let { log.info("housekeeping pruned {} row(s) past their retention window", it) }
     }
 
     private suspend fun attempt(what: String, task: suspend () -> Int): Int? =

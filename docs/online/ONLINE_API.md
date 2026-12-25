@@ -203,6 +203,12 @@ presence. Multi-instance presence is `ONL-15`; a resume offer after a reload is 
 
 ### `POST /api/v1/rooms/{code}/join`
 
+**Wrong codes are throttled durably** (`ONL-4`): twenty `ROOM_NOT_FOUND` answers in ten minutes block
+that client address for five minutes (`429 RATE_LIMITED`, `Retry-After`), doubling on each repeat up to
+an hour, and a restart does not clear it. A successful join clears the record. Nothing is counted per
+code — an unknown room and a room you are not in are the same `404`, and a per-code counter would
+answer the question that `404` refuses to.
+
 Joins, or re-joins if this account already holds a seat (the same seat, not a second
 one — re-joining is how a client recovers from a dropped connection). `200` with the
 room view. Joining a full room, a closed room or an expired room is `409`; the room in

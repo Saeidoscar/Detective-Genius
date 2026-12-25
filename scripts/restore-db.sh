@@ -3,7 +3,7 @@
 # Restore a logical backup into a database, and say what came back.
 #
 #   PGHOST=db PGUSER=dg PGPASSWORD=… PGDATABASE=detective_genius_restored \
-#     scripts/restore-db.sh /backups/dg-20261225T101500Z.dump --expect-version 8
+#     scripts/restore-db.sh /backups/dg-20261225T101500Z.dump --expect-version 9
 #
 # The checks are the point, in this order:
 #

@@ -114,7 +114,7 @@ PGHOST=db PGUSER=dg PGPASSWORD=… PGDATABASE=detective_genius \
 
 # Restore into an EMPTY database, verifying the checksum and the schema version:
 PGHOST=db PGUSER=dg PGPASSWORD=… PGDATABASE=detective_genius_restored \
-  scripts/restore-db.sh /var/backups/detective-genius/dg-20261225T101500Z.dump --expect-version 8
+  scripts/restore-db.sh /var/backups/detective-genius/dg-20261225T101500Z.dump --expect-version 9
 ```
 
 On the deployment host, the tools live in the PostgreSQL image, which is also the only `pg_dump`
