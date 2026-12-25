@@ -26,6 +26,13 @@ rest are not waiting on effort; they are waiting on a decision, a device, or a d
 
 ## 2. Stale as written — the tree already contradicts the issue
 
+Two of these were checked in this pass by reading the code, not by trusting the register:
+
+| Issue | What the code does |
+|---|---|
+| `ONL-2` #150 — "a removed player can rejoin; there is no ban or cooldown" | **A ban list exists.** `POST /api/v1/rooms/{code}/bans` (`RoomRoutes.kt`), `room_bans` (unique per account per room, self-ban refused, `ON DELETE CASCADE` with the room), `ROOM_BANNED` refused inside the room's row lock *before* the seat, the socket closed with `reason: banned`, and bans rate-limited per hosting account. Tests: `RoomModerationTest` (`ROOM_BANNED` on rejoin), `DatabaseMigrationTest` (self-ban, long reason, cascade). The issue's own "done when" is met; it predates Phase 8's moderation work. |
+| `TEST-7` #95 — "the Android shell CI job is flaky" | **Retried once and annotated**, exactly as the issue proposed: `ci.yml`'s *Assemble debug APK* loops twice with a 15 s pause, warns on the first failure, and quotes the Gradle log tail as an `::error::` annotation when both fail. `docs/KNOWN_ISSUES.md` had already recorded it as done; the GitHub issue was never updated. |
+
 Verified by reading the code named beside each row. These should be closed with that evidence, not
 worked on.
 
@@ -70,7 +77,8 @@ worked on.
   evidence lives in this file and in the three pull requests' bodies. The code does close them —
   `ONL-3`, `ONL-4`, `ONL-7`, `ONL-8`, `ONL-9`, `ONL-10`, `ONL-11`, `ONL-12`, `ONL-16`, `ONL-17`,
   `TEST-8` — the issue pages just need a click.
-- Of the sixty, **eleven** are closed in code, **eight** are stale as written, **ten** are owner-only,
-  and the remainder are open with the reason recorded above. Eight of the "stale" ones being wrong is
+- Of the sixty, **eleven** were closed in code by this round, **two more were already closed in code**
+  and only their issues were stale (`ONL-2`, `TEST-7`), **eight others** are stale as written, **ten**
+  are owner-only, and the remainder are open with the reason recorded above. Eight of the "stale" ones being wrong is
   itself the finding: a tracker nobody reconciles drifts into fiction, and a fiction is worse than an
   empty board because it hides the work that is real.
