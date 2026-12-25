@@ -142,6 +142,29 @@ class ProxyTrustTest {
         assertEquals("10.0.0.2", proxies.clientAddress("10.0.0.2", listOf("", "  ")))
     }
 
+    @Test
+    fun `an IPv4-mapped IPv6 address is the IPv4 address it maps`() {
+        val proxies = trust("127.0.0.1")
+
+        // A dual-stack listener reports an IPv4 client as `::ffff:127.0.0.1`. If that did not match
+        // the `127.0.0.1` an operator wrote, the proxy would be configured and ignored: ONL-6 with a
+        // correct-looking setting. CI found exactly this, one pooled connection apart.
+        assertEquals(
+            "203.0.113.5",
+            proxies.clientAddress("::ffff:127.0.0.1", listOf("203.0.113.5")),
+            "the mapped form of the proxy is the proxy",
+        )
+        // The same address, spelled out rather than compressed.
+        assertEquals(
+            "203.0.113.5",
+            proxies.clientAddress("0:0:0:0:0:ffff:7f00:1", listOf("203.0.113.5")),
+            "the expanded spelling of the mapped form is the same address",
+        )
+        // A mapped *client* is reported in its IPv4 form, so two spellings of one client are one
+        // bucket rather than two.
+        assertEquals("203.0.113.9", proxies.clientAddress("127.0.0.1", listOf("::ffff:203.0.113.9")))
+    }
+
     // --- the peer itself -----------------------------------------------------
 
     @Test

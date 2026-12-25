@@ -54,11 +54,11 @@ class ProxyTrust private constructor(private val ranges: List<Range>) {
         // Right to left: every trusted proxy appended one address, so the first address that is
         // not a proxy is the closest thing to the client this server can prove.
         for (hop in hops.asReversed()) {
-            if (!isTrusted(hop)) return bareHost(hop)
+            if (!isTrusted(hop)) return canonical(hop)
         }
         // Every hop is a proxy. The leftmost is the furthest upstream this chain claims, and it is
         // the best available answer even though the chain is all we have to go on.
-        return bareHost(hops.first())
+        return canonical(hops.first())
     }
 
     private fun isTrusted(address: String): Boolean {
@@ -156,13 +156,49 @@ class ProxyTrust private constructor(private val ranges: List<Range>) {
             return value
         }
 
+        /**
+         * The address, as bytes, with IPv4-mapped IPv6 folded onto its IPv4 form.
+         *
+         * A dual-stack listener reports an IPv4 client as `::ffff:127.0.0.1`, and `TRUSTED_PROXIES`
+         * would then never match the `127.0.0.1` an operator wrote: the proxy is configured, the
+         * setting looks right, and every client shares one bucket (`ONL-6` again). CI found it —
+         * one connection in the pool reported the mapped form and one did not. So both spellings are
+         * the same address here, which is the only reading that matches what the network means.
+         */
         private fun decode(host: String): ByteArray? {
             if (host.isEmpty()) return null
             // `InetAddress.getByName` would resolve a *name*, which would make this a DNS lookup per
             // request and a new way to make the server talk to the network. Only literals here.
             if (host.any { it.isLetter() && it !in "abcdefABCDEF" }) return null
             if (!host.contains(':') && !host.all { it.isDigit() || it == '.' }) return null
-            return runCatching { InetAddress.getByName(host).address }.getOrNull()
+            val bytes = runCatching { InetAddress.getByName(host).address }.getOrNull() ?: return null
+            return unmap(bytes)
+        }
+
+        /** `::ffff:a.b.c.d` → `a.b.c.d`, byte for byte; everything else is left alone. */
+        private fun unmap(bytes: ByteArray): ByteArray {
+            val mapped = bytes.size == 16 &&
+                (0 until 10).all { bytes[it] == 0.toByte() } &&
+                bytes[10] == 0xFF.toByte() &&
+                bytes[11] == 0xFF.toByte()
+            return if (mapped) bytes.copyOfRange(12, 16) else bytes
+        }
+
+        /**
+         * What a hop is called in a rate-limit bucket.
+         *
+         * A mapped IPv6 spelling and its IPv4 spelling must key the same bucket, so a mapped address
+         * is reported in its IPv4 form. Anything unparsable is passed through unchanged (it becomes
+         * its own bucket, which is the conservative reading).
+         */
+        internal fun canonical(host: String): String {
+            val bare = bareHost(host)
+            val bytes = decode(bare) ?: return bare
+            return if (bytes.size == 4 && bare.contains(':')) {
+                runCatching { InetAddress.getByAddress(bytes).hostAddress }.getOrDefault(bare)
+            } else {
+                bare
+            }
         }
     }
 }

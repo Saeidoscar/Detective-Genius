@@ -488,7 +488,12 @@ single seam rather than five.
    and cannot be compared with a CIDR block, so `clientKey()` reads `remoteAddress` (the literal) and
    falls back to the name only when no address is reported at all. CI found this the hard way: the
    first version trusted the host name, trust was configured, and every client still shared a bucket.
-10. **One instance, stated as a limit rather than a footnote.** The realtime hub, the rate limiter and
+10. **`::ffff:127.0.0.1` is `127.0.0.1`.** A dual-stack listener reports an IPv4 client in its
+    mapped IPv6 form, so an allowlist entry written as `127.0.0.1` would never match the proxy — the
+    setting would look right and do nothing (`ONL-6`, for the third time in this phase, and each time
+    with a different cause). Addresses are folded onto their IPv4 form when they are mapped, both for
+    the peer and for a forwarded hop, so one address is one bucket however it is spelled.
+11. **One instance, stated as a limit rather than a footnote.** The realtime hub, the rate limiter and
    the engine cache are in-process (`ONL-5`, `ONL-15`). `DEPLOY.md` §8 lists what this deployment is
    not, so nobody reads "production" and invents a second replica.
 

@@ -108,7 +108,10 @@ pg_tool postgres "dropdb --if-exists $RESTORE_DB"
 pg_tool postgres "createdb --owner $DATABASE_USER $RESTORE_DB"
 
 step "3/4 restore (checksum, empty target, one transaction, schema version)"
-SOURCE_VERSION=$(pg_tool "$DB_NAME" "psql --no-psqlrc --tuples-only --no-align -c 'SELECT coalesce(max(version),0) FROM flyway_schema_history WHERE success;'" | tr -d '[:space:]')
+# `version` is text in `flyway_schema_history`, so an integer default is a type error, not a
+# fallback. No `coalesce` and no nested quoting: an empty result becomes `0` here, in bash.
+SOURCE_VERSION=$(pg_tool "$DB_NAME" "psql --no-psqlrc --tuples-only --no-align -c 'SELECT max(version) FROM flyway_schema_history WHERE success;'" | tr -d '[:space:]')
+SOURCE_VERSION=${SOURCE_VERSION:-0}
 pg_tool "$RESTORE_DB" "bash $REPO_ROOT/scripts/restore-db.sh $DUMP_FILE --expect-version $SOURCE_VERSION"
 
 step "4/4 compare the two databases"
