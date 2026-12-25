@@ -18,6 +18,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
+import io.ktor.client.request.delete
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
@@ -36,11 +38,15 @@ import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
+import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -54,6 +60,9 @@ import kotlin.test.assertTrue
  */
 class MatchSocketTest {
 
+    /** How long any single frame is worth waiting for. Five seconds is a lifetime on localhost. */
+    private val FRAME_WAIT_MS = 5_000L
+
     /**
      * One app's worth of wiring, held by the test so it can also drive the service directly.
      *
@@ -62,8 +71,10 @@ class MatchSocketTest {
      */
     private class Rig(database: Database, val settings: RealtimeSettings) {
         val auth = AuthService(database = database, settings = AuthSettings(), limiter = RateLimiter())
-        val rooms = RoomService(database = database, policy = RoomPolicy(), limiter = RateLimiter())
         val hub = MatchHub()
+        // The hub is the presence registry: a room asks it who is connected and ends a socket when
+        // the host removes or bans somebody (Phase 8).
+        val rooms = RoomService(database = database, policy = RoomPolicy(), limiter = RateLimiter(), presence = hub)
         val matches = MatchService(database = database, engineVersion = "test-build", events = hub)
         val socket = MatchSocket(
             auth = auth,
@@ -135,6 +146,10 @@ class MatchSocketTest {
         assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
     }
 
+    private suspend fun HttpClient.members(token: String, code: String): List<JsonObject> =
+        json(get("/api/v1/rooms/$code") { bearer(token) }.bodyAsText())["members"]!!
+            .jsonArray.map { it.jsonObject }
+
     private suspend fun HttpClient.start(token: String, code: String): HttpResponse =
         post("/api/v1/rooms/$code/start") { bearer(token) }
 
@@ -179,8 +194,15 @@ class MatchSocketTest {
 
     private suspend fun DefaultClientWebSocketSession.sendFrame(body: String) = send(Frame.Text(body))
 
+    /**
+     * The next frame, or null when the connection is gone — never a forever-wait.
+     *
+     * The timeout is the point: a socket test that expects a frame which never arrives would
+     * otherwise hang until CI's job timeout, which is a 40-minute way of saying "no CLOSED frame".
+     * With it, silence becomes an assertion failure that names the frames that *did* arrive.
+     */
     private suspend fun DefaultClientWebSocketSession.nextFrame(): JsonObject? {
-        val frame = incoming.receiveCatching().getOrNull() ?: return null
+        val frame = withTimeoutOrNull(FRAME_WAIT_MS) { incoming.receiveCatching() }?.getOrNull() ?: return null
         return (frame as? Frame.Text)?.let { json(it.readText()) }
     }
 
@@ -205,8 +227,9 @@ class MatchSocketTest {
     private suspend fun DefaultClientWebSocketSession.awaitGone(where: String) {
         var guard = 0
         while (guard++ < 20) {
-            val frame = incoming.receiveCatching().getOrNull() ?: return
-            if (frame is Frame.Close) return
+            val frame = withTimeoutOrNull(FRAME_WAIT_MS) { incoming.receiveCatching() }
+                ?: throw AssertionError("$where: the socket was still open ${FRAME_WAIT_MS}ms later")
+            if (frame.isClosed || frame.getOrNull() is Frame.Close) return
         }
         throw AssertionError("$where: the socket was still open after 20 frames")
     }
@@ -461,6 +484,165 @@ class MatchSocketTest {
             assertEquals("true", final.text("finished"))
 
             assertEquals("match_over", nextOfType("CLOSED", "match over").text("reason"))
+        }
+    }
+
+    // --- moderation: the socket is the seat (Phase 8) ---
+
+    /** Presence as the HTTP room view reports it, keyed by account id. */
+    private fun connected(members: List<JsonObject>): Map<String, Boolean> =
+        members.associate { member -> member.text("accountId") to member.text("isConnected").toBoolean() }
+
+    /**
+     * A guest's token *and* account id.
+     *
+     * Moderation tests need both: the token opens a socket, the account id is what the host bans
+     * or removes. A nickname would not do — it is a display name the engine chose, not an identity.
+     */
+    private suspend fun HttpClient.guestPair(label: String): Pair<String, String> {
+        val response = post("/api/v1/auth/guest") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"deviceLabel":"$label"}""")
+        }
+        assertEquals(HttpStatusCode.Created, response.status, response.bodyAsText())
+        val body = json(response.bodyAsText())
+        return body.text("accessToken") to body.text("accountId")
+    }
+
+    /** Four ready seats and a started match; returns the three player tokens and account ids. */
+    private suspend fun HttpClient.seatedWithIds(host: String, code: String): List<Pair<String, String>> {
+        val others = (1..3).map { index -> guestPair("player $index").also { (token, _) -> join(token, code) } }
+        (listOf(host) + others.map { it.first }).forEach { ready(it, code) }
+        val started = start(host, code)
+        assertEquals(HttpStatusCode.Created, started.status, started.bodyAsText())
+        return others
+    }
+
+    @Test
+    fun `a kicked player's socket is told why and ends, and presence follows`() = testApplication {
+        val (database, _) = TestDatabase.require()
+        val rig = Rig(database, settings())
+        application { mount(rig) }
+
+        val host = client.guest("host")
+        val code = client.createRoom(host)
+        val players = client.seatedWithIds(host, code)
+        val (kickedToken, kickedAccount) = players.first()
+        val idleAccounts = players.drop(1).map { it.second }
+        val hostAccount = client.members(host, code).first { member -> member.text("role") == "OWNER" }
+            .text("accountId")
+
+        // The player who will be kicked, watching the match.
+        wsClient().webSocket("/api/v1/ws") {
+            authenticate(kickedToken)
+            val subscribed = subscribe(code)
+            nextOfType("STATE", "kicked player's first state")
+
+            // The host, watching too. Both are nested so both sockets are live at once.
+            wsClient().webSocket("/api/v1/ws") {
+                authenticate(host)
+                subscribe(code)
+                nextOfType("STATE", "host's first state")
+
+                // Presence is a socket, so exactly the two seats holding one are connected — the
+                // other two members are in the room with no connection, and say so. Before Phase 8
+                // the room could not answer this at all (ONL-13).
+                val before = connected(client.members(host, code))
+                assertEquals(4, before.size)
+                assertEquals(
+                    setOf(kickedAccount, hostAccount),
+                    before.filterValues { it }.keys,
+                    "two sockets, two connected seats: $before",
+                )
+                idleAccounts.forEach { account -> assertEquals(false, before[account], "idle seat $account: $before") }
+
+                val removed = client.delete("/api/v1/rooms/$code/members/$kickedAccount") { bearer(host) }
+                assertEquals(HttpStatusCode.OK, removed.status, removed.bodyAsText())
+
+                // Presence drops the instant the host acts, not when the close handshake finishes,
+                // and the host's own socket is untouched.
+                val after = connected(client.members(host, code))
+                assertFalse(kickedAccount in after, "a kicked player is no longer a seat: $after")
+                assertEquals(true, after[hostAccount], "the host is still watching: $after")
+                assertFalse(rig.hub.isConnected(UUID.fromString(subscribed.text("matchId")), UUID.fromString(kickedAccount)))
+            }
+
+            // The kicked connection learns the reason from the frame, then the socket ends. Read
+            // after the host's session has closed, because this is the socket that gets the frame.
+            assertEquals("removed", nextOfType("CLOSED", "kick").text("reason"))
+            awaitGone("kick")
+        }
+    }
+
+    @Test
+    fun `a banned player's socket is told the reason, and the door stays shut`() = testApplication {
+        val (database, _) = TestDatabase.require()
+        val rig = Rig(database, settings())
+        application { mount(rig) }
+
+        val host = client.guest("host")
+        val code = client.createRoom(host)
+        val players = client.seatedWithIds(host, code)
+        val (bannedToken, bannedAccount) = players.first()
+
+        wsClient().webSocket("/api/v1/ws") {
+            authenticate(bannedToken)
+            subscribe(code)
+            nextOfType("STATE", "banned player's first state")
+
+            wsClient().webSocket("/api/v1/ws") {
+                authenticate(host)
+                subscribe(code)
+                nextOfType("STATE", "host's first state")
+
+                val response = client.post("/api/v1/rooms/$code/bans") {
+                    bearer(host)
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"accountId":"$bannedAccount","reason":"spoilers"}""")
+                }
+                assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+            }
+
+            // `banned` is a different sentence from `removed`, and the client must see which one it
+            // was: one of them may be retried by asking the host, the other never may.
+            assertEquals("banned", nextOfType("CLOSED", "ban").text("reason"))
+            awaitGone("ban")
+        }
+
+        // A fresh connection is refused at the door, with the same 404 a stranger gets: the socket
+        // is not a way around the room's ban list.
+        wsClient().webSocket("/api/v1/ws") {
+            authenticate(bannedToken)
+            sendFrame("""{"type":"SUBSCRIBE","code":"$code"}""")
+            assertEquals("ROOM_NOT_FOUND", nextOfType("ERROR", "banned subscribe").text("code"))
+        }
+    }
+
+    @Test
+    fun `a player who leaves loses the socket, with a reason that says so`() = testApplication {
+        val (database, _) = TestDatabase.require()
+        val rig = Rig(database, settings())
+        application { mount(rig) }
+
+        val host = client.guest("host")
+        val code = client.createRoom(host)
+        val players = client.seated(host, code)
+        val leaving = players.first()
+
+        wsClient().webSocket("/api/v1/ws") {
+            authenticate(leaving)
+            subscribe(code)
+            nextOfType("STATE", "leaver's first state")
+
+            // Their own choice, so a different sentence from a removal — and still terminal,
+            // because the seat they were subscribed as no longer exists.
+            assertEquals(
+                HttpStatusCode.NoContent,
+                client.post("/api/v1/rooms/$code/leave") { bearer(leaving) }.status,
+            )
+
+            assertEquals("left", nextOfType("CLOSED", "leave").text("reason"))
+            awaitGone("leave")
         }
     }
 }

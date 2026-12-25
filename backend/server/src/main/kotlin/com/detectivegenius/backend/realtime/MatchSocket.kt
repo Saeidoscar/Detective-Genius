@@ -228,6 +228,21 @@ class MatchSocket(
                         send(stateFrame(view))
 
                         publishers += launch { for (signal in sub.refreshes) publish(sub) }
+                        // The server ended this seat (a kick, a ban): say why, then close. The
+                        // session's own loop ends when the frame pipeline does, so nothing else
+                        // has to be cancelled by hand.
+                        publishers += launch {
+                            for (reason in sub.ended) {
+                                send(
+                                    ServerFrame(
+                                        type = RealtimeFrames.CLOSED,
+                                        matchId = sub.matchId.toString(),
+                                        reason = reason.wire,
+                                    ),
+                                )
+                                closeWithReason(CloseReason.Codes.NORMAL, reason.wire)
+                            }
+                        }
                         publishers += launch {
                             for (message in sub.chats) {
                                 send(

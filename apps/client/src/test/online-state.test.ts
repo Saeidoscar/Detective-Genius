@@ -17,6 +17,7 @@ const createRoom = vi.fn()
 const joinRoom = vi.fn()
 const readRoom = vi.fn()
 const setReady = vi.fn()
+const removeMember = vi.fn()
 const startMatch = vi.fn()
 const connect = vi.fn()
 const close = vi.fn()
@@ -31,6 +32,7 @@ vi.mock('../transport/onlineApi', async () => {
     joinRoom: (...args: unknown[]) => joinRoom(...args),
     readRoom: (...args: unknown[]) => readRoom(...args),
     setReady: (...args: unknown[]) => setReady(...args),
+    removeMember: (...args: unknown[]) => removeMember(...args),
     startMatch: (...args: unknown[]) => startMatch(...args),
     OnlineTransport: class {
       connect = connect
@@ -48,8 +50,8 @@ const room = (overrides: Partial<Record<string, unknown>> = {}) => ({
   status: 'WAITING',
   capacity: 6,
   members: [
-    { accountId: 'account-1', nickname: 'Reem', role: 'OWNER', ready: false },
-    { accountId: 'account-2', nickname: 'Dara', role: 'PLAYER', ready: true },
+    { accountId: 'account-1', nickname: 'Reem', role: 'OWNER', ready: false, isConnected: false },
+    { accountId: 'account-2', nickname: 'Dara', role: 'PLAYER', ready: true, isConnected: true },
   ],
   ...overrides,
 })
@@ -88,7 +90,7 @@ describe('useOnline', () => {
     expect(useOnline.getState().code).toBe('K7QM2X')
     expect(useOnline.getState().isOwner).toBe(true)
 
-    readRoom.mockResolvedValueOnce(room({ members: [{ accountId: 'account-1', nickname: 'Reem', role: 'OWNER', ready: true }] }))
+    readRoom.mockResolvedValueOnce(room({ members: [{ accountId: 'account-1', nickname: 'Reem', role: 'OWNER', ready: true, isConnected: false }] }))
     await vi.advanceTimersByTimeAsync(1_000)
     expect(useOnline.getState().members).toHaveLength(1)
 
@@ -167,7 +169,7 @@ describe('useOnline', () => {
 
   it('toggles this seat readiness from the roster it was given', async () => {
     await useOnline.getState().createRoom('http://localhost:8080', 'Reem')
-    setReady.mockResolvedValueOnce(room({ members: [{ accountId: 'account-1', nickname: 'Reem', role: 'OWNER', ready: true }] }))
+    setReady.mockResolvedValueOnce(room({ members: [{ accountId: 'account-1', nickname: 'Reem', role: 'OWNER', ready: true, isConnected: false }] }))
 
     await useOnline.getState().toggleReady()
 
@@ -198,5 +200,33 @@ describe('useOnline', () => {
     })
     // Leaving is not just clearing state: the link's socket has to be shut too.
     expect(setActiveHostLink).toHaveBeenLastCalledWith(null)
+  })
+
+  it("removes a player through the server, and reports a refusal instead of editing the table locally", async () => {
+    vi.useFakeTimers()
+    const store = useOnline
+    signInGuest.mockResolvedValueOnce({
+      accountId: 'account-1',
+      nickname: 'Reem',
+      accessToken: 'dga_token',
+      refreshToken: 'dgr_token',
+      accessExpiresAt: Date.now() + 900_000,
+    })
+    createRoom.mockResolvedValueOnce(room())
+    await store.getState().createRoom('http://localhost:8080', 'Reem')
+
+    removeMember.mockResolvedValueOnce(room({ members: [room().members[0]] }))
+    await store.getState().remove('account-2')
+
+    expect(removeMember).toHaveBeenCalledWith('http://localhost:8080', expect.anything(), 'K7QM2X', 'account-2')
+    expect(store.getState().members.map((member) => member.accountId)).toEqual(['account-1'])
+
+    removeMember.mockRejectedValueOnce(new OnlineRefusal('ROOM_FORBIDDEN', 'Only the host can remove a player.', 403))
+    await store.getState().remove('account-2')
+
+    // The store shows the sentence and keeps the seats the server last described.
+    expect(store.getState().error).toBe('Only the host can remove a player.')
+    expect(store.getState().members.map((member) => member.accountId)).toEqual(['account-1'])
+    store.getState().leave()
   })
 })

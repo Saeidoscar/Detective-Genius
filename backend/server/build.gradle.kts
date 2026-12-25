@@ -76,6 +76,11 @@ tasks.withType<Test>().configureEach {
     listOf("DATABASE_URL", "DATABASE_USER", "DATABASE_PASSWORD").forEach { name ->
         System.getenv(name)?.let { environment(name, it) }
     }
+    // A test that waits for something that never arrives should fail in a minute and a half,
+    // not hold the job open until the workflow's own timeout. The socket suite waits on frames, so
+    // "the frame never came" is a normal way for it to be wrong; this makes that a failure with a
+    // name on it instead of a 40-minute silence.
+    systemProperty("junit.jupiter.execution.timeout.default", "90 s")
     testLogging {
         events("passed", "skipped", "failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

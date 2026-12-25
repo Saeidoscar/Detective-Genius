@@ -227,6 +227,76 @@ class RoomRepository {
             }
         }
 
+    // ---- bans (Phase 8) ----------------------------------------------------------------
+    //
+    // A ban is a row, not a flag on the member: the seat is a seat, and it goes away when the
+    // player is removed. The check that matters is `findBan` inside the same `FOR UPDATE`
+    // transaction as the join, so "not banned" cannot be true a moment before the insert.
+
+    fun findByAccount(connection: Connection, roomId: UUID, accountId: UUID): RoomBanView? =
+        connection.prepareStatement(
+            """
+            SELECT b.account_id, b.banned_by_account_id, b.reason, b.created_at, p.nickname
+            FROM room_bans b
+            LEFT JOIN player_profiles p ON p.account_id = b.account_id
+            WHERE b.room_id = ? AND b.account_id = ?
+            """.trimIndent(),
+        ).use { statement ->
+            statement.setObject(1, roomId)
+            statement.setObject(2, accountId)
+            statement.executeQuery().use { rows -> if (rows.next()) rows.toBan() else null }
+        }
+
+    fun bansOf(connection: Connection, roomId: UUID): List<RoomBanView> =
+        connection.prepareStatement(
+            """
+            SELECT b.account_id, b.banned_by_account_id, b.reason, b.created_at, p.nickname
+            FROM room_bans b
+            LEFT JOIN player_profiles p ON p.account_id = b.account_id
+            WHERE b.room_id = ?
+            ORDER BY b.created_at DESC
+            """.trimIndent(),
+        ).use { statement ->
+            statement.setObject(1, roomId)
+            statement.executeQuery().use { rows ->
+                val bans = mutableListOf<RoomBanView>()
+                while (rows.next()) bans += rows.toBan()
+                bans
+            }
+        }
+
+    /** `true` when the row was new; a repeat ban is refused before this is called. */
+    fun insertBan(connection: Connection, ban: RoomBanRecord): Boolean =
+        connection.prepareStatement(
+            """
+            INSERT INTO room_bans (room_id, account_id, banned_by_account_id, reason, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT (room_id, account_id) DO NOTHING
+            """.trimIndent(),
+        ).use { statement ->
+            statement.setObject(1, ban.roomId)
+            statement.setObject(2, ban.accountId)
+            statement.setObject(3, ban.bannedByAccountId)
+            statement.setString(4, ban.reason)
+            statement.setObject(5, timestamp(ban.createdAt))
+            statement.executeUpdate() > 0
+        }
+
+    fun deleteBan(connection: Connection, roomId: UUID, accountId: UUID): Boolean =
+        connection.prepareStatement("DELETE FROM room_bans WHERE room_id = ? AND account_id = ?").use { statement ->
+            statement.setObject(1, roomId)
+            statement.setObject(2, accountId)
+            statement.executeUpdate() > 0
+        }
+
+    private fun ResultSet.toBan(): RoomBanView = RoomBanView(
+        accountId = getObject("account_id", UUID::class.java),
+        nickname = getString("nickname"),
+        bannedByAccountId = getObject("banned_by_account_id", UUID::class.java),
+        reason = getString("reason"),
+        createdAt = instant(getObject("created_at", OffsetDateTime::class.java)),
+    )
+
     /** Active rooms the account is in, newest first, with their members. */
     fun roomsOf(connection: Connection, accountId: UUID): List<RoomRecord> =
         connection.prepareStatement(

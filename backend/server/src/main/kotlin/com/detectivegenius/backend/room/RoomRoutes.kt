@@ -43,6 +43,13 @@ data class RoomMemberDto(
     val role: String,
     val ready: Boolean,
     val joinedAt: String,
+    /**
+     * Presence, as far as this server can honestly see it: a socket on this room's current match,
+     * in the process answering. Always `false` before the match starts, and always present (never
+     * omitted) so a client can render "offline" from absence of a socket rather than from absence
+     * of a field.
+     */
+    val isConnected: Boolean = false,
 )
 
 @Serializable
@@ -65,6 +72,22 @@ data class RoomsResponse(val rooms: List<RoomDto>)
 
 @Serializable
 data class ReadyRequest(val ready: Boolean)
+
+/** A ban, as the host reads it back. `reason` is the host's own sentence, if they wrote one. */
+@Serializable
+data class RoomBanDto(
+    val accountId: String,
+    val nickname: String? = null,
+    val bannedByAccountId: String,
+    val reason: String? = null,
+    val createdAt: String,
+)
+
+@Serializable
+data class BansResponse(val bans: List<RoomBanDto>)
+
+@Serializable
+data class BanRequest(val accountId: String, val reason: String? = null)
 
 fun Route.roomRoutes(surface: RoomSurface) {
     val service = surface.service
@@ -158,6 +181,57 @@ fun Route.roomRoutes(surface: RoomSurface) {
                 }
             }
 
+            post("/bans") {
+                val caller = call.requireSession(surface.auth) ?: return@post
+                val code = call.parameters["code"] ?: return@post call.fail(
+                    HttpStatusCode.BadRequest,
+                    RoomFailureCode.INVALID_CODE,
+                    RoomFailure.invalidCode().message,
+                )
+                val body = call.receiveOrNull<BanRequest>()
+                    ?: return@post call.fail(HttpStatusCode.BadRequest, "INVALID_BODY", "Say which account to ban.")
+                val target = body.accountId.asAccountId()
+                    ?: return@post call.fail(
+                        HttpStatusCode.BadRequest,
+                        "INVALID_ACCOUNT_ID",
+                        "That is not an account id.",
+                    )
+                call.handleFailures {
+                    val view = service.banMember(caller, code, target, body.reason, call.callId)
+                    call.respond(HttpStatusCode.OK, view.toDto())
+                }
+            }
+
+            get("/bans") {
+                val caller = call.requireSession(surface.auth) ?: return@get
+                val code = call.parameters["code"] ?: return@get call.fail(
+                    HttpStatusCode.BadRequest,
+                    RoomFailureCode.INVALID_CODE,
+                    RoomFailure.invalidCode().message,
+                )
+                call.handleFailures {
+                    call.respond(BansResponse(service.bans(caller, code).map { it.toDto() }))
+                }
+            }
+
+            delete("/bans/{accountId}") {
+                val caller = call.requireSession(surface.auth) ?: return@delete
+                val code = call.parameters["code"] ?: return@delete call.fail(
+                    HttpStatusCode.BadRequest,
+                    RoomFailureCode.INVALID_CODE,
+                    RoomFailure.invalidCode().message,
+                )
+                val target = call.parameters["accountId"]?.asAccountId()
+                    ?: return@delete call.fail(
+                        HttpStatusCode.BadRequest,
+                        "INVALID_ACCOUNT_ID",
+                        "That is not an account id.",
+                    )
+                call.handleFailures {
+                    call.respond(service.unbanMember(caller, code, target, call.callId).toDto())
+                }
+            }
+
             delete("/members/{accountId}") {
                 val caller = call.requireSession(surface.auth) ?: return@delete
                 val code = call.parameters["code"] ?: return@delete call.fail(
@@ -165,9 +239,8 @@ fun Route.roomRoutes(surface: RoomSurface) {
                     RoomFailureCode.INVALID_CODE,
                     RoomFailure.invalidCode().message,
                 )
-                val target = call.parameters["accountId"]?.let { raw ->
-                    runCatching { UUID.fromString(raw) }.getOrNull()
-                } ?: return@delete call.fail(
+                val target = call.parameters["accountId"]?.asAccountId()
+                    ?: return@delete call.fail(
                     HttpStatusCode.BadRequest,
                     "INVALID_ACCOUNT_ID",
                     "That is not an account id.",
@@ -200,6 +273,24 @@ private fun RoomView.toDto(): RoomDto = RoomDto(
             role = member.role.name,
             ready = member.ready,
             joinedAt = member.joinedAt.toString(),
+            isConnected = member.isConnected,
         )
     },
 )
+
+private fun RoomBanView.toDto(): RoomBanDto = RoomBanDto(
+    accountId = accountId.toString(),
+    nickname = nickname,
+    bannedByAccountId = bannedByAccountId.toString(),
+    reason = reason,
+    createdAt = createdAt.toString(),
+)
+
+/**
+ * A path segment as an account id.
+ *
+ * One helper for the three routes that take one, because the answer to "not a UUID" must be the
+ * same 400 everywhere: `DELETE /members/../bans` and a typo should not be able to look different
+ * from each other, and neither should ever reach the service as a string.
+ */
+private fun String.asAccountId(): UUID? = runCatching { UUID.fromString(this) }.getOrNull()

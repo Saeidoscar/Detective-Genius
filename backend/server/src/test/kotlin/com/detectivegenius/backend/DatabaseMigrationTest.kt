@@ -35,7 +35,7 @@ class DatabaseMigrationTest {
 
         Database(assertNotNull(config)).use { database ->
             val first = database.migrate()
-            assertEquals("5", first.currentVersion, "Phase 5 is the current schema version")
+            assertEquals("6", first.currentVersion, "Phase 8 added room_bans; the schema is at 6")
 
             // Readiness is derived from the schema, not from a flag set at boot.
             val probe = database.probe()
@@ -45,17 +45,18 @@ class DatabaseMigrationTest {
             // Running again is a no-op: migrations are versioned, not re-applied.
             val second = database.migrate()
             assertEquals(0, second.applied)
-            assertEquals("5", second.currentVersion)
+            assertEquals("6", second.currentVersion)
 
             val tables = tablesIn(config)
             assertTrue(
                 tables.containsAll(
                     setOf(
                         "accounts", "player_profiles", "auth_sessions", "audit_events",
-                        "rooms", "room_members", "matches", "match_snapshots", "flyway_schema_history",
+                        "rooms", "room_members", "room_bans", "matches", "match_snapshots",
+                        "flyway_schema_history",
                     ),
                 ),
-                "expected the Phase 1–5 tables, found: $tables",
+                "expected the Phase 1–8 tables, found: $tables",
             )
         }
     }
@@ -255,6 +256,87 @@ class DatabaseMigrationTest {
                 statement.execute(
                     "DELETE FROM accounts WHERE id IN ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2')",
                 )
+            }
+        }
+    }
+
+    @Test
+    fun `the ban table refuses a self-ban and a long reason, and dies with its room`() {
+        val config = configOrNull()
+        assumeTrue(config != null, "no PostgreSQL configured; set DATABASE_URL/USER/PASSWORD to run this")
+
+        Database(assertNotNull(config)).use { it.migrate() }
+
+        DriverManager.getConnection(config!!.url, config.user, config.password).use { connection ->
+            val host = "00000000-0000-0000-0000-0000000000d1"
+            val guest = "00000000-0000-0000-0000-0000000000d2"
+            connection.createStatement().use { statement ->
+                statement.execute(
+                    """
+                    INSERT INTO accounts (id, is_guest, status) VALUES
+                        ('$host', true, 'active'), ('$guest', true, 'active')
+                    ON CONFLICT (id) DO NOTHING
+                    """.trimIndent(),
+                )
+                statement.execute("DELETE FROM room_bans WHERE room_id IN (SELECT id FROM rooms WHERE code = 'ZQ7XB2')")
+                statement.execute("DELETE FROM rooms WHERE code = 'ZQ7XB2'")
+                statement.execute(
+                    """
+                    INSERT INTO rooms (
+                        id, code, owner_account_id, status, visibility, capacity,
+                        protocol_version, created_at, updated_at, expires_at
+                    ) VALUES (
+                        '00000000-0000-0000-0000-0000000000d3', 'ZQ7XB2',
+                        '$host', 'WAITING', 'CODE', 6, 1, now(), now(), now() + interval '2 hours'
+                    )
+                    """.trimIndent(),
+                )
+            }
+
+            fun ban(account: String = guest, by: String = host, reason: String? = null) = runCatching {
+                connection.prepareStatement(
+                    """
+                    INSERT INTO room_bans (room_id, account_id, banned_by_account_id, reason, created_at)
+                    VALUES ('00000000-0000-0000-0000-0000000000d3', CAST(? AS uuid), CAST(? AS uuid), ?, now())
+                    """.trimIndent(),
+                ).use { statement ->
+                    statement.setString(1, account)
+                    statement.setString(2, by)
+                    statement.setString(3, reason)
+                    statement.executeUpdate()
+                }
+            }
+
+            fun expect(label: String, expectedSuccess: Boolean, attempt: Result<Int>) {
+                assertEquals(expectedSuccess, attempt.isSuccess, "$label: ${attempt.exceptionOrNull()?.message ?: "accepted"}")
+            }
+
+            expect("a ban with a reason", true, ban(reason = "posting spoilers"))
+            // One row per account per room: a second ban would be a second truth to keep in sync.
+            expect("the same account twice", false, ban(reason = "again"))
+            // A host cannot ban themselves; that is closing the room, which has its own route.
+            expect("banning yourself", false, ban(account = host, by = host))
+            // The reason is a sentence for a person, not a free-text store.
+            expect("a 201-character reason", false, ban(reason = "x".repeat(201)))
+
+            val rowsBefore = connection.createStatement().use { statement ->
+                statement.executeQuery("SELECT count(*) FROM room_bans WHERE room_id = '00000000-0000-0000-0000-0000000000d3'")
+                    .use { rows -> if (rows.next()) rows.getInt(1) else 0 }
+            }
+            assertEquals(1, rowsBefore, "only the accepted ban is a row")
+
+            // A ban dies with its room: there is no expiry to lift it, the room's life is its life.
+            connection.createStatement().use { statement ->
+                statement.execute("DELETE FROM rooms WHERE code = 'ZQ7XB2'")
+            }
+            val rowsAfter = connection.createStatement().use { statement ->
+                statement.executeQuery("SELECT count(*) FROM room_bans WHERE room_id = '00000000-0000-0000-0000-0000000000d3'")
+                    .use { rows -> if (rows.next()) rows.getInt(1) else 0 }
+            }
+            assertEquals(0, rowsAfter, "ON DELETE CASCADE takes the bans with the room")
+
+            connection.createStatement().use { statement ->
+                statement.execute("DELETE FROM accounts WHERE id IN ('$host', '$guest')")
             }
         }
     }

@@ -76,20 +76,22 @@ fun main() {
             ),
         )
     }
+    // The socket's registry comes before the rooms: the match service nudges it after every
+    // accepted mutation, the socket route reads from it, and since Phase 8 the room service asks
+    // it who is connected and ends a socket when a host removes or bans somebody. One instance,
+    // one process (see ONL-5).
+    val hub = MatchHub()
     val roomSurface = database?.let { db ->
         RoomSurface(
             service = RoomService(
                 database = db,
                 policy = config.rooms,
                 limiter = limiter,
+                presence = hub,
             ),
             auth = requireNotNull(authSurface).service,
         )
     }
-
-    // The socket's registry comes first: the match service nudges it after every accepted
-    // mutation, and the socket route reads from it. One instance, one process (see ONL-5).
-    val hub = MatchHub()
     val realtimeSettings = RealtimeSettings(
         // A socket frame is a small JSON object; the HTTP cap is the ceiling, not the target.
         maxFrameBytes = config.maxRequestBytes.coerceAtMost(64L * 1024),

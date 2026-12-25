@@ -31,7 +31,7 @@ once: no SQLite, no in-memory collections pretending to be storage, no ORM mutat
 5. **Migration failure stops the process** with exit code 3 — before it can serve a request against
    a schema it does not understand.
 
-## Current schema (version 5)
+## Current schema (version 6)
 
 | Table | Purpose | Notes |
 |---|---|---|
@@ -43,6 +43,7 @@ once: no SQLite, no in-memory collections pretending to be storage, no ORM mutat
 | `room_members` | one row per account per room, ever | `role ∈ (OWNER, PLAYER)`; `left_at` says whether the seat is live; one live owner per room |
 | `matches` | one row per started match | `status ∈ (IN_PROGRESS, FINISHED, ABANDONED)`; a unique partial index allows **one running match per room**; `protocol_version` is the engine's own constant; `seats` is account → engine player id; `state_version` is the newest snapshot's version, bumped with it |
 | `match_snapshots` | the engine's state, one row per accepted mutation | primary key `(match_id, state_version)`, so a version is written once; `engine_state` holds the checksummed envelope; **server only** — it contains the Joker's answer key |
+| `room_bans` | one row per (room, banned account) | `PRIMARY KEY (room_id, account_id)`; `reason` ≤ 200 or NULL; a host cannot ban themself; `ON DELETE CASCADE` from `rooms`, so a ban dies with its room (Phase 8) |
 | `flyway_schema_history` | Flyway's own bookkeeping | never written by application code |
 
 ### Why `auth_sessions` keeps dead rows
@@ -133,10 +134,36 @@ second membership table, and not a copy of the engine's state.
   history. `state_version > 0` because version zero is not a state anybody observed.
 - `matches_state_version_nonnegative`: the column defaults to `0` for a match that never stored
   a snapshot — a real state, and distinct from "snapshot one".
+- `room_bans` primary key `(room_id, account_id)`: banning again is a refused insert, so the list a
+  host reads and the check a join makes cannot be two different facts.
+- `room_bans_reason_length` ≤ 200: the reason is shown to a person, in a refusal and in a list. A
+  length bound keeps it a sentence rather than a free-text store of somebody's data.
+- `room_bans_not_self`: a host removing themselves is *closing the room*, which has its own route and
+  its own audit event; a self-ban would be a room with no host and no way back.
 
 Deliberately absent: currency ledger, inventory, friendships, clubs, achievements. Product
 documents describe them; the plan names them non-goals for this milestone, and the older
 `docs/architecture/DATA_MODEL.md` is an aspiration, not a schema.
+
+### Why a ban is a row and presence is not
+
+Two moderation facts arrived in Phase 8, and only one of them is worth a table.
+
+**A ban is durable**, so it is a row. It has to survive the seat it removes (a player who leaves and
+comes back is still banned), it has to be readable by the host afterwards (`GET …/bans`), and it has
+to be refused inside the join's transaction. `room_members` was the tempting home, and it is the
+wrong one: a rejoin reuses that row, so a `banned` flag there would have been reset by the very
+action a ban exists to stop.
+
+**Presence is not.** "Is this account connected?" is true exactly while a socket holds a
+subscription to the current match, which is process state that is wrong the moment a phone loses
+signal without saying goodbye — the normal way a socket ends. A `last_seen_at` column would have been
+a guess about a fact the hub already knows, and a guess that a second replica would read as truth
+(`ONL-15`). So `isConnected` is computed per request from the hub, and a waiting room — which has no
+match to subscribe to — reports `false` for everybody rather than pretending a poll is presence.
+
+The ban row's cascade is the same idea as the room's lazy expiry: the room's lifetime is the only
+lifetime the system already has, so a ban needs no expiry of its own.
 
 ### Why Phase 6 adds no table
 

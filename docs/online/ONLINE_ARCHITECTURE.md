@@ -75,7 +75,7 @@ deploy/
 | Match intents over HTTP, `stateVersion`, and resume from a verified snapshot | ✅ implemented (Phase 5) |
 | WebSocket transport of the same intents and projections, with per-connection limits | ✅ implemented (Phase 6) |
 | Server-owned round clock; a case the engine ends is recorded as finished | ✅ implemented (Phase 6) |
-| Table chat (ephemeral, unlogged), presence semantics | ⏳ chat relayed to the whole table only (`ONL-14`); presence `ONL-13` |
+| Table chat (ephemeral, unlogged), presence semantics | ⏳ chat relayed to the whole table only (`ONL-14`); presence is modelled since Phase 8, per process (`ONL-13`, narrowed) |
 | The web client signing in, opening a room, joining, and playing a case over `/api/v1` + `/api/v1/ws` | ✅ implemented (Phase 7) — `apps/client/src/transport/onlineApi.ts`, `state/online.ts`, `ui/screens/OnlineScreen.tsx` |
 | A documented way to run the whole stack on one machine | ✅ implemented (Phase 7) — [`RUN_LOCAL.md`](RUN_LOCAL.md), `scripts/run-local-server.sh` |
 | Dockerfile / Compose service for the backend | ❌ deliberately absent — added when the image builds and its health check passes (plan §12) |
@@ -352,7 +352,77 @@ guess which contract it is talking to (`plan §4.3`).
     pulls its own projection (`ONL-15`); rate limits and the loaded-engine cache are per process too
     (`ONL-5`); a process that has just restarted only ticks matches somebody has read (`ONL-16`);
     every accepted intent still writes a snapshot row (`ONL-12`); and presence (`isConnected`) is
-    still nobody's job (`ONL-13`).
+    was nobody's job at the time — Phase 8 gave it an owner (`ONL-13`), and what is left of that item
+    is the per-process part, which is `ONL-15`.
+
+## What Phase 8 built: moderation
+
+Phase 3 left a deliberate hole and wrote it down: the host could *remove* a player, and the removed
+player could walk straight back in — "no ban list until Phase 8's moderation work"
+(`ONLINE_ARCHITECTURE.md` §Phase 3, `ONLINE_API.md`). `ONL-2` (#150) was that hole. It is closed
+here, not by renaming the removal but by adding the second object:
+
+| | Remove (a kick) | Ban |
+| --- | --- | --- |
+| Frees the seat | yes | yes |
+| The player may rejoin | **yes** | no, `403 ROOM_BANNED` until lifted |
+| Written down | an audit row | a `room_bans` row **and** an audit row |
+| The player's socket | `CLOSED reason: removed` | `CLOSED reason: banned` |
+| Lifetime | the seat | the room |
+
+The other half of the phase is presence. `isConnected` had been in the API document since Phase 3 and
+in no code: the field existed because a client wanted it, and nothing filled it in (`ONL-13`). It is
+now answered from the one place that knows — the hub's registry of live subscriptions — which also
+gave moderation a way to *end* a socket instead of leaving a kicked player looking at a stale table
+until they reloaded.
+
+### Decisions taken in Phase 8
+
+1. **A ban is a row, not a flag on the seat.** The seat and the permission are different lifetimes: a
+   player who leaves keeps their ban, and a room that dies takes both with it. Putting `banned` on
+   `room_members` would have tied the ban to the row that a rejoin reuses — which is precisely the
+   row a ban has to survive.
+2. **Room-scoped, and no account-wide list.** The host of one room is not a moderator of an account:
+   there is no review process, no appeal and nobody who could read a global list, so shipping one
+   would be authority without accountability. A ban also dies with its room
+   (`ON DELETE CASCADE`, no `expires_at`), because the room's life is the only lifetime the system
+   already understands.
+3. **The ban check is inside the join's lock.** `join` already takes `SELECT … FOR UPDATE` on the
+   room to make capacity serialisable; the ban read is in the same transaction and *before* the
+   "already a member" short-circuit. Without the ordering, a banned player would get their seat back
+   by tapping join twice, which is the kind of bug a test with one tap never finds.
+4. **Bans are only possible against somebody who was in the room.** An unknown account id is the
+   room's own `404 ROOM_NOT_FOUND`, so the endpoint cannot be used to ask whether an account exists
+   or to pre-ban a guessed UUID into a room nobody is in.
+5. **Presence is the hub's answer, not a column.** "Connected" means a socket holding a subscription
+   to this room's *current* match, in the process answering — so a waiting room reports `false` for
+   everybody (a poll is not presence) and a second replica cannot see the first's sockets (`ONL-15`).
+   That is a weaker claim than "online", and it is the honest one; the alternative was a
+   `last_seen_at` column that would have been wrong in a different way.
+6. **A removal now closes the socket, and says why.** The socket *is* the seat, so ending one ends the
+   other. The three reasons (`removed`, `banned`, `left`) are terminal on purpose: a client that
+   retried would be asking the same question again, and `banned` is exactly the answer it would get.
+   `RoomPresence` is declared in the room package (what the room needs) and implemented by
+   `MatchHub` (who can answer), so the room service never imports the realtime layer.
+7. **Lifting a ban that is not there is a 409.** Idempotence here would hide a typo in an account id
+   behind a cheerful `200`. Banning twice is likewise `400`, not a second row: one ban per account
+   per room is what makes the list a host reads and the check a join makes the same fact.
+8. **The client side stays a sentence, not a rules engine.** The banned player sees the server's
+   message (which carries the host's reason) and the door says so; nothing in the web client decides
+   who may join, and no ban logic exists outside the server.
+
+### Phase 8 (moderation)
+
+| Claim | Evidence |
+|---|---|
+| A kick frees the seat and the player returns; a ban frees the seat and refuses the next join with the host's reason | `RoomModerationTest` — `a kick is not a ban: the difference is one row`, `a ban frees the seat and refuses the next join with the host's reason` |
+| A banned player is never also a member, even after tapping join twice | `RoomModerationTest` — `a ban is checked before the seat, so a banned player is never also a member` |
+| Only the host may ban, read the list, or lift; a stranger gets the room's own 404 on all three | `RoomModerationTest` — `only the host can ban, read the ban list, or lift a ban`, `a stranger learns nothing: every ban route answers the room's own 404` |
+| Lifting is possible, a missing ban is a 409, a second ban is a 400, a long reason is a 400 | `RoomModerationTest` — the four `unban`/`reason` cases; `DatabaseMigrationTest` — `the ban table refuses a self-ban and a long reason, and dies with its room` |
+| A ban ends the player's socket with `banned`, a kick with `removed`, a leave with `left`, and presence follows | `MatchSocketTest` — the three moderation cases (`a kicked player's socket is told why and ends, and presence follows`, `a banned player's socket …`, `a player who leaves loses the socket …`) |
+| Presence is real, and honest about a waiting room | `MatchSocketTest` (four sockets → four connected seats, and one fewer after a kick); `RoomModerationTest` — `presence is reported per member and is false without a socket` |
+| The trail records both acts, and the room takes its bans with it | `RoomModerationTest` — `the trail records the ban and the lift …`; `DatabaseMigrationTest` |
+| CI | run [`51774370605`](https://github.com/Saeidoscar/Detective-Genius/actions/runs/51774370605) — **11/11 jobs green**. Backend: **169 cases in 15 report files** (149 in 14 before this phase — `RoomModerationTest` +16, `MatchSocketTest` +3, `DatabaseMigrationTest` +1). Client: **330 passed, 1 skipped** (311 before), branch coverage **85.09%** against the 84% floor, launch bundle **149.8 KB gz** of 150 with the door still deferred, and `parity` regenerated for the 1131-key corpora |
 
 ## Evidence
 

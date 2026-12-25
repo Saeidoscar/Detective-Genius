@@ -80,6 +80,18 @@ object RealtimeFrames {
     const val REASON_RATE_LIMITED = "rate_limited"
     const val REASON_MATCH_OVER = "match_over"
     const val REASON_SUBSCRIPTION_ENDED = "subscription_ended"
+
+    /**
+     * The three reasons that come from the room, not from the match (Phase 8).
+     *
+     * They are the wire values of [com.detectivegenius.backend.room.PresenceEndReason], and they
+     * are terminal: a client must not retry on any of them, because retrying is exactly what the
+     * host said no to. Named here so the protocol document and the room package cannot drift into
+     * two spellings of the same refusal.
+     */
+    const val REASON_REMOVED = "removed"
+    const val REASON_BANNED = "banned"
+    const val REASON_LEFT = "left"
 }
 
 /**
