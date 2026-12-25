@@ -11,6 +11,7 @@ import { HomeScreen } from './ui/screens/HomeScreen'
 import { InvestigationScreen } from './ui/screens/InvestigationScreen'
 import { LocalScreen } from './ui/screens/LocalScreen'
 import { LobbyScreen } from './ui/screens/LobbyScreen'
+import { OnlineScreen } from './ui/screens/OnlineScreen'
 import { OnboardingScreen } from './ui/screens/OnboardingScreen'
 import { QuestionsScreen } from './ui/screens/QuestionsScreen'
 import { TableScreen } from './ui/screens/TableScreen'
@@ -65,6 +66,7 @@ export function App() {
           {!handingOver && screen === 'archive' ? <ArchiveScreen /> : null}
           {!handingOver && screen === 'history' ? <HistoryScreen /> : null}
         </Suspense>
+        {!handingOver && screen === 'online' ? <OnlineScreen /> : null}
         {!handingOver && screen === 'lobby' ? <LobbyScreen /> : null}
         {!handingOver && screen === 'questions' ? <QuestionsScreen /> : null}
         {!handingOver && screen === 'answering' ? <AnsweringScreen /> : null}

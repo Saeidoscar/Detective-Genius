@@ -1,6 +1,6 @@
 # Online architecture
 
-**Status:** Phase 6 implemented (CI evidence at the end of this file). Phases 7–10 are not built;
+**Status:** Phase 7 implemented (CI evidence at the end of this file). Phases 8–10 are not built;
 every capability below is marked with what actually exists. The plan of record is
 `DETECTIVE_GENIUS_ONLINE_MULTIPLAYER_WSL2_MASTER_PLAN.md`; the reconnaissance is
 [`BASELINE_AUDIT.md`](BASELINE_AUDIT.md).
@@ -75,12 +75,17 @@ deploy/
 | Match intents over HTTP, `stateVersion`, and resume from a verified snapshot | ✅ implemented (Phase 5) |
 | WebSocket transport of the same intents and projections, with per-connection limits | ✅ implemented (Phase 6) |
 | Server-owned round clock; a case the engine ends is recorded as finished | ✅ implemented (Phase 6) |
-| Table chat (ephemeral, unlogged), presence semantics, client online mode | ⏳ chat relayed only; presence `ONL-13`; client is Phase 7 |
+| Table chat (ephemeral, unlogged), presence semantics | ⏳ chat relayed to the whole table only (`ONL-14`); presence `ONL-13` |
+| The web client signing in, opening a room, joining, and playing a case over `/api/v1` + `/api/v1/ws` | ✅ implemented (Phase 7) — `apps/client/src/transport/onlineApi.ts`, `state/online.ts`, `ui/screens/OnlineScreen.tsx` |
+| A documented way to run the whole stack on one machine | ✅ implemented (Phase 7) — [`RUN_LOCAL.md`](RUN_LOCAL.md), `scripts/run-local-server.sh` |
 | Dockerfile / Compose service for the backend | ❌ deliberately absent — added when the image builds and its health check passes (plan §12) |
 
-`/api/v1/meta` answers with `features.guestAccounts` true only when the auth surface is wired (a
-database is configured) and the rest false. A client must be able to tell "unimplemented" from
-"broken", and the plan forbids claiming a system that does not exist.
+`/api/v1/meta` answers with a feature flag true only when the surface behind it is wired — a
+database for identity, rooms and matches, the socket for `realtime` — and `protocolVersions` with the
+`WireEncoding` protocol the server actually sends (2 since Phase 6). A client must be able to tell
+"unimplemented" from "broken", and the plan forbids claiming a system that does not exist. Phase 6
+left `realtime` hard-coded to `false` and the protocol version at 1; the client is the first thing
+that reads either, which is why Phase 7 fixed both.
 
 ## Decisions taken in Phase 1
 
@@ -486,14 +491,57 @@ What it does **not** prove: that this runs on a WSL2 machine (no such machine wa
 `RUNBOOK_WSL2.md`), that a Docker image exists (it does not yet), or that any client can reach the
 backend (there is nothing to reach yet).
 
-## What Phase 7 adds
+## What Phase 7 built
 
-The client, finally: the web app signing in, creating and joining a room, and playing a case over
-`/api/v1` and `/api/v1/ws` — with the room's lobby, the question/answer phase, the investigation, and
-the ending — instead of the local-only mode it has today. The same engine runs on both sides (the
-server's copy is canonical, the client's is a view), so the work is transport and screens, not rules.
+The client, finally: the web app signs in as a guest, opens or joins a room, readies up, starts a
+case, and plays it over `/api/v1` and `/api/v1/ws` — the lobby, the question phase, the answering
+phase, the investigation and the ending — on the screens that already existed for the LAN host and
+the pass-the-phone table. `ONL-1` (#149) is the issue this phase closes.
 
-The seams Phase 6 leaves for it: `STATE` frames already carry exactly what a client renders
-(`WireEncoding`'s projection), `stateVersion` is a key a client can dedupe on, and the close reasons
-(`match_over`, `rate_limited`, `auth_required`) are the three reconnect decisions a client has to get
-right. `ONL-1` (#149) is the issue this phase closes.
+The seams Phase 6 left were the whole job: `STATE` frames already carried exactly what a client
+renders (`WireEncoding`'s projection), so the new transport parses them with the same defensive
+parser the LAN host uses; `stateVersion` is the key a client dedupes on; and the `CLOSED` reasons
+(`match_over`, `rate_limited`, `auth_required`) are the three reconnect decisions that had to be
+wired to real behaviour rather than described.
+
+### Decisions taken in Phase 7
+
+1. **The online client is a third `HostLink`, not a second set of screens.** `OnlineTransport`
+   implements the same interface as `HostApiTransport` (LAN) and `LocalPassAndPlayHost` (one
+   device), so every game screen renders a `HostView` it did not have to learn to read. The
+   alternative — online-only screens — would have put the question/answer/investigation layout in
+   two places, and the second copy is where a rule would eventually be written.
+2. **Identity is a guest session in memory, never in storage.** `POST /auth/guest` returns a
+   15-minute access token and a 30-day refresh token; both live in the store's memory and die on
+   reload. A refresh happens **once** per `401` — a second presentation of a refresh token is treated
+   by the server as theft and revokes the family, so retrying is not free.
+3. **The socket opens when the match starts, not when the room is opened.** Before a match there is
+   no `STATE` to subscribe to, so the lobby polls `GET /rooms/{code}` once a second (the cadence the
+   LAN host already uses) and `POST /start` is what turns the socket on.
+4. **The door computes no rules.** The owner sees Start; whether a table may start is the engine's
+   answer, refused with its own sentence and shown verbatim. The screen does not count seats and
+   does not check for an even number, because that would be a second copy of `ValidationRules`.
+5. **`meta` had to become true before a client could trust it.** Phase 6 left
+   `features.realtime: false` and `protocolVersions: [1]`; both were unreachable until a client
+   existed to read them. They now follow the wiring, and `LocalServerTest` asserts what a browser
+   sees over TCP.
+6. **A local run is a path, not a paragraph.** `scripts/run-local-server.sh` derives the JDBC values
+   from the compose ones, sets the two development defaults that a first run always needs
+   (`APP_ENV=development`, the Vite origin in `CORS_ALLOWED_ORIGINS`) and starts the server.
+   [`RUN_LOCAL.md`](RUN_LOCAL.md) is the rest of it, including the four-seat table.
+
+### Phase 7 (the client, and a machine that runs it)
+
+| Claim | Evidence |
+|---|---|
+| The client reads the documented API contract, including its refusals | `apps/client/src/test/online-api.test.ts` (12) — `toServerIntent` against the `ONLINE_API.md` table; a 429 carrying `Retry-After`; an unreachable server as `UNREACHABLE` rather than a `TypeError`; a `401` that refreshes **once** and repeats the intent with the new token; a drop that re-`AUTH`s instead of assuming the handshake survived; `CLOSED match_over` that schedules no retry |
+| The door signs in, opens or joins, readies, and starts — and says why when refused | `apps/client/src/test/online-lobby.test.tsx` (4) — the room code and seats the server listed are what render; the ready toggle PATCHes this seat only; Start opens the socket and hands the first projection to the session; a refusal shows the server's sentence and stays on the door |
+| The locale corpus still holds in both languages | `apps/client/src/test/locales.test.ts` — identical key sets, identical placeholders, no Latin words in Persian beyond the declared allowlist (23 new keys, en + fa) |
+| A real listener, a real CORS answer, a real WebSocket upgrade | `LocalServerTest` (Kotlin, 2) — Netty on a free port; the browser preflight for `POST /rooms` with an `Authorization` header; `meta` answering `realtime: true`, `protocolVersions: [2]`; four guests signing in, seating a room, starting a match, and receiving a `STATE` pushed by an HTTP intent over a negotiated socket |
+| `meta` tells the truth about what is wired | `ServerHttpTest.meta names the API version and claims no capability it does not have` — protocol `2`, every flag false without surfaces — and `LocalServerTest` for the flags with them |
+| CI | run `PENDING` on this branch; the suite counts are in the report |
+
+What it does **not** prove: that a phone browser keeps a socket alive through a background tab (a
+device run, `PAR-1`), that a second server instance pushes to a socket on the first (`ONL-15`), that
+the web client resumes a match after a reload (no resume list yet — tokens are memory-only), or that
+two people on two networks can find each other (hosting and TLS are Phase 9).

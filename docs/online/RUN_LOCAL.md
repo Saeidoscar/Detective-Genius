@@ -1,0 +1,118 @@
+# Running the online server on your machine
+
+This is the path from a clone to a browser playing a case against the real backend: a PostgreSQL in
+Docker, the Ktor server from source, and the web client from Vite. It is what `LocalServerTest`
+proves in CI — a real listener, a real CORS answer, a real WebSocket upgrade — with a database and a
+client on top.
+
+Everything here is loopback. Nothing binds a public interface, and no secret leaves your machine.
+
+## What you need
+
+| | Why | Check |
+|---|---|---|
+| JDK 21 | the backend's toolchain | `java -version` |
+| Gradle 8.14 | `backend/` is its own build and tracks **no wrapper jar** | `gradle --version` |
+| Docker + compose | the database | `docker compose version` |
+| Node 20+ | the web client | `node --version` |
+
+## 1. The database
+
+```bash
+cp deploy/.env.example deploy/.env
+# edit deploy/.env: set POSTGRES_PASSWORD (and POSTGRES_DB / POSTGRES_USER if you like)
+
+docker compose --env-file deploy/.env -f deploy/compose.yaml up -d postgres
+docker compose --env-file deploy/.env -f deploy/compose.yaml ps      # wait for (healthy)
+```
+
+`deploy/.env` is untracked. It holds the database password and nothing else.
+
+## 2. The server
+
+```bash
+scripts/run-local-server.sh
+```
+
+The script reads `deploy/.env`, derives `DATABASE_URL`/`DATABASE_USER`/`DATABASE_PASSWORD` from the
+compose values, sets the two development defaults that matter — `APP_ENV=development` and
+`CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173` — and runs
+`gradle :server:run` from `backend/`. It prints the URLs it is listening on.
+
+Migrations run on start (`DB_MIGRATE_ON_START=true`), so the first boot creates the schema.
+
+```bash
+curl -sS http://localhost:8080/health/ready
+# {"status":"ready","checks":{"database":"ok"}}
+
+curl -sS http://localhost:8080/api/v1/meta
+# {"service":"detective-genius-backend","apiVersion":"v1","protocolVersions":[2],
+#  "buildVersion":"dev","features":{"guestAccounts":true,"rooms":true,"matches":true,
+#  "realtime":true,"matchHistory":false}}
+```
+
+`features.realtime: true` means Phase 6's socket is wired, and `protocolVersions: [2]` says which
+projection shape the server sends. A client that cannot render `2` should stop, not guess.
+
+A guest session, by hand (the client does this for you):
+
+```bash
+curl -sS -X POST http://localhost:8080/api/v1/auth/guest \
+  -H 'Content-Type: application/json' -d '{"deviceLabel":"laptop"}' | head -c 400
+```
+
+## 3. The client
+
+```bash
+cd apps/client
+npm ci
+npm run dev          # http://localhost:5173
+```
+
+Open `http://localhost:5173`, choose **Play online**, leave the address at `http://localhost:8080`,
+and pick **Open a room**. The screen shows the room code.
+
+To set the default address for a build instead of typing it:
+
+```bash
+VITE_ONLINE_API=http://localhost:8080 npm run dev
+```
+
+`VITE_*` values are public build data — an origin, never a token.
+
+## 4. Four seats
+
+The engine needs **four** seats, an **even** number, and every seat ready. The server says so itself
+if you try earlier, and its refusal is the engine's sentence — the client shows it verbatim.
+
+The cheapest way to fill a table on one machine: four browser profiles (or one normal window plus
+three private windows), because each profile gets its own guest session. Each window opens the room
+code from the first, presses **I am ready**, and the owner presses **Start the game**.
+
+A socket is opened per seat at start. If you want to watch the server work, the log prints one line
+per accepted intent and one per resolved round.
+
+## Troubleshooting
+
+| What you see | What it is |
+|---|---|
+| `Could not reach that host` / `UNREACHABLE` in the client | the server is not running, or `APP_PORT` is not 8080 and the door still points at 8080 |
+| The browser console reports a CORS failure on `POST /api/v1/auth/guest` | the page's origin is not in `CORS_ALLOWED_ORIGINS`. `npm run dev` is `http://localhost:5173`; a preview build on another port needs its own entry |
+| `exit code 2` from the script | the environment is invalid and no retry fixes it — the server prints every problem, one per line |
+| `exit code 3` | migrations failed; usually `DATABASE_URL` names a different database than compose created |
+| `ROOM_NOT_FOUND` when joining | the code is wrong, the room expired (`ROOM_TTL_MINUTES`, default 120), or its owner left (a room cannot outlive its owner) |
+| `409` on `POST /rooms` | three rooms owned, or five joined, per account |
+| `RATE_LIMITED` | 10 guests/hour per client, 10 room creates/hour, 30 joins/minute — all in-process, so restarting the server clears them |
+
+## What this does **not** do
+
+- **One process.** The hub and the round clock are in memory, so a second replica would not push to
+  a socket on the first (`ONL-15`), and rate limits would double (`ONL-5`).
+- **A restart forgets the clock's work.** A match nobody reads again is not ticked (`ONL-16`);
+  matches themselves resume from their snapshot.
+- **Chat is table talk.** It reaches every seat of the match and is written to no table, no log and
+  no audit row (`ONL-14` covers private audiences).
+- **A reload signs in again.** Guest tokens live in memory, never in `localStorage`; a resume list
+  for the web client does not exist yet (`ONL-1` is the client, this is its next increment).
+- **Public rooms are refused.** `visibility: PUBLIC` is `400 UNSUPPORTED` until a lobby lists them
+  (`ONL-3`).
