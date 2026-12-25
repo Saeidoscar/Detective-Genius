@@ -158,8 +158,9 @@ class AuditHttpTest {
     @Test
     fun `the retention window deletes old events and keeps the rest`() = testApplication {
         val (database, _) = TestDatabase.require()
-        val token = client.guest()
-        assertNotNull(token) // the guest, and its `account.guest_created`, were written to this database
+        application { mount(database) }
+        // The guest and its `account.guest_created` are what the window has to keep.
+        client.guest()
         val accountId = database.string("SELECT id FROM accounts LIMIT 1")?.let { java.util.UUID.fromString(it) }
         assertNotNull(accountId)
 
@@ -176,12 +177,12 @@ class AuditHttpTest {
             )
         }
         val trail = com.detectivegenius.backend.audit.AuditTrail()
-        assertEquals(1, database.scalarLong("SELECT count(*) FROM audit_events WHERE event_type = 'test.ancient'"))
+        assertEquals(1L, database.scalarLong("SELECT count(*) FROM audit_events WHERE event_type = 'test.ancient'"))
 
         // 90 days: the ancient row goes, the guest's own event stays.
         val deleted = trail.pruneOlderThan(database, keepDays = 90)
         assertEquals(1, deleted, "exactly the row past the window")
-        assertEquals(0, database.scalarLong("SELECT count(*) FROM audit_events WHERE event_type = 'test.ancient'"))
+        assertEquals(0L, database.scalarLong("SELECT count(*) FROM audit_events WHERE event_type = 'test.ancient'"))
         assertTrue(
             database.scalarLong("SELECT count(*) FROM audit_events WHERE event_type = '${AuditEvents.ACCOUNT_GUEST_CREATED}'") > 0,
             "the current row is inside the window and must survive",
