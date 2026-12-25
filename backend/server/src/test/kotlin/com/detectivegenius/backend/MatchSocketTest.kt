@@ -18,6 +18,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
@@ -36,11 +37,14 @@ import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.time.Duration
+import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -62,8 +66,10 @@ class MatchSocketTest {
      */
     private class Rig(database: Database, val settings: RealtimeSettings) {
         val auth = AuthService(database = database, settings = AuthSettings(), limiter = RateLimiter())
-        val rooms = RoomService(database = database, policy = RoomPolicy(), limiter = RateLimiter())
         val hub = MatchHub()
+        // The hub is the presence registry: a room asks it who is connected and ends a socket when
+        // the host removes or bans somebody (Phase 8).
+        val rooms = RoomService(database = database, policy = RoomPolicy(), limiter = RateLimiter(), presence = hub)
         val matches = MatchService(database = database, engineVersion = "test-build", events = hub)
         val socket = MatchSocket(
             auth = auth,
@@ -134,6 +140,10 @@ class MatchSocketTest {
         }
         assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
     }
+
+    private suspend fun HttpClient.members(token: String, code: String): List<JsonObject> =
+        json(get("/api/v1/rooms/$code") { bearer(token) }.bodyAsText())["members"]!!
+            .jsonArray.map { it.jsonObject }
 
     private suspend fun HttpClient.start(token: String, code: String): HttpResponse =
         post("/api/v1/rooms/$code/start") { bearer(token) }
@@ -461,6 +471,133 @@ class MatchSocketTest {
             assertEquals("true", final.text("finished"))
 
             assertEquals("match_over", nextOfType("CLOSED", "match over").text("reason"))
+        }
+    }
+
+    // --- moderation: the socket is the seat (Phase 8) -------------------------
+
+    /** Presence as the HTTP room view reports it, keyed by account id. */
+    private fun connected(members: List<JsonObject>): Map<String, Boolean> =
+        members.associate { member -> member.text("accountId") to member.text("isConnected").toBoolean() }
+
+    @Test
+    fun `a kicked player's socket is told why and ends, and presence follows`() = testApplication {
+        val (database, _) = TestDatabase.require()
+        val rig = Rig(database, settings())
+        application { mount(rig) }
+
+        val host = client.guest("host")
+        val code = client.createRoom(host)
+        val players = client.seated(host, code)
+        val kicked = players.first()
+        val seats = client.members(host, code)
+        val kickedAccount = seats.first { member -> member.text("role") == "PLAYER" }.text("accountId")
+
+        // The player who will be kicked, watching the match.
+        wsClient().webSocket("/api/v1/ws") {
+            authenticate(kicked)
+            val subscribed = subscribe(code)
+            nextOfType("STATE", "kicked player's first state")
+
+            // The host, watching too. Both are nested so both sockets are live at once.
+            wsClient().webSocket("/api/v1/ws") {
+                authenticate(host)
+                subscribe(code)
+                nextOfType("STATE", "host's first state")
+
+                // Every seat holds a socket, so every seat reports connected — before Phase 8 the
+                // room could not answer this at all (ONL-13).
+                val before = connected(client.members(host, code))
+                assertEquals(4, before.size)
+                assertTrue(before.values.all { it }, "four sockets, four connected seats: $before")
+
+                val removed = client.delete("/api/v1/rooms/$code/members/$kickedAccount") { bearer(host) }
+                assertEquals(HttpStatusCode.OK, removed.status, removed.bodyAsText())
+
+                // The kicked connection learns the reason from the frame, then the socket ends.
+                assertEquals("removed", nextOfType("CLOSED", "kick").text("reason"))
+                awaitGone("kick")
+
+                // And the seat it left is no longer connected; the host's still is.
+                val after = connected(client.members(host, code))
+                assertEquals(false, after[kickedAccount], "a kicked player is not connected: $after")
+                assertTrue(after.values.any { it }, "the host is still watching: $after")
+                assertFalse(rig.hub.isConnected(UUID.fromString(subscribed.text("matchId")), UUID.fromString(kickedAccount)))
+            }
+        }
+    }
+
+    @Test
+    fun `a banned player's socket is told the reason, and the door stays shut`() = testApplication {
+        val (database, _) = TestDatabase.require()
+        val rig = Rig(database, settings())
+        application { mount(rig) }
+
+        val host = client.guest("host")
+        val code = client.createRoom(host)
+        val players = client.seated(host, code)
+        val banned = players.first()
+        val bannedAccount = client.members(host, code).first { member -> member.text("role") == "PLAYER" }
+            .text("accountId")
+
+        wsClient().webSocket("/api/v1/ws") {
+            authenticate(banned)
+            subscribe(code)
+            nextOfType("STATE", "banned player's first state")
+
+            wsClient().webSocket("/api/v1/ws") {
+                authenticate(host)
+                subscribe(code)
+                nextOfType("STATE", "host's first state")
+
+                val response = client.post("/api/v1/rooms/$code/bans") {
+                    bearer(host)
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"accountId":"$bannedAccount","reason":"spoilers"}""")
+                }
+                assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+
+                // `banned` is a different sentence from `removed`, and the client must see which
+                // one it was: one of them may be retried by asking, the other never may.
+                assertEquals("banned", nextOfType("CLOSED", "ban").text("reason"))
+                awaitGone("ban")
+            }
+        }
+
+        // A fresh connection is refused at the door, with the same 404 a stranger gets: the
+        // socket is not a way around the room's ban list.
+        wsClient().webSocket("/api/v1/ws") {
+            authenticate(banned)
+            sendFrame("""{"type":"SUBSCRIBE","code":"$code"}""")
+            assertEquals("ROOM_NOT_FOUND", nextOfType("ERROR", "banned subscribe").text("code"))
+        }
+    }
+
+    @Test
+    fun `a player who leaves loses the socket, with a reason that says so`() = testApplication {
+        val (database, _) = TestDatabase.require()
+        val rig = Rig(database, settings())
+        application { mount(rig) }
+
+        val host = client.guest("host")
+        val code = client.createRoom(host)
+        val players = client.seated(host, code)
+        val leaving = players.first()
+
+        wsClient().webSocket("/api/v1/ws") {
+            authenticate(leaving)
+            subscribe(code)
+            nextOfType("STATE", "leaver's first state")
+
+            // Their own choice, so a different sentence from a removal — and still terminal,
+            // because the seat they were subscribed as no longer exists.
+            assertEquals(
+                HttpStatusCode.NoContent,
+                client.post("/api/v1/rooms/$code/leave") { bearer(leaving) }.status,
+            )
+
+            assertEquals("left", nextOfType("CLOSED", "leave").text("reason"))
+            awaitGone("leave")
         }
     }
 }

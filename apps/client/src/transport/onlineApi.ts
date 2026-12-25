@@ -72,6 +72,13 @@ export interface OnlineMember {
   readonly nickname: string
   readonly role: 'OWNER' | 'PLAYER'
   readonly ready: boolean
+  /**
+   * Presence as the server can see it: this account holds a socket subscribed to the room's current
+   * match, in the process that answered. A waiting room has no match, so it is `false` for everybody
+   * — a poll is not presence. The field is always present on the wire (`ONLINE_API.md`), and absent
+   * here only if the server predates Phase 8, in which case "not connected" is the safe reading.
+   */
+  readonly isConnected: boolean
 }
 
 export interface OnlineRoom {
@@ -125,6 +132,7 @@ function parseMember(raw: unknown): OnlineMember | null {
     nickname: str(row.nickname) ?? '',
     role: row.role === 'OWNER' ? 'OWNER' : 'PLAYER',
     ready: bool(row.ready),
+    isConnected: bool(row.isConnected),
   }
 }
 
@@ -161,7 +169,7 @@ interface Answer {
 
 async function onlineRequest(
   baseUrl: string,
-  method: 'GET' | 'POST' | 'PATCH',
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   path: string,
   options: RequestOptions & { readonly token?: string; readonly body?: unknown },
 ): Promise<Answer> {
@@ -316,6 +324,31 @@ export async function readRoom(
     ...options,
     token: credentials.accessToken,
   })
+  const room = parseRoom(expectOk(answer))
+  if (room === null) throw new OnlineRefusal('BAD_RESPONSE', 'the server did not describe the room', answer.status)
+  return room
+}
+
+/**
+ * The host removes a player. `DELETE …/members/{accountId}`.
+ *
+ * A removal is not a ban: the seat frees up and the player may rejoin, which is what a table wants
+ * when somebody tapped the wrong row. The server decides who may do this — this function asks and
+ * renders the answer, and the screen's owner-only button is an affordance, never the rule.
+ */
+export async function removeMember(
+  baseUrl: string,
+  credentials: OnlineCredentials,
+  code: string,
+  accountId: string,
+  options: RequestOptions = {},
+): Promise<OnlineRoom> {
+  const answer = await onlineRequest(
+    baseUrl,
+    'DELETE',
+    `/api/v1/rooms/${encodeURIComponent(code)}/members/${encodeURIComponent(accountId)}`,
+    { ...options, token: credentials.accessToken },
+  )
   const room = parseRoom(expectOk(answer))
   if (room === null) throw new OnlineRefusal('BAD_RESPONSE', 'the server did not describe the room', answer.status)
   return room

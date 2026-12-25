@@ -28,8 +28,8 @@ const room = (overrides: Partial<Record<string, unknown>> = {}) => ({
   status: 'WAITING',
   capacity: 6,
   members: [
-    { accountId: 'account-1', nickname: 'Reem', role: 'OWNER', ready: false },
-    { accountId: 'account-2', nickname: 'Dara', role: 'PLAYER', ready: true },
+    { accountId: 'account-1', nickname: 'Reem', role: 'OWNER', ready: false, isConnected: false },
+    { accountId: 'account-2', nickname: 'Dara', role: 'PLAYER', ready: true, isConnected: false },
   ],
   ...overrides,
 })
@@ -38,8 +38,8 @@ const room = (overrides: Partial<Record<string, unknown>> = {}) => ({
 const guestRoom = () =>
   room({
     members: [
-      { accountId: 'account-2', nickname: 'Dara', role: 'OWNER', ready: true },
-      { accountId: 'account-1', nickname: 'Reem', role: 'PLAYER', ready: false },
+      { accountId: 'account-2', nickname: 'Dara', role: 'OWNER', ready: true, isConnected: false },
+      { accountId: 'account-1', nickname: 'Reem', role: 'PLAYER', ready: false, isConnected: false },
     ],
   })
 
@@ -73,6 +73,7 @@ const createRoom = vi.fn()
 const joinRoom = vi.fn()
 const readRoom = vi.fn()
 const setReady = vi.fn()
+const removeMember = vi.fn()
 const startMatch = vi.fn()
 const connect = vi.fn()
 const close = vi.fn()
@@ -86,6 +87,7 @@ vi.mock('../transport/onlineApi', async () => {
     joinRoom: (...args: unknown[]) => joinRoom(...args),
     readRoom: (...args: unknown[]) => readRoom(...args),
     setReady: (...args: unknown[]) => setReady(...args),
+    removeMember: (...args: unknown[]) => removeMember(...args),
     startMatch: (...args: unknown[]) => startMatch(...args),
     OnlineTransport: class {
       connect = connect
@@ -122,8 +124,8 @@ describe('OnlineScreen', () => {
     setReady.mockResolvedValue(
       room({
         members: [
-          { accountId: 'account-2', nickname: 'Dara', role: 'OWNER', ready: true },
-          { accountId: 'account-1', nickname: 'Reem', role: 'PLAYER', ready: true },
+          { accountId: 'account-2', nickname: 'Dara', role: 'OWNER', ready: true, isConnected: false },
+          { accountId: 'account-1', nickname: 'Reem', role: 'PLAYER', ready: true, isConnected: false },
         ],
       }),
     )
@@ -204,5 +206,63 @@ describe('OnlineScreen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('no room with that code')
     // Still on the door: nothing was joined, so there is no room code to show.
     expect(screen.queryByTestId('online-room-code')).toBeNull()
+  })
+
+  it('shows presence per seat, and gives the host a remove button the server has to agree with', async () => {
+    const user = userEvent.setup()
+    createRoom.mockResolvedValue(
+      room({
+        members: [
+          { accountId: 'account-1', nickname: 'Reem', role: 'OWNER', ready: false, isConnected: true },
+          { accountId: 'account-2', nickname: 'Dara', role: 'PLAYER', ready: true, isConnected: false },
+        ],
+      }),
+    )
+    // The server's answer is the whole room, so the removed seat is simply not in it.
+    removeMember.mockResolvedValue(
+      room({
+        members: [{ accountId: 'account-1', nickname: 'Reem', role: 'OWNER', ready: false, isConnected: true }],
+      }),
+    )
+    renderScreen()
+
+    await user.click(screen.getByRole('button', { name: 'Open a room' }))
+    await screen.findByTestId('online-room-code')
+
+    // Presence is rendered from the server's field, per seat, in words.
+    expect(screen.getByTestId('online-presence-account-1')).toHaveTextContent('online')
+    expect(screen.getByTestId('online-presence-account-2')).toHaveTextContent('offline')
+
+    // The host sees one Remove button — on the other seat, never on their own.
+    const remove = screen.getByRole('button', { name: 'Remove Dara from the room' })
+    expect(screen.queryByRole('button', { name: 'Remove Reem from the room' })).toBeNull()
+
+    await user.click(remove)
+
+    await waitFor(() => expect(removeMember).toHaveBeenCalledTimes(1))
+    expect(removeMember).toHaveBeenCalledWith('http://localhost:8080', expect.anything(), 'K7QM2X', 'account-2')
+    // The screen renders what the server returned, not a locally spliced list.
+    await waitFor(() => expect(useOnline.getState().members.map((member) => member.accountId)).toEqual(['account-1']))
+  })
+
+  it('shows why a removal was refused, and keeps the seat', async () => {
+    const user = userEvent.setup()
+    removeMember.mockRejectedValue(
+      Object.assign(new Error('Only the host can remove a player.'), {
+        name: 'OnlineRefusal',
+        code: 'ROOM_FORBIDDEN',
+        status: 403,
+      }),
+    )
+    renderScreen()
+
+    await user.click(screen.getByRole('button', { name: 'Open a room' }))
+    await screen.findByTestId('online-room-code')
+
+    await user.click(screen.getByRole('button', { name: 'Remove Dara from the room' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Only the host can remove a player.')
+    // Nothing is removed locally: the table is the server's answer, and the server said no.
+    expect(useOnline.getState().members.map((member) => member.accountId)).toEqual(['account-1', 'account-2'])
   })
 })

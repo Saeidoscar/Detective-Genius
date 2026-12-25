@@ -1125,5 +1125,9 @@
   "online_ready": "آماده",
   "online_not_ready": "آماده نیست",
   "online_owner_hint": "وقتی همه سر میز آمدند شروع کن. قانون‌ها را سرور می‌خواند و اگر نپذیرد دلیلش را می‌گوید.",
-  "online_leave": "خروج از اتاق"
+  "online_leave": "خروج از اتاق",
+  "online_connected": "متصل",
+  "online_offline": "قطع",
+  "online_remove": "حذف",
+  "online_remove_aria": "حذف {{nickname}} از اتاق"
 }

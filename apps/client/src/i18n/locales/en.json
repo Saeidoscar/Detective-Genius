@@ -1125,5 +1125,9 @@
   "online_ready": "ready",
   "online_not_ready": "not ready",
   "online_owner_hint": "Start once everyone is at the table. The server reads the rules and says why if it refuses.",
-  "online_leave": "Leave the room"
+  "online_leave": "Leave the room",
+  "online_connected": "online",
+  "online_offline": "offline",
+  "online_remove": "Remove",
+  "online_remove_aria": "Remove {{nickname}} from the room"
 }

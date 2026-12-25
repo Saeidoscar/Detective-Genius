@@ -6,6 +6,7 @@ import {
   joinRoom,
   readRoom,
   refreshSession,
+  removeMember,
   setReady,
   signInGuest,
   socketUrl,
@@ -470,8 +471,22 @@ describe('the room routes', () => {
   const wireRoom = {
     room: { code: 'K7QM2X', status: 'WAITING', visibility: 'CODE', capacity: 6, protocolVersion: 1 },
     members: [
-      { accountId: 'account-1', nickname: 'Reem', role: 'OWNER', ready: false, joinedAt: '2026-12-24T18:00:00Z' },
-      { accountId: 'account-2', nickname: 'Dara', role: 'PLAYER', ready: true, joinedAt: '2026-12-24T18:01:00Z' },
+      {
+        accountId: 'account-1',
+        nickname: 'Reem',
+        role: 'OWNER',
+        ready: false,
+        joinedAt: '2026-12-24T18:00:00Z',
+        isConnected: true,
+      },
+      {
+        accountId: 'account-2',
+        nickname: 'Dara',
+        role: 'PLAYER',
+        ready: true,
+        joinedAt: '2026-12-24T18:01:00Z',
+        isConnected: false,
+      },
       { accountId: null, nickname: 'ghost' },
     ],
   }
@@ -505,6 +520,39 @@ describe('the room routes', () => {
     expect(joined.code).toBe('K7QM2X')
     expect(read.members[0]?.role).toBe('OWNER')
     expect(ready.members[1]?.ready).toBe(true)
+    // Presence is the server's answer, read as it arrives and never inferred here.
+    expect(read.members.map((member) => member.isConnected)).toEqual([true, false])
+  })
+
+  it("removes a player on the host's behalf, and refuses to pretend it worked", async () => {
+    const { impl, calls } = fakeFetch([
+      () => json(wireRoom),
+      () =>
+        json(
+          { error: { code: 'ROOM_FORBIDDEN', message: 'Only the host can remove a player.' } },
+          403,
+        ),
+    ])
+    const session = credentials()
+
+    const after = await removeMember('http://localhost:8080', session, 'K7QM2X', 'account-2', {
+      fetchImpl: impl,
+    })
+
+    expect(calls.map((call) => `${call.init?.method} ${call.url}`)).toEqual([
+      'DELETE http://localhost:8080/api/v1/rooms/K7QM2X/members/account-2',
+    ])
+    expect((calls[0]?.init?.headers as Record<string, string>).Authorization).toBe('Bearer dga_token')
+    // A removal is not a ban: the server's room still names the seats that remain.
+    expect(after.members.map((member) => member.accountId)).toEqual(['account-1', 'account-2'])
+
+    // A player who tries it gets the server's own sentence, in its own words.
+    const refusal = await removeMember('http://localhost:8080', session, 'K7QM2X', 'account-1', {
+      fetchImpl: impl,
+    }).catch((error: unknown) => error)
+    expect(refusal).toBeInstanceOf(OnlineRefusal)
+    expect((refusal as OnlineRefusal).code).toBe('ROOM_FORBIDDEN')
+    expect((refusal as OnlineRefusal).message).toBe('Only the host can remove a player.')
   })
 
   it('starts the case and parses the first projection', async () => {
@@ -751,7 +799,10 @@ describe('the parsers, at their edges', () => {
 
     expect(room.status).toBe('')
     expect(room.capacity).toBe(0)
-    expect(room.members).toEqual([{ accountId: 'account-9', nickname: '', role: 'PLAYER', ready: false }])
+    // A server that predates presence says nothing, and "not connected" is the safe reading.
+    expect(room.members).toEqual([
+      { accountId: 'account-9', nickname: '', role: 'PLAYER', ready: false, isConnected: false },
+    ])
   })
 
   it('falls back to the view\'s own ids when the start body omits them', async () => {

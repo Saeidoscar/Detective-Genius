@@ -2,6 +2,8 @@ package com.detectivegenius.backend.realtime
 
 import com.detectivegenius.backend.match.MatchEvents
 import com.detectivegenius.backend.match.MatchUpdate
+import com.detectivegenius.backend.room.PresenceEndReason
+import com.detectivegenius.backend.room.RoomPresence
 import kotlinx.coroutines.channels.Channel
 import java.util.UUID
 
@@ -16,7 +18,7 @@ import java.util.UUID
  * The refresh channel is conflated on purpose: ten intents in a hundred milliseconds must produce
  * one push carrying the last state, not ten pushes carrying states nobody will ever see.
  */
-class MatchHub : MatchEvents {
+class MatchHub : MatchEvents, RoomPresence {
 
     /** One connection's subscription: the caller's seat, the match, and how to wake it. */
     class Subscription internal constructor(
@@ -28,6 +30,16 @@ class MatchHub : MatchEvents {
     ) {
         internal val refreshes = Channel<Unit>(Channel.CONFLATED)
         internal val chats = Channel<ChatMessage>(capacity = 32)
+
+        /**
+         * Set when the *server* ends this subscription (a kick, a ban, a room closing under it).
+         *
+         * Not conflated and capacity 1: the reason only has to arrive once, and a second end
+         * request for a subscription that is already going is not worth a second frame. The
+         * receiving loop sends `CLOSED` with it and closes the session, so a removed player finds
+         * out immediately instead of by reloading a screen that has gone stale.
+         */
+        internal val ended = Channel<PresenceEndReason>(capacity = 1)
     }
 
     private val lock = Any()
@@ -51,6 +63,7 @@ class MatchHub : MatchEvents {
         }
         subscription.refreshes.close()
         subscription.chats.close()
+        subscription.ended.close()
     }
 
     /** [MatchEvents] — a match moved; wake everyone who is watching it. */
@@ -70,6 +83,34 @@ class MatchHub : MatchEvents {
         }
     }
 
+    /**
+     * [RoomPresence] — is this account holding a socket on this match, right now, in this process?
+     *
+     * Deliberately the same registry the pushes come from, so "connected" and "receives pushes"
+     * can never be two different answers.
+     */
+    override fun isConnected(matchId: UUID, accountId: UUID): Boolean = synchronized(lock) {
+        byMatch[matchId]?.values?.any { it.accountId == accountId } == true
+    }
+
+    /**
+     * [RoomPresence] — end every socket this account holds on this match.
+     *
+     * The subscription is removed from the registry here rather than waiting for the socket's own
+     * cleanup, so presence goes false the instant the host acts, not when the close handshake
+     * finishes. The connection notices through [Subscription.ended] and reports why to the client.
+     */
+    override fun endFor(matchId: UUID, accountId: UUID, reason: PresenceEndReason): Int = synchronized(lock) {
+        val peers = byMatch[matchId] ?: return 0
+        val targets = peers.values.filter { it.accountId == accountId }
+        targets.forEach { subscription ->
+            subscription.ended.trySend(reason)
+            peers.remove(subscription.connectionId)
+        }
+        if (peers.isEmpty()) byMatch.remove(matchId)
+        targets.size
+    }
+
     /** How many connections are watching a match. Used by `/api/v1/meta` and by tests. */
     fun subscriberCount(matchId: UUID): Int = synchronized(lock) { byMatch[matchId]?.size ?: 0 }
 
@@ -86,6 +127,7 @@ class MatchHub : MatchEvents {
         everyone.forEach { subscription ->
             subscription.refreshes.close()
             subscription.chats.close()
+            subscription.ended.close()
         }
     }
 }

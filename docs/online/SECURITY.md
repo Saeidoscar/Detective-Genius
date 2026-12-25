@@ -136,8 +136,10 @@ unequal:
 Two consequences are enforced, not assumed: an unauthenticated connection is closed with reason
 `auth_required` after `authTimeout` (5 s), and a `SUBSCRIBE` runs the *same* membership check the HTTP
 read runs — the socket is not a way around a room's door. Every push re-checks membership, so a
-removed player stops receiving frames immediately rather than fading out (`ONL-13` covers what a
-disconnect should *mean*; this phase only guarantees that it is not a way to keep watching).
+removed player stops receiving frames immediately rather than fading out. Since Phase 8 a removal is
+also *announced*: the connection receives `CLOSED reason: removed` and is closed, so "removed" is a
+fact the client is told rather than a silence it has to interpret (`ONL-13`; what is left of that
+item is the per-process part, `ONL-15`).
 
 Per-connection limits (frame size, frame rate, chat rate) are in [`ONLINE_API.md`](ONLINE_API.md).
 They are in-process like every other limit here — `ONL-5` (#153) is the honest owner of that.
@@ -145,6 +147,40 @@ They are in-process like every other limit here — `ONL-5` (#153) is the honest
 Chat is **not** persisted and **not** logged: no table, no audit event, no log line, no frame
 dumped into an error message. It is table talk between the seats of one match, and a process
 restart loses it. That is a deliberate limit, not an accident of the schema.
+
+## Moderation: what a host can do, and what it is worth
+
+A room has one authority — its owner — and three actions, in ascending order of consequence:
+
+| Action | Route | Who is affected | Undone by |
+|---|---|---|---|
+| Remove (kick) | `DELETE …/members/{accountId}` | one seat, now; the player may rejoin | themselves, by joining |
+| Ban | `POST …/bans` | one seat now, and every future join by that account | the host, `DELETE …/bans/{accountId}` |
+| Close | `POST …/close` | the room and everyone in it | nothing; the code is dead |
+
+What this is **not**: there is no moderator, no account-wide ban, no mute and no report queue. A ban
+is scoped to the room it was made in and dies with that room, because the host of one game has
+authority over that game and nothing else. Inventing wider authority would need a review process,
+an appeal and somebody accountable for it — none of which a phase can conjure.
+
+The refusals are chosen so a ban cannot be used as a probe:
+
+- a banned account's join is `403 ROOM_BANNED` with the host's reason (they were already inside, so
+  hiding the room would only confuse the one person the answer is for);
+- an account that never joined that room is `404 ROOM_NOT_FOUND`, indistinguishable from a bad code
+  — so "does this account exist" and "is this room real" are not answerable through the ban routes;
+- a non-member is `404` on all three routes; a member who is not the host is `403 ROOM_FORBIDDEN`,
+  and bans are not listed to the table.
+
+The reason field is the one place a host writes free text. It is capped at 200 characters, shown only
+to the host (in the list) and to the banned player (in the refusal), and copied into the
+`room.member_banned` audit row — so when the room is deleted and its ban rows cascade away, the
+decision survives with the words that explain it. Ban and unban are `60/hour` per host, so an account
+cannot empty a room faster than people can join it.
+
+Presence (`isConnected`) is deliberately unauthenticated information about a member: it is shown to
+members of the same room, and it says only whether a socket is currently subscribed in this process.
+It is not a login indicator, and it must never be used for authorization.
 
 ## Input, output and SQL
 
@@ -193,7 +229,8 @@ restart loses it. That is a deliberate limit, not an accident of the schema.
 | Password/email accounts, account recovery, guest→account upgrade | after this milestone | The plan defers them explicitly (§5.2). |
 | Dependency and image scanning, secret rotation procedure | 9–10 | Container image does not exist yet. |
 | Backups and a restore test | 9 | Never claim durability without having restored one. |
-| WebSocket authentication and per-message limits | 6 | No socket exists yet. |
+| WebSocket authentication and per-message limits | 6 | Done in Phase 6 (`ONLINE_API.md`). |
+| A removed or banned player cannot keep watching, and is told why | 8 | `MatchSocketTest` — a kick, a ban and a leave each end the socket with their own reason. |
 
 ## Threat-model status (plan §10.4)
 

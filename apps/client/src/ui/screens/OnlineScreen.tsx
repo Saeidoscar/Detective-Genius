@@ -17,6 +17,12 @@ import { LanguageSwitch } from '../components/LanguageSwitch'
  *
  * Once the case starts, the socket takes over and the game screens render instead: this screen is
  * only the door.
+ *
+ * Since Phase 8 the door also shows presence per seat and lets the host remove a player. The
+ * button exists because the server said this seat is the owner, and what happens when it is pressed
+ * is the server's answer — including its refusal. There is no ban button here: a ban is the heavier
+ * act, it needs a reason, and it belongs to a moderation surface with room to explain it
+ * (`ONLINE_API.md` documents the routes; the screen that uses them is follow-up work).
  */
 export function OnlineScreen() {
   const { t } = useTranslation()
@@ -73,6 +79,29 @@ export function OnlineScreen() {
                 <span className="dg-muted">
                   {member.ready ? t('online_ready') : t('online_not_ready')}
                 </span>
+                {/*
+                 * Presence, as the server sees it: false before a match exists, because a poll is
+                 * not a connection. Rendered as text rather than a dot so a screen reader gets the
+                 * same information a sighted player does.
+                 */}
+                <span className="dg-muted" data-testid={`online-presence-${member.accountId}`}>
+                  {member.isConnected ? t('online_connected') : t('online_offline')}
+                </span>
+                {/*
+                 * The host's own button. Only shown for a seat the server described as OWNER —
+                 * an affordance taken from the server's data, not a rule computed here. A player
+                 * who somehow got this button would be refused by the server and see its sentence.
+                 */}
+                {online.isOwner && member.role !== 'OWNER' ? (
+                  <button
+                    type="button"
+                    className="dg-btn dg-btn--compact"
+                    aria-label={t('online_remove_aria', { nickname: member.nickname })}
+                    onClick={() => void online.remove(member.accountId)}
+                  >
+                    {t('online_remove')}
+                  </button>
+                ) : null}
               </li>
             ))}
           </ul>

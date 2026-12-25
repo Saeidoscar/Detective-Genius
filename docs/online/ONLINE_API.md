@@ -171,12 +171,23 @@ expired are not listed — this is a resume list, not history.
 
 The room and its members. Members only.
 
+Every member carries `isConnected`, and it is always present so a client can render "offline" from
+the value rather than from a missing key. It is **presence, not a claim about being online**: true
+means this account holds a socket subscribed to this room's *current match* in the process answering
+the request. A waiting room has no match, so it reports `false` for everybody — a poll is not
+presence. Multi-instance presence is `ONL-15`; a resume offer after a reload is `ONL-17`.
+
 ### `POST /api/v1/rooms/{code}/join`
 
 Joins, or re-joins if this account already holds a seat (the same seat, not a second
 one — re-joining is how a client recovers from a dropped connection). `200` with the
 room view. Joining a full room, a closed room or an expired room is `409`; the room in
 the message says which.
+
+If the host has **banned** this account from this room, the answer is `403 ROOM_BANNED` and the
+message carries the host's reason, if they wrote one. It is checked before the seat (a banned player
+is never also a member) and inside the room's row lock, so a ban and a join cannot cross. A stranger
+still gets `ROOM_NOT_FOUND`, which is what keeps "banned" from being a way to probe rooms.
 
 Not a queue: if the room is full the answer is "full", not "wait".
 
@@ -206,9 +217,52 @@ so a restart keeps it and the host's screen still shows who is ready.
 ### `DELETE /api/v1/rooms/{code}/members/{accountId}`
 
 Owner only. `200` with the room view; the removed seat is marked left and the capacity
-frees up. Being removed is **not** a ban — the player can rejoin, which is the
-behaviour a game between friends wants and the reason there is no ban list until
-Phase 8's moderation work.
+frees up. Being removed is **not** a ban — the player can rejoin, which is the behaviour a game
+between friends wants when somebody taps the wrong row.
+
+What a removal *does* do since Phase 8 is end that player's socket: the connection receives
+`CLOSED` with `reason: "removed"` and is closed, so a kicked screen stops showing a room its owner
+has been thrown out of instead of leaving it stale until a reload.
+
+### `POST /api/v1/rooms/{code}/bans`
+
+```json
+{ "accountId": "…", "reason": "posting spoilers" }
+```
+
+Owner only. `200` with the room view. A ban is a different object from a removal: it frees the seat,
+ends the player's socket (`CLOSED reason: "banned"`), and refuses the **next join** with
+`403 ROOM_BANNED` until it is lifted. `reason` is optional and at most 200 characters — it is shown
+to the host in the ban list and to the player in the refusal.
+
+The target must be somebody who was in this room: an account id that never joined answers the room's
+own `404 ROOM_NOT_FOUND`, so the endpoint cannot be used to ask whether an account exists or to
+pre-ban a guessed id. Banning twice is `400 INVALID_ROOM` rather than a second row; banning yourself
+is `400 INVALID_ROOM` (that is closing the room). Bucket: `room.ban`, 60/hour per host.
+
+A ban is **room-scoped** and dies with the room. There is no account-wide ban list, because there is
+no moderator: the host of one room is not an authority over an account anywhere else, and a global
+list would be a review process nobody has. The room itself is the lifetime — no `expires_at`,
+`ON DELETE CASCADE`.
+
+### `GET /api/v1/rooms/{code}/bans`
+
+Owner only, `200`:
+
+```json
+{ "bans": [ { "accountId": "…", "nickname": "Reem", "bannedByAccountId": "…",
+              "reason": "posting spoilers", "createdAt": "…" } ] }
+```
+
+Newest first. `nickname` is `null` if the account no longer has a profile; it is read from the
+profile, never invented. Non-members get `404 ROOM_NOT_FOUND`, members who are not the host get
+`403 ROOM_FORBIDDEN` — bans are the host's business, not the table's.
+
+### `DELETE /api/v1/rooms/{code}/bans/{accountId}`
+
+Owner only. `200` with the room view; the player may join again. A ban that is not there is `409
+ROOM_NOT_BANNED`, not a silent success: lifting a ban is an action somebody meant to take, and
+"already not banned" is the answer they need.
 
 ### Expiry
 
@@ -379,7 +433,7 @@ Server → client:
 | `CHAT` | `playerId`, `nickname`, `text`, `at` |
 | `PONG` | answer to `PING` |
 | `ERROR` | `code`, `message`, optionally `matchId`; the connection stays open unless the limit that produced it says otherwise |
-| `CLOSED` | the subscription or the connection is ending: `reason` — `match_over` (the final `STATE` carries `finished: true`), `subscription_ended`, `auth_required`, `auth_failed`, `rate_limited`, `FRAME_TOO_LARGE` |
+| `CLOSED` | the subscription or the connection is ending: `reason` — `match_over` (the final `STATE` carries `finished: true`), `subscription_ended`, `auth_required`, `auth_failed`, `rate_limited`, `FRAME_TOO_LARGE`, and the three the room sends: `removed` (the host kicked you), `banned` (the host banned you), `left` (you left) |
 
 **Read the reason from `CLOSED`, not from the close code.** A WebSocket close code is best-effort by
 specification: a proxy may drop it, and a session that ends abruptly carries none. The `CLOSED` frame
@@ -400,6 +454,10 @@ who sends an `INTENT` receives both the direct reply and the hub's publish for t
 | Frames per connection | 120 per 10 s | `ERROR RATE_LIMITED` + `CLOSED rate_limited`, then close `1013` |
 | Chat | 10 lines per 10 s, ≤ 200 chars | `ERROR RATE_LIMITED` (chat only) / `ERROR INVALID_CHAT` |
 | One match per connection | — | `ERROR ALREADY_SUBSCRIBED` |
+
+The three room reasons are **terminal**: one of them may be retried by asking the host, the other
+two are exactly the answer a retry would get again. A client must not reconnect silently on
+`removed`, `banned` or `left` — it should show what happened and go back to the lobby.
 
 A `rate_limited` close is a reconnect-and-slow-down, not a ban: the budget is a fixed window per
 account, like every other limit in this backend (`Retry-After` semantics do not exist on a frame, so
@@ -437,6 +495,8 @@ mid-restore gets the same refusal the HTTP read would give.
 | `ROOM_FULL` | 409 | Every seat is taken |
 | `ROOM_NOT_ACTIVE` | 409 | The room is closed or expired |
 | `ROOM_FORBIDDEN` | 403 | Members only, or owner only |
+| `ROOM_BANNED` | 403 | The host banned this account from this room; the message carries their reason |
+| `ROOM_NOT_BANNED` | 409 | Lifting a ban that is not there |
 | `TOO_MANY_ROOMS` | 409 | The per-account owned/joined ceiling |
 | `INVALID_ROOM` | 400 | A room field failed its rule (capacity outside 4–20, malformed body) |
 | `UNSUPPORTED` | 400 | A documented field the phase does not implement, e.g. `PUBLIC` |
@@ -465,6 +525,7 @@ revoked, this account vs another — is deliberately indistinguishable.
 | Room creation | account id | 10/hour | `RATE_LIMIT_ROOM_CREATE_PER_HOUR` |
 | Room joins | account id | 30/minute | `RATE_LIMIT_ROOM_JOIN_PER_MINUTE` |
 | Room joins | client address | 60/minute (2× the account bucket) | derived from the above |
+| Bans | host account | 60/hour | `RoomPolicy.bansPerHour` (a field, not yet an env var) |
 
 Fixed windows, in process, one instance. A boundary can let `2 × limit` through; that
 is enough for abuse control and is written down rather than papered over. Multi-instance

@@ -7,6 +7,7 @@ import {
   createRoom as createRoomRequest,
   joinRoom as joinRoomRequest,
   readRoom as readRoomRequest,
+  removeMember as removeMemberRequest,
   setReady as setReadyRequest,
   signInGuest,
   startMatch as startMatchRequest,
@@ -51,6 +52,12 @@ export interface OnlineState {
   createRoom: (address: string, nickname: string) => Promise<boolean>
   joinRoom: (address: string, nickname: string, code: string) => Promise<boolean>
   toggleReady: () => Promise<void>
+  /**
+   * The host removes a player. The server is the authority: it refuses a player who tried this,
+   * and its sentence is what the store shows. A removal is not a ban — the seat frees up and the
+   * player may rejoin.
+   */
+  remove: (accountId: string) => Promise<void>
   start: () => Promise<boolean>
   leave: () => void
   setError: (error: string | null) => void
@@ -154,6 +161,16 @@ export const useOnline = create<OnlineState>()((set, get) => {
       try {
         const room = await setReadyRequest(address, credentials, code, !(own?.ready ?? false))
         applyRoom(room)
+      } catch (error) {
+        set({ error: describe(error) })
+      }
+    },
+
+    remove: async (accountId) => {
+      const { address, credentials, code } = get()
+      if (credentials === null || code === null) return
+      try {
+        applyRoom(await removeMemberRequest(address, credentials, code, accountId))
       } catch (error) {
         set({ error: describe(error) })
       }

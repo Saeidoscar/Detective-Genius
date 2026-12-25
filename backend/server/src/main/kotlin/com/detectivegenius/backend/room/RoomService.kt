@@ -20,6 +20,8 @@ object RoomAuditEvents {
     const val ROOM_LEFT = "room.left"
     const val ROOM_CANCELLED = "room.cancelled"
     const val ROOM_MEMBER_REMOVED = "room.member_removed"
+    const val ROOM_MEMBER_BANNED = "room.member_banned"
+    const val ROOM_MEMBER_UNBANNED = "room.member_unbanned"
 }
 
 /**
@@ -48,6 +50,12 @@ class RoomService(
     private val repository: RoomRepository = RoomRepository(),
     private val audit: AuditLog = AuditLog(),
     private val protocolVersion: Int = 1,
+    /**
+     * Where a live socket is, if this process has one. `null` in tests that never open a socket,
+     * and in that case nobody is reported connected and a removal has no socket to close — both
+     * honest answers rather than a lie about presence.
+     */
+    private val presence: RoomPresence? = null,
 ) {
 
     suspend fun create(
@@ -121,6 +129,13 @@ class RoomService(
 
         database.inTransaction { connection ->
             val room = repository.lockRoomByCode(connection, code) ?: throw RoomFailure.notFound()
+
+            // A ban is checked before the seat, and inside the lock: a room owner banning somebody
+            // and that somebody joining are two transactions on one row, so they cannot cross.
+            repository.findByAccount(connection, room.id, caller.account.id)?.let { ban ->
+                throw RoomFailure.banned(ban.reason)
+            }
+
             val existing = repository.findMember(connection, room.id, caller.account.id)
 
             // Re-joining is not an error: a player who dropped out of the tab, or tapped
@@ -199,13 +214,16 @@ class RoomService(
         val now = clock.instant()
         sweepExpired(now)
 
-        database.inTransaction { connection ->
+        val ended = database.inTransaction { connection ->
             val room = repository.lockRoomByCode(connection, code) ?: throw RoomFailure.notFound()
             val member = repository.findMember(connection, room.id, caller.account.id)
             if (member == null || !member.present) throw RoomFailure.notFound()
 
             if (member.role == RoomRole.OWNER) {
                 closeRoom(connection, room, RoomStatus.CANCELLED, RoomAuditEvents.ROOM_CANCELLED, requestId, now)
+                // Closing empties the room; every seat's socket ends through the room's death
+                // (the next projection is a 404), not through one player's removal.
+                null
             } else {
                 repository.markMemberLeft(connection, room.id, caller.account.id, now)
                 repository.touchRoom(connection, room.id, now)
@@ -217,8 +235,12 @@ class RoomService(
                     metadata = mapOf("code" to room.code),
                     now = now,
                 )
+                room.currentMatchId
             }
         }
+        // Outside the transaction: a socket is ended only for a change that actually committed.
+        ended?.let { matchId -> presence?.endFor(matchId, caller.account.id, PresenceEndReason.LEFT) }
+        Unit
     }
 
     suspend fun cancel(caller: AuthenticatedSession, rawCode: String, requestId: String?): Unit = io {
@@ -261,7 +283,14 @@ class RoomService(
         }
     }
 
-    /** The host removes somebody. The removed player may rejoin: this is not a ban. */
+    /**
+     * The host removes somebody. The removed player may rejoin: this is not a ban.
+     *
+     * What it *does* do is end their socket. Before Phase 8 a kicked player's connection stayed
+     * open and went stale — the hub had no reason to push, so the screen kept showing a room the
+     * player was no longer in until they reloaded. The socket is the seat here, so it closes with
+     * it, with a `CLOSED` frame that says why.
+     */
     suspend fun removeMember(
         caller: AuthenticatedSession,
         rawCode: String,
@@ -272,7 +301,7 @@ class RoomService(
         val now = clock.instant()
         sweepExpired(now)
 
-        database.inTransaction { connection ->
+        val (view, matchId) = database.inTransaction { connection ->
             val room = repository.lockRoomByCode(connection, code) ?: throw RoomFailure.notFound()
             val callerMember = repository.findMember(connection, room.id, caller.account.id)
             if (callerMember == null || !callerMember.present) throw RoomFailure.notFound()
@@ -292,7 +321,125 @@ class RoomService(
                 metadata = mapOf("code" to room.code, "target" to targetAccountId.toString()),
                 now = now,
             )
+            val refreshed = repository.findRoomById(connection, room.id) ?: room
+            viewOf(connection, refreshed) to refreshed.currentMatchId
+        }
+        matchId?.let { presence?.endFor(it, targetAccountId, PresenceEndReason.REMOVED) }
+        view
+    }
+
+    /**
+     * The host bans somebody: they lose the seat, lose the socket, and are refused the next join.
+     *
+     * Why a ban needs a member row: a host can only act on somebody who was in the room. Refusing
+     * a stranger's id with the same 404 the room gives for "not yours" means the endpoint cannot
+     * be used to ask whether an account exists, or to pre-ban a guessed id into a room.
+     */
+    suspend fun banMember(
+        caller: AuthenticatedSession,
+        rawCode: String,
+        targetAccountId: UUID,
+        reason: String?,
+        requestId: String?,
+    ): RoomView = io {
+        val code = RoomCodes.normalize(rawCode) ?: throw RoomFailure.invalidCode()
+        val now = clock.instant()
+        sweepExpired(now)
+        requireQuota("room.ban", caller.account.id.toString(), policy.bansPerHour, Duration.ofHours(1))
+
+        val banReason = reason?.trim()?.takeIf { it.isNotEmpty() }
+        if (banReason != null && banReason.length > MAX_BAN_REASON) {
+            throw RoomFailure.invalid("A ban reason is at most $MAX_BAN_REASON characters.")
+        }
+
+        val (view, matchId) = database.inTransaction { connection ->
+            val room = repository.lockRoomByCode(connection, code) ?: throw RoomFailure.notFound()
+            val callerMember = repository.findMember(connection, room.id, caller.account.id)
+            if (callerMember == null || !callerMember.present) throw RoomFailure.notFound()
+            if (callerMember.role != RoomRole.OWNER) throw RoomFailure.forbidden("Only the host can ban a player.")
+            if (targetAccountId == caller.account.id) throw RoomFailure.invalid("Use leave or close to remove yourself.")
+
+            val target = repository.findMember(connection, room.id, targetAccountId)
+            if (target == null) throw RoomFailure.notFound()
+            if (repository.findByAccount(connection, room.id, targetAccountId) != null) {
+                throw RoomFailure.invalid("That player is already banned from this room.")
+            }
+
+            // The seat goes first, so the ban and the membership never disagree: a banned player
+            // is never also a seated player.
+            if (target.present) repository.markMemberLeft(connection, room.id, targetAccountId, now)
+            repository.insertBan(
+                connection,
+                RoomBanRecord(
+                    roomId = room.id,
+                    accountId = targetAccountId,
+                    bannedByAccountId = caller.account.id,
+                    reason = banReason,
+                    createdAt = now,
+                ),
+            )
+            repository.touchRoom(connection, room.id, now)
+            audit.record(
+                connection = connection,
+                accountId = caller.account.id,
+                eventType = RoomAuditEvents.ROOM_MEMBER_BANNED,
+                requestId = requestId,
+                metadata = mapOf(
+                    "code" to room.code,
+                    "target" to targetAccountId.toString(),
+                    // The reason is the host's sentence about a player, not about a data subject:
+                    // it is short, and the audit row is the only place it survives a room's death.
+                    "reason" to banReason,
+                ),
+                now = now,
+            )
+            val refreshed = repository.findRoomById(connection, room.id) ?: room
+            viewOf(connection, refreshed) to refreshed.currentMatchId
+        }
+        matchId?.let { presence?.endFor(it, targetAccountId, PresenceEndReason.BANNED) }
+        view
+    }
+
+    /** Undoing a ban. Idempotence would hide a typo, so a ban that is not there is a 409. */
+    suspend fun unbanMember(
+        caller: AuthenticatedSession,
+        rawCode: String,
+        targetAccountId: UUID,
+        requestId: String?,
+    ): RoomView = io {
+        val code = RoomCodes.normalize(rawCode) ?: throw RoomFailure.invalidCode()
+        val now = clock.instant()
+        sweepExpired(now)
+
+        database.inTransaction { connection ->
+            val room = repository.lockRoomByCode(connection, code) ?: throw RoomFailure.notFound()
+            val callerMember = repository.findMember(connection, room.id, caller.account.id)
+            if (callerMember == null || !callerMember.present) throw RoomFailure.notFound()
+            if (callerMember.role != RoomRole.OWNER) throw RoomFailure.forbidden("Only the host can lift a ban.")
+
+            if (!repository.deleteBan(connection, room.id, targetAccountId)) throw RoomFailure.notBanned()
+            repository.touchRoom(connection, room.id, now)
+            audit.record(
+                connection = connection,
+                accountId = caller.account.id,
+                eventType = RoomAuditEvents.ROOM_MEMBER_UNBANNED,
+                requestId = requestId,
+                metadata = mapOf("code" to room.code, "target" to targetAccountId.toString()),
+                now = now,
+            )
             viewOf(connection, repository.findRoomById(connection, room.id) ?: room)
+        }
+    }
+
+    /** The host reads the ban list. Not a member-facing view: bans are the host's business. */
+    suspend fun bans(caller: AuthenticatedSession, rawCode: String): List<RoomBanView> = io {
+        val code = RoomCodes.normalize(rawCode) ?: throw RoomFailure.invalidCode()
+        database.withConnection { connection ->
+            val room = repository.findRoomByCode(connection, code) ?: throw RoomFailure.notFound()
+            val callerMember = repository.findMember(connection, room.id, caller.account.id)
+            if (callerMember == null || !callerMember.present) throw RoomFailure.notFound()
+            if (callerMember.role != RoomRole.OWNER) throw RoomFailure.forbidden("Only the host can read the ban list.")
+            repository.bansOf(connection, room.id)
         }
     }
 
@@ -324,8 +471,24 @@ class RoomService(
         )
     }
 
-    private fun viewOf(connection: Connection, room: RoomRecord): RoomView =
-        RoomView(room = room, members = repository.membersOf(connection, room.id))
+    /**
+     * The room as members see it, with presence filled in from the socket registry.
+     *
+     * Presence is asked per member and only for a room that has a match: before `start` there is
+     * no socket to hold, so a waiting room reports every seat as not connected instead of making
+     * polling look like presence.
+     */
+    private fun viewOf(connection: Connection, room: RoomRecord): RoomView {
+        val matchId = room.currentMatchId
+        val members = repository.membersOf(connection, room.id).map { member ->
+            if (matchId == null) {
+                member
+            } else {
+                member.copy(isConnected = presence?.isConnected(matchId, member.accountId) == true)
+            }
+        }
+        return RoomView(room = room, members = members)
+    }
 
     /**
      * Six characters from 729 million is already unlikely to collide, but "unlikely" is not
@@ -376,6 +539,7 @@ class RoomService(
 
     private companion object {
         const val MAX_CODE_ATTEMPTS = 8
+        const val MAX_BAN_REASON = 200
         const val UNIQUE_VIOLATION = "23505"
     }
 }
