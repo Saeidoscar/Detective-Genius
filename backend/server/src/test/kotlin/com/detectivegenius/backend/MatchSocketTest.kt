@@ -41,6 +41,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.util.UUID
 import kotlin.test.Test
@@ -58,6 +59,9 @@ import kotlin.test.assertTrue
  * hit is a limit that was tested here.
  */
 class MatchSocketTest {
+
+    /** How long any single frame is worth waiting for. Five seconds is a lifetime on localhost. */
+    private val FRAME_WAIT_MS = 5_000L
 
     /**
      * One app's worth of wiring, held by the test so it can also drive the service directly.
@@ -190,8 +194,15 @@ class MatchSocketTest {
 
     private suspend fun DefaultClientWebSocketSession.sendFrame(body: String) = send(Frame.Text(body))
 
+    /**
+     * The next frame, or null when the connection is gone — never a forever-wait.
+     *
+     * The timeout is the point: a socket test that expects a frame which never arrives would
+     * otherwise hang until CI's job timeout, which is a 40-minute way of saying "no CLOSED frame".
+     * With it, silence becomes an assertion failure that names the frames that *did* arrive.
+     */
     private suspend fun DefaultClientWebSocketSession.nextFrame(): JsonObject? {
-        val frame = incoming.receiveCatching().getOrNull() ?: return null
+        val frame = withTimeoutOrNull(FRAME_WAIT_MS) { incoming.receiveCatching() }?.getOrNull() ?: return null
         return (frame as? Frame.Text)?.let { json(it.readText()) }
     }
 
@@ -216,8 +227,9 @@ class MatchSocketTest {
     private suspend fun DefaultClientWebSocketSession.awaitGone(where: String) {
         var guard = 0
         while (guard++ < 20) {
-            val frame = incoming.receiveCatching().getOrNull() ?: return
-            if (frame is Frame.Close) return
+            val frame = withTimeoutOrNull(FRAME_WAIT_MS) { incoming.receiveCatching() }
+                ?: throw AssertionError("$where: the socket was still open ${FRAME_WAIT_MS}ms later")
+            if (frame.isClosed || frame.getOrNull() is Frame.Close) return
         }
         throw AssertionError("$where: the socket was still open after 20 frames")
     }
