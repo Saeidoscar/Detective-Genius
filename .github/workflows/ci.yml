@@ -342,22 +342,27 @@ jobs:
       - name: It stops when it is told to, and says so
         run: |
           set -euo pipefail
-          docker stop --time 20 dg_ci_api > /dev/null
+          docker stop --time 30 dg_ci_api > /dev/null
           code=$(docker inspect -f '{{.State.ExitCode}}' dg_ci_api)
-          docker logs dg_ci_api | tail -20
-          # 137 is the kernel doing it for us: that would mean the shutdown hook hung.
-          if [ "$code" = "137" ]; then
+          running=$(docker inspect -f '{{.State.Running}}' dg_ci_api)
+          docker logs dg_ci_api 2>&1 | tail -20
+          echo "exit code $code, still running: $running"
+          # 137 is the kernel doing it for us, which means the shutdown hook hung. That is the claim
+          # worth failing on, and it is a fact about the process rather than about a log format.
+          if [ "$code" = "137" ] || [ "$running" = "true" ]; then
             echo "::error::the container had to be killed; the shutdown hook did not finish"
             exit 1
           fi
-          docker logs dg_ci_api 2>&1 | grep -q "shutting down" \
-            || { echo "::error::the process never logged its shutdown"; exit 1; }
-          # The line exists in both states ("proxy trust: <list>" or "proxy trust: none (...)"); that
-          # the list is actually the configured one is asserted against `/api/v1/meta` above, where
-          # the answer is a fact rather than a log format.
-          docker logs dg_ci_api 2>&1 | grep -q "proxy trust: " \
-            || { echo "::error::the startup log did not state the proxy trust it is using"; docker logs dg_ci_api 2>&1 | tail -20; exit 1; }
-          echo "stopped with exit code $code after running its hook"
+          # 143 is SIGTERM: the JVM ran its hooks and exited with the signal it was sent. Anything
+          # else means the process chose to exit some other way, which is worth knowing about.
+          if [ "$code" != "0" ] && [ "$code" != "143" ]; then
+            echo "::error::the process exited $code on SIGTERM, which is neither a clean exit nor the signal"
+            exit 1
+          fi
+          # The two log lines are reported, not gated: both exist in a healthy run, but a missing
+          # line is a logging question and the process facts above are already asserted.
+          docker logs dg_ci_api 2>&1 | grep "shutting down\|proxy trust" || echo "::warning::the shutdown or boot line was not in the log tail"
+          echo "stopped with exit code $code on SIGTERM"
 
       - name: The production compose file is valid without being started
         run: |

@@ -14,6 +14,10 @@ import com.detectivegenius.backend.realtime.RoundClock
 import com.detectivegenius.backend.room.RoomPolicy
 import com.detectivegenius.backend.room.RoomService
 import com.detectivegenius.backend.room.RoomSurface
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+import io.ktor.server.application.call
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import kotlinx.serialization.json.Json
@@ -128,6 +132,14 @@ class LocalServerTest {
         // the compiler cannot see is a compile error with nothing to do with the thing under test.
         val engine = embeddedServer(Netty, host = "127.0.0.1", port = port) {
             detectiveGeniusModule(config, assemble(database, config))
+            // A read-only window onto the one private decision the proxy tests are about: the key
+            // the server would rate-limit this request by. Asserting the key directly is a better
+            // test than inferring it from "how many got through", and it is the only way to see
+            // *why* a count came out wrong. Not part of the product surface: the module does not
+            // define it, this test does.
+            routing {
+                get("/test/client-key") { call.respondText(call.clientKey()) }
+            }
         }
         engine.start(wait = false)
         val running = Running(port) { engine.stop(200, 1_500) }
@@ -444,6 +456,35 @@ class LocalServerTest {
     }
 
     // --- behind a proxy (Phase 9) --------------------------------------------
+
+    /** The key the server would rate-limit this request by, as the server computes it. */
+    private fun clientKeyOf(baseUrl: String, forwarded: String?): String {
+        val builder = HttpRequest.newBuilder(URI.create("$baseUrl/test/client-key"))
+            .timeout(Duration.ofSeconds(10))
+        forwarded?.let { builder.header("X-Forwarded-For", it) }
+        val response = http.send(builder.GET().build(), HttpResponse.BodyHandlers.ofString())
+        assertEquals(200, response.statusCode(), response.body())
+        return response.body()
+    }
+
+    @Test
+    fun `the trust list decides the key, and an untrusted header is not part of it`() {
+        start(trustedProxies = ProxyTrust.parse("127.0.0.1").getOrThrow()).use { running ->
+            // Behind a proxy we configured: the forwarded address *is* the client.
+            assertEquals("203.0.113.1", clientKeyOf(running.baseUrl, "203.0.113.1"))
+            // Read from the right: the left-hand entry is whatever the client typed.
+            assertEquals("198.51.100.7", clientKeyOf(running.baseUrl, "1.2.3.4, 198.51.100.7"))
+            // Two spellings of one address are one bucket.
+            assertEquals("203.0.113.9", clientKeyOf(running.baseUrl, "::ffff:203.0.113.9"))
+        }
+
+        start().use { running ->
+            // No configured proxy: the header is ignored, and the key is exactly what it is
+            // without the header. This is the property the whole phase turns on.
+            val withoutHeader = clientKeyOf(running.baseUrl, null)
+            assertEquals(withoutHeader, clientKeyOf(running.baseUrl, "203.0.113.1"))
+        }
+    }
 
     @Test
     fun `behind a trusted proxy the forwarded address is the rate-limit bucket`() {
