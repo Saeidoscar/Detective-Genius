@@ -64,8 +64,8 @@ which now pins `resumeGrace = ZERO` and says why.
 |---|---|---|
 | `ONL-15` | A socket on one process never hears about a match on another. | One laptop is one process. The fix is a shared hub (Postgres `LISTEN/NOTIFY` or a broker), which is a design decision with an operational cost, not a patch. |
 | `ONL-5` | Every rate limit is per process. | Same reason: the honest fix is shared state. With one instance the limits are correct. |
-| `ONL-13` | Presence: `isConnected` is computed per read from the hub, but a host's removal does not close the removed player's socket. | The next increment after this one; it needs the socket registry to expose "close this account's sockets on this match", which `MatchHub` is close to already. |
 | `ONL-14` | Chat has one audience: the whole table. | Private channels need an audience rule the engine does not have. Product work. |
+| `ONL-11` | A build-changing deploy ends every in-flight match. `MatchService` is constructed with `config.buildVersion` — the commit — and `SnapshotCodec.decode` demands the snapshot's `engineVersion` **equal** it. So every deploy is an eviction of every live table, and this change's warm-up will faithfully abandon each one with `snapshot_rejected`. | Left open deliberately: the gate is the only thing preventing a rules change from restoring state produced by different rules, and narrowing it to "same snapshot schema, same protocol version" is a compatibility policy someone has to own. On a laptop that updates weekly it is the most annoying open item, and it is the first thing to fix. |
 | `ONL-17` | A reload signs in again, and the web client keeps no rejoin offer. | Deliberate today: guest tokens never reach `localStorage` (they are 15-minute credentials for an unclaimed account), and a tab-scoped `sessionStorage` store is available but opt-in. Making a reload resume a match is a client change with a security argument attached, and it deserves its own change. |
 | `ONL-18` | A single-label peer name is resolved (once, cached) when the engine reports a name instead of an address. | The narrow price of `ONL-6` being fixed at all; documented, not hidden. |
 | `V-7` | This deployment has never served a real domain. | Owner action: DNS. |
@@ -74,6 +74,11 @@ which now pins `resumeGrace = ZERO` and says why.
 
 Two register items are **stale and should be re-filed rather than trusted**:
 
+- **`ONL-13` — "Presence is not modelled: isConnected is never updated, and a kick does not close a socket".**
+  False as written, since Phase 8. `RoomService.viewOf` asks `MatchHub.isConnected` per member, on
+  every read, and only for a room that has a match; removal, a ban and leaving all call
+  `presence.endFor(matchId, accountId, reason)`. What is genuinely left of that item is the
+  per-process part — presence is one process's memory — which is `ONL-15`, not a separate defect.
 - **`ONL-1` — "No client talks to the online API".** False as written. `apps/client/src/transport/onlineApi.ts`
   speaks all of it (HTTP + the socket, with `online-api.test.ts` behind it), and `state/online.ts`
   plus `ui/screens/OnlineScreen.tsx` give it a lobby that signs in, creates, joins, readies and
@@ -101,9 +106,10 @@ In the order that makes a failure cheap to find:
 
 ## 7. If there is a Phase 10, this is what it is
 
-Not a phase of features: the two things this audit leaves are **one client that can sit at an online
-table** (`ONL-1`'s narrower claim, plus `ONL-17`'s resume) and **more than one process** (`ONL-5`,
-`ONL-15`, and the presence work in `ONL-13`). The first is small and product-shaped; the second is a
-design decision nobody has made yet, and one laptop does not need it.
+Not a phase of features: the three things this audit leaves are **one client that can sit at an
+online table** (`ONL-1`'s narrower claim, plus `ONL-17`'s resume), **a resume that survives a deploy**
+(`ONL-11`: today every new build evicts every live table), and **more than one process** (`ONL-5`,
+`ONL-15`). The first is small and product-shaped; the second is a compatibility policy someone has to
+own; the third is a design decision nobody has made yet, and one laptop does not need it.
 
 That is a recommendation, not a commitment: phases are the owner's to declare.
