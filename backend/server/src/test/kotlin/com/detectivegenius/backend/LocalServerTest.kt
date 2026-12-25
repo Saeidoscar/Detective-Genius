@@ -14,39 +14,28 @@ import com.detectivegenius.backend.realtime.RoundClock
 import com.detectivegenius.backend.room.RoomPolicy
 import com.detectivegenius.backend.room.RoomService
 import com.detectivegenius.backend.room.RoomSurface
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
-import io.ktor.client.plugins.websocket.WebSockets
-import io.ktor.client.plugins.websocket.webSocket
-import io.ktor.client.request.get
-import io.ktor.client.request.header
-import io.ktor.client.request.options
-import io.ktor.client.request.patch
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.ContentType
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpMethod
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.contentType
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.ktor.server.netty.NettyApplicationEngine
-import io.ktor.websocket.Frame
-import io.ktor.websocket.readText
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.net.ServerSocket
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.net.http.WebSocket
+import java.time.Duration
+import java.util.concurrent.CompletionStage
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -58,10 +47,14 @@ import kotlin.test.assertTrue
  * laptop and the web client can reach it*. Three things only a real listener can show:
  *
  *  1. the configured port actually binds and answers HTTP on TCP;
- *  2. a browser origin gets a CORS answer it can act on, including the preflight the browser sends
+ *  2. a browser origin gets a CORS answer it can act on, including the preflight a browser sends
  *     before a `POST` with an `Authorization` header;
- *  3. the WebSocket **upgrade** completes over the network — `101` and a session — which is the part
- *     `testApplication` skips entirely.
+ *  3. the WebSocket **upgrade** completes over the network — `101`, a session, and frames — which is
+ *     the part `testApplication` skips entirely.
+ *
+ * The client here is the JDK's own (`java.net.http`), not a Ktor one: it adds no dependency to the
+ * build, and an HTTP stack that has nothing in common with the server under test is a slightly more
+ * honest witness than a sibling from the same library family.
  *
  * What it does not show: that `main()` assembled the same surfaces (that is `Main`, covered by the
  * production-startup step in CI and by the meta assertions here), or that the process survives a
@@ -72,12 +65,16 @@ class LocalServerTest {
     /** The origin the Vite dev server serves from, and the one `deploy/.env.example` documents. */
     private val browserOrigin = "http://localhost:5173"
 
+    private val http: HttpClient = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(10))
+        .build()
+
     /**
      * One process's worth of wiring, assembled the way `Main` assembles it.
      *
-     * Duplicated rather than shared with `main()` on purpose: a test that imported the
-     * production entry point would start a second copy of it inside the test JVM. Keeping the two
-     * side by side is the cost of `main()` staying a plain `fun main()`.
+     * Duplicated rather than shared with `main()` on purpose: a test that imported the production
+     * entry point would start a second copy of it inside the test JVM. Keeping the two side by side
+     * is the cost of `main()` staying a plain `fun main()`.
      */
     private fun assemble(database: Database, config: AppConfig): ServerDeps {
         val limiter = RateLimiter()
@@ -107,11 +104,11 @@ class LocalServerTest {
     }
 
     /**
-     * Starts a server on a free port and returns it with a client that can talk to it.
+     * Starts a server on a free port and returns it with the base URL to talk to it.
      *
-     * The port is taken by binding and releasing it rather than by asking Ktor what it settled
-     * on: `resolvedConnectors` is a suspend call on an engine that has to be running already, and
-     * a race for a port that nothing else on a CI runner wants is not a race worth the API.
+     * The port is taken by binding and releasing it rather than by asking Ktor what it settled on:
+     * `resolvedConnectors` is a suspend call on an engine that has to be running already, and a race
+     * for a port that nothing else on a CI runner wants is not a race worth the API.
      */
     private fun start(corsAllowedOrigins: List<String> = listOf(browserOrigin)): Running {
         val (database, databaseConfig) = TestDatabase.require()
@@ -122,120 +119,162 @@ class LocalServerTest {
                 detectiveGeniusModule(config, assemble(database, config))
             }
         engine.start(wait = false)
-        return Running(engine, port, HttpClient(OkHttp) { install(WebSockets) })
+        val running = Running(engine, port)
+        running.waitUntilUp()
+        return running
     }
 
     private class Running(
         private val engine: EmbeddedServer<NettyApplicationEngine, NettyApplicationEngine.Configuration>,
         val port: Int,
-        val client: HttpClient,
     ) : AutoCloseable {
         val baseUrl: String get() = "http://127.0.0.1:$port"
+        val socketUri: URI get() = URI.create("ws://127.0.0.1:$port/api/v1/ws")
+
+        /**
+         * Waits for the listener to answer, rather than assuming `start(wait = false)` has finished
+         * binding. It has usually finished; "usually" is what makes a suite flaky on a loaded
+         * runner, and a second of polling is cheaper than a mystery.
+         */
+        fun waitUntilUp() {
+            val deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos()
+            var last: Exception? = null
+            while (System.nanoTime() < deadline) {
+                try {
+                    val response = client.send(
+                        HttpRequest.newBuilder(URI.create("$baseUrl/health/live")).build(),
+                        HttpResponse.BodyHandlers.ofString(),
+                    )
+                    if (response.statusCode() == 200) return
+                } catch (e: Exception) {
+                    last = e
+                }
+                Thread.sleep(100)
+            }
+            throw AssertionError("the server never answered on $baseUrl", last)
+        }
+
+        private val client: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()
 
         override fun close() {
-            client.close()
             engine.stop(200, 1_500)
         }
     }
 
     // --- helpers mirroring what the web client sends --------------------------
 
-    private suspend fun HttpClient.guest(label: String): String {
-        val response = post("$base/api/v1/auth/guest") {
-            contentType(ContentType.Application.Json)
-            setBody("""{"deviceLabel":"$label","locale":"en"}""")
+    private fun request(url: String, method: String, body: String?, token: String?, origin: String?): HttpResponse<String> {
+        val builder = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10))
+        if (origin != null) builder.header("Origin", origin)
+        if (token != null) builder.header("Authorization", "Bearer $token")
+        when {
+            body != null -> builder.header("Content-Type", "application/json").method(method, HttpRequest.BodyPublishers.ofString(body))
+            method == "GET" -> builder.GET()
+            else -> builder.method(method, HttpRequest.BodyPublishers.noBody())
         }
-        assertEquals(HttpStatusCode.Created, response.status, response.bodyAsText())
-        return json(response.bodyAsText()).text("accessToken")
+        return http.send(builder.build(), HttpResponse.BodyHandlers.ofString())
     }
 
-    /**
-     * The base URL of the server this test booted.
-     *
-     * A field rather than a parameter so the helpers read like the HTTP calls they make; JUnit
-     * builds a fresh instance per test method, so two servers never share one.
-     */
-    private var base: String = ""
-
-    private suspend fun HttpClient.createRoom(token: String): String {
-        val response = post("$base/api/v1/rooms") {
-            header(HttpHeaders.Authorization, "Bearer $token")
-            contentType(ContentType.Application.Json)
-            setBody("{}")
-        }
-        assertEquals(HttpStatusCode.Created, response.status, response.bodyAsText())
-        return json(response.bodyAsText()).text("code")
+    private fun guest(baseUrl: String, label: String): String {
+        val response = request("$baseUrl/api/v1/auth/guest", "POST", """{"deviceLabel":"$label","locale":"en"}""", null, null)
+        assertEquals(201, response.statusCode(), response.body())
+        return json(response.body()).text("accessToken")
     }
 
-    private suspend fun HttpClient.join(token: String, code: String) {
-        val response = post("$base/api/v1/rooms/$code/join") {
-            header(HttpHeaders.Authorization, "Bearer $token")
-        }
-        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+    private fun createRoom(baseUrl: String, token: String): String {
+        val response = request("$baseUrl/api/v1/rooms", "POST", "{}", token, null)
+        assertEquals(201, response.statusCode(), response.body())
+        return json(response.body()).text("code")
     }
 
-    private suspend fun HttpClient.ready(token: String, code: String) {
-        val response = patch("$base/api/v1/rooms/$code/me") {
-            header(HttpHeaders.Authorization, "Bearer $token")
-            contentType(ContentType.Application.Json)
-            setBody("""{"ready":true}""")
-        }
-        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+    private fun join(baseUrl: String, token: String, code: String) {
+        val response = request("$baseUrl/api/v1/rooms/$code/join", "POST", null, token, null)
+        assertEquals(200, response.statusCode(), response.body())
     }
 
-    private suspend fun HttpClient.start(token: String, code: String): HttpResponse =
-        post("$base/api/v1/rooms/$code/start") {
-            header(HttpHeaders.Authorization, "Bearer $token")
-        }
-
-    private suspend fun HttpClient.intent(token: String, code: String, body: String): HttpResponse =
-        post("$base/api/v1/rooms/$code/match/intents") {
-            header(HttpHeaders.Authorization, "Bearer $token")
-            contentType(ContentType.Application.Json)
-            setBody(body)
-        }
+    private fun ready(baseUrl: String, token: String, code: String) {
+        val response = request("$baseUrl/api/v1/rooms/$code/me", "PATCH", """{"ready":true}""", token, null)
+        assertEquals(200, response.statusCode(), response.body())
+    }
 
     private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
 
     private fun JsonObject.text(key: String): String = get(key)!!.jsonPrimitive.content
 
-    private suspend fun DefaultClientWebSocketSession.nextOfType(type: String, where: String): JsonObject {
-        val seen = mutableListOf<String>()
-        var guard = 0
-        while (guard++ < 20) {
-            val frame = incoming.receiveCatching().getOrNull() ?: break
-            val body = (frame as? Frame.Text)?.let { json(it.readText()) } ?: continue
-            seen += body.text("type")
-            if (body.text("type") == type) return body
+    /**
+     * A socket that collects text frames on a queue, so a test can wait for one instead of polling.
+     *
+     * `onText` is called with `last = false` for a fragmented message; nothing here is large enough
+     * to fragment, but appending is cheaper than an assumption.
+     */
+    private class Collector : WebSocket.Listener {
+        val frames = LinkedBlockingQueue<String>()
+        private val partial = StringBuilder()
+
+        override fun onOpen(webSocket: WebSocket) {
+            webSocket.request(1)
         }
-        throw AssertionError("$where: no '$type' frame; saw $seen")
+
+        override fun onText(webSocket: WebSocket, data: CharSequence, last: Boolean): CompletionStage<*>? {
+            partial.append(data)
+            if (last) {
+                frames.put(partial.toString())
+                partial.setLength(0)
+            }
+            webSocket.request(1)
+            return null
+        }
+
+        fun next(): JsonObject? {
+            val frame = frames.poll(10, TimeUnit.SECONDS) ?: return null
+            return json(frame)
+        }
+
+        fun nextOfType(type: String, where: String): JsonObject {
+            val seen = mutableListOf<String>()
+            repeat(20) {
+                val frame = next() ?: throw AssertionError("$where: the socket went quiet; saw $seen")
+                val actual = frame["type"]?.jsonPrimitive?.content ?: ""
+                seen += actual
+                if (actual == type) return frame
+            }
+            throw AssertionError("$where: no '$type' frame; saw $seen")
+        }
+
+        private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
     }
 
     // --- the tests -----------------------------------------------------------
 
     @Test
-    fun `a browser origin is allowed through CORS, preflight included`() = runBlocking {
+    fun `a browser origin is allowed through CORS, preflight included`() {
         start().use { running ->
-            base = running.baseUrl
+            val baseUrl = running.baseUrl
 
             // The preflight a browser sends before `POST /rooms` with an Authorization header:
             // without this answer the request is never made, whatever the server would have said.
-            val preflight = running.client.options("$base/api/v1/rooms") {
-                header(HttpHeaders.Origin, browserOrigin)
-                header(HttpHeaders.AccessControlRequestMethod, "POST")
-                header(HttpHeaders.AccessControlRequestHeaders, "authorization,content-type")
-            }
-            assertEquals(browserOrigin, preflight.headers[HttpHeaders.AccessControlAllowOrigin])
+            val preflight = HttpRequest.newBuilder(URI.create("$baseUrl/api/v1/rooms"))
+                .header("Origin", browserOrigin)
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "authorization,content-type")
+                .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
+                .build()
+            val preflightAnswer = http.send(preflight, HttpResponse.BodyHandlers.ofString())
+
+            val allowedOrigin = preflightAnswer.headers().firstValue("access-control-allow-origin")
+            assertEquals(browserOrigin, allowedOrigin.orElse(null))
+            val allowedHeaders = preflightAnswer.headers().firstValue("access-control-allow-headers").orElse("")
             assertTrue(
-                preflight.headers[HttpHeaders.AccessControlAllowHeaders]?.contains("Authorization", ignoreCase = true) == true,
-                "the browser must be told an Authorization header is allowed",
+                allowedHeaders.contains("authorization", ignoreCase = true),
+                "the browser must be told an Authorization header is allowed, got '$allowedHeaders'",
             )
 
             // And the answer itself carries the header, not just the preflight.
-            val meta = running.client.get("$base/api/v1/meta") { header(HttpHeaders.Origin, browserOrigin) }
-            assertEquals(browserOrigin, meta.headers[HttpHeaders.AccessControlAllowOrigin])
+            val meta = request("$baseUrl/api/v1/meta", "GET", null, null, browserOrigin)
+            assertEquals(200, meta.statusCode(), meta.body())
+            assertEquals(browserOrigin, meta.headers().firstValue("access-control-allow-origin").orElse(null))
 
-            val body = json(meta.bodyAsText())
+            val body = json(meta.body())
             assertEquals("v1", body.text("apiVersion"))
             // A client deciding whether to open a socket reads this flag, so it has to be true
             // exactly when the socket exists.
@@ -245,45 +284,61 @@ class LocalServerTest {
     }
 
     @Test
-    fun `four seats sign in, open a room and play over one real socket`() = runBlocking {
+    fun `four seats sign in, open a room and play over one real socket`() {
         start().use { running ->
-            base = running.baseUrl
-            val client = running.client
+            val baseUrl = running.baseUrl
 
-            val host = client.guest("host")
-            val code = client.createRoom(host)
+            val host = guest(baseUrl, "host")
+            val code = createRoom(baseUrl, host)
             val others = (1..3).map { index ->
-                val player = client.guest("player $index")
-                client.join(player, code)
+                val player = guest(baseUrl, "player $index")
+                join(baseUrl, player, code)
                 player
             }
-            (listOf(host) + others).forEach { client.ready(it, code) }
-            val started = client.start(host, code)
-            assertEquals(HttpStatusCode.Created, started.status, started.bodyAsText())
+            (listOf(host) + others).forEach { ready(baseUrl, it, code) }
+            val started = request("$baseUrl/api/v1/rooms/$code/start", "POST", null, host, null)
+            assertEquals(201, started.statusCode(), started.body())
 
             // The upgrade over TCP, which in-process tests never perform.
-            client.webSocket(method = HttpMethod.Get, host = "127.0.0.1", port = running.port, path = "/api/v1/ws") {
-                send(Frame.Text("""{"type":"AUTH","accessToken":"$host"}"""))
-                val authenticated = nextOfType("AUTHENTICATED", "handshake")
+            val collector = Collector()
+            val socket = http.newWebSocketBuilder()
+                .connectTimeout(Duration.ofSeconds(10))
+                .buildAsync(running.socketUri, collector)
+                .get(10, TimeUnit.SECONDS)
+            try {
+                socket.sendText("""{"type":"AUTH","accessToken":"$host"}""", true).get(10, TimeUnit.SECONDS)
+                val authenticated = collector.nextOfType("AUTHENTICATED", "handshake")
                 assertEquals("2", authenticated.text("protocolVersion"))
 
-                send(Frame.Text("""{"type":"SUBSCRIBE","code":"$code"}"""))
-                val subscribed = nextOfType("SUBSCRIBED", "subscribe")
+                socket.sendText("""{"type":"SUBSCRIBE","code":"$code"}""", true).get(10, TimeUnit.SECONDS)
+                val subscribed = collector.nextOfType("SUBSCRIBED", "subscribe")
                 assertEquals("1", subscribed.text("stateVersion"))
-                assertEquals("QUESTION_CREATION", nextOfType("STATE", "first state")["view"]!!.jsonObject.text("phase"))
+                val first = collector.nextOfType("STATE", "first state")
+                assertEquals("QUESTION_CREATION", first["view"]!!.jsonObject.text("phase"))
 
                 // An intent over HTTP, pushed to the socket: the two doors are one match.
-                val intent = client.intent(
-                    host,
-                    code,
+                val intent = request(
+                    "$baseUrl/api/v1/rooms/$code/match/intents",
+                    "POST",
                     """{"type":"SUBMIT_QUESTIONS","questions":["q one","q two","q three"]}""",
+                    host,
+                    null,
                 )
-                assertEquals(HttpStatusCode.OK, intent.status, intent.bodyAsText())
+                assertEquals(200, intent.statusCode(), intent.body())
 
-                val pushed = nextOfType("STATE", "after intent")
+                val pushed = collector.nextOfType("STATE", "after intent")
                 assertEquals("2", pushed.text("stateVersion"))
                 assertEquals("questions_submitted", pushed.text("outcome"))
+            } finally {
+                socket.abort()
             }
+
+            // And what the socket said is what the database now holds.
+            val snapshot = request("$baseUrl/api/v1/rooms/$code/match", "GET", null, host, null)
+            assertEquals(200, snapshot.statusCode(), snapshot.body())
+            val projection = json(snapshot.body())
+            assertEquals("2", projection.text("stateVersion"))
+            assertNotNull(projection["view"], "the read must carry the caller's own projection")
         }
     }
 }

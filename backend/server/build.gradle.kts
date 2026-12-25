@@ -65,9 +65,6 @@ dependencies {
     testImplementation(kotlin("test"))
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.ktor.client.websockets)
-    /* The real-network engine: `LocalServerTest` boots Netty on a free port and talks to it over
-       TCP, which needs an engine that can reach a socket (the test host's client cannot). */
-    testImplementation(libs.ktor.client.okhttp)
     testImplementation(libs.kotlinx.coroutines.core)
 }
 

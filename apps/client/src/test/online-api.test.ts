@@ -2,8 +2,15 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   OnlineRefusal,
   OnlineTransport,
-  socketUrl,
+  createRoom,
+  joinRoom,
+  readRoom,
+  refreshSession,
+  setReady,
   signInGuest,
+  socketUrl,
+  startMatch,
+  supportsProtocol,
   toServerIntent,
   type OnlineCredentials,
   type SocketLike,
@@ -456,5 +463,351 @@ describe('OnlineTransport', () => {
     // No timer was scheduled, so there is nothing to fire and nothing to reconnect.
     expect(clock.pending.filter((entry) => !entry.cancelled)).toHaveLength(0)
     expect(sockets).toHaveLength(1)
+  })
+})
+
+describe('the room routes', () => {
+  const wireRoom = {
+    room: { code: 'K7QM2X', status: 'WAITING', visibility: 'CODE', capacity: 6, protocolVersion: 1 },
+    members: [
+      { accountId: 'account-1', nickname: 'Reem', role: 'OWNER', ready: false, joinedAt: '2026-12-24T18:00:00Z' },
+      { accountId: 'account-2', nickname: 'Dara', role: 'PLAYER', ready: true, joinedAt: '2026-12-24T18:01:00Z' },
+      { accountId: null, nickname: 'ghost' },
+    ],
+  }
+
+  it('opens a room, joins one, reads one, and marks this seat ready — each with the bearer token', async () => {
+    const { impl, calls } = fakeFetch([
+      () => json(wireRoom, 201),
+      () => json(wireRoom),
+      () => json(wireRoom),
+      () => json(wireRoom),
+    ])
+    const session = credentials()
+
+    const created = await createRoom('http://localhost:8080', session, { fetchImpl: impl, capacity: 6 })
+    const joined = await joinRoom('http://localhost:8080', session, 'K7QM2X', { fetchImpl: impl })
+    const read = await readRoom('http://localhost:8080', session, 'K7QM2X', { fetchImpl: impl })
+    const ready = await setReady('http://localhost:8080', session, 'K7QM2X', true, { fetchImpl: impl })
+
+    expect(calls.map((call) => `${call.init?.method} ${call.url}`)).toEqual([
+      'POST http://localhost:8080/api/v1/rooms',
+      'POST http://localhost:8080/api/v1/rooms/K7QM2X/join',
+      'GET http://localhost:8080/api/v1/rooms/K7QM2X',
+      'PATCH http://localhost:8080/api/v1/rooms/K7QM2X/me',
+    ])
+    for (const call of calls) {
+      expect((call.init?.headers as Record<string, string>).Authorization).toBe('Bearer dga_token')
+    }
+    expect(JSON.parse(String(calls[3]?.init?.body))).toEqual({ ready: true })
+    // A member with no id is dropped rather than rendered as a seat nobody can be.
+    expect(created.members.map((member) => member.accountId)).toEqual(['account-1', 'account-2'])
+    expect(joined.code).toBe('K7QM2X')
+    expect(read.members[0]?.role).toBe('OWNER')
+    expect(ready.members[1]?.ready).toBe(true)
+  })
+
+  it('starts the case and parses the first projection', async () => {
+    const { impl, calls } = fakeFetch([
+      () =>
+        json({
+          matchId: 'match-1',
+          playerId: 'player-1',
+          stateVersion: 1,
+          outcome: 'started',
+          view: wireView(),
+        }, 201),
+    ])
+
+    const started = await startMatch('http://localhost:8080', credentials(), 'K7QM2X', { fetchImpl: impl })
+
+    expect(calls[0]?.url).toBe('http://localhost:8080/api/v1/rooms/K7QM2X/start')
+    expect(started.matchId).toBe('match-1')
+    expect(started.stateVersion).toBe(1)
+    expect(started.view.phase).toBe('QUESTION_CREATION')
+  })
+
+  it('refuses a body it cannot read instead of inventing a room', async () => {
+    const { impl } = fakeFetch([() => json({ room: { status: 'WAITING' } }), () => json({ matchId: 'm' })])
+    const session = credentials()
+
+    const badRoom = await readRoom('http://localhost:8080', session, 'K7QM2X', { fetchImpl: impl }).catch(
+      (error: unknown) => error,
+    )
+    const badStart = await startMatch('http://localhost:8080', session, 'K7QM2X', { fetchImpl: impl }).catch(
+      (error: unknown) => error,
+    )
+
+    expect((badRoom as OnlineRefusal).code).toBe('BAD_RESPONSE')
+    expect((badStart as OnlineRefusal).code).toBe('BAD_RESPONSE')
+  })
+
+  it('renews a session, and refuses a renewal the server did not really make', async () => {
+    const { impl } = fakeFetch([
+      () =>
+        json({
+          accountId: 'account-1',
+          accessToken: 'dga_new',
+          accessExpiresAt: '2026-12-24T19:00:00.000Z',
+          refreshToken: 'dgr_new',
+        }),
+      () => json({ accessToken: 'dga_only' }),
+    ])
+
+    const renewed = await refreshSession('http://localhost:8080', credentials(), { fetchImpl: impl })
+    expect(renewed.accessToken).toBe('dga_new')
+    expect(renewed.accessExpiresAt).toBe(Date.parse('2026-12-24T19:00:00.000Z'))
+
+    const broken = await refreshSession('http://localhost:8080', credentials(), { fetchImpl: impl }).catch(
+      (error: unknown) => error,
+    )
+    expect((broken as OnlineRefusal).code).toBe('BAD_RESPONSE')
+  })
+
+  it('knows which projection protocol it can render', () => {
+    expect(supportsProtocol([2])).toBe(true)
+    expect(supportsProtocol([1])).toBe(false)
+  })
+})
+
+describe('OnlineTransport behaviour a happy path never reaches', () => {
+  function build(fetchImpl: typeof fetch) {
+    const sockets: FakeSocket[] = []
+    const clock = fakeScheduler()
+    const transport = new OnlineTransport({
+      baseUrl: 'http://localhost:8080',
+      code: 'K7QM2X',
+      credentials: credentials(),
+      fetchImpl,
+      socketFactory: () => {
+        const socket = new FakeSocket()
+        sockets.push(socket)
+        return socket
+      },
+      scheduler: clock.scheduler,
+      reconnectBaseMs: 10,
+    })
+    return { transport, sockets, clock }
+  }
+
+  async function authenticated(fetchImpl: typeof fetch) {
+    const built = build(fetchImpl)
+    const connected = built.transport.connect()
+    built.sockets[0]!.onopen?.({})
+    built.sockets[0]!.receive({ type: 'AUTHENTICATED' })
+    await connected
+    return built
+  }
+
+  it('routes a chat line and a heartbeat to frames, and refuses to post a room action as an intent', async () => {
+    const { impl, calls } = fakeFetch([])
+    const { transport, sockets } = await authenticated(impl)
+
+    await transport.sendIntent({ type: 'chat', text: 'the lamp was lit twice' })
+    await transport.sendIntent({ type: 'heartbeat' })
+    await expect(transport.sendIntent({ type: 'start' })).rejects.toMatchObject({ code: 'NOT_A_MATCH_INTENT' })
+    await expect(transport.sendIntent({ type: 'ready', isReady: true })).rejects.toMatchObject({
+      code: 'NOT_A_MATCH_INTENT',
+    })
+
+    expect(sockets[0]!.frames().slice(-2)).toEqual([
+      { type: 'CHAT', text: 'the lamp was lit twice' },
+      { type: 'PING' },
+    ])
+    // Nothing above was a POST: room actions are room routes, and chat is a frame.
+    expect(calls).toHaveLength(0)
+  })
+
+  it('ignores the older interface\'s `leave` and publishes a MatchView to a plain subscriber', async () => {
+    const { impl, calls } = fakeFetch([])
+    const { transport, sockets } = await authenticated(impl)
+    const phases: string[] = []
+    transport.subscribe((view) => phases.push(view.phase))
+
+    transport.send({ type: 'leave' })
+    expect(calls).toHaveLength(0)
+
+    sockets[0]!.receive({ type: 'STATE', stateVersion: 1, view: wireView({ phase: 'INVESTIGATION' }) })
+
+    expect(phases).toEqual(['investigation'])
+  })
+
+  it('surfaces a frame-level refusal without closing the connection', async () => {
+    const { impl } = fakeFetch([])
+    const { transport, sockets } = await authenticated(impl)
+    const events: HostEvent[] = []
+    transport.subscribeHost({ onView: () => undefined, onEvents: (list) => events.push(...list), onStatus: () => undefined })
+
+    sockets[0]!.receive({ type: 'ERROR', code: 'MATCH_REJECTED', message: 'a question is too short' })
+
+    expect(events).toContainEqual({
+      type: 'error',
+      code: 'MATCH_REJECTED',
+      message: 'a question is too short',
+    })
+    expect(sockets[0]!.closed).toBe(false)
+  })
+
+  it('backs off when the server says `rate_limited` instead of giving up', async () => {
+    const { impl } = fakeFetch([])
+    const { transport, sockets, clock } = await authenticated(impl)
+    const statuses: string[] = []
+    transport.subscribeStatus((status) => statuses.push(status))
+
+    sockets[0]!.receive({ type: 'CLOSED', reason: 'rate_limited' })
+
+    expect(statuses).toEqual(['unstable'])
+    // A retry is scheduled (the ping timer is pending too, which is why the delay is asserted).
+    expect(clock.pending.some((entry) => !entry.cancelled && entry.ms === 10)).toBe(true)
+  })
+
+  it('stops for good when the token is not acceptable, rather than looping on it', async () => {
+    const { impl } = fakeFetch([])
+    const { transport, sockets, clock } = await authenticated(impl)
+    const statuses: string[] = []
+    const events: HostEvent[] = []
+    transport.subscribeStatus((status) => statuses.push(status))
+    transport.subscribeHost({ onView: () => undefined, onEvents: (list) => events.push(...list), onStatus: () => undefined })
+
+    sockets[0]!.receive({ type: 'CLOSED', reason: 'auth_failed' })
+    sockets[0]!.onclose?.({})
+
+    expect(statuses).toEqual(['offline'])
+    expect(events).toContainEqual({ type: 'closed', reason: 'auth_failed' })
+    expect(clock.pending.filter((entry) => !entry.cancelled)).toHaveLength(0)
+  })
+
+  it('reports a socket that cannot be opened at all', async () => {
+    const { impl } = fakeFetch([])
+    const transport = new OnlineTransport({
+      baseUrl: 'http://localhost:8080',
+      code: 'K7QM2X',
+      credentials: credentials(),
+      fetchImpl: impl,
+      socketFactory: () => {
+        throw new Error('blocked by the browser')
+      },
+    })
+
+    await expect(transport.connect()).rejects.toMatchObject({ code: 'UNREACHABLE' })
+  })
+
+  it('ignores a frame that is not JSON, and one that is not text', async () => {
+    const { impl } = fakeFetch([])
+    const { transport, sockets } = await authenticated(impl)
+    const views: HostView[] = []
+    transport.subscribeHost({ onView: (view) => views.push(view), onEvents: () => undefined, onStatus: () => undefined })
+
+    sockets[0]!.onmessage?.({ data: 'not json at all' })
+    sockets[0]!.onmessage?.({ data: new ArrayBuffer(4) })
+
+    expect(views).toHaveLength(0)
+  })
+
+  it('refuses a stale intent with the server\'s own code, and keeps listening', async () => {
+    const { impl } = fakeFetch([
+      () => json({ error: { code: 'MATCH_STALE_STATE', message: 'the match moved to 7' } }, 409),
+    ])
+    const { transport } = await authenticated(impl)
+
+    const failure = await transport.sendIntent({ type: 'skipWill' }).catch((error: unknown) => error)
+
+    expect((failure as OnlineRefusal).code).toBe('MATCH_STALE_STATE')
+    expect((failure as OnlineRefusal).message).toBe('the match moved to 7')
+  })
+
+  it('closes cleanly: a pending reconnect is cancelled and the socket is shut', async () => {
+    const { impl } = fakeFetch([])
+    const { transport, sockets, clock } = await authenticated(impl)
+
+    sockets[0]!.onclose?.({})
+    expect(clock.pending.filter((entry) => !entry.cancelled)).toHaveLength(1)
+
+    transport.close()
+
+    expect(clock.pending.filter((entry) => !entry.cancelled)).toHaveLength(0)
+  })
+})
+
+describe('the parsers, at their edges', () => {
+  it('refuses a body that is not JSON at all, naming the status it saw', async () => {
+    const impl = (async () => new Response('not json', { status: 500 })) as unknown as typeof fetch
+
+    const failure = await readRoom('http://localhost:8080', credentials(), 'K7QM2X', { fetchImpl: impl }).catch(
+      (error: unknown) => error,
+    )
+
+    expect((failure as OnlineRefusal).code).toBe('HTTP_500')
+    expect((failure as OnlineRefusal).message).toBe('the server answered 500')
+  })
+
+  it('accepts a room whose members list is missing, and seats with no optional fields', async () => {
+    const impl = (async () =>
+      new Response(JSON.stringify({ room: { code: 'K7QM2X' }, members: [{ accountId: 'account-9' }, 'junk'] }), {
+        status: 200,
+      })) as unknown as typeof fetch
+
+    const room = await readRoom('http://localhost:8080', credentials(), 'K7QM2X', { fetchImpl: impl })
+
+    expect(room.status).toBe('')
+    expect(room.capacity).toBe(0)
+    expect(room.members).toEqual([{ accountId: 'account-9', nickname: '', role: 'PLAYER', ready: false }])
+  })
+
+  it('falls back to the view\'s own ids when the start body omits them', async () => {
+    const impl = (async () =>
+      new Response(JSON.stringify({ view: wireView() }), { status: 201 })) as unknown as typeof fetch
+
+    const started = await startMatch('http://localhost:8080', credentials(), 'K7QM2X', { fetchImpl: impl })
+
+    expect(started.matchId).toBe('')
+    expect(started.playerId).toBe('player-1')
+    expect(started.stateVersion).toBe(1)
+  })
+
+  it('falls back to a nominal expiry when the server sends no usable date', async () => {
+    const impl = (async () =>
+      new Response(JSON.stringify({ accountId: 'a', accessToken: 'dga_x', refreshToken: 'dgr_x' }), {
+        status: 201,
+      })) as unknown as typeof fetch
+    const before = Date.now()
+
+    const session = await signInGuest('http://localhost:8080', { fetchImpl: impl, nickname: '  Reem  ' })
+
+    expect(session.nickname).toBe('Reem')
+    expect(session.accessExpiresAt).toBeGreaterThanOrEqual(before + 14 * 60_000)
+  })
+
+  it('names a guest from the profile when no nickname was asked for, and a default when even that is absent', async () => {
+    const withProfile = (async () =>
+      new Response(
+        JSON.stringify({
+          accountId: 'a',
+          accessToken: 'dga_x',
+          refreshToken: 'dgr_x',
+          profile: { nickname: 'Detective-3F2A' },
+        }),
+        { status: 201 },
+      )) as unknown as typeof fetch
+    const withoutProfile = (async () =>
+      new Response(JSON.stringify({ accountId: 'a', accessToken: 'dga_x', refreshToken: 'dgr_x' }), { status: 201 })) as unknown as typeof fetch
+
+    expect((await signInGuest('http://localhost:8080', { fetchImpl: withProfile })).nickname).toBe('Detective-3F2A')
+    expect((await signInGuest('http://localhost:8080', { fetchImpl: withoutProfile })).nickname).toBe('Detective')
+  })
+
+  it('builds a socket URL from a bare host, because people type those', () => {
+    expect(socketUrl('localhost:8080')).toBe('localhost:8080/api/v1/ws')
+  })
+
+  it('omits the optional will fields a client did not set', () => {
+    expect(
+      toServerIntent({ type: 'will', willType: 'INFER_SOMETHING', payloadText: 'a hunch', isSelfInference: true }),
+    ).toEqual({
+      type: 'SUBMIT_WILL',
+      willType: 'INFER_SOMETHING',
+      payloadText: 'a hunch',
+      isSelfInference: true,
+    })
   })
 })
