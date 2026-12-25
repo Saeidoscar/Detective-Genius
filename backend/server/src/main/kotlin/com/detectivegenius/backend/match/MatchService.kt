@@ -3,6 +3,7 @@ package com.detectivegenius.backend.match
 import com.detectivegenius.backend.Database
 import com.detectivegenius.backend.audit.AuditLog
 import com.detectivegenius.backend.auth.AuthenticatedSession
+import com.detectivegenius.backend.auth.RateLimiter
 import com.detectivegenius.backend.room.RoomCodes
 import com.detectivegenius.backend.room.RoomFailure
 import com.detectivegenius.backend.room.RoomRecord
@@ -19,6 +20,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
+import java.time.Duration
 import java.sql.Connection
 import java.time.Clock
 import java.time.Instant
@@ -51,7 +55,28 @@ class MatchService(
      * one player's view can never be fanned out to another.
      */
     private val events: MatchEvents = MatchEvents.NONE,
+    /**
+     * How many snapshots of a match are kept. The newest is the only one a restore reads, so the
+     * rest is history — and history that grows by one full engine state per accepted action is
+     * `ONL-9`. Thirty-two is generous for debugging a case and bounded for a laptop's disk.
+     */
+    private val snapshotRetention: Int = SNAPSHOT_RETENTION,
+    /** What a round gets back when it is restored already expired. See [ResumeClock]. */
+    private val resumeGrace: Duration = ResumeClock.GRACE,
+    /**
+     * The budget for intents, per account per room.
+     *
+     * Before this, a signed-in player could submit intents as fast as the socket and the HTTP
+     * stack allowed (`ONL-12`), and each accepted one wrote a snapshot row. The limit is generous
+     * for play — a round is a handful of actions — and it is a separate limiter instance from
+     * identity, so a flood cannot spend somebody's login budget.
+     */
+    private val limiter: RateLimiter = RateLimiter(),
+    private val intentLimit: Int = INTENT_LIMIT,
+    private val intentWindow: Duration = INTENT_WINDOW,
 ) {
+
+    private val log: Logger = LoggerFactory.getLogger(MatchService::class.java)
 
     /** The live matches of this process, by match id. Empty after a restart, by design. */
     private val runtimes = ConcurrentHashMap<UUID, EngineMatch>()
@@ -203,9 +228,15 @@ class MatchService(
         requestId: String?,
     ): MatchView = io {
         val code = RoomCodes.normalize(rawCode) ?: throw RoomFailure.invalidCode()
-        val now = clock.instant()
         val (room, match) = activeMatch(code, caller.account.id)
         if (!match.status.active) throw MatchFailure.notActive()
+
+        // Per account *and* room: a player flooding one table cannot spend the budget of a
+        // different one, and a host cannot be drowned by a guest. Checked before the lock, so a
+        // flood costs a map lookup rather than a queue behind the match's mutex.
+        val budget = limiter.check(Budget.INTENT, "${caller.account.id}|$code", intentLimit, intentWindow)
+        if (!budget.allowed) throw MatchFailure.rateLimited(budget.retryAfterSeconds)
+        val now = clock.instant()
 
         val playerId = caller.account.id.toString()
         val runtime = runtimeFor(match)
@@ -321,6 +352,42 @@ class MatchService(
             if (changed) resolved += 1
         }
         resolved
+    }
+
+    /**
+     * Restores the running matches this process does not hold yet.
+     *
+     * A match lives in this process's memory once anybody reads it, and the round clock ticks only
+     * what it holds — so after a restart a table waits for a player to open the board before its
+     * clock moves at all (`ONL-16`). Housekeeping calls this once a minute; the first pass at boot
+     * is what makes "the server came back" mean the table resumed rather than the table froze.
+     *
+     * A match that cannot be restored is left to [runtimeFor], which ends it with a reason; this
+     * catches that refusal per match so one broken snapshot does not stop the others.
+     *
+     * @return how many matches this pass added to memory.
+     */
+    suspend fun warmUp(limit: Int = WARM_UP_LIMIT): Int = io {
+        val ids = database.withConnection { connection -> matches.activeMatchIds(connection, limit) }
+        var restored = 0
+        for (matchId in ids) {
+            if (runtimes.containsKey(matchId)) continue
+            val match = database.withConnection { connection -> matches.findById(connection, matchId) }
+            if (match == null) continue
+            try {
+                runtimeFor(match)
+                restored += 1
+            } catch (cancellation: kotlinx.coroutines.CancellationException) {
+                throw cancellation
+            } catch (failure: MatchFailure) {
+                // `runtimeFor` has already ended the match and recorded why; this is the log line
+                // an operator reads to see which one, without the state.
+                log.info("match {} could not be restored: {}", matchId, failure.message)
+            } catch (failure: Exception) {
+                log.warn("match {} could not be restored: {}", matchId, failure.message)
+            }
+        }
+        restored
     }
 
     // --- intents -------------------------------------------------------------
@@ -462,11 +529,18 @@ class MatchService(
             abandonBecause(match, "snapshot_checksum_mismatch")
         }
 
-        val snapshot = try {
+        val decoded = try {
             SnapshotCodec.decode(envelope, engineVersion)
         } catch (rejected: SnapshotRejected) {
             abandonBecause(match, "snapshot_rejected: ${rejected.message}")
         }
+        // The round a restart lands in is not the round it left: if its clock ran out while the
+        // process was down, the engine would eliminate everyone the moment it ticked (`ONL-10`).
+        val snapshot = decoded.copy(
+            roundState = decoded.roundState?.let { round ->
+                ResumeClock.rebaseIfExpired(round, clock.millis(), resumeGrace)
+            },
+        )
 
         return runtimes.computeIfAbsent(match.id) { EngineMatch.restore(snapshot) }
     }
@@ -534,6 +608,9 @@ class MatchService(
             stateAsJson = envelope.toString(),
             now = now,
         )
+        // Same transaction as the insert: a crash between the two must not leave the trail
+        // unbounded, and a prune that runs before the insert would keep the wrong end.
+        matches.pruneSnapshots(connection, match.id, snapshotRetention)
     }
 
     /**
@@ -605,3 +682,19 @@ class MatchService(
 
     private suspend fun <T> io(block: suspend () -> T): T = withContext(Dispatchers.IO) { block() }
 }
+
+/** The buckets this service spends from. Distinct from identity's, by design. */
+object Budget {
+    const val INTENT = "match-intent"
+}
+
+/** How many snapshots of one match are kept. See `ONL-9` and [MatchService]. */
+const val SNAPSHOT_RETENTION = 32
+
+/** How many running matches one housekeeping pass restores. */
+const val WARM_UP_LIMIT = 200
+
+/** Intents per account per room, per minute — far above play, far below a flood. */
+const val INTENT_LIMIT = 120
+
+val INTENT_WINDOW: Duration = Duration.ofMinutes(1)

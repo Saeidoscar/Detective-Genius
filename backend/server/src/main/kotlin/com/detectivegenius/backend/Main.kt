@@ -133,6 +133,19 @@ fun main() {
         ).also { surface -> surface.roundClock.start(realtimeScope) }
     }
 
+    // The work that is nobody's request: a waiting room past its expiry, and a match left running
+    // by a restart. Both used to happen only when a player poked the API, which on a laptop that
+    // is rebooted means "a room that stays joinable" and "a table that never moves again".
+    val housekeeping = if (roomSurface != null && matchService != null) {
+        Housekeeping(
+            interval = HOUSEKEEPING_INTERVAL,
+            sweepRooms = { roomSurface.service.sweepExpired() },
+            warmUpMatches = { matchService.warmUp() },
+        ).also { it.start(realtimeScope) }
+    } else {
+        null
+    }
+
     val server = embeddedServer(
         factory = Netty,
         host = config.host,
@@ -167,9 +180,24 @@ fun main() {
     // Said out loud at boot, because the failure it prevents is silent: without trust, every
     // request behind a proxy shares the proxy's address as its rate-limit key.
     log.info(
+        "housekeeping: {} (room expiry, match warm-up)",
+        housekeeping?.let { "every ${HOUSEKEEPING_INTERVAL.toSeconds()}s" } ?: "disabled",
+    )
+    // Said out loud at boot, because the failure it prevents is silent: without trust, every
+    // request behind a proxy shares the proxy's address as its rate-limit key.
+    log.info(
         "proxy trust: {}",
         if (config.trustedProxies.isConfigured) config.trustedProxies.describe() else "none (forwarded headers are ignored)",
     )
 
     server.start(wait = true)
 }
+
+/**
+ * How often housekeeping runs.
+ *
+ * A minute, not a second: both jobs are coarse by nature (a room's TTL is hours, a match warm-up
+ * repairs a restart), and the sweep is one `UPDATE` that matches nothing on a quiet server. The
+ * round clock keeps its own five-second cadence — that one is gameplay.
+ */
+private val HOUSEKEEPING_INTERVAL: java.time.Duration = java.time.Duration.ofSeconds(60)

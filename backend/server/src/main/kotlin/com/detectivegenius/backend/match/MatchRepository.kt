@@ -103,6 +103,49 @@ class MatchRepository {
         }
     }
 
+    /**
+     * The ids of the matches that are still running, oldest first, at most [limit].
+     *
+     * What a restart needs to know: this process holds no match until one is read, so the set of
+     * "matches somebody is waiting on" has to come from the table rather than from memory. Bounded
+     * so a pathological table cannot make the first housekeeping pass read the whole history.
+     */
+    fun activeMatchIds(connection: Connection, limit: Int): List<UUID> =
+        connection.prepareStatement(
+            "SELECT id FROM matches WHERE status = 'IN_PROGRESS' ORDER BY started_at LIMIT ?",
+        ).use { statement ->
+            statement.setInt(1, limit)
+            statement.executeQuery().use { rows ->
+                buildList { while (rows.next()) add(rows.getObject(1, UUID::class.java)) }
+            }
+        }
+
+    /**
+     * Drops every snapshot of [matchId] except the newest [keep] versions.
+     *
+     * The trail is a history, not a ledger: a restore reads only the newest row, and the walk back
+     * that would need the others does not exist. Without this, one accepted intent is one full
+     * engine state kept forever — `ONL-9`, and the reason a busy laptop fills its disk. The delete
+     * is keyed on `state_version`, so it keeps the *newest* rows rather than the first ones.
+     */
+    fun pruneSnapshots(connection: Connection, matchId: UUID, keep: Int): Int {
+        if (keep < 1) return 0
+        return connection.prepareStatement(
+            """
+            DELETE FROM match_snapshots
+             WHERE match_id = ?
+               AND state_version <= (
+                   SELECT coalesce(max(state_version), 0) - ? FROM match_snapshots WHERE match_id = ?
+               )
+            """.trimIndent(),
+        ).use { statement ->
+            statement.setObject(1, matchId)
+            statement.setInt(2, keep)
+            statement.setObject(3, matchId)
+            statement.executeUpdate()
+        }
+    }
+
     /** The newest snapshot for a match, if any. */
     fun latestSnapshot(connection: Connection, matchId: UUID): SnapshotRow? =
         connection.prepareStatement(
