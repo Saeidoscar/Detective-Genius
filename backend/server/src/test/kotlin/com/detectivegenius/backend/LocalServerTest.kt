@@ -157,7 +157,10 @@ class LocalServerTest {
         private val client: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()
 
         override fun close() {
-            stop()
+            // The assertions have already run by the time this is called. A shutdown that throws
+            // is a teardown problem, not a claim about the server, so it must not turn a green test
+            // red — but it is worth a line in the log.
+            runCatching { stop() }.onFailure { println("stopping the local server failed: $it") }
         }
     }
 
@@ -199,7 +202,14 @@ class LocalServerTest {
 
     private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
 
-    private fun JsonObject.text(key: String): String = get(key)!!.jsonPrimitive.content
+    /**
+     * A frame field, or a failure that names what was missing.
+     *
+     * `get(key)!!` reports a bare `NullPointerException` in the JUnit report, which says nothing
+     * about which frame or key was wrong — and CI is the only place this test runs.
+     */
+    private fun JsonObject.text(key: String): String =
+        get(key)?.jsonPrimitive?.content ?: throw AssertionError("no '$key' in ${keys.sorted()}")
 
     /**
      * A socket that collects text frames on a queue, so a test can wait for one instead of polling.
@@ -285,31 +295,50 @@ class LocalServerTest {
 
     @Test
     fun `four seats sign in, open a room and play over one real socket`() {
+        // A failure inside this test has to say *where*: CI is the only place it runs, and a bare
+        // exception in a 150-case suite is a round trip per guess.
+        var stage = "start the server"
+        try {
+            playARealRound { stage = it }
+        } catch (e: Throwable) {
+            throw AssertionError("while attempting to $stage", e)
+        }
+    }
+
+    private fun playARealRound(stage: (String) -> Unit) {
         start().use { running ->
             val baseUrl = running.baseUrl
 
+            stage("sign in as the host")
             val host = guest(baseUrl, "host")
+            stage("open a room")
             val code = createRoom(baseUrl, host)
+            stage("seat three more guests")
             val others = (1..3).map { index ->
                 val player = guest(baseUrl, "player $index")
                 join(baseUrl, player, code)
                 player
             }
+            stage("ready every seat")
             (listOf(host) + others).forEach { ready(baseUrl, it, code) }
+            stage("start the match")
             val started = request("$baseUrl/api/v1/rooms/$code/start", "POST", null, host, null)
             assertEquals(201, started.statusCode(), started.body())
 
             // The upgrade over TCP, which in-process tests never perform.
+            stage("upgrade to a WebSocket")
             val collector = Collector()
             val socket = http.newWebSocketBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
                 .buildAsync(running.socketUri, collector)
                 .get(10, TimeUnit.SECONDS)
             try {
+                stage("authenticate on the socket")
                 socket.sendText("""{"type":"AUTH","accessToken":"$host"}""", true).get(10, TimeUnit.SECONDS)
                 val authenticated = collector.nextOfType("AUTHENTICATED", "handshake")
                 assertEquals("2", authenticated.text("protocolVersion"))
 
+                stage("subscribe to the match")
                 socket.sendText("""{"type":"SUBSCRIBE","code":"$code"}""", true).get(10, TimeUnit.SECONDS)
                 val subscribed = collector.nextOfType("SUBSCRIBED", "subscribe")
                 assertEquals("1", subscribed.text("stateVersion"))
@@ -317,6 +346,7 @@ class LocalServerTest {
                 assertEquals("QUESTION_CREATION", first["view"]!!.jsonObject.text("phase"))
 
                 // An intent over HTTP, pushed to the socket: the two doors are one match.
+                stage("send an intent over HTTP")
                 val intent = request(
                     "$baseUrl/api/v1/rooms/$code/match/intents",
                     "POST",
@@ -326,6 +356,7 @@ class LocalServerTest {
                 )
                 assertEquals(200, intent.statusCode(), intent.body())
 
+                stage("receive the pushed state")
                 val pushed = collector.nextOfType("STATE", "after intent")
                 assertEquals("2", pushed.text("stateVersion"))
                 assertEquals("questions_submitted", pushed.text("outcome"))
@@ -334,6 +365,7 @@ class LocalServerTest {
             }
 
             // And what the socket said is what the database now holds.
+            stage("read the projection back over HTTP")
             val snapshot = request("$baseUrl/api/v1/rooms/$code/match", "GET", null, host, null)
             assertEquals(200, snapshot.statusCode(), snapshot.body())
             val projection = json(snapshot.body())
