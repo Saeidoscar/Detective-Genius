@@ -104,6 +104,9 @@ class RoomCodesTest {
         assertNull(RoomStatus.of("CREATED"))
         assertEquals(RoomVisibility.CODE, RoomVisibility.of("CODE"))
         assertNull(RoomVisibility.of("SECRET"))
+        // ONL-3: the schema and the enum agree that a room is not publishable. A lobby would add the
+        // value back to both at once, not to one of them.
+        assertNull(RoomVisibility.of("PUBLIC"))
     }
 
     // --- policy --------------------------------------------------------------

@@ -12,7 +12,8 @@ import java.time.Duration
 import kotlinx.coroutines.CancellationException
 
 /**
- * The work that is nobody's request: expiring rooms, and picking matches back up after a restart.
+ * The work that is nobody's request: expiring rooms, picking matches back up after a restart, and
+ * cutting the audit trail down to the retention window.
  *
  * Both jobs existed as code before this class and neither had a caller in production. A waiting
  * room past its expiry was marked `EXPIRED` only when somebody next touched a room (`ONL-8`), and a
@@ -36,6 +37,13 @@ class Housekeeping(
     private val warmUpMatches: suspend () -> Int,
     /** Marks every waiting room past its expiry. Returns how many it expired. */
     private val sweepRooms: suspend () -> Int,
+    /**
+     * Deletes audit events past the retention window. Returns how many went (`ONL-7`).
+     *
+     * A task rather than a constant because the window is an operator's number, and because a table
+     * that only grows is a disk that fills — the two halves of the same item.
+     */
+    private val pruneAudit: suspend () -> Int,
     private val log: Logger = LoggerFactory.getLogger(Housekeeping::class.java),
 ) {
 
@@ -63,6 +71,9 @@ class Housekeeping(
         attempt("restore running matches") { warmUpMatches() }
             ?.takeIf { it > 0 }
             ?.let { log.info("housekeeping restored {} running match(es) after a restart", it) }
+        attempt("prune the audit trail") { pruneAudit() }
+            ?.takeIf { it > 0 }
+            ?.let { log.info("housekeeping pruned {} audit event(s) past the retention window", it) }
     }
 
     private suspend fun attempt(what: String, task: suspend () -> Int): Int? =

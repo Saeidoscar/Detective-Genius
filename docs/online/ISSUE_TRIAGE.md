@@ -1,0 +1,77 @@
+# The sixty issues: what is real, what is stale, and what only you can do
+
+Written 2026-12-17 against `main` at `6910155`, after the operator-hardening round
+([`V2_AUDIT.md`](V2_AUDIT.md)). Sixty issues were open. This is the triage, and it exists because
+**the tracker cannot be closed from here** — GitHub refuses issue writes for this integration
+(`Resource not accessible by integration`, verified on #167). Everything below is a claim that can be
+checked against the tree; the code that settles each one is named.
+
+Nothing here is closed by a comment. Two of the items were closed by *code* in this round
+(`ONL-3`, `ONL-7`), six in the round before (`ONL-8/9/10/11/12/16`), and the rest are marked with the
+honest answer: stale, owner-only, or open.
+
+## 1. Fixed in code
+
+| Issue | What changed |
+|---|---|
+| `ONL-3` #151 | `PUBLIC` is no longer a value: migration 8 makes `rooms.visibility` `CODE`-only, the enum drops it, and the route's refusal is now a sentence about what this server does. Its own "done when" allowed either a lobby or the removal; a lobby needs a privacy rule nobody has written. |
+| `ONL-7` #155 | The trail has both halves it was missing: **a subject's reader** (`GET /api/v1/me/audit`, scoped by the session, keyset-paged, no account id in the response or the query), **an operator's reader and export** (`scripts/audit-export.sh --account/--type/--since/--json`), and **a retention window** (`AUDIT_RETENTION_DAYS`, default 90, `0` = forever, enforced by housekeeping against a new `created_at` index). The isolation test is `AuditHttpTest.a guest reads its own trail, and never another account's`. |
+| `ONL-8` #156 · `ONL-9` #159 · `ONL-10` #160 · `ONL-11` #161 · `ONL-12` #162 · `ONL-16` #167 | Closed by #174/#175: housekeeping (room expiry, match warm-up), a bounded snapshot trail, outage forgiveness for a restored round, resume across builds, and an intent budget. Each has a paired test showing what happens with the behaviour switched off. |
+
+These seven are the only ones in the sixty that a code change could honestly finish this week. The
+rest are not waiting on effort; they are waiting on a decision, a device, or a duplicate.
+
+## 2. Stale as written — the tree already contradicts the issue
+
+Verified by reading the code named beside each row. These should be closed with that evidence, not
+worked on.
+
+| Issue | What the code says |
+|---|---|
+| `ONL-13` #163 — "presence is not modelled, a kick does not close a socket" | `RoomService.viewOf` asks `MatchHub.isConnected` per member on every read, only for a room with a match; `remove`, `ban` and `leave` each call `presence.endFor(matchId, accountId, reason)`. Left of the item is the per-process part, which is `ONL-15`. |
+| `ONL-1` #149 — "no client talks to the online API" | `apps/client/src/transport/onlineApi.ts` speaks all of it and `state/online.ts` + `OnlineScreen.tsx` give it a lobby. The **true** remainder is narrower: `activeOnlineTransport()` has one occurrence in the tree — its definition — so the play screens cannot sit at a table yet. Re-file it with that sentence. |
+| `HOST-01` #98 — "the Joker's identity is broadcast to every player" | `WireEncoding.encodeView`: `role` is masked to `DETECTIVE` unless `privateToJoker`, and `jokerReveal` (which carries `jokerPlayerId`) is emitted only when `view.isJoker || phase == FINISHED`. `jokerTarget` is the stake, not the Joker. |
+| `CLI-6` #70 — "pass-the-phone mode does not exist yet" | It exists and is wired: `state/localGame.ts`, `transport/LocalHostTransport.ts`, `transport/hostApi.ts`, with `test/local-game.test.ts` behind it and a shipped changelog entry. |
+| `I18N-2` #76 — "541 keys, 18 rendered" | 492 `t('…')` call sites in `apps/client/src` alone. The count in the issue has not been true since the client was rebuilt. |
+| `V-4` #57 — "the web build has no multiplayer at all" | The web build is the client that has an online lobby, an HTTP transport and a socket transport to a real server; `LocalHostTransport` gives it LAN hosting too. |
+| `TEST-1` #84 — "no end-to-end test of the client" | The `PWA behaviour (real Chromium)` job runs Playwright against the built app on every pull request. It is flaky (`TEST-8`), not absent. |
+| `ONL-18` — a single-label peer name is resolved | Present, deliberate, and documented as the price of `ONL-6` being fixed. `low`, and not a defect to remove without reintroducing the shared bucket. |
+
+## 3. Owner-only — no repository change can close these
+
+| Issue | Why it is yours |
+|---|---|
+| `SEC-01` #48 — the V1 release keystore is committed | `keystore/detectivegenius-release.jks` is in the tree. Deleting it now does not un-leak it: the fix is a **new key**, a rotation, and a history purge, which need Play Console and your machine. |
+| `SEC-02` #49 / `D-2` #52 — no upload key, no rotation path | Play Console credentials and a signed-rotation decision. |
+| `V-2` #55, `PAR-1` #101 — never run on a device, 0/21 parity rows | A phone and an evening. |
+| `V-3` #56 — iOS | A Mac and a developer account. |
+| `D-6` #102 — M8 step 4 would delete the shipped V1 UI | A product decision about what "shipped" means; the tree keeps V1 until you say otherwise. |
+| `TEST-2` #85 / `TEST-4` #87 — emulator tests, release-signing path | Emulator infrastructure and a signing key. |
+| `V-5` #58 / `V-6` #59 — address discovery, poll cost | Measurements on a real network, which a sandbox cannot make honest. |
+| `#30`–`#34` — the five "Phase N" umbrellas | Superseded by the online phases that actually shipped; close them as obsolete rather than tracking them beside `ONL-*`. |
+| `#92` — the register tracker | Its counts drifted from the issues; reconcile once, then delete one of the two lists. |
+
+## 4. Open, and fixable — in the order I would do them
+
+| Issue | Why it is next, and what it costs |
+|---|---|
+| `ONL-4` #152 — no durable backoff on room-code guessing | The only security item left that is code. Needs a table (per client key, not per code — a code-keyed counter would confirm a code exists), an ageing rule, and a measured cost. **This is the next change I would write.** |
+| `ONL-17` #170 — a reload signs in again | The web client keeps guest tokens in memory on purpose; resuming needs a tab-scoped store plus a rejoin offer, and a security argument for both. Small, product-shaped. |
+| `TEST-8` #172 — the PWA job fails intermittently on `main` | Real, and only reproducible on a runner: next step is a trace artifact on failure, not a retry. |
+| `ONL-14` #164 — chat has one audience | Needs an audience rule in the engine, which is a rules change, not a route. |
+| `ONL-5` #153 / `ONL-15` #166 — per-process limits and an in-process hub | The multi-instance design decision. One laptop needs neither. |
+| `CLI-5` #69, `CLI-8` #72, `CLI-9` #73, `CLI-1` #65, `CLI-3` #67 | Client structure work: `InMemoryTransport` is still test-only (verified), the bundle has finite headroom, and the accessibility/RTL audit has not been done. |
+| `REPO-1` #79, `REPO-2` #80, `REPO-4` #82, `ENG-1` #60, `ENG-3` #62, `ENG-4` #63, `ENG-5` #64 | Repository and engine-shape work. `ENG-5` is real and large: `app/src/main/assets/www/index.html` is still 10.7 k lines with the V1 rules inside it, and it is still what the V1 APK ships. |
+| `V2-1` #125 – `V2-5` #128, `TEST-6` #89, `TEST-7` #95 | Not re-verified in this pass. `V2-4` (a clock that only advances when a client talks) is fixed for the online server; the V2 LAN host is a different process and was not checked. |
+
+## 5. What this pass did not do, stated plainly
+
+- It did not close any GitHub issue: the integration is read-only for issues here, so the closing
+  evidence lives in this file and in the two pull requests' bodies.
+- It did not implement a public lobby (`ONL-3`'s other branch), a reload-resume, or durable code
+  backoff. Each is a decision or a design, and pretending otherwise would be a worse answer than a
+  list.
+- Of the sixty, **seven** are closed in code, **eight** are stale as written, **ten** are owner-only,
+  and the remainder are open with the reason recorded above. Eight of the "stale" ones being wrong is
+  itself the finding: a tracker nobody reconciles drifts into fiction, and a fiction is worse than an
+  empty board because it hides the work that is real.

@@ -71,8 +71,11 @@ class RoomService(
         policy.capacityProblem(seats)?.let { throw RoomFailure.invalid(it) }
         val allowedVisibility = when (visibility?.trim()?.uppercase()) {
             null, "", "CODE" -> RoomVisibility.CODE
-            // The setting exists in the schema; the lobby that would honour it does not.
-            "PUBLIC" -> throw RoomFailure.unsupported("Public room listing is not available yet.")
+            // Not a value any more (`ONL-3`, migration 8): a room is reachable by its code and
+            // nothing lists it. The refusal names the rule rather than pretending it is a typo.
+            "PUBLIC" -> throw RoomFailure.unsupported(
+                "Rooms are not listed publicly; share the code with the people you invited.",
+            )
             else -> throw RoomFailure.invalid("Visibility must be CODE.")
         }
 

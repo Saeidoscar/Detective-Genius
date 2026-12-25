@@ -114,7 +114,7 @@ PGHOST=db PGUSER=dg PGPASSWORD=… PGDATABASE=detective_genius \
 
 # Restore into an EMPTY database, verifying the checksum and the schema version:
 PGHOST=db PGUSER=dg PGPASSWORD=… PGDATABASE=detective_genius_restored \
-  scripts/restore-db.sh /var/backups/detective-genius/dg-20261225T101500Z.dump --expect-version 6
+  scripts/restore-db.sh /var/backups/detective-genius/dg-20261225T101500Z.dump --expect-version 8
 ```
 
 On the deployment host, the tools live in the PostgreSQL image, which is also the only `pg_dump`
@@ -187,7 +187,9 @@ between games if you can; if you cannot, the table you interrupt is the only thi
 | What version is running? | `meta.buildVersion` (the commit the image was built from) |
 | Certificate renewal | Caddy's job; `docker compose logs edge \| grep -i certificate` |
 | Restart one service | `docker compose restart api` (the socket closes; clients reconnect) |
-| Is housekeeping running? | the boot log says `housekeeping: every 60s`; a restart during a match logs `housekeeping restored N running match(es)` |
+| Is housekeeping running? | the boot log says `housekeeping: every 60s … audit retention 90d`; a restart during a match logs `housekeeping restored N running match(es)` |
+| Who did what? | `PGHOST=db PGUSER=… PGDATABASE=… scripts/audit-export.sh --account <uuid> --since 2026-12-01` (or `--json` for one object per line). A player's own trail is `GET /api/v1/me/audit` |
+| How long is that kept? | `AUDIT_RETENTION_DAYS` (default 90; `0` keeps everything, and the boot log says so). The sweep runs in housekeeping, against the `created_at` index migration 7 adds |
 
 Shutdown is graceful: SIGTERM stops the listener, ends in-flight requests (5 s grace), closes the
 database pool, and logs `shutting down`. A container that needs to be killed after the timeout is a

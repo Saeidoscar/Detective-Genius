@@ -9,6 +9,7 @@ import com.detectivegenius.backend.realtime.MatchHub
 import com.detectivegenius.backend.realtime.MatchSocket
 import com.detectivegenius.backend.realtime.RealtimeSettings
 import com.detectivegenius.backend.realtime.RealtimeSurface
+import com.detectivegenius.backend.audit.AuditTrail
 import com.detectivegenius.backend.realtime.RoundClock
 import com.detectivegenius.backend.room.RoomService
 import com.detectivegenius.backend.room.RoomSurface
@@ -136,11 +137,13 @@ fun main() {
     // The work that is nobody's request: a waiting room past its expiry, and a match left running
     // by a restart. Both used to happen only when a player poked the API, which on a laptop that
     // is rebooted means "a room that stays joinable" and "a table that never moves again".
+    val auditTrail = AuditTrail()
     val housekeeping = if (roomSurface != null && matchService != null) {
         Housekeeping(
             interval = HOUSEKEEPING_INTERVAL,
             sweepRooms = { roomSurface.service.sweepExpired() },
             warmUpMatches = { matchService.warmUp() },
+            pruneAudit = { auditTrail.pruneOlderThan(requireNotNull(database), config.auditRetentionDays) },
         ).also { it.start(realtimeScope) }
     } else {
         null
@@ -180,8 +183,9 @@ fun main() {
     // Said out loud at boot, because the failure it prevents is silent: without trust, every
     // request behind a proxy shares the proxy's address as its rate-limit key.
     log.info(
-        "housekeeping: {} (room expiry, match warm-up)",
+        "housekeeping: {} (room expiry, match warm-up, audit retention {})",
         housekeeping?.let { "every ${HOUSEKEEPING_INTERVAL.toSeconds()}s" } ?: "disabled",
+        if (config.auditRetentionDays == 0) "off: audit events are kept forever" else "${config.auditRetentionDays}d",
     )
     // Said out loud at boot, because the failure it prevents is silent: without trust, every
     // request behind a proxy shares the proxy's address as its rate-limit key.

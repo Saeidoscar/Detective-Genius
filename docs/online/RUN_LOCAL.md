@@ -120,5 +120,9 @@ per accepted intent and one per resolved round.
   no audit row (`ONL-14` covers private audiences).
 - **A reload signs in again.** Guest tokens live in memory, never in `localStorage`; a resume list
   for the web client does not exist yet (`ONL-1` is the client, this is its next increment).
-- **Public rooms are refused.** `visibility: PUBLIC` is `400 UNSUPPORTED` until a lobby lists them
-  (`ONL-3`).
+- **A room is not publishable.** `visibility: PUBLIC` is refused, and the column no longer accepts it
+  either: there is no lobby, so nothing lists a room (`ONL-3`). Share the code instead.
+- **Your own audit trail is readable.** `GET /api/v1/me/audit` returns what this account did (and
+  what was done to it), newest first; the operator's whole-trail reader is
+  `scripts/audit-export.sh`, and `AUDIT_RETENTION_DAYS` (default 90, `0` = forever) says how long it
+  is kept.

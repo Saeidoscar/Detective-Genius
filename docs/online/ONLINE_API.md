@@ -105,6 +105,29 @@ Requires a bearer token.
                "backdropId": null, "locale": "pt-BR" } }
 ```
 
+### `GET /api/v1/me/audit`
+
+Requires a bearer token. The caller's own audit trail, newest first (`ONL-7`): what
+this account did, or what was done to it — `account.guest_created`, `session.refreshed`,
+`session.reuse_detected`, `profile.updated`, `room.member_removed`, `match.started`.
+
+Query: `limit` (1–100, default 50), `type` (one event type), and the cursor
+`before` + `beforeId` taken from the previous response. Sending one half of the
+cursor is a `400`, not a guess.
+
+```json
+{ "events": [
+    { "id": "8c1e…", "type": "session.reuse_detected", "requestId": "…",
+      "createdAt": "2026-12-17T09:41:02Z",
+      "metadata": "{\"tokenFamilyId\":\"…\"}" } ],
+  "nextBefore": "2026-12-17T09:41:02Z", "nextBeforeId": "8c1e…" }
+```
+
+There is **no account id in the response** and no parameter to ask for one: the
+query is scoped to the session's account, so reading another person's trail is not
+a permission this API can express. `nextBefore` is null when the page took
+everything, which is how a client stops.
+
 ### `PATCH /api/v1/me/profile`
 
 Requires a bearer token. Fields are optional and independent:
@@ -144,9 +167,10 @@ written down, typed by a human).
 
 Both fields are optional; defaults come from `ROOM_DEFAULT_CAPACITY` (6) and
 `CODE`. `capacity` must be 4–20 (the engine's `MIN_PLAYERS`/`MAX_PLAYERS`);
-`visibility` accepts `CODE` only — `PUBLIC` is `400 UNSUPPORTED` until a lobby
-exists to list it. `CODE` means "reachable by its code", which is exactly what a
-private room is.
+`visibility` accepts `CODE` only. `PUBLIC` is `400 UNSUPPORTED` with a sentence
+about what this server does — a room is reachable by its code and nothing lists it
+(`ONL-3`; the column no longer accepts the value either, migration 8). `CODE` means
+"reachable by its code", which is exactly what a private room is.
 
 `201 Created`:
 

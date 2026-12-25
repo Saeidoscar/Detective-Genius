@@ -146,6 +146,7 @@ Validated at startup by `AppConfig.fromEnvironment`; every problem is listed in 
 | `APP_HOST` | `0.0.0.0` | Loopback is refused in production |
 | `APP_PORT` | `8080` | 1–65535 |
 | `PUBLIC_BASE_URL` | `http://localhost:8080` | Must be `https` in production, no path |
+| `AUDIT_RETENTION_DAYS` | `90` | `0` keeps the audit trail forever (and the boot log says so) |
 | `DATABASE_URL` | — | `jdbc:postgresql://…`; required in production |
 | `DATABASE_USER` / `DATABASE_PASSWORD` | — | Required whenever a URL is set |
 | `DB_POOL_MIN` / `DB_POOL_MAX` | `2` / `10` | `min ≤ max` |
@@ -224,7 +225,7 @@ guess which contract it is talking to (`plan §4.3`).
    for.
 6. **The owner's room does not outlive the owner.** The owner leaving cancels the room in
    the same transaction; there is no ownership transfer until there is a UI that needs one.
-7. **`PUBLIC` is refused, not ignored.** The schema knows the value because the plan names
+7. **`PUBLIC` is gone, not ignored.** The schema used to know the value because the plan names
    it; the route answers `400 UNSUPPORTED` so a client cannot believe it created a listed
    room that nothing lists.
 8. **Identity and rooms share one audit writer.** `audit_events` had a writer inside the
@@ -522,6 +523,9 @@ in most of the time.
 | A round with time left is not lengthened | `ResumeClockTest` — `a round with time left is not lengthened by a restart` (identity), `a round that has already been resolved is left alone…`, `a round with no clock is not given one` |
 | The rebase moves `startedAt` as well as the deadline | `ResumeClockTest` — `a round whose clock ran out while the process was down is given a grace window` (the engine measures elapsed time from both) |
 | An intent flood is refused before the match lock, with `Retry-After`, and writes nothing | `MatchUpkeepTest` — `one player's intents are bounded, and a refused one changes nothing` (`429 RATE_LIMITED`, `Retry-After > 0`, version unchanged) |
+| A player reads their own audit trail, and cannot read anyone else's | `AuditHttpTest` — `a guest reads its own trail, and never another account's` (disjoint ids, no account id in the payload), `the trail pages by cursor without repeating or skipping a row` |
+| The trail is cut to the retention window, and `0` means forever | `AuditHttpTest` — `the retention window deletes old events and keeps the rest`; `AppConfigTest` — `the audit retention window has a default, an explicit zero, and a limit` |
+| The schema does not offer a visibility the service refuses | migration 8; `RoomCodesTest` pins `RoomVisibility.of("PUBLIC") == null`, and `RoomHttpTest` still pins the `400 UNSUPPORTED` refusal |
 | A deploy resumes the live table, and a snapshot the build cannot read ends it with a reason | `MatchUpkeepTest` — `a deploy resumes the live table, and only a snapshot the build cannot read ends one`; `SnapshotCodecTest` — the accepting and refusing cases side by side |
 
 Three decisions were taken here, and each is a trade rather than a rule:
