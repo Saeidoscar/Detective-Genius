@@ -422,7 +422,7 @@ until they reloaded.
 | A ban ends the player's socket with `banned`, a kick with `removed`, a leave with `left`, and presence follows | `MatchSocketTest` — the three moderation cases (`a kicked player's socket is told why and ends, and presence follows`, `a banned player's socket …`, `a player who leaves loses the socket …`) |
 | Presence is real, and honest about a waiting room | `MatchSocketTest` (four sockets → four connected seats, and one fewer after a kick); `RoomModerationTest` — `presence is reported per member and is false without a socket` |
 | The trail records both acts, and the room takes its bans with it | `RoomModerationTest` — `the trail records the ban and the lift …`; `DatabaseMigrationTest` |
-| CI | PENDING |
+| CI | run [`51773552041`](https://github.com/Saeidoscar/Detective-Genius/actions/runs/51773552041) — **11/11 jobs green**. Backend: **169 cases in 15 report files** (149 in 14 before this phase — `RoomModerationTest` +16, `MatchSocketTest` +3, `DatabaseMigrationTest` +1). Client: **330 passed, 1 skipped** (311 before), branch coverage **85.09%** against the 84% floor, launch bundle **149.8 KB gz** of 150 with the door still deferred, and `parity` regenerated for the 1131-key corpora |
 
 ## Evidence
 
