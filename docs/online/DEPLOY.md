@@ -170,6 +170,13 @@ program written in a hurry. Two rules follow:
    own step (`docker compose run --rm api …` or a one-off `gradle flywayMigrate`), then roll the
    container. That is the shape to use when the migration is large.
 
+A deploy does not end the matches that are running: a snapshot written by the previous build is
+restored as long as the snapshot schema and protocol version match, and the log says which build wrote
+it (`match … resumed a snapshot written by engine <build> into <build>`). A release that changes the
+shape of the engine state — or the rules — bumps those two numbers, and then the in-flight matches are
+ended with `snapshot_rejected: …` rather than restored under rules they were not played with. Update
+between games if you can; if you cannot, the table you interrupt is the only thing lost.
+
 ## 7. Operating it
 
 | Task | How |

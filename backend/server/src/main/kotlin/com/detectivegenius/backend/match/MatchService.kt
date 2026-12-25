@@ -64,6 +64,17 @@ class MatchService(
     /** What a round gets back when it is restored already expired. See [ResumeClock]. */
     private val resumeGrace: Duration = ResumeClock.GRACE,
     /**
+     * Whether a match survives a **deploy** (`ONL-11`).
+     *
+     * `engineVersion` is the build — the commit — so a strict gate here means every upgrade ends
+     * every live table, which is the worst possible moment to end one. The gate that actually
+     * protects a restore is [SnapshotCodec]'s: the snapshot's schema and protocol version must
+     * match this build's, and a change to either is what a rules change is supposed to bump. With
+     * this on, a deploy resumes the tables and logs which build wrote each snapshot; with it off,
+     * the pre-`ONL-11` behaviour is one constructor argument away, and a test pins both.
+     */
+    private val resumeAcrossBuilds: Boolean = true,
+    /**
      * The budget for intents, per account per room.
      *
      * Before this, a signed-in player could submit intents as fast as the socket and the HTTP
@@ -530,9 +541,19 @@ class MatchService(
         }
 
         val decoded = try {
-            SnapshotCodec.decode(envelope, engineVersion)
+            SnapshotCodec.decode(envelope, engineVersion, acceptOtherBuilds = resumeAcrossBuilds)
         } catch (rejected: SnapshotRejected) {
             abandonBecause(match, "snapshot_rejected: ${rejected.message}")
+        }
+        // Provenance, not a decision: an operator asking "why is this match still alive after a
+        // deploy?" gets an answer, and the row keeps saying which build wrote it.
+        if (row.engineVersion != engineVersion) {
+            log.info(
+                "match {} resumed a snapshot written by engine {} into {}",
+                match.id,
+                row.engineVersion,
+                engineVersion,
+            )
         }
         // The round a restart lands in is not the round it left: if its clock ran out while the
         // process was down, the engine would eliminate everyone the moment it ticked (`ONL-10`).
