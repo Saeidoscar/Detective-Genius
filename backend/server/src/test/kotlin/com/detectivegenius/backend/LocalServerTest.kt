@@ -14,10 +14,8 @@ import com.detectivegenius.backend.realtime.RoundClock
 import com.detectivegenius.backend.room.RoomPolicy
 import com.detectivegenius.backend.room.RoomService
 import com.detectivegenius.backend.room.RoomSurface
-import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
-import io.ktor.server.netty.NettyApplicationEngine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -114,19 +112,21 @@ class LocalServerTest {
         val (database, databaseConfig) = TestDatabase.require()
         val config = testConfig(database = databaseConfig, corsAllowedOrigins = corsAllowedOrigins)
         val port = ServerSocket(0).use { it.localPort }
-        val engine: EmbeddedServer<NettyApplicationEngine, NettyApplicationEngine.Configuration> =
-            embeddedServer(Netty, host = "127.0.0.1", port = port) {
-                detectiveGeniusModule(config, assemble(database, config))
-            }
+        // The engine's type is inferred rather than named: `EmbeddedServer` is not on this module's
+        // test classpath (only `embeddedServer` is, through `ktor-server-netty`), and naming a type
+        // the compiler cannot see is a compile error with nothing to do with the thing under test.
+        val engine = embeddedServer(Netty, host = "127.0.0.1", port = port) {
+            detectiveGeniusModule(config, assemble(database, config))
+        }
         engine.start(wait = false)
-        val running = Running(engine, port)
+        val running = Running(port) { engine.stop(200, 1_500) }
         running.waitUntilUp()
         return running
     }
 
     private class Running(
-        private val engine: EmbeddedServer<NettyApplicationEngine, NettyApplicationEngine.Configuration>,
         val port: Int,
+        private val stop: () -> Unit,
     ) : AutoCloseable {
         val baseUrl: String get() = "http://127.0.0.1:$port"
         val socketUri: URI get() = URI.create("ws://127.0.0.1:$port/api/v1/ws")
@@ -157,7 +157,7 @@ class LocalServerTest {
         private val client: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()
 
         override fun close() {
-            engine.stop(200, 1_500)
+            stop()
         }
     }
 
