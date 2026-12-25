@@ -359,7 +359,14 @@ class LocalServerTest {
                 stage("receive the pushed state")
                 val pushed = collector.nextOfType("STATE", "after intent")
                 assertEquals("2", pushed.text("stateVersion"))
-                assertEquals("questions_submitted", pushed.text("outcome"))
+                // A pushed state is a *projection*, not the answer to a request: `outcome` belongs
+                // to the caller who sent the intent (over HTTP here), so the frame carries the new
+                // version and no outcome at all. Phase 7 found this by asserting the opposite; the
+                // client never reads it, and the absence is the honest contract.
+                assertTrue(
+                    "outcome" !in pushed,
+                    "a pushed state carried an outcome: ${pushed["outcome"]}",
+                )
             } finally {
                 socket.abort()
             }

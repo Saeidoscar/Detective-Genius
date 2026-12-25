@@ -375,7 +375,7 @@ Server → client:
 | --- | --- |
 | `AUTHENTICATED` | the token was accepted; `protocolVersion` is the engine's |
 | `SUBSCRIBED` | `matchId`, `stateVersion` — then a `STATE` frame |
-| `STATE` | `matchId`, `stateVersion`, `outcome`, `finished`, `view` — **this caller's** projection |
+| `STATE` | `matchId`, `stateVersion`, `outcome`, `finished`, `view` — **this caller's** projection. `outcome` is present only on the answer to this connection's own `INTENT`; a state pushed because somebody else moved the match carries the new `stateVersion` and no outcome (a projection is not a reply) |
 | `CHAT` | `playerId`, `nickname`, `text`, `at` |
 | `PONG` | answer to `PING` |
 | `ERROR` | `code`, `message`, optionally `matchId`; the connection stays open unless the limit that produced it says otherwise |
