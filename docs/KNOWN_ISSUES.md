@@ -108,6 +108,34 @@ The checklist is now data (`docs/qa/parity-checklist.json`), the matrix is gener
 **V-6 — Poll cost is unmeasured.** `medium` · *measured + server half done 2026-12-17*
 `scripts/measure-poll-cost.mjs` builds the state the host actually sends (fields copied from `initialGameState` in `index.html`) and reports bytes on the wire: at 1 Hz, an 8-player table mid-investigation pulls **252 MB/hour** through the host, 32 MB/hour per guest. See [`docs/qa/NETWORK_COST.md`](qa/NETWORK_COST.md) for the table and the ranked fix (`ETag`/`304` first). The server half is now implemented: `/api/poll` answers `304 Not Modified` when the caller echoes the state `ETag` in `If-None-Match`, so an unchanged board costs a header-only response instead of ~9 KB. It is opt-in — V1 never sends the header, so V1 still receives full responses — and the V2 client sends it. *Evidence:* `PASS http-server` (`testPollIsConditionalOnTheStateFingerprint`), `http-transport.test.ts` "conditional polling" (304 counts as healthy, recovers a broken link). Still unmeasured: battery, radio wake-ups and TCP setup per poll, which need a phone (`dumpsys batterystats`).Every poll is a new TCP connection (`Connection: close` on the host's responses) at 1 Hz per player. For 8 players over a phone hotspot this is unquantified in battery and radio wake-ups. Measure before choosing an interval.
 
+**V-7 — The deployment has never served a real domain.** `medium` · *Phase 9*
+Phase 9 built the shape and proved it in a container: `backend/Dockerfile` builds and runs, Caddy's
+configuration is in `deploy/prod/Caddyfile`, and the production compose file validates. What no run
+proves is certificate issuance, the HTTP→HTTPS redirect and the WebSocket upgrade **through a real
+proxy on a real hostname** — that needs a domain and a host, which is the owner's (`OWNER_ACTIONS.md`).
+Nothing may be described as "deployed" until a browser loads it over HTTPS.
+
+**V-8 — The backup has never left the host.** `medium` · *Phase 9*
+`scripts/ci/restore-drill.sh` proves a dump restores into an empty database with the same schema and
+the same row counts, on the same machine, on every push. It does not prove a schedule exists, that a
+copy exists somewhere else, or that a restore fits in an acceptable outage. [`DEPLOY.md`](online/DEPLOY.md)
+§5 says what the operator must add; until then the recovery point objective is "whatever was dumped
+by hand".
+
+**V-9 — The image is not published, signed or scanned.** `medium` · *Phase 9*
+CI builds the image and runs it (start, migrate, serve, shut down), but nothing pushes it to a
+registry, signs it, or scans its layers for known vulnerabilities. `SERVER_IMAGE` in the production
+compose file is therefore a value the operator has to build and host themselves.
+
+**ONL-18 — A single-label peer name is resolved on the request path.** `low` · *Phase 9*
+When the engine reports the peer as a name rather than an address (Netty does this for loopback on
+some connections), `clientKey()` resolves it — single-label names only, once per name, cached. That is
+what makes a trusted-proxy deployment work at all, and it leaves one narrow door: whoever can publish
+a *single-label* name that resolves to the proxy's address would be treated as the proxy. No DNS-based
+reverse record can reach it (dotted names are refused), so exploiting it needs control of the host's
+own name resolution, which is a compromised machine already. The trade is deliberate: refusing to
+resolve made a correctly configured deployment silently share one rate-limit bucket.
+
 ---
 
 ## 4. Engine & protocol

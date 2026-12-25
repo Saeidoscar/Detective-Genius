@@ -14,6 +14,10 @@ import com.detectivegenius.backend.realtime.RoundClock
 import com.detectivegenius.backend.room.RoomPolicy
 import com.detectivegenius.backend.room.RoomService
 import com.detectivegenius.backend.room.RoomSurface
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+import io.ktor.server.application.call
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import kotlinx.serialization.json.Json
@@ -65,6 +69,10 @@ class LocalServerTest {
 
     private val http: HttpClient = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(10))
+        // HTTP/1.1 only. The default negotiates an h2c upgrade on its *first* request, which makes
+        // that one request unlike every other — and one of the tests here counts requests against a
+        // rate-limit bucket, where "unlike every other" is the difference between 10 and 11.
+        .version(HttpClient.Version.HTTP_1_1)
         .build()
 
     /**
@@ -108,15 +116,41 @@ class LocalServerTest {
      * `resolvedConnectors` is a suspend call on an engine that has to be running already, and a race
      * for a port that nothing else on a CI runner wants is not a race worth the API.
      */
-    private fun start(corsAllowedOrigins: List<String> = listOf(browserOrigin)): Running {
+    private fun start(
+        corsAllowedOrigins: List<String> = listOf(browserOrigin),
+        trustedProxies: ProxyTrust = ProxyTrust.NONE,
+    ): Running {
         val (database, databaseConfig) = TestDatabase.require()
-        val config = testConfig(database = databaseConfig, corsAllowedOrigins = corsAllowedOrigins)
+        val config = testConfig(
+            database = databaseConfig,
+            corsAllowedOrigins = corsAllowedOrigins,
+            trustedProxies = trustedProxies,
+        )
         val port = ServerSocket(0).use { it.localPort }
         // The engine's type is inferred rather than named: `EmbeddedServer` is not on this module's
         // test classpath (only `embeddedServer` is, through `ktor-server-netty`), and naming a type
         // the compiler cannot see is a compile error with nothing to do with the thing under test.
         val engine = embeddedServer(Netty, host = "127.0.0.1", port = port) {
             detectiveGeniusModule(config, assemble(database, config))
+            // A read-only window onto the one private decision the proxy tests are about: the key
+            // the server would rate-limit this request by. Asserting the key directly is a better
+            // test than inferring it from "how many got through", and it is the only way to see
+            // *why* a count came out wrong. Not part of the product surface: the module does not
+            // define it, this test does.
+            routing {
+                get("/test/client-key") {
+                    // The key, plus what the server saw when it computed it: when a key is not what
+                    // a test expected, the assertion message should be the answer, not a puzzle.
+                    call.respondText(
+                        listOf(
+                            call.clientKey(),
+                            call.request.local.remoteAddress,
+                            call.request.local.remoteHost,
+                            call.request.headers.getAll("X-Forwarded-For").orEmpty().joinToString(";"),
+                        ).joinToString("|"),
+                    )
+                }
+            }
         }
         engine.start(wait = false)
         val running = Running(port) { engine.stop(200, 1_500) }
@@ -198,6 +232,58 @@ class LocalServerTest {
     private fun ready(baseUrl: String, token: String, code: String) {
         val response = request("$baseUrl/api/v1/rooms/$code/me", "PATCH", """{"ready":true}""", token, null)
         assertEquals(200, response.statusCode(), response.body())
+    }
+
+    /**
+     * A guest sign-in with a `X-Forwarded-For` header, returning the status.
+     *
+     * The header is written by anybody who can open a socket, so what it is *worth* is exactly what
+     * these two tests measure, over a real TCP peer (`127.0.0.1`).
+     */
+    private fun guestBehindProxy(baseUrl: String, forwarded: String, label: String): Int {
+        val builder = HttpRequest.newBuilder(URI.create("$baseUrl/api/v1/auth/guest"))
+            .timeout(Duration.ofSeconds(10))
+            .header("Content-Type", "application/json")
+            .header("X-Forwarded-For", forwarded)
+            .POST(HttpRequest.BodyPublishers.ofString("""{"deviceLabel":"$label","locale":"en"}"""))
+        return http.send(builder.build(), HttpResponse.BodyHandlers.ofString()).statusCode()
+    }
+
+    /**
+     * Signs guests in from [forwarded] until the limiter refuses, and returns how many got through.
+     *
+     * Counting rather than asserting "the eleventh fails" makes the test say what it means: the
+     * number of guests one forwarded address may create is the bucket, and the bucket is the thing
+     * ONL-6 is about.
+     */
+    /**
+     * A guest from a throwaway forwarded address, so a *trusted* listener is measured at steady state.
+     *
+     * Only meaningful when the header is believed: the warm-up then spends its own budget
+     * (`203.0.113.250`) and nothing else's. Without trust every request shares the peer's bucket, so
+     * a warm-up would cost the measurement one guest instead of priming it — which is why the
+     * untrusted test does not call this.
+     */
+    private fun warmUp(baseUrl: String) {
+        assertEquals(201, guestBehindProxy(baseUrl, "203.0.113.250", "warm-up"))
+    }
+
+    private fun guestsUntilRefused(baseUrl: String, forwarded: String): Int {
+        val statuses = mutableListOf<Int>()
+        while (statuses.size < 100) {
+            val status = guestBehindProxy(baseUrl, forwarded, "guest ${statuses.size}")
+            statuses += status
+            if (status == 429) break
+            assertEquals(201, status, "guest creation answered $status for $forwarded after $statuses")
+        }
+        // The whole sequence in the message: a count that disagrees with the configured budget is
+        // otherwise indistinguishable from a test that asked the wrong number of times.
+        assertEquals(
+            1,
+            statuses.count { it == 429 },
+            "the run must end on exactly one refusal, not on the safety limit: $statuses",
+        )
+        return statuses.count { it == 201 }
     }
 
     private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
@@ -378,6 +464,123 @@ class LocalServerTest {
             val projection = json(snapshot.body())
             assertEquals("2", projection.text("stateVersion"))
             assertNotNull(projection["view"], "the read must carry the caller's own projection")
+        }
+    }
+
+    // --- behind a proxy (Phase 9) --------------------------------------------
+
+    /** What the server would rate-limit a request by, and the peer it saw when it decided. */
+    private data class KeyProbe(
+        val key: String,
+        val remoteAddress: String,
+        val remoteHost: String,
+        val forwardedSeen: String,
+    ) {
+        override fun toString(): String =
+            "key=$key remoteAddress=$remoteAddress remoteHost=$remoteHost forwarded=$forwardedSeen"
+    }
+
+    private fun clientKeyOf(baseUrl: String, forwarded: String?): KeyProbe {
+        val builder = HttpRequest.newBuilder(URI.create("$baseUrl/test/client-key"))
+            .timeout(Duration.ofSeconds(10))
+        forwarded?.let { builder.header("X-Forwarded-For", it) }
+        val response = http.send(builder.GET().build(), HttpResponse.BodyHandlers.ofString())
+        assertEquals(200, response.statusCode(), response.body())
+        val parts = response.body().split('|')
+        return KeyProbe(
+            key = parts.getOrElse(0) { "" },
+            remoteAddress = parts.getOrElse(1) { "" },
+            remoteHost = parts.getOrElse(2) { "" },
+            forwardedSeen = parts.getOrElse(3) { "" },
+        )
+    }
+
+    @Test
+    fun `the trust list decides the key, and an untrusted header is not part of it`() {
+        // 127.0.0.1 *and* ::1: this listener reports its loopback peer as the name "localhost", and
+        // which address that resolves to is the machine's business, not this test's.
+        start(trustedProxies = ProxyTrust.parse("127.0.0.1, ::1").getOrThrow()).use { running ->
+            // Behind a proxy we configured: the forwarded address *is* the client.
+            val single = clientKeyOf(running.baseUrl, "203.0.113.1")
+            assertEquals("203.0.113.1", single.key, "$single")
+            // Read from the right: the left-hand entry is whatever the client typed.
+            val chain = clientKeyOf(running.baseUrl, "1.2.3.4, 198.51.100.7")
+            assertEquals("198.51.100.7", chain.key, "$chain")
+            // Two spellings of one address are one bucket.
+            val mapped = clientKeyOf(running.baseUrl, "::ffff:203.0.113.9")
+            assertEquals("203.0.113.9", mapped.key, "$mapped")
+        }
+
+        start().use { running ->
+            // No configured proxy: the header is ignored, and the key is exactly what it is
+            // without the header. This is the property the whole phase turns on.
+            val withoutHeader = clientKeyOf(running.baseUrl, null)
+            val withHeader = clientKeyOf(running.baseUrl, "203.0.113.1")
+            assertEquals(withoutHeader.key, withHeader.key, "without=$withoutHeader with=$withHeader")
+        }
+    }
+
+    @Test
+    fun `behind a trusted proxy the forwarded address is the rate-limit bucket`() {
+        // 127.0.0.1 is the peer here *and* the proxy we say we are behind. In a real deployment
+        // this is Caddy's address or its compose subnet.
+        start(trustedProxies = ProxyTrust.parse("127.0.0.1, ::1").getOrThrow()).use { running ->
+            warmUp(running.baseUrl)
+            val first = guestsUntilRefused(running.baseUrl, "203.0.113.1")
+
+            // The default guest budget, pinned: `AuthSettings().guestPerHour`. That the limiter
+            // allows exactly this many is `RateLimiterTest`; here the same number arrives through a
+            // real socket.
+            assertEquals(
+                AuthSettings().guestPerHour,
+                first,
+                "the bucket for 203.0.113.1 should be exactly the default limit",
+            )
+
+            // A different forwarded address is a different client, so it has its own budget. This
+            // is the whole point of trusting the header: without this, ten guests behind a proxy
+            // would lock out every player on the internet (ONL-6).
+            assertEquals(
+                201,
+                guestBehindProxy(running.baseUrl, "203.0.113.2", "somebody else"),
+                "a second client behind the same proxy must not inherit the first one's refusal",
+            )
+            // And the first address is still refused, because its own window is spent.
+            assertEquals(429, guestBehindProxy(running.baseUrl, "203.0.113.1", "again"))
+        }
+    }
+
+    @Test
+    fun `without trust the same header changes nothing, which is why it is opt-in`() {
+        start().use { running ->
+            // No warm-up: with no proxy configured, the warm-up would spend a guest from the same
+            // bucket this measures.
+            val first = guestsUntilRefused(running.baseUrl, "203.0.113.1")
+            assertEquals(AuthSettings().guestPerHour, first)
+
+            // The header is a client's wish when the peer is not a configured proxy. A caller who
+            // could choose their own bucket would have no rate limit at all.
+            assertEquals(
+                429,
+                guestBehindProxy(running.baseUrl, "203.0.113.2", "same bucket"),
+                "an untrusted header must not buy a new budget",
+            )
+        }
+    }
+
+    @Test
+    fun `meta tells an operator whether forwarded headers are trusted`() {
+        start().use { running ->
+            val features = json(request("${running.baseUrl}/api/v1/meta", "GET", null, null, null).body())
+                .get("features")!!
+                .jsonObject
+            assertEquals("false", features["proxyHeaders"]!!.jsonPrimitive.content)
+        }
+        start(trustedProxies = ProxyTrust.parse("127.0.0.1").getOrThrow()).use { running ->
+            val features = json(request("${running.baseUrl}/api/v1/meta", "GET", null, null, null).body())
+                .get("features")!!
+                .jsonObject
+            assertEquals("true", features["proxyHeaders"]!!.jsonPrimitive.content)
         }
     }
 }

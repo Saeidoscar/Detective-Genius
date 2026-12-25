@@ -265,4 +265,46 @@ class AppConfigTest {
         }
         assertTrue(absurd.problems.any { it.contains("MAX_REQUEST_BYTES") })
     }
+
+    @Test
+    fun `nothing is trusted by default, and a proxy list is read exactly as written`() {
+        assertFalse(AppConfig.fromEnvironment(emptyMap()).trustedProxies.isConfigured)
+
+        val config = AppConfig.fromEnvironment(mapOf("TRUSTED_PROXIES" to "127.0.0.1, 172.28.0.0/16"))
+        assertTrue(config.trustedProxies.isConfigured)
+        assertEquals("127.0.0.1,172.28.0.0/16", config.trustedProxies.describe())
+
+        // White space and empty entries are a formatting problem, not a security one.
+        assertTrue(AppConfig.fromEnvironment(mapOf("TRUSTED_PROXIES" to " , 10.0.0.0/8 , ")).trustedProxies.isConfigured)
+    }
+
+    @Test
+    fun `a trust list with one bad entry refuses to start instead of trusting a different set`() {
+        val failure = assertFailsWith<ConfigException> {
+            AppConfig.fromEnvironment(mapOf("TRUSTED_PROXIES" to "10.0.0.0/8, proxy.internal"))
+        }
+
+        assertEquals(1, failure.problems.size)
+        assertTrue(failure.problems.single().startsWith("TRUSTED_PROXIES"), failure.problems.single())
+        assertTrue(failure.problems.single().contains("proxy.internal"), failure.problems.single())
+    }
+
+    @Test
+    fun `a production deployment may run behind no proxy at all`() {
+        // Direct TLS (a load balancer that terminates and proxies transparently, or a single host)
+        // is a legitimate shape: the setting is not required, only honoured when present.
+        val config = AppConfig.fromEnvironment(
+            mapOf(
+                "APP_ENV" to "production",
+                "APP_HOST" to "0.0.0.0",
+                "PUBLIC_BASE_URL" to "https://detective.example",
+                "DATABASE_URL" to "jdbc:postgresql://db:5432/detective_genius",
+                "DATABASE_USER" to "dg",
+                "DATABASE_PASSWORD" to "secret",
+                "DB_MIGRATE_ON_START" to "false",
+            ),
+        )
+
+        assertFalse(config.trustedProxies.isConfigured)
+    }
 }

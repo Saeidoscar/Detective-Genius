@@ -176,6 +176,7 @@ internal fun testConfig(
     maxRequestBytes: Long = AppConfig.DEFAULT_MAX_REQUEST_BYTES,
     database: DatabaseConfig? = null,
     corsAllowedOrigins: List<String> = emptyList(),
+    trustedProxies: ProxyTrust = ProxyTrust.NONE,
 ): AppConfig = AppConfig(
     environment = AppConfig.Environment.TEST,
     host = "127.0.0.1",
@@ -187,4 +188,5 @@ internal fun testConfig(
     logLevel = "INFO",
     maxRequestBytes = maxRequestBytes,
     buildVersion = "test",
+    trustedProxies = trustedProxies,
 )

@@ -1,7 +1,9 @@
 # Online architecture
 
-**Status:** Phase 7 implemented (CI evidence at the end of this file). Phases 8–10 are not built;
-every capability below is marked with what actually exists. The plan of record is
+**Status:** Phases 1–9 implemented (CI evidence at the end of this file). Phase 10 is not built;
+every capability below is marked with what actually exists. Phase 9 is the
+deployment phase: TLS at an edge, a trusted-proxy allowlist for forwarded addresses, backups with a
+restore drill, and the production compose file — see [`DEPLOY.md`](DEPLOY.md). The plan of record is
 `DETECTIVE_GENIUS_ONLINE_MULTIPLAYER_WSL2_MASTER_PLAN.md`; the reconnaissance is
 [`BASELINE_AUDIT.md`](BASELINE_AUDIT.md).
 
@@ -155,6 +157,7 @@ Validated at startup by `AppConfig.fromEnvironment`; every problem is listed in 
 | `RATE_LIMIT_GUEST_PER_HOUR` | `10` | 1 – 100 000 |
 | `RATE_LIMIT_REFRESH_PER_HOUR` | `60` | 1 – 100 000 |
 | `RATE_LIMIT_PROFILE_WRITES_PER_MINUTE` | `20` | 1 – 100 000 |
+| `TRUSTED_PROXIES` | empty | Comma-separated addresses or CIDR blocks whose `X-Forwarded-For` / `Forwarded` is believed. Empty = trust nobody. One bad entry fails startup |
 | `BUILD_VERSION` | `dev` | Echoed by `/api/v1/meta` |
 
 Exit codes are part of the supervisor contract: **2** = invalid environment (no retry helps),
@@ -307,7 +310,8 @@ guess which contract it is talking to (`plan §4.3`).
     it, and pretending otherwise would need a table this phase does not have. Finally, the intent
     lock is per process: two servers over one database would each hold their own engine state, and
     the unique `(match_id, state_version)` key would turn the second write into a failed insert
-    rather than a silent fork. One instance is the deployment assumption until Phase 9.
+    rather than a silent fork. One instance is the deployment assumption, and Phase 9 kept it: nothing
+in this repository runs two of them (see [`DEPLOY.md`](DEPLOY.md) §8).
 
 ## Decisions taken in Phase 6
 
@@ -423,6 +427,98 @@ until they reloaded.
 | Presence is real, and honest about a waiting room | `MatchSocketTest` (four sockets → four connected seats, and one fewer after a kick); `RoomModerationTest` — `presence is reported per member and is false without a socket` |
 | The trail records both acts, and the room takes its bans with it | `RoomModerationTest` — `the trail records the ban and the lift …`; `DatabaseMigrationTest` |
 | CI | run [`51774370605`](https://github.com/Saeidoscar/Detective-Genius/actions/runs/51774370605) — **11/11 jobs green**. Backend: **169 cases in 15 report files** (149 in 14 before this phase — `RoomModerationTest` +16, `MatchSocketTest` +3, `DatabaseMigrationTest` +1). Client: **330 passed, 1 skipped** (311 before), branch coverage **85.09%** against the 84% floor, launch bundle **149.8 KB gz** of 150 with the door still deferred, and `parity` regenerated for the 1131-key corpora |
+
+## What Phase 9 built: hosting, TLS, and a backup that has been restored
+
+Phases 1–8 made a server that is correct. Phase 9 is about the part that decides whether any of it is
+reachable, and it is deliberately small in code and large in *refusals*:
+
+```
+deploy/
+  prod/compose.yaml        edge (Caddy) → api → db; only the edge is published
+  prod/Caddyfile           TLS, HSTS, the SPA, and the one proxy hop the API is told to trust
+  backend/Dockerfile        two stages: Gradle + JDK build, JRE + jars run as uid 10001
+scripts/
+  backup-db.sh             pg_dump custom format + SHA-256, umask 077
+  restore-db.sh            checksum → empty target → one transaction → schema version → row counts
+  ci/restore-drill.sh      dump the CI database, restore it elsewhere, compare every table
+```
+
+What is new in the server is one file plus one setting. `ProxyTrust` parses `TRUSTED_PROXIES` into an
+allowlist of numeric addresses and CIDR blocks, and `ApplicationCall.clientKey()` returns the client
+address **only** as the proxy chain describes it, right to left, skipping hops that are themselves
+trusted. A peer that is not in the list gets the pre-Phase-9 behaviour: the header is ignored and the
+peer is the client. Every rate-limit bucket that was keyed by address — guest creation, refresh, the
+per-address room-join bucket — now goes through that one function, which is why the phase needed a
+single seam rather than five.
+
+### Decisions taken in Phase 9
+
+1. **The trust list is all-or-nothing.** A `TRUSTED_PROXIES` value with one bad entry fails startup
+   with the offending entry named. A partially parsed allowlist is worse than an empty one: it
+   silently trusts a set nobody wrote down.
+2. **Hostnames are refused, numeric literals only.** Resolving a name per request would put a
+   DNS lookup a deployment controls in the request path, and the failure mode (a proxy that moves)
+   is exactly when it would break. An address or a CIDR is a statement; a hostname is a promise.
+3. **Right to left, first untrusted hop.** The left-most entry is the one an attacker writes; the
+   right-most is the one the nearest proxy appended. Reading from the right is the only way the chain
+   is a fact rather than a claim.
+4. **TLS belongs to the edge, and the process still refuses a lie.** Caddy owns certificates, HSTS
+   and the HTTP→HTTPS redirect; the backend keeps refusing a non-https `PUBLIC_BASE_URL` in
+   production, because a deployment that forgets the proxy should fail loudly rather than start on a
+   plaintext origin.
+5. **The compose network's subnet is pinned.** `TRUSTED_PROXIES` names a CIDR that the compose file
+   also declares. A subnet invented at `up` time would silently stop matching, and the symptom is
+   `429`s under no load, not an error.
+6. **Backups are scripts, not a sidecar.** A dump is three lines of `pg_dump`; the value is in the
+   verification. `restore-db.sh` refuses a non-empty target, restores in one transaction, and asserts
+   the schema version before it prints row counts, so "the restore worked" is a claim with evidence
+   attached. `--no-owner --no-privileges` means a dump restores as a different role than the one that
+   wrote it, which is the day it matters.
+7. **The restore test runs on every push.** `scripts/ci/restore-drill.sh` in the `Deployment` job:
+   dump, restore into a second database, compare the schema version, the table list and every table's
+   row count. This is the test `DATABASE.md` said it would not claim durability without.
+8. **The image is built and then *run* in CI, not only built.** The job starts it with a production
+   environment, waits for `/health/ready` over TCP, asserts every `meta.features` flag including
+   `proxyHeaders`, signs in a guest through the container, dumps the database it wrote, and then stops
+   it and checks the shutdown hook ran instead of the kernel doing it.
+9. **The peer is an address, so a reported name is resolved — narrowly.** Ktor's
+   `RequestConnectionPoint.remoteHost` is `InetSocketAddress.hostName` on Netty (a reverse DNS
+   answer), and `remoteAddress` is not reliably a literal either: CI saw the same listener report
+   `127.0.0.1` on one connection and `localhost` on the next, which made trust work intermittently —
+   `ONL-6`'s shared bucket, on some requests only. So a reported name is resolved, but **only a
+   single-label one** (`localhost`, a container name): a dotted name is published by the owner of the
+   connecting address, and resolving it forward would let that owner choose what their connection
+   claims to be. The lookup is cached per name, and a numeric peer — the normal case behind a proxy —
+   resolves nothing at all. What is left of the risk is `ONL-18`.
+10. **`::ffff:127.0.0.1` is `127.0.0.1`.** A dual-stack listener reports an IPv4 client in its
+    mapped IPv6 form, so an allowlist entry written as `127.0.0.1` would never match the proxy — the
+    setting would look right and do nothing (`ONL-6`, for the third time in this phase, and each time
+    with a different cause). Addresses are folded onto their IPv4 form when they are mapped, both for
+    the peer and for a forwarded hop, so one address is one bucket however it is spelled.
+11. **One instance, stated as a limit rather than a footnote.** The realtime hub, the rate limiter and
+   the engine cache are in-process (`ONL-5`, `ONL-15`). `DEPLOY.md` §8 lists what this deployment is
+   not, so nobody reads "production" and invents a second replica.
+
+### Phase 9 (hosting, backups, and the deployment)
+
+| Claim | Evidence |
+|---|---|
+| Only a configured proxy's forwarded address is believed; everyone else is a peer | `ProxyTrustTest` — `an untrusted peer cannot name itself`, `a trusted peer's chain is read from the right, and the client's own prefix is ignored` |
+| The chain is read right-to-left and a fully trusted chain falls back to its left end | `ProxyTrustTest` — `a trusted peer's chain is read from the right, and the client's own prefix is ignored` (several hops, and repeated headers), `when every hop is a proxy the leftmost is the best answer available` |
+| Ports, brackets and quotes are stripped; garbage falls back to the peer, never to the header | `ProxyTrustTest` — `ports, brackets and quoting are not part of an address`, `a malformed hop falls back to a safe answer rather than a guess` |
+| One bad entry refuses the whole list, and the server does not start | `ProxyTrustTest` — `a bad entry fails the whole value, so a typo cannot widen what is trusted`; `AppConfigTest` — `a trust list with one bad entry refuses to start instead of trusting a different set` |
+| Production without a proxy still starts; production with one believes it | `AppConfigTest` — `a production deployment may run behind no proxy at all`, `nothing is trusted by default, and a proxy list is read exactly as written` |
+| Two clients behind a trusted proxy get independent buckets, and an untrusted header buys nothing | `LocalServerTest` — `behind a trusted proxy the forwarded address is the rate-limit bucket`, `without trust the same header changes nothing, which is why it is opt-in` |
+| The running server says whether the trust list is in effect | `LocalServerTest` — `meta tells an operator whether forwarded headers are trusted`; `Routes.kt` derives the flag from the same object the trust decision uses |
+| A dump restores into an empty database with the same schema and the same rows | `scripts/ci/restore-drill.sh` in the `Deployment` job |
+| The image starts in a production environment, migrates, serves, and stops cleanly | `Deployment` job steps 2–6 |
+| The production compose file is valid | `Deployment` job, `docker compose config --quiet` |
+
+What it does **not** prove: that a certificate was ever issued for a real domain (no domain exists —
+that is the owner's DNS, `OWNER_ACTIONS.md`), that the backup runs on a schedule or leaves the host,
+that the image was pushed to a registry or scanned, or that this deployment survives a host failure.
+[`DEPLOY.md`](DEPLOY.md) §8 says the same thing to the operator.
 
 ## Evidence
 

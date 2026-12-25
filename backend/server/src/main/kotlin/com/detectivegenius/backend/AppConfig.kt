@@ -43,6 +43,14 @@ data class AppConfig(
     val auth: AuthSettings = AuthSettings(),
     /** Room lifetimes, capacity defaults and abuse limits. */
     val rooms: RoomPolicy = RoomPolicy(),
+    /**
+     * Which peers may tell this server where a request came from (Phase 9).
+     *
+     * Empty by default, and empty means *nothing* is trusted: with no proxy configured, a
+     * `X-Forwarded-For` header is a client's wish, not a fact. A deployment behind Caddy or nginx
+     * sets `TRUSTED_PROXIES` to that proxy's address or subnet.
+     */
+    val trustedProxies: ProxyTrust = ProxyTrust.NONE,
 ) {
     enum class Environment(val label: String) {
         DEVELOPMENT("development"),
@@ -130,6 +138,14 @@ data class AppConfig(
                 }
             }
 
+            val trustedProxies = when (val raw = value("TRUSTED_PROXIES")) {
+                null -> ProxyTrust.NONE
+                else -> ProxyTrust.parse(raw).getOrElse { failure ->
+                    problems += "TRUSTED_PROXIES: ${failure.message}"
+                    ProxyTrust.NONE
+                }
+            }
+
             val auth = authSettings({ name -> value(name) }, problems)
             val rooms = roomPolicy({ name -> value(name) }, problems)
 
@@ -177,6 +193,7 @@ data class AppConfig(
                 buildVersion = value("BUILD_VERSION") ?: "dev",
                 auth = auth,
                 rooms = rooms,
+                trustedProxies = trustedProxies,
             )
         }
 
