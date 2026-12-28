@@ -40,7 +40,7 @@ Run on this branch, in this order (the brief's ladder, cheapest first).
 | 3 | Launch budget | `node apps/client/scripts/check-budget.mjs` | **PASS** — 150.3 KB of 152 KB (engine chunk 45.2 of 60) |
 | 3 | PWA invariants | `node apps/client/scripts/check-pwa.mjs` | **PASS** — 7 invariants |
 | 4 | Backend (Ktor + PostgreSQL, 23 test classes) | `cd backend && gradle test` (CI: service container) | **PASS in CI** — see the PR's "Backend (Ktor + PostgreSQL)" check |
-| 5 | APK build + reproducibility | `./build-apk.sh` (CI job) | **PASS in CI** |
+| — | APK build + reproducibility | CI job "APK build + reproducibility" (needs the Android SDK and the release key; `wsl-test.sh` deliberately does not name the V1 entry point — the M8 retirement moves it) | **PASS in CI** |
 | — | WSL scripts | `bash -n scripts/wsl-*.sh`; `wsl-health.sh` against a stub server (live/ready/meta, down, and alive-but-not-ready paths) | **PASS** — three paths exercised, exit codes 0/1 as documented |
 
 A local `gradle` is not available in every environment; when it is not, stage 4 is CI's

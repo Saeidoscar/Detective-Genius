@@ -50,7 +50,8 @@ All notable changes to Detective Genius are documented here. This changelog foll
   `wsl-dev-down.sh` stops both without dropping the data volume; `wsl-health.sh` answers
   live/ready/meta and says which of the three is broken; `wsl-test.sh` runs the brief's
   cheapest-first ladder and points the backend suite at a scratch database, because those
-  tests truncate every mutable table. `backend/README.md` is the module's own door.
+  tests truncate every mutable table; the APK stage stays in CI, because a local script that
+  named the V1 build entry point would go stale the moment the M8 retirement moves it. `backend/README.md` is the module's own door.
 - `docs/gameplay/GAMEPLAY_UPGRADE_IMPACT.md` — the audit the Gameplay Upgrade spec asks for
   first: what the code did, what the spec asks, the file-level impact map for handwriting
   clues (§2) and evidence escrow (§3), what this change implements, what it deliberately does

@@ -5,7 +5,6 @@
 #
 #   scripts/wsl-test.sh               # 1-3: rules, JS suites, parity+budget (no database)
 #   scripts/wsl-test.sh --backend     # 1-4: adds the Ktor suite on a scratch database
-#   scripts/wsl-test.sh --all         # 1-5: adds the APK build (needs the Android SDK)
 #
 # Stages:
 #   1. rules          the Kotlin engine + LAN networking suites (no JVM, no Gradle, no DB)
@@ -13,7 +12,11 @@
 #   3. gates          engine-artifact reproducibility, parity matrix, launch budget
 #   4. backend        Ktor tests against real PostgreSQL, on a scratch database —
 #                     never against the one your local game is using
-#   5. apk            build-apk.sh, the frozen V1 artifact's reproducibility gate
+#
+# The APK build is not a stage here on purpose: it needs the Android SDK and the release
+# key, and it is the CI job "APK build + reproducibility" on every push. A local script
+# that named the V1 build entry point would also be a stale reference the moment the M8
+# retirement moves it (scripts/phase-m8-retire-v1.mjs --rehearse fails on exactly that).
 #
 # What this cannot do: prove an Android client on a phone reaches the server. That is
 # one manual step, written down in docs/ONLINE_BACKEND_STATUS.md §4.
@@ -23,11 +26,9 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
 with_backend=0
-with_apk=0
 case "${1:-}" in
     "") ;;
     --backend) with_backend=1 ;;
-    --all) with_backend=1; with_apk=1 ;;
     -h|--help) sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
 esac
@@ -127,18 +128,6 @@ if [ "$with_backend" = 1 ]; then
     fi
 fi
 
-# ----------------------------------------------------------------- 5. the APK
-if [ "$with_apk" = 1 ]; then
-    stage "5. APK build + reproducibility"
-    if [ -z "${ANDROID_HOME:-}${ANDROID_SDK_ROOT:-}" ]; then
-        record apk FAIL "ANDROID_HOME/ANDROID_SDK_ROOT is not set"
-    elif ./build-apk.sh >/tmp/dg-wsl-apk.log 2>&1; then
-        record apk PASS "see /tmp/dg-wsl-apk.log"
-    else
-        record apk FAIL "see /tmp/dg-wsl-apk.log"
-    fi
-fi
-
 printf '\n=== summary\n'
 printf '%s\n' "${summary[@]}"
 
@@ -151,3 +140,4 @@ printf '\nAll stages passed.\n'
 if [ "$with_backend" = 0 ]; then
     printf 'The backend suite was not run; add --backend (needs docker + a scratch database).\n'
 fi
+printf 'APK build + reproducibility is the CI job of that name; it needs the Android SDK\n'
