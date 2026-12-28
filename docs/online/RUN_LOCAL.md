@@ -14,6 +14,11 @@ Everything here is loopback. Nothing binds a public interface, and no secret lea
 | JDK 21 | the backend's toolchain | `java -version` |
 | Gradle 8.14 | `backend/` is its own build and tracks **no wrapper jar** | `gradle --version` |
 | Docker + compose | the database | `docker compose version` |
+
+On WSL2 the four steps below are wrapped: `scripts/wsl-dev-up.sh` (database, server,
+health, LAN address), `scripts/wsl-dev-down.sh`, `scripts/wsl-health.sh` and
+`scripts/wsl-test.sh`. They run the same commands this page lists, in this order — read on
+if you want to know what they do.
 | Node 20+ | the web client | `node --version` |
 
 ## 1. The database
@@ -48,11 +53,11 @@ curl -sS http://localhost:8080/health/ready
 curl -sS http://localhost:8080/api/v1/meta
 # {"service":"detective-genius-backend","apiVersion":"v1","protocolVersions":[3],
 #  "buildVersion":"dev","features":{"guestAccounts":true,"rooms":true,"matches":true,
-#  "realtime":true,"matchHistory":false}}
+#  "realtime":true,"matchHistory":false,"proxyHeaders":false}}
 ```
 
 `features.realtime: true` means Phase 6's socket is wired, and `protocolVersions: [3]` says which
-projection shape the server sends. A client that cannot render `2` should stop, not guess.
+projection shape the server sends. A client that cannot render `3` should stop, not guess.
 
 A guest session, by hand (the client does this for you):
 
