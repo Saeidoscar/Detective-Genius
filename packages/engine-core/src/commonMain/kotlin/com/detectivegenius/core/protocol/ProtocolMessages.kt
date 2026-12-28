@@ -5,7 +5,15 @@ import com.detectivegenius.core.model.JokerIdentificationResult
 import com.detectivegenius.core.model.PublicRevealedPackage
 import com.detectivegenius.core.model.RoundState
 
-const val CURRENT_PROTOCOL_VERSION = 2
+/**
+ * Wire/rule contract version.
+ *
+ * Bumped to 3 with the guess-economy change: a snapshot written under 2 holds the
+ * old *elimination threshold* in `ordinaryMistakeAllowance`, which the engine now
+ * reads as *tolerated mistakes*. Refusing it is the honest answer — the alternative
+ * is resuming a case under arithmetic it was not written for.
+ */
+const val CURRENT_PROTOCOL_VERSION = 3
 
 sealed class ClientPacket {
     abstract val messageId: String

@@ -124,6 +124,14 @@ body::before {
 
 .dg-muted { color: var(--dg-text-muted); font-size: 0.9375rem; }
 
+/* Last chance is a state, not an alarm: printed in the warning colour, no motion,
+   so it reads the same in a dark room and under reduced-motion preferences. */
+.dg-last-chance {
+  margin: 0.25rem 0 0;
+  color: var(--dg-danger);
+  font-weight: 600;
+}
+
 .dg-eyebrow {
   margin: 0;
   font-size: 0.6875rem;

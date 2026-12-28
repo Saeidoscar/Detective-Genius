@@ -13,9 +13,9 @@ second implementation of the rules.
 | Kotlin compiler | 2.5.0 (`kotlin-compiler` from npm, or any `kotlinc-js`) |
 | Module | ES module, `-target es2020`, DCE on |
 | Export | `LocalTable` (`com.detectivegenius.bridge.LocalTable`) |
-| Sources | `a82bc5c87a8e10839915231fd88e6455003781f5a8e815203e84ae770b97c5e7` |
-| Size | 470,750 bytes as generated, 70 KB gzipped (Vite minifies it to ~42 KB in the lazy chunk) |
-| sha256 | `3703b14d76489832b8b259a4cb029f88a59b8bedf9485965e63664889fef0db2` |
+| Sources | `dd10b565a05ef4383ba5081ceeec59f4e3a27aec23b12c73a6b857bdcdeab616` |
+| Size | 477,664 bytes as generated, 71 KB gzipped (Vite minifies it to ~42 KB in the lazy chunk) |
+| sha256 | `b5fde513adab6453674096ab2cb68e5eff41447c6bfd047f2bf06c2ae0b5fd0e` |
 
 ## Regenerating
 

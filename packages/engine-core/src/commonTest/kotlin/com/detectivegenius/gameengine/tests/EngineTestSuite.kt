@@ -122,6 +122,15 @@ fun main() {
     testV2ProportionalWrongGuessAllowanceAcrossAllPlayerCounts()
     println("✓ testV2ProportionalWrongGuessAllowanceAcrossAllPlayerCounts passed (V2 Master Brief §7.5 formula)")
 
+    testGuessEconomyFlatJokerRewardAcrossAllPlayerCounts()
+    println("✓ testGuessEconomyFlatJokerRewardAcrossAllPlayerCounts passed (flat +1, once per detective)")
+
+    testGuessEconomyForfeitureIsRecordedAndNeedsARewardToBite()
+    println("✓ testGuessEconomyForfeitureIsRecordedAndNeedsARewardToBite passed")
+
+    testGuessEconomyRejectionsCostNothing()
+    println("✓ testGuessEconomyRejectionsCostNothing passed")
+
     println("=== ALL ENGINE TESTS PASSED SUCCESSFULLY! ===")
 }
 
@@ -272,15 +281,16 @@ fun testMistakesAndElimination() {
     assertEquals(1, m1.currentMistakes)
     assert(!m1.isEliminated, "Player should be active after 1 mistake")
 
-    // Mistake 2
+    // Mistake 2 — the last tolerated one at four seats (ceil(4/4) + 1 = 2).
     val m2 = engine.submitGuess("p2", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, wrongSuspect, null) as GuessValidationResult.Incorrect
     assertEquals(2, m2.currentMistakes)
     assert(!m2.isEliminated, "Player should be active after 2 mistakes")
+    assert(engine.playerProgress["p2"]!!.isOnLastChance, "…and be told the next one is fatal")
 
-    // Mistake 3 -> Elimination!
+    // Mistake 3 -> Elimination
     val m3 = engine.submitGuess("p2", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, wrongSuspect, null) as GuessValidationResult.Incorrect
     assertEquals(3, m3.currentMistakes)
-    assert(m3.isEliminated, "Player must be eliminated after 3 mistakes")
+    assert(m3.isEliminated, "Player must be eliminated on the mistake past the allowance")
     assert(engine.players["p2"]!!.isEliminated, "Player state must be updated to eliminated")
     assertEquals(EliminationReason.ORDINARY_MISTAKES, engine.playerProgress["p2"]!!.eliminationReason)
 
@@ -496,23 +506,26 @@ fun testSecretJokerIdentificationAndBonusMistakes() {
     val jokerRes = engine.submitJokerIdentification("p4", "p1")
     assert(jokerRes is JokerIdentificationResult.InvalidSubmission)
 
-    // 3. Correct identification of p4 by p1:
-    // Bonus for 4 players = minOf(3, maxOf(1, (4+7)/8)) = 1
+    // 3. Correct identification of p4 by p1: flat +1 reward, once.
+    // At 4 seats the allowance is ceil(4/4) + 1 = 2 tolerated mistakes, so one
+    // envelope takes it to 3.
     val correctRes = engine.submitJokerIdentification("p1", "p4")
     assert(correctRes is JokerIdentificationResult.Correct)
     assertEquals(1, (correctRes as JokerIdentificationResult.Correct).bonusMistakesAwarded)
     assertEquals(1, engine.playerProgress["p1"]!!.bonusMistakeAllowance)
-    assertEquals(4, engine.playerProgress["p1"]!!.totalMistakeAllowance)
+    assert(engine.playerProgress["p1"]!!.jokerRewardGranted)
+    assertEquals(3, engine.playerProgress["p1"]!!.totalMistakeAllowance)
 
     // Duplicate correct identification rejected
     val dupCorrect = engine.submitJokerIdentification("p1", "p4")
     assert(dupCorrect is JokerIdentificationResult.InvalidSubmission)
 
-    // 4. First wrong identification by p2: forfeits bonus
+    // 4. First wrong identification by p2: forfeits the reward it never earned,
+    //    which changes nothing but is recorded rather than silently dropped.
     val wrong1 = engine.submitJokerIdentification("p2", "p3")
     assert(wrong1 is JokerIdentificationResult.IncorrectFirst)
-    assertEquals(0, engine.playerProgress["p2"]!!.bonusMistakeAllowance)
     assert(!engine.players["p2"]!!.isEliminated)
+    assertEquals(2, engine.playerProgress["p2"]!!.totalMistakeAllowance)
 
     // 5. Second wrong identification by p2: eliminates p2!
     val wrong2 = engine.submitJokerIdentification("p2", "p1")
@@ -1411,6 +1424,15 @@ fun testDeterministicMatchSimulatorAcrossAllPlayerCounts() {
     println("  [Simulation Summary: Total Matches: $matchCount | Detective Wins: $detectiveWins | Joker Wins: $jokerWins]")
 }
 
+/**
+ * The guess economy, table by table.
+ *
+ * A detective tolerates the table's share (ceil N/4) *plus one free mistake*, so at
+ * four seats two wrong guesses are survivable and the third ends the case. The
+ * threshold — the guess that kills — is one past that. Both numbers are asserted
+ * here, from the rule functions and from the engine's own state, because a rule that
+ * is right in `ValidationRules` and wrong in the engine is the bug that matters.
+ */
 fun testV2ProportionalWrongGuessAllowanceAcrossAllPlayerCounts() {
     val table = listOf(
         4 to 1,
@@ -1428,7 +1450,18 @@ fun testV2ProportionalWrongGuessAllowanceAcrossAllPlayerCounts() {
         // 1. Verify formula output
         val calculatedG = ValidationRules.calculateBaseAllowedWrongGuesses(n, com.detectivegenius.gameengine.rules.RuleSetVersion.V2_PROPORTIONAL)
         assertEquals(expectedG, calculatedG, "Base allowed wrong guesses G for N=$n must be $expectedG")
-        val expectedThreshold = expectedG + 1
+        val expectedAllowance = expectedG + ValidationRules.FREE_ALLOWANCE
+        assertEquals(
+            expectedAllowance,
+            ValidationRules.calculateInitialAllowance(n, com.detectivegenius.gameengine.rules.RuleSetVersion.V2_PROPORTIONAL),
+            "Tolerated mistakes for N=$n must be G + free allowance = $expectedAllowance"
+        )
+        assertEquals(
+            expectedAllowance + ValidationRules.JOKER_REWARD,
+            ValidationRules.calculateMaximumAllowance(n, com.detectivegenius.gameengine.rules.RuleSetVersion.V2_PROPORTIONAL),
+            "Ceiling for N=$n must be the allowance plus the flat Joker reward"
+        )
+        val expectedThreshold = expectedAllowance + 1
         val calculatedThreshold = ValidationRules.calculateEliminationMistakeThreshold(n, com.detectivegenius.gameengine.rules.RuleSetVersion.V2_PROPORTIONAL)
         assertEquals(expectedThreshold, calculatedThreshold, "Elimination threshold for N=$n must be $expectedThreshold")
 
@@ -1449,10 +1482,12 @@ fun testV2ProportionalWrongGuessAllowanceAcrossAllPlayerCounts() {
         val startRes = engine.startGame("p1")
         assert(startRes.isSuccess, "Game should start: ${startRes.exceptionOrNull()?.message}")
 
-        // Check initialized allowance
+        // Check initialized allowance: tolerated mistakes, not the fatal one.
         playerIds.forEach { pId ->
             val prog = engine.playerProgress[pId]!!
-            assertEquals(expectedThreshold, prog.ordinaryMistakeAllowance, "Initial mistake allowance for $pId in N=$n must be $expectedThreshold")
+            assertEquals(expectedAllowance, prog.ordinaryMistakeAllowance, "Initial allowance for $pId in N=$n must be $expectedAllowance")
+            assertEquals(expectedAllowance, prog.remainingMistakes, "A fresh seat has its whole allowance in N=$n")
+            assert(!prog.jokerRewardGranted, "No reward before the Joker is named")
         }
 
         // Complete question crafting and answering
@@ -1468,28 +1503,205 @@ fun testV2ProportionalWrongGuessAllowanceAcrossAllPlayerCounts() {
         val testPlayerId = "p1"
         assert(testPlayerId != jokerId)
 
-        // Submit exactly G wrong guesses
-        repeat(expectedG) { mistakeIdx ->
+        // Submit exactly the tolerated allowance of wrong guesses.
+        repeat(expectedAllowance) { mistakeIdx ->
             val res = engine.submitGuess(testPlayerId, ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "WRONG_$mistakeIdx", null)
             assert(res is GuessValidationResult.Incorrect, "Must be Incorrect")
             val inc = res as GuessValidationResult.Incorrect
             assertEquals(mistakeIdx + 1, inc.currentMistakes)
-            assert(!inc.isEliminated, "Player must NOT be eliminated at mistake ${mistakeIdx + 1} (G=$expectedG)")
+            assert(!inc.isEliminated, "Player must NOT be eliminated at mistake ${mistakeIdx + 1} (tolerated = $expectedAllowance)")
             assert(!engine.players[testPlayerId]!!.isEliminated)
+            assertEquals(
+                expectedAllowance - (mistakeIdx + 1),
+                engine.playerProgress[testPlayerId]!!.remainingMistakes,
+                "Remaining mistakes must count down in N=$n"
+            )
         }
 
-        // Boundary state: M == G (Active)
-        assertEquals(expectedG, engine.playerProgress[testPlayerId]!!.ordinaryMistakesUsed)
-        assert(!engine.players[testPlayerId]!!.isEliminated, "Player must still be active when mistakes == G ($expectedG)")
+        // Boundary state: everything spent, still seated, and told so.
+        assertEquals(expectedAllowance, engine.playerProgress[testPlayerId]!!.ordinaryMistakesUsed)
+        assert(!engine.players[testPlayerId]!!.isEliminated, "Player must still be active at the last tolerated mistake ($expectedAllowance)")
+        assert(engine.playerProgress[testPlayerId]!!.isOnLastChance, "A spent allowance is last chance, not elimination")
+        assertEquals(0, engine.createClientView(testPlayerId).remainingMistakes, "The projection must show nothing left")
+        assertEquals(expectedAllowance, engine.createClientView(testPlayerId).maximumMistakeAllowance, "…out of what was dealt")
 
-        // The (G + 1)-th wrong guess must trigger elimination
+        // The (G + 2)-th wrong guess must trigger elimination
         val fatalRes = engine.submitGuess(testPlayerId, ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "WRONG_FATAL", null)
         assert(fatalRes is GuessValidationResult.Incorrect)
         val fatalInc = fatalRes as GuessValidationResult.Incorrect
         assertEquals(expectedThreshold, fatalInc.currentMistakes)
-        assert(fatalInc.isEliminated, "Player MUST be eliminated on $(expectedG + 1)-th mistake for N=$n")
+        assert(fatalInc.isEliminated, "Player MUST be eliminated on the $(expectedAllowance + 1)-th mistake for N=$n")
         assert(engine.players[testPlayerId]!!.isEliminated, "Player entity must be eliminated")
         assertEquals(EliminationReason.ORDINARY_MISTAKES, engine.playerProgress[testPlayerId]!!.eliminationReason)
         assert(engine.publiclyRevealedPackages.any { it.eliminatedPlayerId == testPlayerId }, "Eliminated player package must be revealed")
     }
+}
+
+/**
+ * The Golden Envelope is +1, flat, once — at every table size.
+ *
+ * The engine used to scale it (1 at four seats, 2 in the middle, 3 at the top)
+ * even though the canonical rules and OPEN_RULE_DECISIONS ORD-01 always described
+ * a flat +1. This walks the whole table range so a reintroduced tier fails here
+ * rather than in a balance report.
+ */
+fun testGuessEconomyFlatJokerRewardAcrossAllPlayerCounts() {
+    for (n in listOf(4, 6, 8, 10, 12, 14, 16, 18, 20)) {
+        val engine = DetectiveGameEngine(
+            roomPin = "ECON-$n",
+            hostPlayerId = "p1",
+            random = Random(900 + n),
+            lock = Lock.None
+        )
+        val ids = (1..n).map { "p$it" }
+        ids.forEach { engine.joinPlayer(Player(id = it, nickname = "D_$it", avatarId = "detective", isReady = true)) }
+        engine.assignJoker("p$n")
+        assert(engine.startGame("p1").isSuccess)
+        ids.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+        ids.forEach {
+            val view = engine.createClientView(it)
+            engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
+        }
+        assertEquals(GamePhase.INVESTIGATION, engine.phase, "Setup must reach investigation at N=$n")
+
+        // Two accusers are only safe when the collective wave needs more than two.
+        val accusers = if (engine.collectiveEliminationThreshold > 2) listOf("p1", "p2") else listOf("p1")
+        for (pId in accusers) {
+            val res = engine.submitJokerIdentification(pId, "p$n")
+            assert(res is JokerIdentificationResult.Correct, "Correct identification must be Correct at N=$n")
+            assertEquals(
+                ValidationRules.JOKER_REWARD,
+                (res as JokerIdentificationResult.Correct).bonusMistakesAwarded,
+                "The reward must be flat +${ValidationRules.JOKER_REWARD} at N=$n, never tiered"
+            )
+            val prog = engine.playerProgress[pId]!!
+            assertEquals(1, prog.bonusMistakeAllowance, "One envelope, not a stack, at N=$n")
+            assert(prog.jokerRewardGranted, "The reward-once guard must be set at N=$n")
+            assertEquals(
+                ValidationRules.calculateInitialAllowance(n) + ValidationRules.JOKER_REWARD,
+                prog.totalMistakeAllowance,
+                "Tolerated total must be the deal plus the reward at N=$n"
+            )
+            val view = engine.createClientView(pId)
+            assertEquals(prog.remainingMistakes, view.remainingMistakes, "The projection must not invent a number")
+            assertEquals(prog.totalMistakeAllowance, view.maximumMistakeAllowance, "…nor a denominator")
+            assert(view.jokerRewardGranted, "The seat may see that the envelope paid")
+        }
+    }
+}
+
+/**
+ * The forfeiture path, and the fact that it cannot be reached after a success.
+ *
+ * The old engine "forfeited" the reward by zeroing `bonusMistakeAllowance`, which the
+ * player could not tell apart from never having earned it. It is recorded now
+ * (`forfeitedAllowance`) — but writing this test exposed something worth reporting: a
+ * detective who names the Joker correctly is refused every later accusation
+ * (`hasCorrectlyIdentifiedJoker`), and the reward is only ever granted on that same
+ * correct identification. So the forfeiture branch can only fire with a forfeit of
+ * zero. The penalty is vestigial unless the owner decides that a correct identifier
+ * may keep accusing (see docs/gameplay/OPEN_RULE_DECISIONS.md ORD-11). Asserted as it
+ * is rather than redesigned here.
+ */
+fun testGuessEconomyForfeitureIsRecordedAndNeedsARewardToBite() {
+    val engine = DetectiveGameEngine(roomPin = "FORF", hostPlayerId = "p1", random = Random(4242), lock = Lock.None)
+    val ids = listOf("p1", "p2", "p3", "p4")
+    ids.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+    engine.assignJoker("p4")
+    assert(engine.startGame("p1").isSuccess)
+    ids.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+    ids.forEach {
+        val view = engine.createClientView(it)
+        engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
+    }
+
+    // 1. A detective with nothing earned: the accusation costs the first failure and
+    //    nothing else. The ordinary allowance is untouched, as the rules require.
+    val wrong = engine.submitJokerIdentification("p2", "p1")
+    assert(wrong is JokerIdentificationResult.IncorrectFirst, "First wrong accusation is a first failure")
+    assertEquals(0, (wrong as JokerIdentificationResult.IncorrectFirst).bonusForfeited, "Nothing to forfeit, nothing taken")
+    val p2 = engine.playerProgress["p2"]!!
+    assert(!p2.isEliminated, "One wrong accusation never eliminates")
+    assertEquals(0, p2.forfeitedAllowance, "…and records no forfeiture")
+    assertEquals(2, p2.totalMistakeAllowance, "The ordinary allowance is never touched")
+    assertEquals(2, p2.ordinaryMistakeAllowance, "…still the four-seat allowance")
+
+    // 2. Earning the envelope, then trying to accuse again: refused, ledger frozen.
+    val earned = engine.submitJokerIdentification("p1", "p4")
+    assert(earned is JokerIdentificationResult.Correct, "Naming the Joker is correct")
+    assertEquals(1, engine.playerProgress["p1"]!!.bonusMistakeAllowance, "One flat reward")
+    assertEquals(3, engine.playerProgress["p1"]!!.totalMistakeAllowance, "2 tolerated + 1 reward")
+    val beforeRepeat = engine.playerProgress["p1"]!!
+    val repeat = engine.submitJokerIdentification("p1", "p2")
+    assert(repeat is JokerIdentificationResult.InvalidSubmission, "A correct identifier may not accuse again")
+    assertEquals(beforeRepeat, engine.playerProgress["p1"], "…and keeps the reward")
+
+    // 3. Two wrong accusations are survived, the third guess past the allowance kills.
+    repeat(2) { i ->
+        val res = engine.submitGuess("p2", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "WRONG_$i", null)
+        assert(res is GuessValidationResult.Incorrect)
+        assert(!(res as GuessValidationResult.Incorrect).isEliminated, "Tolerated mistake ${i + 1} must not kill")
+    }
+    assert(engine.playerProgress["p2"]!!.isOnLastChance, "Two spent of two is last chance")
+    val fatal = engine.submitGuess("p2", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "WRONG_FATAL", null)
+    assert(fatal is GuessValidationResult.Incorrect)
+    assert((fatal as GuessValidationResult.Incorrect).isEliminated, "The third mistake is fatal")
+    assertEquals(EliminationReason.ORDINARY_MISTAKES, engine.playerProgress["p2"]!!.eliminationReason)
+}
+
+/**
+ * A rejected submission costs nothing.
+ *
+ * Retries, blanks, wrong-phase packets, an eliminated seat and a re-solve of an
+ * already solved mystery must all leave the ledger byte-identical — otherwise a
+ * flaky network becomes a game rule.
+ */
+fun testGuessEconomyRejectionsCostNothing() {
+    val engine = DetectiveGameEngine(roomPin = "FREE", hostPlayerId = "p1", random = Random(777), lock = Lock.None)
+    val ids = listOf("p1", "p2", "p3", "p4")
+    ids.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
+    engine.assignJoker("p4")
+
+    // Before the case opens: wrong phase.
+    val early = engine.submitGuess("p1", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "p2", null)
+    assert(early is GuessValidationResult.InvalidSubmission, "A guess in the lobby is invalid")
+
+    assert(engine.startGame("p1").isSuccess)
+    ids.forEach { engine.submitQuestions(it, listOf("Q1 $it?", "Q2 $it?", "Q3 $it?")) }
+    ids.forEach {
+        val view = engine.createClientView(it)
+        engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
+    }
+
+    val before = engine.playerProgress["p1"]!!
+    val blank = engine.submitGuess("p1", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "  ", null)
+    assert(blank is GuessValidationResult.InvalidSubmission, "A blank suspect is invalid")
+    val ghost = engine.submitGuess("nobody", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "p2", null)
+    assert(ghost is GuessValidationResult.InvalidSubmission, "An unknown seat is invalid")
+    val jokerGuess = engine.submitGuess("p4", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "p2", null)
+    assert(jokerGuess is GuessValidationResult.InvalidSubmission, "The Joker does not solve mysteries")
+    assertEquals(before, engine.playerProgress["p1"], "Rejections must not move the ledger")
+
+    // A correct guess, then the same mystery again: solved, not charged twice.
+    val truth = MysteryValidator().deriveCorrectAnswers("p1", engine.packages)
+    val solved = engine.submitGuess(
+        "p1", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, truth.q1AnswererOfMyQuestions, null
+    )
+    assert(solved is GuessValidationResult.Correct, "The derived answer must be accepted")
+    val afterSolve = engine.playerProgress["p1"]!!
+    assertEquals(0, afterSolve.ordinaryMistakesUsed, "A correct guess costs nothing")
+    val again = engine.submitGuess(
+        "p1", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, truth.q1AnswererOfMyQuestions, null
+    )
+    assert(again is GuessValidationResult.AlreadySolved, "A re-solve is refused")
+    assertEquals(afterSolve, engine.playerProgress["p1"], "…and costs nothing")
+
+    // An eliminated seat cannot guess, and trying does not touch its record.
+    engine.submitJokerIdentification("p3", "p1")
+    engine.submitJokerIdentification("p3", "p2")
+    val eliminated = engine.playerProgress["p3"]!!
+    assert(eliminated.isEliminated, "Two wrong Joker IDs eliminate")
+    val dead = engine.submitGuess("p3", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "p1", null)
+    assert(dead is GuessValidationResult.PlayerEliminated, "An eliminated seat is refused")
+    assertEquals(eliminated, engine.playerProgress["p3"], "…and its record is frozen")
 }

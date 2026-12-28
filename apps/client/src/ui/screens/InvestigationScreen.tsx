@@ -203,13 +203,28 @@ export function InvestigationScreen() {
         )}
         <p className="dg-row">
           <span>{t('v2_remaining_mistakes')}</span>
-          {/* The host's number, printed. Nothing here counts mistakes. */}
-          <span data-testid="remaining-mistakes">{formatNumber(host.remainingMistakes, language)}</span>
+          {/*
+            Two host numbers, printed as a fraction: what is left of what the match
+            dealt. A bare "2" could mean two of two or two of three, and a detective
+            cannot plan a risk they cannot see the size of. Nothing here counts.
+          */}
+          <span data-testid="remaining-mistakes">
+            {formatNumber(host.remainingMistakes, language)}
+            {' / '}
+            {formatNumber(host.maximumMistakeAllowance, language)}
+          </span>
         </p>
-        {host.bonusMistakeAllowance > 0 ? (
-          <p className="dg-muted">
-            {t('v2_bonus_allowance')} {formatNumber(host.bonusMistakeAllowance, language)}
+        {host.isOnLastChance ? (
+          <p className="dg-muted dg-last-chance" data-testid="last-chance" role="status">
+            {t('v2_last_chance')}
           </p>
+        ) : null}
+        {host.bonusMistakeAllowance > 0 && host.forfeitedAllowance > 0 ? (
+          <p className="dg-muted" data-testid="allowance-forfeited">
+            {t('v2_allowance_forfeited')}
+          </p>
+        ) : host.bonusMistakeAllowance > 0 ? (
+          <p className="dg-muted">{t('v2_bonus_allowance')}</p>
         ) : null}
 
         {/*

@@ -1,4 +1,5 @@
 package com.detectivegenius.core.model
+import com.detectivegenius.gameengine.rules.ValidationRules
 import kotlin.time.Clock
 
 
@@ -153,10 +154,26 @@ data class PlayerProgress(
      */
     val solvedSuspects: Map<ChallengeType, String> = emptyMap(),
     val ordinaryMistakesUsed: Int = 0,
-    val ordinaryMistakeAllowance: Int = 3,
+    /**
+     * Wrong ordinary guesses this detective may *survive*, frozen at match start.
+     *
+     * Not "the guess that kills them": a detective with 2 here makes two mistakes
+     * and is eliminated by the third. The seat count is frozen at start; nothing
+     * resets it at a round boundary, and eligibility never changes it.
+     */
+    val ordinaryMistakeAllowance: Int = DEFAULT_TOLERATED_MISTAKES,
+    /** The Golden Envelope, granted at most once per detective per match. */
     val bonusMistakeAllowance: Int = 0,
+    /**
+     * Allowance explicitly given up. A first wrong Joker identification forfeits
+     * the reward, and it is *recorded* rather than silently zeroed so a badge can
+     * say "your reward was forfeited" instead of quietly showing one fewer.
+     */
+    val forfeitedAllowance: Int = 0,
     val jokerIdentificationFailures: Int = 0,
     val hasCorrectlyIdentifiedJoker: Boolean = false,
+    /** Guards the flat reward: once granted, a second correct ID pays nothing. */
+    val jokerRewardGranted: Boolean = false,
     val isEliminated: Boolean = false,
     val eliminationReason: EliminationReason? = null,
     val evidencePackagePublic: Boolean = false
@@ -165,14 +182,28 @@ data class PlayerProgress(
         get() = solvedChallenges.size == ChallengeType.entries.size
 
     val totalMistakeAllowance: Int
-        get() = ordinaryMistakeAllowance + bonusMistakeAllowance
+        get() = maxOf(0, ordinaryMistakeAllowance + bonusMistakeAllowance - forfeitedAllowance)
 
     val remainingMistakes: Int
         get() = maxOf(0, totalMistakeAllowance - ordinaryMistakesUsed)
 
+    /** True when the next ordinary mistake is the fatal one. */
+    val isOnLastChance: Boolean
+        get() = !isEliminated && remainingMistakes == 0
+
     // Legacy compatibility bridge
     val mistakes: Int
         get() = ordinaryMistakesUsed
+
+    companion object {
+        /**
+         * Fallback for a progress record that was built without a table — the
+         * four-seat allowance. Matches always seed the real number from
+         * `ValidationRules.calculateInitialAllowance`; this exists so a stray
+         * default can never become a rule.
+         */
+        val DEFAULT_TOLERATED_MISTAKES = ValidationRules.calculateInitialAllowance(ValidationRules.MIN_PLAYERS)
+    }
 }
 
 data class MysteryGuess(

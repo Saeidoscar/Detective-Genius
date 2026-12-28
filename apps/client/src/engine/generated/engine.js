@@ -3377,19 +3377,29 @@ class RoundState {
     return true;
   }
 }
+class PlayerProgress$Companion {
+  constructor() {
+    PlayerProgress$Companion$instance = this;
+    this.DEFAULT_TOLERATED_MISTAKES_1 = ValidationRules$instance.calculateInitialAllowance$default_1mshjg_k$(4);
+  }
+}
 class PlayerProgress {
-  constructor(playerId, role, solvedChallenges, solvedSuspects, ordinaryMistakesUsed, ordinaryMistakeAllowance, bonusMistakeAllowance, jokerIdentificationFailures, hasCorrectlyIdentifiedJoker, isEliminated, eliminationReason, evidencePackagePublic) {
+  constructor(playerId, role, solvedChallenges, solvedSuspects, ordinaryMistakesUsed, ordinaryMistakeAllowance, bonusMistakeAllowance, forfeitedAllowance, jokerIdentificationFailures, hasCorrectlyIdentifiedJoker, jokerRewardGranted, isEliminated, eliminationReason, evidencePackagePublic) {
+    PlayerProgress$Companion$getInstance();
     role = role === VOID ? PlayerRole$DETECTIVE$getInstance() : role;
     solvedChallenges = solvedChallenges === VOID ? emptySet() : solvedChallenges;
     solvedSuspects = solvedSuspects === VOID ? emptyMap() : solvedSuspects;
     ordinaryMistakesUsed = ordinaryMistakesUsed === VOID ? 0 : ordinaryMistakesUsed;
-    ordinaryMistakeAllowance = ordinaryMistakeAllowance === VOID ? 3 : ordinaryMistakeAllowance;
+    ordinaryMistakeAllowance = ordinaryMistakeAllowance === VOID ? PlayerProgress$Companion$getInstance().DEFAULT_TOLERATED_MISTAKES_1 : ordinaryMistakeAllowance;
     bonusMistakeAllowance = bonusMistakeAllowance === VOID ? 0 : bonusMistakeAllowance;
+    forfeitedAllowance = forfeitedAllowance === VOID ? 0 : forfeitedAllowance;
     jokerIdentificationFailures = jokerIdentificationFailures === VOID ? 0 : jokerIdentificationFailures;
     hasCorrectlyIdentifiedJoker = hasCorrectlyIdentifiedJoker === VOID ? false : hasCorrectlyIdentifiedJoker;
+    jokerRewardGranted = jokerRewardGranted === VOID ? false : jokerRewardGranted;
     isEliminated = isEliminated === VOID ? false : isEliminated;
     eliminationReason = eliminationReason === VOID ? null : eliminationReason;
     evidencePackagePublic = evidencePackagePublic === VOID ? false : evidencePackagePublic;
+    PlayerProgress$static_init();
     this.playerId_1 = playerId;
     this.role_1 = role;
     this.solvedChallenges_1 = solvedChallenges;
@@ -3397,8 +3407,10 @@ class PlayerProgress {
     this.ordinaryMistakesUsed_1 = ordinaryMistakesUsed;
     this.ordinaryMistakeAllowance_1 = ordinaryMistakeAllowance;
     this.bonusMistakeAllowance_1 = bonusMistakeAllowance;
+    this.forfeitedAllowance_1 = forfeitedAllowance;
     this.jokerIdentificationFailures_1 = jokerIdentificationFailures;
     this.hasCorrectlyIdentifiedJoker_1 = hasCorrectlyIdentifiedJoker;
+    this.jokerRewardGranted_1 = jokerRewardGranted;
     this.isEliminated_1 = isEliminated;
     this.eliminationReason_1 = eliminationReason;
     this.evidencePackagePublic_1 = evidencePackagePublic;
@@ -3407,17 +3419,22 @@ class PlayerProgress {
     return this.solvedChallenges_1.get_size_woubt6_k$() === get_entries().get_size_woubt6_k$();
   }
   get_totalMistakeAllowance_mipaxh_k$() {
-    return this.ordinaryMistakeAllowance_1 + this.bonusMistakeAllowance_1 | 0;
+    // Inline function 'kotlin.comparisons.maxOf' call
+    var b = (this.ordinaryMistakeAllowance_1 + this.bonusMistakeAllowance_1 | 0) - this.forfeitedAllowance_1 | 0;
+    return Math.max(0, b);
   }
   get_remainingMistakes_6klcqm_k$() {
     // Inline function 'kotlin.comparisons.maxOf' call
     var b = this.get_totalMistakeAllowance_mipaxh_k$() - this.ordinaryMistakesUsed_1 | 0;
     return Math.max(0, b);
   }
-  copy_niv68p_k$(playerId, role, solvedChallenges, solvedSuspects, ordinaryMistakesUsed, ordinaryMistakeAllowance, bonusMistakeAllowance, jokerIdentificationFailures, hasCorrectlyIdentifiedJoker, isEliminated, eliminationReason, evidencePackagePublic) {
-    return new PlayerProgress(playerId, role, solvedChallenges, solvedSuspects, ordinaryMistakesUsed, ordinaryMistakeAllowance, bonusMistakeAllowance, jokerIdentificationFailures, hasCorrectlyIdentifiedJoker, isEliminated, eliminationReason, evidencePackagePublic);
+  get_isOnLastChance_taqd4s_k$() {
+    return !this.isEliminated_1 && this.get_remainingMistakes_6klcqm_k$() === 0;
   }
-  copy$default_gpgrnw_k$(playerId, role, solvedChallenges, solvedSuspects, ordinaryMistakesUsed, ordinaryMistakeAllowance, bonusMistakeAllowance, jokerIdentificationFailures, hasCorrectlyIdentifiedJoker, isEliminated, eliminationReason, evidencePackagePublic, $super) {
+  copy_w5m2z0_k$(playerId, role, solvedChallenges, solvedSuspects, ordinaryMistakesUsed, ordinaryMistakeAllowance, bonusMistakeAllowance, forfeitedAllowance, jokerIdentificationFailures, hasCorrectlyIdentifiedJoker, jokerRewardGranted, isEliminated, eliminationReason, evidencePackagePublic) {
+    return new PlayerProgress(playerId, role, solvedChallenges, solvedSuspects, ordinaryMistakesUsed, ordinaryMistakeAllowance, bonusMistakeAllowance, forfeitedAllowance, jokerIdentificationFailures, hasCorrectlyIdentifiedJoker, jokerRewardGranted, isEliminated, eliminationReason, evidencePackagePublic);
+  }
+  copy$default_p7nwvf_k$(playerId, role, solvedChallenges, solvedSuspects, ordinaryMistakesUsed, ordinaryMistakeAllowance, bonusMistakeAllowance, forfeitedAllowance, jokerIdentificationFailures, hasCorrectlyIdentifiedJoker, jokerRewardGranted, isEliminated, eliminationReason, evidencePackagePublic, $super) {
     playerId = playerId === VOID ? this.playerId_1 : playerId;
     role = role === VOID ? this.role_1 : role;
     solvedChallenges = solvedChallenges === VOID ? this.solvedChallenges_1 : solvedChallenges;
@@ -3425,15 +3442,17 @@ class PlayerProgress {
     ordinaryMistakesUsed = ordinaryMistakesUsed === VOID ? this.ordinaryMistakesUsed_1 : ordinaryMistakesUsed;
     ordinaryMistakeAllowance = ordinaryMistakeAllowance === VOID ? this.ordinaryMistakeAllowance_1 : ordinaryMistakeAllowance;
     bonusMistakeAllowance = bonusMistakeAllowance === VOID ? this.bonusMistakeAllowance_1 : bonusMistakeAllowance;
+    forfeitedAllowance = forfeitedAllowance === VOID ? this.forfeitedAllowance_1 : forfeitedAllowance;
     jokerIdentificationFailures = jokerIdentificationFailures === VOID ? this.jokerIdentificationFailures_1 : jokerIdentificationFailures;
     hasCorrectlyIdentifiedJoker = hasCorrectlyIdentifiedJoker === VOID ? this.hasCorrectlyIdentifiedJoker_1 : hasCorrectlyIdentifiedJoker;
+    jokerRewardGranted = jokerRewardGranted === VOID ? this.jokerRewardGranted_1 : jokerRewardGranted;
     isEliminated = isEliminated === VOID ? this.isEliminated_1 : isEliminated;
     eliminationReason = eliminationReason === VOID ? this.eliminationReason_1 : eliminationReason;
     evidencePackagePublic = evidencePackagePublic === VOID ? this.evidencePackagePublic_1 : evidencePackagePublic;
-    return $super === VOID ? this.copy_niv68p_k$(playerId, role, solvedChallenges, solvedSuspects, ordinaryMistakesUsed, ordinaryMistakeAllowance, bonusMistakeAllowance, jokerIdentificationFailures, hasCorrectlyIdentifiedJoker, isEliminated, eliminationReason, evidencePackagePublic) : $super.copy_niv68p_k$.call(this, playerId, role, solvedChallenges, solvedSuspects, ordinaryMistakesUsed, ordinaryMistakeAllowance, bonusMistakeAllowance, jokerIdentificationFailures, hasCorrectlyIdentifiedJoker, isEliminated, eliminationReason, evidencePackagePublic);
+    return $super === VOID ? this.copy_w5m2z0_k$(playerId, role, solvedChallenges, solvedSuspects, ordinaryMistakesUsed, ordinaryMistakeAllowance, bonusMistakeAllowance, forfeitedAllowance, jokerIdentificationFailures, hasCorrectlyIdentifiedJoker, jokerRewardGranted, isEliminated, eliminationReason, evidencePackagePublic) : $super.copy_w5m2z0_k$.call(this, playerId, role, solvedChallenges, solvedSuspects, ordinaryMistakesUsed, ordinaryMistakeAllowance, bonusMistakeAllowance, forfeitedAllowance, jokerIdentificationFailures, hasCorrectlyIdentifiedJoker, jokerRewardGranted, isEliminated, eliminationReason, evidencePackagePublic);
   }
   toString() {
-    return 'PlayerProgress(' + 'playerId=' + this.playerId_1 + ', ' + 'role=' + this.role_1.toString() + ', ' + 'solvedChallenges=' + toString_1(this.solvedChallenges_1) + ', ' + 'solvedSuspects=' + toString_1(this.solvedSuspects_1) + ', ' + 'ordinaryMistakesUsed=' + this.ordinaryMistakesUsed_1 + ', ' + 'ordinaryMistakeAllowance=' + this.ordinaryMistakeAllowance_1 + ', ' + 'bonusMistakeAllowance=' + this.bonusMistakeAllowance_1 + ', ' + 'jokerIdentificationFailures=' + this.jokerIdentificationFailures_1 + ', ' + 'hasCorrectlyIdentifiedJoker=' + this.hasCorrectlyIdentifiedJoker_1 + ', ' + 'isEliminated=' + this.isEliminated_1 + ', ' + 'eliminationReason=' + toString_0(this.eliminationReason_1) + ', ' + 'evidencePackagePublic=' + this.evidencePackagePublic_1 + ')';
+    return 'PlayerProgress(' + 'playerId=' + this.playerId_1 + ', ' + 'role=' + this.role_1.toString() + ', ' + 'solvedChallenges=' + toString_1(this.solvedChallenges_1) + ', ' + 'solvedSuspects=' + toString_1(this.solvedSuspects_1) + ', ' + 'ordinaryMistakesUsed=' + this.ordinaryMistakesUsed_1 + ', ' + 'ordinaryMistakeAllowance=' + this.ordinaryMistakeAllowance_1 + ', ' + 'bonusMistakeAllowance=' + this.bonusMistakeAllowance_1 + ', ' + 'forfeitedAllowance=' + this.forfeitedAllowance_1 + ', ' + 'jokerIdentificationFailures=' + this.jokerIdentificationFailures_1 + ', ' + 'hasCorrectlyIdentifiedJoker=' + this.hasCorrectlyIdentifiedJoker_1 + ', ' + 'jokerRewardGranted=' + this.jokerRewardGranted_1 + ', ' + 'isEliminated=' + this.isEliminated_1 + ', ' + 'eliminationReason=' + toString_0(this.eliminationReason_1) + ', ' + 'evidencePackagePublic=' + this.evidencePackagePublic_1 + ')';
   }
   hashCode() {
     var result = getStringHashCode(this.playerId_1);
@@ -3443,8 +3462,10 @@ class PlayerProgress {
     result = imul_0(result, 31) + this.ordinaryMistakesUsed_1 | 0;
     result = imul_0(result, 31) + this.ordinaryMistakeAllowance_1 | 0;
     result = imul_0(result, 31) + this.bonusMistakeAllowance_1 | 0;
+    result = imul_0(result, 31) + this.forfeitedAllowance_1 | 0;
     result = imul_0(result, 31) + this.jokerIdentificationFailures_1 | 0;
     result = imul_0(result, 31) + getBooleanHashCode(this.hasCorrectlyIdentifiedJoker_1) | 0;
+    result = imul_0(result, 31) + getBooleanHashCode(this.jokerRewardGranted_1) | 0;
     result = imul_0(result, 31) + getBooleanHashCode(this.isEliminated_1) | 0;
     result = imul_0(result, 31) + (this.eliminationReason_1 == null ? 0 : this.eliminationReason_1.hashCode()) | 0;
     result = imul_0(result, 31) + getBooleanHashCode(this.evidencePackagePublic_1) | 0;
@@ -3469,9 +3490,13 @@ class PlayerProgress {
       return false;
     if (!(this.bonusMistakeAllowance_1 === other.bonusMistakeAllowance_1))
       return false;
+    if (!(this.forfeitedAllowance_1 === other.forfeitedAllowance_1))
+      return false;
     if (!(this.jokerIdentificationFailures_1 === other.jokerIdentificationFailures_1))
       return false;
     if (!(this.hasCorrectlyIdentifiedJoker_1 === other.hasCorrectlyIdentifiedJoker_1))
+      return false;
+    if (!(this.jokerRewardGranted_1 === other.jokerRewardGranted_1))
       return false;
     if (!(this.isEliminated_1 === other.isEliminated_1))
       return false;
@@ -4265,7 +4290,7 @@ class WillRecordDto {
   }
 }
 class ClientPlayerViewDto {
-  constructor(playerId, role, phase, players, roundState, assignedQuestionsToAnswer, myQuestions, myAnswers, solvedSuspects, receivedPackages, publiclyRevealedPackages, solvedChallenges, mistakes, ordinaryMistakesUsed, baseMistakeAllowance, bonusMistakeAllowance, remainingMistakes, hasCorrectlyIdentifiedJoker, isEliminated, eliminationReason, winnerPlayerId, roomPin, hostPlayerId, isJoker, jokerCompleteDatabase, jokerLetter, jokerTarget, eligibleEliminationCount, collectivePenaltyServed, jokerStatus, gameWinnerType, gameEndReason, jokerReveal, pendingWill, publishedWills) {
+  constructor(playerId, role, phase, players, roundState, assignedQuestionsToAnswer, myQuestions, myAnswers, solvedSuspects, receivedPackages, publiclyRevealedPackages, solvedChallenges, mistakes, ordinaryMistakesUsed, baseMistakeAllowance, bonusMistakeAllowance, forfeitedAllowance, remainingMistakes, maximumMistakeAllowance, jokerRewardGranted, isOnLastChance, hasCorrectlyIdentifiedJoker, isEliminated, eliminationReason, winnerPlayerId, roomPin, hostPlayerId, isJoker, jokerCompleteDatabase, jokerLetter, jokerTarget, eligibleEliminationCount, collectivePenaltyServed, jokerStatus, gameWinnerType, gameEndReason, jokerReveal, pendingWill, publishedWills) {
     role = role === VOID ? PlayerRole$DETECTIVE$getInstance() : role;
     roundState = roundState === VOID ? null : roundState;
     assignedQuestionsToAnswer = assignedQuestionsToAnswer === VOID ? emptyList() : assignedQuestionsToAnswer;
@@ -4277,9 +4302,13 @@ class ClientPlayerViewDto {
     solvedChallenges = solvedChallenges === VOID ? emptySet() : solvedChallenges;
     mistakes = mistakes === VOID ? 0 : mistakes;
     ordinaryMistakesUsed = ordinaryMistakesUsed === VOID ? 0 : ordinaryMistakesUsed;
-    baseMistakeAllowance = baseMistakeAllowance === VOID ? 3 : baseMistakeAllowance;
+    baseMistakeAllowance = baseMistakeAllowance === VOID ? 0 : baseMistakeAllowance;
     bonusMistakeAllowance = bonusMistakeAllowance === VOID ? 0 : bonusMistakeAllowance;
-    remainingMistakes = remainingMistakes === VOID ? 3 : remainingMistakes;
+    forfeitedAllowance = forfeitedAllowance === VOID ? 0 : forfeitedAllowance;
+    remainingMistakes = remainingMistakes === VOID ? 0 : remainingMistakes;
+    maximumMistakeAllowance = maximumMistakeAllowance === VOID ? 0 : maximumMistakeAllowance;
+    jokerRewardGranted = jokerRewardGranted === VOID ? false : jokerRewardGranted;
+    isOnLastChance = isOnLastChance === VOID ? false : isOnLastChance;
     hasCorrectlyIdentifiedJoker = hasCorrectlyIdentifiedJoker === VOID ? false : hasCorrectlyIdentifiedJoker;
     isEliminated = isEliminated === VOID ? false : isEliminated;
     eliminationReason = eliminationReason === VOID ? null : eliminationReason;
@@ -4314,7 +4343,11 @@ class ClientPlayerViewDto {
     this.ordinaryMistakesUsed_1 = ordinaryMistakesUsed;
     this.baseMistakeAllowance_1 = baseMistakeAllowance;
     this.bonusMistakeAllowance_1 = bonusMistakeAllowance;
+    this.forfeitedAllowance_1 = forfeitedAllowance;
     this.remainingMistakes_1 = remainingMistakes;
+    this.maximumMistakeAllowance_1 = maximumMistakeAllowance;
+    this.jokerRewardGranted_1 = jokerRewardGranted;
+    this.isOnLastChance_1 = isOnLastChance;
     this.hasCorrectlyIdentifiedJoker_1 = hasCorrectlyIdentifiedJoker;
     this.isEliminated_1 = isEliminated;
     this.eliminationReason_1 = eliminationReason;
@@ -4335,7 +4368,7 @@ class ClientPlayerViewDto {
     this.publishedWills_1 = publishedWills;
   }
   toString() {
-    return 'ClientPlayerViewDto(' + 'playerId=' + this.playerId_1 + ', ' + 'role=' + this.role_1.toString() + ', ' + 'phase=' + this.phase_1.toString() + ', ' + 'players=' + toString_1(this.players_1) + ', ' + 'roundState=' + toString_0(this.roundState_1) + ', ' + 'assignedQuestionsToAnswer=' + toString_1(this.assignedQuestionsToAnswer_1) + ', ' + 'myQuestions=' + toString_1(this.myQuestions_1) + ', ' + 'myAnswers=' + toString_1(this.myAnswers_1) + ', ' + 'solvedSuspects=' + toString_1(this.solvedSuspects_1) + ', ' + 'receivedPackages=' + toString_1(this.receivedPackages_1) + ', ' + 'publiclyRevealedPackages=' + toString_1(this.publiclyRevealedPackages_1) + ', ' + 'solvedChallenges=' + toString_1(this.solvedChallenges_1) + ', ' + 'mistakes=' + this.mistakes_1 + ', ' + 'ordinaryMistakesUsed=' + this.ordinaryMistakesUsed_1 + ', ' + 'baseMistakeAllowance=' + this.baseMistakeAllowance_1 + ', ' + 'bonusMistakeAllowance=' + this.bonusMistakeAllowance_1 + ', ' + 'remainingMistakes=' + this.remainingMistakes_1 + ', ' + 'hasCorrectlyIdentifiedJoker=' + this.hasCorrectlyIdentifiedJoker_1 + ', ' + 'isEliminated=' + this.isEliminated_1 + ', ' + 'eliminationReason=' + toString_0(this.eliminationReason_1) + ', ' + 'winnerPlayerId=' + this.winnerPlayerId_1 + ', ' + 'roomPin=' + this.roomPin_1 + ', ' + 'hostPlayerId=' + this.hostPlayerId_1 + ', ' + 'isJoker=' + this.isJoker_1 + ', ' + 'jokerCompleteDatabase=' + toString_0(this.jokerCompleteDatabase_1) + ', ' + 'jokerLetter=' + toString_0(this.jokerLetter_1) + ', ' + 'jokerTarget=' + this.jokerTarget_1 + ', ' + 'eligibleEliminationCount=' + this.eligibleEliminationCount_1 + ', ' + 'collectivePenaltyServed=' + this.collectivePenaltyServed_1 + ', ' + 'jokerStatus=' + this.jokerStatus_1 + ', ' + 'gameWinnerType=' + this.gameWinnerType_1 + ', ' + 'gameEndReason=' + this.gameEndReason_1 + ', ' + 'jokerReveal=' + toString_0(this.jokerReveal_1) + ', ' + 'pendingWill=' + toString_0(this.pendingWill_1) + ', ' + 'publishedWills=' + toString_1(this.publishedWills_1) + ')';
+    return 'ClientPlayerViewDto(' + 'playerId=' + this.playerId_1 + ', ' + 'role=' + this.role_1.toString() + ', ' + 'phase=' + this.phase_1.toString() + ', ' + 'players=' + toString_1(this.players_1) + ', ' + 'roundState=' + toString_0(this.roundState_1) + ', ' + 'assignedQuestionsToAnswer=' + toString_1(this.assignedQuestionsToAnswer_1) + ', ' + 'myQuestions=' + toString_1(this.myQuestions_1) + ', ' + 'myAnswers=' + toString_1(this.myAnswers_1) + ', ' + 'solvedSuspects=' + toString_1(this.solvedSuspects_1) + ', ' + 'receivedPackages=' + toString_1(this.receivedPackages_1) + ', ' + 'publiclyRevealedPackages=' + toString_1(this.publiclyRevealedPackages_1) + ', ' + 'solvedChallenges=' + toString_1(this.solvedChallenges_1) + ', ' + 'mistakes=' + this.mistakes_1 + ', ' + 'ordinaryMistakesUsed=' + this.ordinaryMistakesUsed_1 + ', ' + 'baseMistakeAllowance=' + this.baseMistakeAllowance_1 + ', ' + 'bonusMistakeAllowance=' + this.bonusMistakeAllowance_1 + ', ' + 'forfeitedAllowance=' + this.forfeitedAllowance_1 + ', ' + 'remainingMistakes=' + this.remainingMistakes_1 + ', ' + 'maximumMistakeAllowance=' + this.maximumMistakeAllowance_1 + ', ' + 'jokerRewardGranted=' + this.jokerRewardGranted_1 + ', ' + 'isOnLastChance=' + this.isOnLastChance_1 + ', ' + 'hasCorrectlyIdentifiedJoker=' + this.hasCorrectlyIdentifiedJoker_1 + ', ' + 'isEliminated=' + this.isEliminated_1 + ', ' + 'eliminationReason=' + toString_0(this.eliminationReason_1) + ', ' + 'winnerPlayerId=' + this.winnerPlayerId_1 + ', ' + 'roomPin=' + this.roomPin_1 + ', ' + 'hostPlayerId=' + this.hostPlayerId_1 + ', ' + 'isJoker=' + this.isJoker_1 + ', ' + 'jokerCompleteDatabase=' + toString_0(this.jokerCompleteDatabase_1) + ', ' + 'jokerLetter=' + toString_0(this.jokerLetter_1) + ', ' + 'jokerTarget=' + this.jokerTarget_1 + ', ' + 'eligibleEliminationCount=' + this.eligibleEliminationCount_1 + ', ' + 'collectivePenaltyServed=' + this.collectivePenaltyServed_1 + ', ' + 'jokerStatus=' + this.jokerStatus_1 + ', ' + 'gameWinnerType=' + this.gameWinnerType_1 + ', ' + 'gameEndReason=' + this.gameEndReason_1 + ', ' + 'jokerReveal=' + toString_0(this.jokerReveal_1) + ', ' + 'pendingWill=' + toString_0(this.pendingWill_1) + ', ' + 'publishedWills=' + toString_1(this.publishedWills_1) + ')';
   }
   hashCode() {
     var result = getStringHashCode(this.playerId_1);
@@ -4354,7 +4387,11 @@ class ClientPlayerViewDto {
     result = imul_0(result, 31) + this.ordinaryMistakesUsed_1 | 0;
     result = imul_0(result, 31) + this.baseMistakeAllowance_1 | 0;
     result = imul_0(result, 31) + this.bonusMistakeAllowance_1 | 0;
+    result = imul_0(result, 31) + this.forfeitedAllowance_1 | 0;
     result = imul_0(result, 31) + this.remainingMistakes_1 | 0;
+    result = imul_0(result, 31) + this.maximumMistakeAllowance_1 | 0;
+    result = imul_0(result, 31) + getBooleanHashCode(this.jokerRewardGranted_1) | 0;
+    result = imul_0(result, 31) + getBooleanHashCode(this.isOnLastChance_1) | 0;
     result = imul_0(result, 31) + getBooleanHashCode(this.hasCorrectlyIdentifiedJoker_1) | 0;
     result = imul_0(result, 31) + getBooleanHashCode(this.isEliminated_1) | 0;
     result = imul_0(result, 31) + (this.eliminationReason_1 == null ? 0 : this.eliminationReason_1.hashCode()) | 0;
@@ -4412,7 +4449,15 @@ class ClientPlayerViewDto {
       return false;
     if (!(this.bonusMistakeAllowance_1 === other.bonusMistakeAllowance_1))
       return false;
+    if (!(this.forfeitedAllowance_1 === other.forfeitedAllowance_1))
+      return false;
     if (!(this.remainingMistakes_1 === other.remainingMistakes_1))
+      return false;
+    if (!(this.maximumMistakeAllowance_1 === other.maximumMistakeAllowance_1))
+      return false;
+    if (!(this.jokerRewardGranted_1 === other.jokerRewardGranted_1))
+      return false;
+    if (!(this.isOnLastChance_1 === other.isOnLastChance_1))
       return false;
     if (!(this.hasCorrectlyIdentifiedJoker_1 === other.hasCorrectlyIdentifiedJoker_1))
       return false;
@@ -4731,14 +4776,18 @@ class WireEncoding {
     var tmp_23 = to('ordinaryMistakesUsed', view.ordinaryMistakesUsed_1);
     var tmp_24 = to('baseMistakeAllowance', view.baseMistakeAllowance_1);
     var tmp_25 = to('bonusMistakeAllowance', view.bonusMistakeAllowance_1);
-    var tmp_26 = to('remainingMistakes', view.remainingMistakes_1);
-    var tmp_27 = to('hasCorrectlyIdentifiedJoker', view.hasCorrectlyIdentifiedJoker_1);
-    var tmp_28 = to('isEliminated', view.isEliminated_1);
+    var tmp_26 = to('forfeitedAllowance', view.forfeitedAllowance_1);
+    var tmp_27 = to('remainingMistakes', view.remainingMistakes_1);
+    var tmp_28 = to('maximumMistakeAllowance', view.maximumMistakeAllowance_1);
+    var tmp_29 = to('jokerRewardGranted', view.jokerRewardGranted_1);
+    var tmp_30 = to('isOnLastChance', view.isOnLastChance_1);
+    var tmp_31 = to('hasCorrectlyIdentifiedJoker', view.hasCorrectlyIdentifiedJoker_1);
+    var tmp_32 = to('isEliminated', view.isEliminated_1);
     var tmp1_safe_receiver = view.eliminationReason_1;
-    var tmp_29 = to('eliminationReason', tmp1_safe_receiver == null ? null : tmp1_safe_receiver.name_1);
-    var tmp_30 = to('winnerPlayerId', view.winnerPlayerId_1);
-    var tmp_31 = to('gameWinnerType', view.gameWinnerType_1);
-    var tmp_32 = to('gameEndReason', view.gameEndReason_1);
+    var tmp_33 = to('eliminationReason', tmp1_safe_receiver == null ? null : tmp1_safe_receiver.name_1);
+    var tmp_34 = to('winnerPlayerId', view.winnerPlayerId_1);
+    var tmp_35 = to('gameWinnerType', view.gameWinnerType_1);
+    var tmp_36 = to('gameEndReason', view.gameEndReason_1);
     // Inline function 'kotlin.collections.map' call
     var this_7 = view.publishedWills_1;
     // Inline function 'kotlin.collections.mapTo' call
@@ -4749,17 +4798,17 @@ class WireEncoding {
       var tmp$ret$25 = linkedMapOf([to('id', item_6.id_1), to('playerId', item_6.playerId_1), to('playerNickname', item_6.playerNickname_1), to('willType', item_6.willType_1), to('targetPlayerId', item_6.targetPlayerId_1), to('payloadText', item_6.payloadText_1), to('answerText', item_6.answerText_1), to('timestamp', item_6.timestamp_1)]);
       destination_6.add_utx5q5_k$(tmp$ret$25);
     }
-    var tmp_33 = to('publishedWills', destination_6);
+    var tmp_37 = to('publishedWills', destination_6);
     var tmp2_safe_receiver = view.pendingWill_1;
-    var tmp_34;
+    var tmp_38;
     if (tmp2_safe_receiver == null) {
-      tmp_34 = null;
+      tmp_38 = null;
     } else {
       // Inline function 'kotlin.let' call
-      tmp_34 = linkedMapOf([to('playerId', tmp2_safe_receiver.playerId_1), to('deadlineSeconds', tmp2_safe_receiver.deadlineSeconds_1)]);
+      tmp_38 = linkedMapOf([to('playerId', tmp2_safe_receiver.playerId_1), to('deadlineSeconds', tmp2_safe_receiver.deadlineSeconds_1)]);
     }
-    var tmp_35 = to('pendingWill', tmp_34);
-    var tmp_36 = to('isJoker', view.isJoker_1);
+    var tmp_39 = to('pendingWill', tmp_38);
+    var tmp_40 = to('isJoker', view.isJoker_1);
     // Inline function 'kotlin.collections.map' call
     // Inline function 'kotlin.collections.mapTo' call
     var destination_7 = ArrayList.new_kotlin_collections_ArrayList_tdd6ob_k$(collectionSizeOrDefault(chat, 10));
@@ -4769,25 +4818,25 @@ class WireEncoding {
       var tmp$ret$30 = WireEncoding$instance.encodeChat_a4tj0q_k$(item_7);
       destination_7.add_utx5q5_k$(tmp$ret$30);
     }
-    var out = linkedMapOf([tmp, tmp_0, tmp_1, tmp_2, tmp_12, tmp_14, tmp_15, tmp_16, tmp_17, tmp_18, tmp_19, tmp_20, tmp_21, tmp_22, tmp_23, tmp_24, tmp_25, tmp_26, tmp_27, tmp_28, tmp_29, tmp_30, tmp_31, tmp_32, tmp_33, tmp_35, tmp_36, to('chatMessages', destination_7)]);
+    var out = linkedMapOf([tmp, tmp_0, tmp_1, tmp_2, tmp_12, tmp_14, tmp_15, tmp_16, tmp_17, tmp_18, tmp_19, tmp_20, tmp_21, tmp_22, tmp_23, tmp_24, tmp_25, tmp_26, tmp_27, tmp_28, tmp_29, tmp_30, tmp_31, tmp_32, tmp_33, tmp_34, tmp_35, tmp_36, tmp_37, tmp_39, tmp_40, to('chatMessages', destination_7)]);
     if (view.isJoker_1) {
       var letter = view.jokerLetter_1;
       var tmp2 = 'jokerLetter';
-      var tmp_37;
+      var tmp_41;
       if (letter == null) {
-        tmp_37 = null;
+        tmp_41 = null;
       } else {
         // Inline function 'kotlin.let' call
-        tmp_37 = linkedMapOf([to('recipientId', letter.recipientId_1), to('recipientNickname', letter.recipientNickname_1), to('roomPin', letter.roomPin_1), to('jokerTarget', letter.jokerTarget_1), to('issuedAtEpochMillis', letter.issuedAtEpochMillis_1)]);
+        tmp_41 = linkedMapOf([to('recipientId', letter.recipientId_1), to('recipientNickname', letter.recipientNickname_1), to('roomPin', letter.roomPin_1), to('jokerTarget', letter.jokerTarget_1), to('issuedAtEpochMillis', letter.issuedAtEpochMillis_1)]);
       }
       // Inline function 'kotlin.collections.set' call
-      var value = tmp_37;
+      var value = tmp_41;
       out.put_4fpzoq_k$(tmp2, value);
       var tmp2_0 = 'jokerCompleteDatabase';
       var tmp4_safe_receiver = view.jokerCompleteDatabase_1;
-      var tmp_38;
+      var tmp_42;
       if (tmp4_safe_receiver == null) {
-        tmp_38 = null;
+        tmp_42 = null;
       } else {
         // Inline function 'kotlin.let' call
         // Inline function 'kotlin.collections.map' call
@@ -4800,7 +4849,7 @@ class WireEncoding {
           var tmp$ret$38 = linkedMapOf([to('id', item_8.id_1), to('authorId', item_8.authorId_1), to('authorNickname', item_8.authorNickname_1), to('text', item_8.text_1)]);
           destination_8.add_utx5q5_k$(tmp$ret$38);
         }
-        var tmp_39 = to('allQuestions', destination_8);
+        var tmp_43 = to('allQuestions', destination_8);
         // Inline function 'kotlin.collections.map' call
         var this_9 = tmp4_safe_receiver.allAnswers_1;
         // Inline function 'kotlin.collections.mapTo' call
@@ -4811,7 +4860,7 @@ class WireEncoding {
           var tmp$ret$41 = linkedMapOf([to('id', item_9.id_1), to('questionId', item_9.questionId_1), to('answererId', item_9.answererId_1), to('answererNickname', item_9.answererNickname_1), to('text', item_9.text_1)]);
           destination_9.add_utx5q5_k$(tmp$ret$41);
         }
-        var tmp_40 = to('allAnswers', destination_9);
+        var tmp_44 = to('allAnswers', destination_9);
         // Inline function 'kotlin.collections.map' call
         var this_10 = tmp4_safe_receiver.allPackages_1;
         // Inline function 'kotlin.collections.mapTo' call
@@ -4822,10 +4871,10 @@ class WireEncoding {
           var tmp$ret$44 = linkedMapOf([to('id', item_10.id_1), to('authorId', item_10.authorId_1), to('authorNickname', item_10.authorNickname_1), to('answererId', item_10.answererId_1), to('answererNickname', item_10.answererNickname_1), to('recipientIds', toList_0(item_10.recipientIds_1)), to('questions', item_10.questions_1), to('answers', item_10.answers_1)]);
           destination_10.add_utx5q5_k$(tmp$ret$44);
         }
-        tmp_38 = linkedMapOf([tmp_39, tmp_40, to('allPackages', destination_10)]);
+        tmp_42 = linkedMapOf([tmp_43, tmp_44, to('allPackages', destination_10)]);
       }
       // Inline function 'kotlin.collections.set' call
-      var value_0 = tmp_38;
+      var value_0 = tmp_42;
       out.put_4fpzoq_k$(tmp2_0, value_0);
     }
     var tmp2_1 = 'jokerTarget';
@@ -4843,15 +4892,15 @@ class WireEncoding {
     if (privateToJoker) {
       var tmp2_4 = 'jokerReveal';
       var tmp5_safe_receiver = view.jokerReveal_1;
-      var tmp_41;
+      var tmp_45;
       if (tmp5_safe_receiver == null) {
-        tmp_41 = null;
+        tmp_45 = null;
       } else {
         // Inline function 'kotlin.let' call
-        tmp_41 = linkedMapOf([to('jokerPlayerId', tmp5_safe_receiver.jokerPlayerId_1), to('jokerTarget', tmp5_safe_receiver.jokerTarget_1), to('eligibleEliminationCount', tmp5_safe_receiver.eligibleEliminationCount_1), to('jokerWon', tmp5_safe_receiver.jokerWon_1)]);
+        tmp_45 = linkedMapOf([to('jokerPlayerId', tmp5_safe_receiver.jokerPlayerId_1), to('jokerTarget', tmp5_safe_receiver.jokerTarget_1), to('eligibleEliminationCount', tmp5_safe_receiver.eligibleEliminationCount_1), to('jokerWon', tmp5_safe_receiver.jokerWon_1)]);
       }
       // Inline function 'kotlin.collections.set' call
-      var value_4 = tmp_41;
+      var value_4 = tmp_45;
       out.put_4fpzoq_k$(tmp2_4, value_4);
     }
     return out;
@@ -5246,7 +5295,7 @@ class MysteryValidator {
       tmp_1 = new GuessValidationResult$Correct(challengeType);
     } else {
       var newMistakes = currentProgress.ordinaryMistakesUsed_1 + 1 | 0;
-      var eliminated = newMistakes >= currentProgress.get_totalMistakeAllowance_mipaxh_k$();
+      var eliminated = newMistakes > currentProgress.get_totalMistakeAllowance_mipaxh_k$();
       tmp_1 = new GuessValidationResult$Incorrect(challengeType, newMistakes, eliminated);
     }
     return tmp_1;
@@ -5344,8 +5393,8 @@ class ValidationRules {
     this.QUESTIONS_PER_PACKAGE_1 = 3;
     this.ANSWERS_PER_PACKAGE_1 = 3;
     this.PACKAGES_RECEIVED_PER_PLAYER_1 = 1;
-    this.MAX_TOLERATED_MISTAKES_1 = 2;
-    this.ELIMINATION_MISTAKES_THRESHOLD_1 = 3;
+    this.FREE_ALLOWANCE_1 = 1;
+    this.JOKER_REWARD_1 = 1;
     this.MIN_QUESTION_LENGTH_1 = 5;
     this.MAX_QUESTION_LENGTH_1 = 300;
     this.MAX_ANSWER_LENGTH_1 = 500;
@@ -5363,6 +5412,20 @@ class ValidationRules {
         break;
     }
     return tmp;
+  }
+  calculateInitialAllowance_wj300n_k$(playerCount, version) {
+    return this.calculateBaseAllowedWrongGuesses_41ywyi_k$(playerCount, version) + 1 | 0;
+  }
+  calculateInitialAllowance$default_1mshjg_k$(playerCount, version, $super) {
+    version = version === VOID ? RuleSetVersion$V2_PROPORTIONAL$getInstance() : version;
+    return $super === VOID ? this.calculateInitialAllowance_wj300n_k$(playerCount, version) : $super.calculateInitialAllowance_wj300n_k$.call(this, playerCount, version);
+  }
+  calculateMaximumAllowance_u1isfv_k$(playerCount, version) {
+    return this.calculateInitialAllowance_wj300n_k$(playerCount, version) + 1 | 0;
+  }
+  calculateMaximumAllowance$default_xb7m7c_k$(playerCount, version, $super) {
+    version = version === VOID ? RuleSetVersion$V2_PROPORTIONAL$getInstance() : version;
+    return $super === VOID ? this.calculateMaximumAllowance_u1isfv_k$(playerCount, version) : $super.calculateMaximumAllowance_u1isfv_k$.call(this, playerCount, version);
   }
   calculateJokerTarget_j62b22_k$(playerCount) {
     return (imul_0(2, playerCount) + 2 | 0) / 3 | 0;
@@ -5451,7 +5514,7 @@ class ValidationRules {
 }
 class DetectiveGameEngine {
   constructor(roomPin, hostPlayerId, ruleSetVersion, random, assignmentSolver, mysteryValidator, lock) {
-    ruleSetVersion = ruleSetVersion === VOID ? RuleSetVersion$V1_CLASSIC$getInstance() : ruleSetVersion;
+    ruleSetVersion = ruleSetVersion === VOID ? RuleSetVersion$V2_PROPORTIONAL$getInstance() : ruleSetVersion;
     random = random === VOID ? Random$Default$getInstance() : random;
     assignmentSolver = assignmentSolver === VOID ? new AssignmentSolver() : assignmentSolver;
     mysteryValidator = mysteryValidator === VOID ? new MysteryValidator() : mysteryValidator;
@@ -5566,7 +5629,7 @@ class DetectiveGameEngine {
           // Inline function 'kotlin.let' call
           var tmp0_1 = this._playerProgress_1;
           // Inline function 'kotlin.collections.set' call
-          var value_0 = tmp2_safe_receiver.copy$default_gpgrnw_k$(VOID, PlayerRole$JOKER$getInstance());
+          var value_0 = tmp2_safe_receiver.copy$default_p7nwvf_k$(VOID, PlayerRole$JOKER$getInstance());
           tmp0_1.put_4fpzoq_k$(playerId, value_0);
         }
         var tmp3_safe_receiver = this._players_1.get_wei43m_k$(playerId);
@@ -5712,8 +5775,7 @@ class DetectiveGameEngine {
           return Result$__init__impl__6qmjmw(createFailure(exception_1));
         }
         this.originalPlayerCount_1 = this._players_1.get_size_woubt6_k$();
-        var baseG = ValidationRules$instance.calculateBaseAllowedWrongGuesses_41ywyi_k$(this.originalPlayerCount_1, this.ruleSetVersion_1);
-        var eliminationThreshold = baseG + 1 | 0;
+        var initialAllowance = ValidationRules$instance.calculateInitialAllowance_wj300n_k$(this.originalPlayerCount_1, this.ruleSetVersion_1);
         // Inline function 'kotlin.collections.forEach' call
         var _iterator__ex2g4s_0 = this._players_1.get_keys_wop4xp_k$().iterator_jk1svi_k$();
         while (_iterator__ex2g4s_0.hasNext_bitz1p_k$()) {
@@ -5722,7 +5784,7 @@ class DetectiveGameEngine {
           if (!(existing == null)) {
             var tmp0_1 = this._playerProgress_1;
             // Inline function 'kotlin.collections.set' call
-            var value = existing.copy$default_gpgrnw_k$(VOID, VOID, VOID, VOID, VOID, eliminationThreshold);
+            var value = existing.copy$default_p7nwvf_k$(VOID, VOID, VOID, VOID, VOID, initialAllowance, 0, 0, VOID, VOID, false);
             tmp0_1.put_4fpzoq_k$(element_0, value);
           }
         }
@@ -6014,7 +6076,7 @@ class DetectiveGameEngine {
         if (progress.isEliminated_1) {
           return false;
         }
-        var updatedProgress = progress.copy$default_gpgrnw_k$(VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, true, reason, true);
+        var updatedProgress = progress.copy$default_p7nwvf_k$(VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, true, reason, true);
         // Inline function 'kotlin.collections.set' call
         this._playerProgress_1.put_4fpzoq_k$(playerId, updatedProgress);
         var tmp1_safe_receiver = this._players_1.get_wei43m_k$(playerId);
@@ -6127,7 +6189,7 @@ class DetectiveGameEngine {
           } else {
             tmp_2 = plus_1(currentProgress.solvedSuspects_1, to(challengeType, namedNickname));
           }
-          var updatedProgress = currentProgress.copy$default_gpgrnw_k$(VOID, VOID, updatedSolved, tmp_2);
+          var updatedProgress = currentProgress.copy$default_p7nwvf_k$(VOID, VOID, updatedSolved, tmp_2);
           // Inline function 'kotlin.collections.set' call
           this._playerProgress_1.put_4fpzoq_k$(playerId, updatedProgress);
           if (updatedProgress.get_isComplete_rto93g_k$() && this.winnerPlayerId_1 == null) {
@@ -6141,7 +6203,7 @@ class DetectiveGameEngine {
           }
         } else {
           if (result instanceof GuessValidationResult$Incorrect) {
-            var updatedProgress_0 = currentProgress.copy$default_gpgrnw_k$(VOID, VOID, VOID, VOID, result.currentMistakes_1);
+            var updatedProgress_0 = currentProgress.copy$default_p7nwvf_k$(VOID, VOID, VOID, VOID, result.currentMistakes_1);
             // Inline function 'kotlin.collections.set' call
             this._playerProgress_1.put_4fpzoq_k$(playerId, updatedProgress_0);
             if (result.isEliminated_1) {
@@ -6191,13 +6253,9 @@ class DetectiveGameEngine {
         }
         if (accusedPlayerId === this.jokerPlayerId_1) {
           this._correctJokerIdentifiers_1.add_utx5q5_k$(playerId);
-          // Inline function 'kotlin.comparisons.maxOf' call
-          var b = (this.originalPlayerCount_1 + 7 | 0) / 8 | 0;
-          // Inline function 'kotlin.comparisons.minOf' call
-          var b_0 = Math.max(1, b);
-          var bonusMistakes = Math.min(3, b_0);
+          var bonusMistakes = detective.jokerRewardGranted_1 ? 0 : 1;
           var tmp1_bonusMistakeAllowance = detective.bonusMistakeAllowance_1 + bonusMistakes | 0;
-          var updated = detective.copy$default_gpgrnw_k$(VOID, VOID, VOID, VOID, VOID, VOID, tmp1_bonusMistakeAllowance, VOID, true);
+          var updated = detective.copy$default_p7nwvf_k$(VOID, VOID, VOID, VOID, VOID, VOID, tmp1_bonusMistakeAllowance, VOID, VOID, true, true);
           // Inline function 'kotlin.collections.set' call
           this._playerProgress_1.put_4fpzoq_k$(playerId, updated);
           if (!this._collectivePenaltyServed_1) {
@@ -6228,13 +6286,20 @@ class DetectiveGameEngine {
         } else {
           var newFailures = detective.jokerIdentificationFailures_1 + 1 | 0;
           if (newFailures === 1) {
-            var forfeited = detective.bonusMistakeAllowance_1;
-            var updated_0 = detective.copy$default_gpgrnw_k$(VOID, VOID, VOID, VOID, VOID, VOID, 0, 1);
+            var forfeited = detective.bonusMistakeAllowance_1 - detective.forfeitedAllowance_1 | 0;
+            // Inline function 'kotlin.comparisons.maxOf' call
+            var tmp$ret$6 = Math.max(0, forfeited);
+            var tmp2_forfeitedAllowance = detective.forfeitedAllowance_1 + tmp$ret$6 | 0;
+            var updated_0 = detective.copy$default_p7nwvf_k$(VOID, VOID, VOID, VOID, VOID, VOID, VOID, tmp2_forfeitedAllowance, 1);
             // Inline function 'kotlin.collections.set' call
             this._playerProgress_1.put_4fpzoq_k$(playerId, updated_0);
             return new JokerIdentificationResult$IncorrectFirst(forfeited);
           } else {
-            var updated_1 = detective.copy$default_gpgrnw_k$(VOID, VOID, VOID, VOID, VOID, VOID, 0, newFailures);
+            var tmp0_1 = detective.forfeitedAllowance_1;
+            // Inline function 'kotlin.comparisons.maxOf' call
+            var b = detective.bonusMistakeAllowance_1;
+            var tmp3_forfeitedAllowance = Math.max(tmp0_1, b);
+            var updated_1 = detective.copy$default_p7nwvf_k$(VOID, VOID, VOID, VOID, VOID, VOID, VOID, tmp3_forfeitedAllowance, newFailures);
             // Inline function 'kotlin.collections.set' call
             this._playerProgress_1.put_4fpzoq_k$(playerId, updated_1);
             this.eliminateDetectiveAtomically_ls7yy3_k$(playerId, EliminationReason$SECOND_WRONG_JOKER_IDENTIFICATION$getInstance());
@@ -6893,16 +6958,24 @@ class DetectiveGameEngine {
         var tmp9_elvis_lhs = progress == null ? null : progress.ordinaryMistakesUsed_1;
         var tmp_19 = tmp9_elvis_lhs == null ? 0 : tmp9_elvis_lhs;
         var tmp11_elvis_lhs = progress == null ? null : progress.ordinaryMistakeAllowance_1;
-        var tmp_20 = tmp11_elvis_lhs == null ? 3 : tmp11_elvis_lhs;
+        var tmp_20 = tmp11_elvis_lhs == null ? ValidationRules$instance.calculateInitialAllowance_wj300n_k$(coerceAtLeast(this.originalPlayerCount_1, 4), this.ruleSetVersion_1) : tmp11_elvis_lhs;
         var tmp13_elvis_lhs = progress == null ? null : progress.bonusMistakeAllowance_1;
         var tmp_21 = tmp13_elvis_lhs == null ? 0 : tmp13_elvis_lhs;
-        var tmp15_elvis_lhs = progress == null ? null : progress.get_remainingMistakes_6klcqm_k$();
-        var tmp_22 = tmp15_elvis_lhs == null ? 3 : tmp15_elvis_lhs;
-        var tmp17_elvis_lhs = progress == null ? null : progress.hasCorrectlyIdentifiedJoker_1;
-        var tmp_23 = tmp17_elvis_lhs == null ? false : tmp17_elvis_lhs;
-        var tmp19_elvis_lhs = progress == null ? null : progress.isEliminated_1;
-        var tmp_24 = tmp19_elvis_lhs == null ? false : tmp19_elvis_lhs;
-        tmp$ret$0 = new ClientPlayerViewDto(playerId, tmp_10, tmp_11, playerSummaries, tmp_12, assignedQuestions, myQuestions, myAnswers, tmp_15, receivedPackages, tmp_16, tmp_17, tmp_18, tmp_19, tmp_20, tmp_21, tmp_22, tmp_23, tmp_24, progress == null ? null : progress.eliminationReason_1, this.winnerPlayerId_1, this.roomPin_1, this.hostPlayerId_1, isCurrentJoker, isCurrentJoker ? this._jokerCompleteDatabase_1 : null, isCurrentJoker ? this._jokerLetter_1 : null, this.jokerTarget_1, this.eligibleEliminationCount_1, this._collectivePenaltyServed_1, this.jokerStatus_1.name_1, this.gameWinnerType_1.name_1, this.gameEndReason_1, jokerRevealDto, pendingWillDto, publishedWillsDto);
+        var tmp15_elvis_lhs = progress == null ? null : progress.forfeitedAllowance_1;
+        var tmp_22 = tmp15_elvis_lhs == null ? 0 : tmp15_elvis_lhs;
+        var tmp17_elvis_lhs = progress == null ? null : progress.get_remainingMistakes_6klcqm_k$();
+        var tmp_23 = tmp17_elvis_lhs == null ? 0 : tmp17_elvis_lhs;
+        var tmp19_elvis_lhs = progress == null ? null : progress.get_totalMistakeAllowance_mipaxh_k$();
+        var tmp_24 = tmp19_elvis_lhs == null ? ValidationRules$instance.calculateInitialAllowance_wj300n_k$(coerceAtLeast(this.originalPlayerCount_1, 4), this.ruleSetVersion_1) : tmp19_elvis_lhs;
+        var tmp21_elvis_lhs = progress == null ? null : progress.jokerRewardGranted_1;
+        var tmp_25 = tmp21_elvis_lhs == null ? false : tmp21_elvis_lhs;
+        var tmp23_elvis_lhs = progress == null ? null : progress.get_isOnLastChance_taqd4s_k$();
+        var tmp_26 = tmp23_elvis_lhs == null ? false : tmp23_elvis_lhs;
+        var tmp25_elvis_lhs = progress == null ? null : progress.hasCorrectlyIdentifiedJoker_1;
+        var tmp_27 = tmp25_elvis_lhs == null ? false : tmp25_elvis_lhs;
+        var tmp27_elvis_lhs = progress == null ? null : progress.isEliminated_1;
+        var tmp_28 = tmp27_elvis_lhs == null ? false : tmp27_elvis_lhs;
+        tmp$ret$0 = new ClientPlayerViewDto(playerId, tmp_10, tmp_11, playerSummaries, tmp_12, assignedQuestions, myQuestions, myAnswers, tmp_15, receivedPackages, tmp_16, tmp_17, tmp_18, tmp_19, tmp_20, tmp_21, tmp_22, tmp_23, tmp_24, tmp_25, tmp_26, tmp_27, tmp_28, progress == null ? null : progress.eliminationReason_1, this.winnerPlayerId_1, this.roomPin_1, this.hostPlayerId_1, isCurrentJoker, isCurrentJoker ? this._jokerCompleteDatabase_1 : null, isCurrentJoker ? this._jokerLetter_1 : null, this.jokerTarget_1, this.eligibleEliminationCount_1, this._collectivePenaltyServed_1, this.jokerStatus_1.name_1, this.gameWinnerType_1.name_1, this.gameEndReason_1, jokerRevealDto, pendingWillDto, publishedWillsDto);
         break $l$block_5;
       }finally {
         tmp0.exit_v7dhv6_k$();
@@ -7188,6 +7261,15 @@ class Rulebook {
   }
   collectiveWave(playerCount) {
     return ValidationRules$instance.calculateCollectiveWaveSize_hvncly_k$(playerCount);
+  }
+  initialAllowance(playerCount) {
+    return ValidationRules$instance.calculateInitialAllowance$default_1mshjg_k$(playerCount);
+  }
+  maximumAllowance(playerCount) {
+    return ValidationRules$instance.calculateMaximumAllowance$default_xb7m7c_k$(playerCount);
+  }
+  jokerReward() {
+    return 1;
   }
   minPlayers() {
     return 4;
@@ -10895,6 +10977,29 @@ function WillType$QUESTION$getInstance() {
   return WillType$QUESTION$instance;
 }
 var WillType$ENTRIES;
+var PlayerProgress$Companion$instance;
+function PlayerProgress$Companion$getInstance() {
+  PlayerProgress$static_init();
+  return PlayerProgress$Companion$instance;
+}
+var PlayerProgress$static_init_state;
+function PlayerProgress$static_init() {
+  var state = PlayerProgress$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(PlayerProgress);
+  }
+  PlayerProgress$static_init_state = 0;
+  try {
+    if (PlayerProgress$Companion$instance === VOID)
+      new PlayerProgress$Companion();
+  } catch ($p) {
+    var reason = $p;
+    PlayerProgress$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
 var GuessValidationResult$PlayerEliminated$instance;
 function GuessValidationResult$PlayerEliminated$getInstance() {
   if (GuessValidationResult$PlayerEliminated$instance === VOID)
@@ -10986,9 +11091,9 @@ function RuleSetVersion$static_init() {
 }
 var RuleSetVersion$V1_CLASSIC$instance;
 var RuleSetVersion$V2_PROPORTIONAL$instance;
-function RuleSetVersion$V1_CLASSIC$getInstance() {
+function RuleSetVersion$V2_PROPORTIONAL$getInstance() {
   RuleSetVersion$static_init();
-  return RuleSetVersion$V1_CLASSIC$instance;
+  return RuleSetVersion$V2_PROPORTIONAL$instance;
 }
 var ValidationRules$QuestionValidationResult$Valid$instance;
 function ValidationRules$QuestionValidationResult$Valid$getInstance() {
@@ -11606,6 +11711,7 @@ initMetadataForClass(Question, 'Question');
 initMetadataForClass(Answer, 'Answer');
 initMetadataForClass(QuestionPackage, 'QuestionPackage');
 initMetadataForClass(RoundState, 'RoundState', RoundState);
+initMetadataForCompanion(PlayerProgress$Companion);
 initMetadataForClass(PlayerProgress, 'PlayerProgress');
 initMetadataForClass(GuessValidationResult, 'GuessValidationResult');
 initMetadataForClass(GuessValidationResult$Correct, 'Correct');
@@ -11707,6 +11813,7 @@ JokerStatus$static_init_state = 1;
 GameWinnerType$static_init_state = 1;
 WillStatus$static_init_state = 1;
 WillType$static_init_state = 1;
+PlayerProgress$static_init_state = 1;
 ChatLog$Companion$instance = new ChatLog$Companion();
 ChatLog$static_init_state = 1;
 WireEncoding$instance = new WireEncoding();

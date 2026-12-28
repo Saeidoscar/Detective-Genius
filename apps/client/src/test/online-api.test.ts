@@ -299,7 +299,7 @@ describe('OnlineTransport', () => {
     sockets[0]!.onopen?.({})
     expect(sockets[0]!.frames()[0]).toEqual({ type: 'AUTH', accessToken: 'dga_token' })
 
-    sockets[0]!.receive({ type: 'AUTHENTICATED', accountId: 'account-1', protocolVersion: 2 })
+    sockets[0]!.receive({ type: 'AUTHENTICATED', accountId: 'account-1', protocolVersion: 3 })
     await connected
     expect(sockets[0]!.frames()[1]).toEqual({ type: 'SUBSCRIBE', code: 'K7QM2X' })
 
@@ -613,8 +613,8 @@ describe('the room routes', () => {
   })
 
   it('knows which projection protocol it can render', () => {
-    expect(supportsProtocol([2])).toBe(true)
-    expect(supportsProtocol([1])).toBe(false)
+    expect(supportsProtocol([3])).toBe(true)
+    expect(supportsProtocol([2])).toBe(false)
   })
 })
 

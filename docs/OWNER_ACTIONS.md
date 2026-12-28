@@ -17,6 +17,23 @@ Anything not listed is a tracker issue (#30–#34 phase plans, #92 the index).
 
 ---
 
+## Part D — gameplay decisions waiting on you
+
+The gameplay upgrade (guess economy, handwriting clues, evidence escrow) has its own
+decision list, because each answer changes what players see rather than what ships:
+
+- `docs/gameplay/GAMEPLAY_UPGRADE_IMPACT.md` — the audit, what shipped, what did not, and
+  the impact map for the two features that are blocked.
+- `docs/gameplay/OPEN_RULE_DECISIONS.md` — **ORD-03** (the balance change: one tolerated
+  mistake more than the old flat rule, at every table above four), ORD-04…ORD-07 (boundaries
+  and preserved penalties), **ORD-11** (the forfeiture rule cannot fire), **ORD-08** and
+  **ORD-09** (the font pool and the escrow semantics that block §2 and §3), ORD-10 (frozen V1
+  copy still states the old arithmetic).
+
+One word per item is enough; ORD-03 is the only one that changes a match already in flight.
+
+---
+
 ## Part A — owner actions, in the order that matters
 
 ### A1. Play target API 36 — you cannot publish *anything* until this is done `blocker`

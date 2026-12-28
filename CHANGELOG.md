@@ -4,6 +4,46 @@ All notable changes to Detective Genius are documented here. This changelog foll
 
 ## [Unreleased]
 
+### Changed
+
+- **The game was not playing the rule it documented.** `DetectiveGameEngine` defaulted to
+  the V1 rule set and nothing in the repository ever passed the V2 one, so every match —
+  pass-and-play, LAN and online — allowed a flat two mistakes regardless of table size and
+  threw a detective out on the third wrong deduction whether four players sat down or twenty.
+  The proportional formula existed, was unit-tested, and was never wired to a game. The
+  default is `V2_PROPORTIONAL` now, and a test asserts the shipped engine's ledger, not the
+  function's arithmetic.
+- **The guess economy is stated in three numbers, and the table gets one more mistake.** The
+  engine used to store a single derived threshold; it now stores what a detective may
+  *survive* — `ceil(N/4) + 1` — and eliminates on the guess past it. At four seats that is
+  two survived mistakes and death on the third (before: one and two), one more at every
+  table size. The Golden Envelope is a flat **+1**, once per detective per match, at every
+  size: the tiered 1/2/3 reward the engine carried was the scaled proposal in
+  `OPEN_RULE_DECISIONS` ORD-01 that the owner never approved, so the code was the thing out
+  of step with the canonical rules, not the other way round. ORD-01 is closed as a result.
+  `ValidationRules.FREE_ALLOWANCE = 0` reverses the balance change in one line.
+- **Forfeiture is a fact, not a silent zero.** A first wrong Joker identification now moves
+  the reward into `forfeitedAllowance` and the investigation screen says so; the ordinary
+  allowance is untouched, as the canonical rules always said. The ledger gains
+  `jokerRewardGranted` (so "once per match" is enforced, not intended),
+  `maximumMistakeAllowance` and `isOnLastChance`, and every projection now reads the ledger
+  it was given instead of falling back to a hard-coded three.
+- **"Mistakes left" now shows its denominator.** The board prints `2 / 3`, and a last-chance
+  line appears when the next mistake is the fatal one, both from the host's own numbers.
+  Client copy in English and Persian (`v2_last_chance`, `v2_allowance_forfeited`).
+- **Wire protocol 2 → 3.** A snapshot written under the old economy stores the elimination
+  threshold in the field the engine now reads as tolerated mistakes, so it is refused
+  (`SnapshotRejected`) rather than resumed under arithmetic it was not written for. Running
+  matches end at deploy; new ones start on the new rule. `ONLINE_PROTOCOL`, the snapshot
+  codec and the sample meta in the online docs move together.
+
+### Added
+
+- `docs/gameplay/GAMEPLAY_UPGRADE_IMPACT.md` — the audit the Gameplay Upgrade spec asks for
+  first: what the code did, what the spec asks, the file-level impact map for handwriting
+  clues (§2) and evidence escrow (§3), what this change implements, what it deliberately does
+  not, and the owner decisions that block those two features.
+
 ### Fixed
 
 - **The rules screen taught the wrong Joker number and never taught the accusation rule.** Card 6 said the Joker wins by "2/3 of detectives", which is wrong at the smallest table (four seats need all three detectives, not two), and the accusation/half-wave rule lived on cards 8–10 that `OnboardingScreen` never rendered — so no player ever learned the mechanic that punishes mass accusation. Card 6 now carries the real number for every even table the engine seats, card 7 folds in the accusation, the once-per-case wave and the will, and the three dead cards' copy is gone from both locales. The numbers are not typed into the client: a new `Rulebook` export in the JS build answers from `ValidationRules` (`test/onboarding.test.tsx` prints a fresh table and compares it to the engine).

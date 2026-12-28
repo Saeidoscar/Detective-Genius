@@ -296,7 +296,7 @@ jobs:
           features = body["features"]
           for name in ("guestAccounts", "rooms", "matches", "realtime", "proxyHeaders"):
               assert features[name] is True, f"{name} should be true in a full deployment: {features}"
-          assert body["protocolVersions"] == [2], body["protocolVersions"]
+          assert body["protocolVersions"] == [3], body["protocolVersions"]
           assert "ci.example.test" not in json.dumps(features), "meta must not leak the deployment"
           print("meta: every surface is wired, and the proxy list is in effect")
           PY
