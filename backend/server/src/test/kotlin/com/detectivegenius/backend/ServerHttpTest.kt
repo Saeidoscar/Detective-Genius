@@ -91,7 +91,7 @@ class ServerHttpTest {
         assertEquals("v1", body["apiVersion"]!!.jsonPrimitive.content)
         // The engine's wire protocol, which Phase 6 moved to 2. A client that renders `view`
         // has to be able to check the number it renders against.
-        assertEquals(listOf("2"), body["protocolVersions"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(listOf("3"), body["protocolVersions"]!!.jsonArray.map { it.jsonPrimitive.content })
 
         val features = body["features"]!!.jsonObject
         features.forEach { (name, value) ->

@@ -29,6 +29,20 @@ class Rulebook {
     fun collectiveWave(playerCount: Int): Int =
         ValidationRules.calculateCollectiveWaveSize(playerCount)
 
+    /**
+     * The mistakes a detective may make at a table of [playerCount] before the next
+     * one is fatal, and the ceiling once the Golden Envelope pays out. Printed, never
+     * computed, by the rules screen: the guess economy is described in one place.
+     */
+    fun initialAllowance(playerCount: Int): Int =
+        ValidationRules.calculateInitialAllowance(playerCount)
+
+    fun maximumAllowance(playerCount: Int): Int =
+        ValidationRules.calculateMaximumAllowance(playerCount)
+
+    /** The flat reward for naming the Joker correctly, once per detective per match. */
+    fun jokerReward(): Int = ValidationRules.JOKER_REWARD
+
     fun minPlayers(): Int = ValidationRules.MIN_PLAYERS
 
     fun maxPlayers(): Int = ValidationRules.MAX_PLAYERS

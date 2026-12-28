@@ -39,32 +39,47 @@ Guess submissions are binary: the engine evaluates the submitted suspect against
 
 ---
 
-## 3. Base Wrong-Guess Allowance Formula (V2 Owner Rule)
+## 3. Guess Economy (V2 Owner Rule)
 
-The base wrong-guess allowance is dynamically proportional to the **original player count $N$**:
+The allowance is stated in three numbers, and the engine stores the one in the middle:
 
-$$G = \lceil N \times 0.25 \rceil = \left\lfloor \frac{N + 3}{4} \right\rfloor$$
+| Quantity | Rule |
+|---|---|
+| Calculated share | $C = \lceil N \times 0.25 \rceil = \left\lfloor \frac{N + 3}{4} \right\rfloor$ |
+| Free allowance | $F = 1$ |
+| **Initial allowance** | $A = C + F$ — the wrong guesses a detective may **survive** |
+| Joker reward | $J = 1$, once per detective per match |
+| Maximum | $A + J$ |
 
-A detective is eliminated when their total counted wrong guesses become **strictly greater than $G$**. That is, a player may make up to $G$ incorrect guesses safely and is eliminated on the **$(G + 1)$-th** counted incorrect guess.
+A detective is eliminated when their counted wrong guesses become **strictly greater than
+their total allowance** — so a player survives $A$ wrong guesses and is eliminated on the
+$(A + 1)$-th. The free allowance is new (Gameplay Upgrade §1); it is one mistake more than
+the pre-2026-12 baseline at every table size.
 
 ### Parameterized Lookup Table
 
-| Original Players ($N$) | Allowed Wrong Guesses ($G$) | Eliminated on Wrong Guess |
-|:---:|:---:|:---:|
-| **4** | **1** | **2nd** |
-| **6** | **2** | **3rd** |
-| **8** | **2** | **3rd** |
-| **10** | **3** | **4th** |
-| **12** | **3** | **4th** |
-| **14** | **4** | **5th** |
-| **16** | **4** | **5th** |
-| **18** | **5** | **6th** |
-| **20** | **5** | **6th** |
+| Original Players ($N$) | Calculated $C$ | Initial allowance $A$ | Eliminated on wrong guess | With reward | Eliminated on wrong guess |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| **4** | 1 | **2** | **3rd** | 3 | 4th |
+| **6** | 2 | **3** | **4th** | 4 | 5th |
+| **8** | 2 | **3** | **4th** | 4 | 5th |
+| **10** | 3 | **4** | **5th** | 5 | 6th |
+| **12** | 3 | **4** | **5th** | 5 | 6th |
+| **14** | 4 | **5** | **6th** | 6 | 7th |
+| **16** | 4 | **5** | **6th** | 6 | 7th |
+| **18** | 5 | **6** | **7th** | 7 | 8th |
+| **20** | 5 | **6** | **7th** | 7 | 8th |
 
 ### Implementation Rules:
 - Integer arithmetic only: `(N + 3) / 4`.
-- Based immutably on $N_{\text{initial}}$; never recalculated when players are eliminated.
-- Only counts incorrect mystery challenge guesses. Duplicate network retries or malformed packets never increment the guess counter.
+- Based immutably on $N_{\text{initial}}$; never recalculated when players are eliminated
+  and never reset at a round boundary.
+- Only counts incorrect mystery challenge guesses. A correct guess is free; duplicate
+  network retries, malformed packets, an already-solved mystery and a submission from an
+  eliminated seat never increment the counter.
+- The Joker is exempt: he has no allowance, and it is not a route to elimination.
+- A first wrong Joker identification forfeits the reward only; the ordinary allowance is
+  untouched. The forfeiture is recorded ($\texttt{forfeitedAllowance}$), not merely zeroed.
 
 ---
 

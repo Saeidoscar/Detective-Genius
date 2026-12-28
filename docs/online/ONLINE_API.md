@@ -385,7 +385,7 @@ A refusal writes nothing: no version bump, no snapshot.
 Metadata about the snapshot trail, for any member:
 
 ```json
-{ "matchId": "…", "stateVersion": 7, "schemaVersion": 1, "protocolVersion": 2,
+{ "matchId": "…", "stateVersion": 7, "schemaVersion": 1, "protocolVersion": 3,
   "engineVersion": "1.4.0", "snapshots": 7 }
 ```
 
@@ -440,7 +440,7 @@ up in every access log on the path. So a connection opens **anonymous** and must
 { "type": "AUTH", "accessToken": "<access token>" }
 ```
 
-Answer: `{"type":"AUTHENTICATED","accountId":"…","protocolVersion":2}`. No `AUTH` in time closes the
+Answer: `{"type":"AUTHENTICATED","accountId":"…","protocolVersion":3}`. No `AUTH` in time closes the
 connection (`1008`, reason `auth_required`); a token that is not a live session closes it with the
 same `SESSION_INVALID`/`SESSION_EXPIRED` code the HTTP routes use (`auth_failed`).
 

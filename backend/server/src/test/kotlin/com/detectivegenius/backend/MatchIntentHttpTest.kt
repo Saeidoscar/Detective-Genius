@@ -348,7 +348,7 @@ class MatchIntentHttpTest {
 
         assertEquals("2", meta.text("stateVersion"))
         assertEquals("1", meta.text("schemaVersion"))
-        assertEquals("2", meta.text("protocolVersion"), "the engine's own protocol, not a module constant")
+        assertEquals("3", meta.text("protocolVersion"), "the engine's own protocol, not a module constant")
         assertEquals("test-build", meta.text("engineVersion"))
         assertEquals("2", meta.text("snapshots"), "the start's snapshot and one intent's")
         // The one thing this route must never do: hand back the engine's state.

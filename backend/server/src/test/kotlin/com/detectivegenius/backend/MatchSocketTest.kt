@@ -291,7 +291,7 @@ class MatchSocketTest {
 
         wsClient().webSocket("/api/v1/ws") {
             val authenticated = authenticate(stranger)
-            assertEquals("2", authenticated.text("protocolVersion"))
+            assertEquals("3", authenticated.text("protocolVersion"))
 
             // Not a member: the socket gives the room's own 404, the same answer HTTP gives.
             sendFrame("""{"type":"SUBSCRIBE","code":"$code"}""")

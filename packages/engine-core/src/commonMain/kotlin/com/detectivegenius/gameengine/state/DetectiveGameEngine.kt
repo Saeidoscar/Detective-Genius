@@ -243,13 +243,25 @@ class DetectiveGameEngine(
 
         originalPlayerCount = _players.size
 
-        val baseG = ValidationRules.calculateBaseAllowedWrongGuesses(originalPlayerCount, ruleSetVersion)
-        val eliminationThreshold = baseG + 1
+        /*
+         * The guess economy is seeded once, here, from the original table size.
+         *
+         * What is stored is the count a detective may *survive*: the table's share
+         * (ceil N/4) plus the free allowance. Nothing recalculates it later — not a
+         * round boundary, not an elimination — because a table that shrinks must not
+         * hand the survivors a different rule mid-case.
+         */
+        val initialAllowance = ValidationRules.calculateInitialAllowance(originalPlayerCount, ruleSetVersion)
 
         _players.keys.forEach { pId ->
             val existing = _playerProgress[pId]
             if (existing != null) {
-                _playerProgress[pId] = existing.copy(ordinaryMistakeAllowance = eliminationThreshold)
+                _playerProgress[pId] = existing.copy(
+                    ordinaryMistakeAllowance = initialAllowance,
+                    bonusMistakeAllowance = 0,
+                    forfeitedAllowance = 0,
+                    jokerRewardGranted = false
+                )
             }
         }
 
@@ -678,10 +690,18 @@ class DetectiveGameEngine(
         if (accusedPlayerId == jokerPlayerId) {
             // Correct identification!
             _correctJokerIdentifiers.add(playerId)
-            val bonusMistakes = minOf(3, maxOf(1, (originalPlayerCount + 7) / 8))
+            /*
+             * One flat reward, once per detective per match — the +1 the canonical
+             * rules always described (OPEN_RULE_DECISIONS ORD-01). The old tiered
+             * 1/2/3 reward was never approved and is gone; the guard makes "once"
+             * enforceable instead of merely intended, so a repeat correct ID (by a
+             * replayed intent, say) cannot mint a second envelope.
+             */
+            val bonusMistakes = if (detective.jokerRewardGranted) 0 else ValidationRules.JOKER_REWARD
             val updated = detective.copy(
                 hasCorrectlyIdentifiedJoker = true,
-                bonusMistakeAllowance = detective.bonusMistakeAllowance + bonusMistakes
+                bonusMistakeAllowance = detective.bonusMistakeAllowance + bonusMistakes,
+                jokerRewardGranted = true
             )
             _playerProgress[playerId] = updated
 
@@ -715,11 +735,13 @@ class DetectiveGameEngine(
             // Incorrect identification
             val newFailures = detective.jokerIdentificationFailures + 1
             if (newFailures == 1) {
-                // First wrong identification: forfeit bonus mistakes, base allowance untouched
-                val forfeited = detective.bonusMistakeAllowance
+                // First wrong identification: forfeit the reward, ordinary allowance
+                // untouched. The forfeiture is *recorded*, not just zeroed, so the seat
+                // can be told what it lost rather than silently showing one fewer.
+                val forfeited = detective.bonusMistakeAllowance - detective.forfeitedAllowance
                 val updated = detective.copy(
                     jokerIdentificationFailures = 1,
-                    bonusMistakeAllowance = 0
+                    forfeitedAllowance = detective.forfeitedAllowance + maxOf(0, forfeited)
                 )
                 _playerProgress[playerId] = updated
                 return JokerIdentificationResult.IncorrectFirst(forfeited)
@@ -727,7 +749,10 @@ class DetectiveGameEngine(
                 // Second wrong identification: detective eliminated immediately!
                 val updated = detective.copy(
                     jokerIdentificationFailures = newFailures,
-                    bonusMistakeAllowance = 0
+                    forfeitedAllowance = maxOf(
+                        detective.forfeitedAllowance,
+                        detective.bonusMistakeAllowance
+                    )
                 )
                 _playerProgress[playerId] = updated
                 eliminateDetectiveAtomically(playerId, EliminationReason.SECOND_WRONG_JOKER_IDENTIFICATION)
@@ -1030,9 +1055,24 @@ class DetectiveGameEngine(
             solvedChallenges = progress?.solvedChallenges ?: emptySet(),
             mistakes = progress?.ordinaryMistakesUsed ?: 0,
             ordinaryMistakesUsed = progress?.ordinaryMistakesUsed ?: 0,
-            baseMistakeAllowance = progress?.ordinaryMistakeAllowance ?: 3,
+            // Straight off the ledger: the denominator is everything this seat may
+            // still survive, and the numerator is what is left of it. A spectator
+            // sees a fair fraction instead of a bare number with no scale.
+            baseMistakeAllowance = progress?.ordinaryMistakeAllowance
+                ?: ValidationRules.calculateInitialAllowance(
+                    originalPlayerCount.coerceAtLeast(ValidationRules.MIN_PLAYERS),
+                    ruleSetVersion
+                ),
             bonusMistakeAllowance = progress?.bonusMistakeAllowance ?: 0,
-            remainingMistakes = progress?.remainingMistakes ?: 3,
+            forfeitedAllowance = progress?.forfeitedAllowance ?: 0,
+            remainingMistakes = progress?.remainingMistakes ?: 0,
+            maximumMistakeAllowance = progress?.totalMistakeAllowance
+                ?: ValidationRules.calculateInitialAllowance(
+                    originalPlayerCount.coerceAtLeast(ValidationRules.MIN_PLAYERS),
+                    ruleSetVersion
+                ),
+            jokerRewardGranted = progress?.jokerRewardGranted ?: false,
+            isOnLastChance = progress?.isOnLastChance ?: false,
             hasCorrectlyIdentifiedJoker = progress?.hasCorrectlyIdentifiedJoker ?: false,
             isEliminated = progress?.isEliminated ?: false,
             eliminationReason = progress?.eliminationReason,

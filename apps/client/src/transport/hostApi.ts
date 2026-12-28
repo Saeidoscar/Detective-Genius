@@ -162,8 +162,21 @@ export interface HostView {
   readonly publiclyRevealedPackages: readonly HostRevealedPackageView[]
   readonly solvedChallenges: readonly string[]
   readonly mistakes: number
+  /**
+   * The guess ledger, exactly as the host reported it.
+   *
+   * `remainingMistakes` of `maximumMistakeAllowance` are the mistakes this seat may
+   * still survive; `maximumMistakeAllowance` is what the match dealt (ceil N/4 + 1,
+   * plus the reward if it was earned and not forfeited). `isOnLastChance` is the
+   * host's own verdict that the next mistake is fatal — the screen prints it rather
+   * than comparing the other two, because comparing them would be a rule.
+   */
   readonly remainingMistakes: number
+  readonly maximumMistakeAllowance: number
   readonly bonusMistakeAllowance: number
+  readonly forfeitedAllowance: number
+  readonly jokerRewardGranted: boolean
+  readonly isOnLastChance: boolean
   readonly hasCorrectlyIdentifiedJoker: boolean
   readonly isEliminated: boolean
   readonly eliminationReason: string | null
@@ -472,7 +485,11 @@ export function parseHostView(raw: unknown): HostView | null {
     solvedChallenges: stringList(root.solvedChallenges),
     mistakes: num(root.mistakes),
     remainingMistakes: num(root.remainingMistakes),
+    maximumMistakeAllowance: num(root.maximumMistakeAllowance),
     bonusMistakeAllowance: num(root.bonusMistakeAllowance),
+    forfeitedAllowance: num(root.forfeitedAllowance),
+    jokerRewardGranted: bool(root.jokerRewardGranted),
+    isOnLastChance: bool(root.isOnLastChance),
     hasCorrectlyIdentifiedJoker: bool(root.hasCorrectlyIdentifiedJoker),
     isEliminated: bool(root.isEliminated),
     eliminationReason: str(root.eliminationReason),

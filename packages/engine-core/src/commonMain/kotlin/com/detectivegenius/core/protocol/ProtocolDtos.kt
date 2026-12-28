@@ -107,9 +107,22 @@ data class ClientPlayerViewDto(
     val solvedChallenges: Set<ChallengeType> = emptySet(),
     val mistakes: Int = 0,
     val ordinaryMistakesUsed: Int = 0,
-    val baseMistakeAllowance: Int = 3,
+    /**
+     * The ledger, as the seat may read it.
+     *
+     * [baseMistakeAllowance] is what this detective may *survive* (ceil N/4 + 1),
+     * [bonusMistakeAllowance] the reward granted, [forfeitedAllowance] what a wrong
+     * Joker identification gave up, [remainingMistakes] what is left of that, and
+     * [maximumMistakeAllowance] the ceiling the match was dealt. The client prints
+     * these; it never derives one from another.
+     */
+    val baseMistakeAllowance: Int = 0,
     val bonusMistakeAllowance: Int = 0,
-    val remainingMistakes: Int = 3,
+    val forfeitedAllowance: Int = 0,
+    val remainingMistakes: Int = 0,
+    val maximumMistakeAllowance: Int = 0,
+    val jokerRewardGranted: Boolean = false,
+    val isOnLastChance: Boolean = false,
     val hasCorrectlyIdentifiedJoker: Boolean = false,
     val isEliminated: Boolean = false,
     val eliminationReason: EliminationReason? = null,

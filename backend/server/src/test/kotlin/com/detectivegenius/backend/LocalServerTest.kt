@@ -375,7 +375,7 @@ class LocalServerTest {
             // A client deciding whether to open a socket reads this flag, so it has to be true
             // exactly when the socket exists.
             assertEquals("true", body["features"]!!.jsonObject["realtime"]!!.jsonPrimitive.content)
-            assertEquals("2", body["protocolVersions"]!!.jsonArray.single().jsonPrimitive.content)
+            assertEquals("3", body["protocolVersions"]!!.jsonArray.single().jsonPrimitive.content)
         }
     }
 
@@ -422,7 +422,7 @@ class LocalServerTest {
                 stage("authenticate on the socket")
                 socket.sendText("""{"type":"AUTH","accessToken":"$host"}""", true).get(10, TimeUnit.SECONDS)
                 val authenticated = collector.nextOfType("AUTHENTICATED", "handshake")
-                assertEquals("2", authenticated.text("protocolVersion"))
+                assertEquals("3", authenticated.text("protocolVersion"))
 
                 stage("subscribe to the match")
                 socket.sendText("""{"type":"SUBSCRIBE","code":"$code"}""", true).get(10, TimeUnit.SECONDS)

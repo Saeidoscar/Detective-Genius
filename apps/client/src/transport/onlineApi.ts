@@ -34,7 +34,12 @@ import type { ConnectionState, MatchIntent, MatchTransport, MatchView } from './
  *     `auth_required`/`auth_failed` (refresh once, then give up honestly).
  */
 
-export const ONLINE_PROTOCOL = 2
+/**
+ * The engine protocol this client renders. 3 since the guess economy changed: a
+ * server on 2 would send a ledger whose numbers mean the older arithmetic, so the
+ * honest answer is to refuse it and say so rather than draw the wrong allowance.
+ */
+export const ONLINE_PROTOCOL = 3
 /** Where a `npm run dev` client points when nobody says otherwise. */
 export const DEFAULT_ONLINE_API = 'http://localhost:8080'
 export const ONLINE_UNSTABLE_AFTER_FAILURES = 2

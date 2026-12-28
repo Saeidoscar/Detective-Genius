@@ -46,12 +46,12 @@ curl -sS http://localhost:8080/health/ready
 # {"status":"ready","checks":{"database":"ok"}}
 
 curl -sS http://localhost:8080/api/v1/meta
-# {"service":"detective-genius-backend","apiVersion":"v1","protocolVersions":[2],
+# {"service":"detective-genius-backend","apiVersion":"v1","protocolVersions":[3],
 #  "buildVersion":"dev","features":{"guestAccounts":true,"rooms":true,"matches":true,
 #  "realtime":true,"matchHistory":false}}
 ```
 
-`features.realtime: true` means Phase 6's socket is wired, and `protocolVersions: [2]` says which
+`features.realtime: true` means Phase 6's socket is wired, and `protocolVersions: [3]` says which
 projection shape the server sends. A client that cannot render `2` should stop, not guess.
 
 A guest session, by hand (the client does this for you):

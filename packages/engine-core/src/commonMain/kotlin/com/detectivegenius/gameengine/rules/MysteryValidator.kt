@@ -88,7 +88,9 @@ class MysteryValidator {
             GuessValidationResult.Correct(challengeType)
         } else {
             val newMistakes = currentProgress.ordinaryMistakesUsed + 1
-            val eliminated = newMistakes >= currentProgress.totalMistakeAllowance
+            // The allowance is "mistakes survived", so only a guess *past* it is
+            // fatal: two tolerated mistakes means the third eliminates.
+            val eliminated = newMistakes > currentProgress.totalMistakeAllowance
             GuessValidationResult.Incorrect(
                 challengeType = challengeType,
                 currentMistakes = newMistakes,

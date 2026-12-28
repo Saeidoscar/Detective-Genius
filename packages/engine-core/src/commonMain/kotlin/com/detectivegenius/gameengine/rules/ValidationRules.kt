@@ -11,8 +11,22 @@ object ValidationRules {
     const val QUESTIONS_PER_PACKAGE = 3
     const val ANSWERS_PER_PACKAGE = 3
     const val PACKAGES_RECEIVED_PER_PLAYER = 1
-    const val MAX_TOLERATED_MISTAKES = 2
-    const val ELIMINATION_MISTAKES_THRESHOLD = 3
+
+    /**
+     * The guess economy, in three stated numbers instead of one hidden threshold.
+     *
+     * A detective tolerates [FREE_ALLOWANCE] wrong guesses *more* than the table's
+     * calculated share, and one more again if they name the Joker correctly. So the
+     * allowance is "mistakes survived", not "the guess that kills you": with 4 at the
+     * table a detective survives two wrong guesses and is eliminated on the third.
+     *
+     * [JOKER_REWARD] is flat and once per detective per match. The old tiered reward
+     * (1 at small tables, up to 3 at large ones) never matched
+     * `docs/gameplay/OPEN_RULE_DECISIONS.md` ORD-01, which has always recorded +1 as
+     * the active baseline and the 1/2/3 scaling as *proposed, unapproved*.
+     */
+    const val FREE_ALLOWANCE = 1
+    const val JOKER_REWARD = 1
 
     const val MIN_QUESTION_LENGTH = 5
     const val MAX_QUESTION_LENGTH = 300
@@ -29,6 +43,24 @@ object ValidationRules {
             RuleSetVersion.V2_PROPORTIONAL -> (playerCount + 3) / 4
         }
     }
+
+    /** The table's calculated share before the free allowance: ceil(N * 0.25). */
+    fun calculateCalculatedAllowance(playerCount: Int): Int = (playerCount + 3) / 4
+
+    /**
+     * The mistakes a detective may make before the next one is fatal:
+     * ceil(N * 0.25) + 1. Frozen at match start from the original player count.
+     */
+    fun calculateInitialAllowance(
+        playerCount: Int,
+        version: RuleSetVersion = RuleSetVersion.V2_PROPORTIONAL
+    ): Int = calculateBaseAllowedWrongGuesses(playerCount, version) + FREE_ALLOWANCE
+
+    /** The most a detective can ever tolerate: the initial allowance plus the Joker reward. */
+    fun calculateMaximumAllowance(
+        playerCount: Int,
+        version: RuleSetVersion = RuleSetVersion.V2_PROPORTIONAL
+    ): Int = calculateInitialAllowance(playerCount, version) + JOKER_REWARD
 
     /**
      * The Joker's number: how many detectives must leave the case for him to win.
@@ -47,10 +79,14 @@ object ValidationRules {
     fun calculateCollectiveWaveSize(playerCount: Int): Int = (playerCount + 1) / 2
 
     /**
-     * Calculates the threshold of counted mistakes that triggers player elimination (G + 1).
+     * The guess that kills: one past the tolerated allowance (G + 2 under V2).
+     *
+     * Kept as a named boundary because the *threshold* is what an observer reasons
+     * about ("he dies on the third"), while the engine stores the *tolerated* count.
+     * Both derive from the constants above so the two can never drift apart.
      */
     fun calculateEliminationMistakeThreshold(playerCount: Int, version: RuleSetVersion = RuleSetVersion.V2_PROPORTIONAL): Int {
-        return calculateBaseAllowedWrongGuesses(playerCount, version) + 1
+        return calculateInitialAllowance(playerCount, version) + 1
     }
 
     sealed class QuestionValidationResult {

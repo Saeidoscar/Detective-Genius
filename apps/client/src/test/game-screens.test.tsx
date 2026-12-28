@@ -191,13 +191,34 @@ describe('AnsweringScreen', () => {
 })
 
 describe('InvestigationScreen', () => {
-  it('prints the host’s mistake count and never counts mistakes itself', async () => {
+  it('prints the host’s mistake count out of what the match dealt', async () => {
+    // A bare "1" cannot tell a detective whether one mistake is left of one or
+    // one of five, and the risk they are weighing is exactly that difference. The
+    // numerator and the denominator both come from the host; nothing is derived.
     await renderScreen(
       <InvestigationScreen />,
-      base({ mistakes: 2, remainingMistakes: 1, bonusMistakeAllowance: 1 }),
+      base({ mistakes: 2, remainingMistakes: 1, maximumMistakeAllowance: 3, bonusMistakeAllowance: 1 }),
     )
-    expect(screen.getByTestId('remaining-mistakes')).toHaveTextContent('1')
-    expect(screen.getByText(/bonus allowance/i)).toBeInTheDocument()
+    expect(screen.getByTestId('remaining-mistakes')).toHaveTextContent('1 / 3')
+    expect(screen.getByText(/Golden Envelope reward/i)).toBeInTheDocument()
+    expect(screen.queryByTestId('last-chance')).not.toBeInTheDocument()
+  })
+
+  it('warns on the last tolerated mistake, from the host’s own verdict', async () => {
+    await renderScreen(
+      <InvestigationScreen />,
+      base({ mistakes: 2, remainingMistakes: 0, maximumMistakeAllowance: 2, isOnLastChance: true }),
+    )
+    expect(screen.getByTestId('remaining-mistakes')).toHaveTextContent('0 / 2')
+    expect(screen.getByTestId('last-chance')).toHaveTextContent(/last chance/i)
+  })
+
+  it('says when a wrong accusation forfeited the envelope', async () => {
+    await renderScreen(
+      <InvestigationScreen />,
+      base({ remainingMistakes: 2, maximumMistakeAllowance: 2, bonusMistakeAllowance: 1, forfeitedAllowance: 1 }),
+    )
+    expect(screen.getByTestId('allowance-forfeited')).toHaveTextContent(/forfeited/i)
   })
 
   it('shows solved mysteries as solved, from the host’s list', async () => {

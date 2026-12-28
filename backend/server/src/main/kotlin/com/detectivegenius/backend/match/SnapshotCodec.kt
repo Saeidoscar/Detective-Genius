@@ -20,6 +20,7 @@ import com.detectivegenius.core.model.WillRecord
 import com.detectivegenius.core.model.WillStatus
 import com.detectivegenius.core.model.WillType
 import com.detectivegenius.core.protocol.CURRENT_PROTOCOL_VERSION
+import com.detectivegenius.gameengine.rules.ValidationRules
 import com.detectivegenius.gameengine.assignment.RawAssignment
 import com.detectivegenius.gameengine.state.GameSessionSnapshot
 import kotlinx.serialization.json.JsonArray
@@ -342,8 +343,10 @@ object SnapshotCodec {
         "ordinaryMistakesUsed" to int(p.ordinaryMistakesUsed),
         "ordinaryMistakeAllowance" to int(p.ordinaryMistakeAllowance),
         "bonusMistakeAllowance" to int(p.bonusMistakeAllowance),
+        "forfeitedAllowance" to int(p.forfeitedAllowance),
         "jokerIdentificationFailures" to int(p.jokerIdentificationFailures),
         "hasCorrectlyIdentifiedJoker" to bool(p.hasCorrectlyIdentifiedJoker),
+        "jokerRewardGranted" to bool(p.jokerRewardGranted),
         "isEliminated" to bool(p.isEliminated),
         "eliminationReason" to (p.eliminationReason?.let { str(it.name) } ?: JsonNull),
         "evidencePackagePublic" to bool(p.evidencePackagePublic),
@@ -361,10 +364,15 @@ object SnapshotCodec {
             type to suspect.asString("solvedSuspects.$challenge")
         },
         ordinaryMistakesUsed = o.intOr("ordinaryMistakesUsed", 0),
-        ordinaryMistakeAllowance = o.intOr("ordinaryMistakeAllowance", 3),
+        ordinaryMistakeAllowance = o.intOr(
+            "ordinaryMistakeAllowance",
+            ValidationRules.calculateInitialAllowance(ValidationRules.MIN_PLAYERS)
+        ),
         bonusMistakeAllowance = o.intOr("bonusMistakeAllowance", 0),
+        forfeitedAllowance = o.intOr("forfeitedAllowance", 0),
         jokerIdentificationFailures = o.intOr("jokerIdentificationFailures", 0),
         hasCorrectlyIdentifiedJoker = o.boolOr("hasCorrectlyIdentifiedJoker", false),
+        jokerRewardGranted = o.boolOr("jokerRewardGranted", false),
         isEliminated = o.boolOr("isEliminated", false),
         eliminationReason = o.textOrNull("eliminationReason")?.let { name ->
             EliminationReason.entries.firstOrNull { it.name == name }
