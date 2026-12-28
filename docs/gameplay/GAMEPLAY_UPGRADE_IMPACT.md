@@ -41,30 +41,37 @@ engine, and every surface follows.
 
 | # | Rule | Where it lived | Before | Spec |
 |---|---|---|---|---|
-| 1 | Base allowance formula | `gameengine/rules/ValidationRules.kt:26` `calculateBaseAllowedWrongGuesses` | `V1_CLASSIC = 2`, `V2_PROPORTIONAL = (N+3)/4` = ⌈N/4⌉ | ⌈N/4⌉ **+ 1** |
-| 2 | Elimination boundary | `…/rules/MysteryValidator.kt:91` | `newMistakes >= totalMistakeAllowance` → eliminated **on** the G+1-th | tolerated = G+1, eliminated on G+2-th |
-| 3 | Seeded allowance | `…/state/DetectiveGameEngine.kt:252` | `ordinaryMistakeAllowance = calculateEliminationMistakeThreshold(N)` = G+1 | `calculated + free` |
-| 4 | Joker reward | `…/state/DetectiveGameEngine.kt:681` | tiered `min(3, max(1, (N+7)/8))` → 1 at N=4..8, 2 at N≤16, 3 at N≤20 | flat **+1**, once per detective per match |
-| 5 | Wrong Joker ID | `…/state/DetectiveGameEngine.kt:~690` | first wrong → `bonusMistakeAllowance = 0`; second → eliminated | explicit forfeiture of the reward, ordinary allowance intact |
-| 6 | Ledger fields on the wire | `core/protocol/ProtocolDtos.kt:104-108`, `WireEncoding.kt` | `baseMistakeAllowance`, `bonusMistakeAllowance`, `remainingMistakes` | initial / reward / remaining / ordinary mistakes / wrong Joker IDs / solved / version |
-| 7 | Defaults | `core/model/DomainModels.kt:156`, `ProtocolDtos.kt:104` | `ordinaryMistakeAllowance = 3`, `remainingMistakes = 3` | no fixed three anywhere |
-| 8 | Unused legacy constants | `ValidationRules.kt:14-15` | `MAX_TOLERATED_MISTAKES = 2`, `ELIMINATION_MISTAKES_THRESHOLD = 3`, unreferenced since V1 | delete |
+| 1 | Which allowance rule is dealt | `DetectiveGameEngine.kt:55` `ruleSetVersion` | **defaulted to `V1_CLASSIC`**, and nothing ever passed another value — the JS bridge, the LAN host and the online server all construct the engine without it | V2 proportional |
+| 2 | Base allowance formula | `ValidationRules.calculateBaseAllowedWrongGuesses` | `V1_CLASSIC = 2` (flat), `V2_PROPORTIONAL = (N+3)/4` | ⌈N/4⌉ **+ 1** |
+| 3 | Elimination boundary | `MysteryValidator.kt:91` | `newMistakes >= totalMistakeAllowance` | tolerated = ⌈N/4⌉+1, eliminated past it |
+| 4 | Seeded allowance | `DetectiveGameEngine.startGame` | `calculateEliminationMistakeThreshold(N)` = base + 1 | `calculated + free` |
+| 5 | Joker reward | `DetectiveGameEngine` (correct ID) | tiered `min(3, max(1, (N+7)/8))` → 1 at N=4..8, 2 up to 16, 3 at 18..20 | flat **+1**, once per detective per match |
+| 6 | Wrong Joker ID | same | first wrong → `bonusMistakeAllowance = 0`; second → eliminated | explicit forfeiture of the reward, ordinary allowance intact |
+| 7 | Ledger on the wire | `ProtocolDtos`, `WireEncoding` | `baseMistakeAllowance`, `bonusMistakeAllowance`, `remainingMistakes` | initial / reward / remaining / mistakes / wrong IDs / solved / version |
+| 8 | Defaults | `DomainModels.kt:156`, `ProtocolDtos.kt` | `ordinaryMistakeAllowance = 3`, `remainingMistakes = 3`, `?: 3` ×3 | no fixed three anywhere |
+| 9 | Unused legacy constants | `ValidationRules.kt:14-15` | `MAX_TOLERATED_MISTAKES = 2`, `ELIMINATION_MISTAKES_THRESHOLD = 3` | delete |
 
-**The single behavioural difference between "today" and the spec is the free allowance.**
-Under `CANONICAL_RULES.md` §3 a detective tolerates G = ⌈N/4⌉ wrong guesses and dies on
-the (G+1)-th. The spec asks for G **+1** tolerated, i.e. death on the (G+2)-th:
+**The fixed-three the spec complains about was real, and row 1 is why.** The V2 formula
+existed, was unit-tested (`testV2ProportionalWrongGuessAllowanceAcrossAllPlayerCounts`
+passed a V2 argument the application never passed), and was never wired: every shipped
+match ran `V1_CLASSIC`, i.e. a flat two tolerated mistakes at every table size — eliminated
+on the third wrong guess whether there were four players or twenty. The spec's own
+description of the current behaviour ("a fixed three guesses irrespective of player count")
+matches the shipped engine exactly.
+
+So the practical change is this table, not a uniform loosening:
 
 | N | 4 | 6 | 8 | 10 | 12 | 14 | 16 | 18 | 20 |
 |---|---|---|---|---|---|---|---|---|---|
-| tolerated before (G) | 1 | 2 | 2 | 3 | 3 | 4 | 4 | 5 | 5 |
-| tolerated now (G+1) | **2** | **3** | **3** | **4** | **4** | **5** | **5** | **6** | **6** |
-| dies on wrong guess before | 2nd | 3rd | 3rd | 4th | 4th | 5th | 5th | 6th | 6th |
-| dies on wrong guess now | **3rd** | **4th** | **4th** | **5th** | **5th** | **6th** | **6th** | **7th** | **7th** |
+| tolerated before (V1 flat) | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |
+| tolerated now (⌈N/4⌉+1) | **2** | **3** | **3** | **4** | **4** | **5** | **5** | **6** | **6** |
+| dies on wrong guess before → now | 3rd → 3rd | 3rd → **4th** | 3rd → **4th** | 3rd → **5th** | 3rd → **5th** | 3rd → **6th** | 3rd → **6th** | 3rd → **7th** | 3rd → **7th** |
 
-This is a balance change at every table size, not a refactor. It is implemented as
-specified and flagged in §5 (ORD-03) for the owner's explicit confirmation, with
-`RULE_CHANGELOG.md` recording it. If the owner wants the old strictness back, it is one
-constant: `ValidationRules.FREE_ALLOWANCE = 0`.
+Four seats is unchanged — which is a useful cross-check, because the spec's table gives
+`initial = 2` at N=4 and that is exactly what the old fixed rule delivered there. Larger
+tables gain room in proportion. This is the balance change the owner is asked to confirm
+(ORD-03); `ValidationRules.FREE_ALLOWANCE = 0` reverts to ⌈N/4⌉ if the proportional part is
+wanted without the extra mistake.
 
 ### 1.2 What the spec's ledger already had, and what it did not
 
@@ -115,6 +122,10 @@ fun calculateCalculatedAllowance(n) = (n + 3) / 4        // ⌈N × 0.25⌉
 fun calculateInitialAllowance(n)   = calculateCalculatedAllowance(n) + FREE_ALLOWANCE
 fun calculateMaximumAllowance(n)   = calculateInitialAllowance(n) + JOKER_REWARD
 ```
+
+**`ruleSetVersion` now defaults to `V2_PROPORTIONAL`** (row 1 above): the engine that ships
+is the engine the tests describe. `V1_CLASSIC` survives only as an explicit opt-in, which
+nothing in the repository passes.
 
 `calculateEliminationMistakeThreshold(n)` remains as the boundary an *observer* reasons
 about (initial + 1: the guess that kills) and `calculateBaseAllowedWrongGuesses` remains
@@ -239,6 +250,7 @@ open; each is written to be answerable with a word.
 | **ORD-08** | Handwriting: which licensed faces per language, and is a face's sample public or unlocked by holding the package? | feature not built |
 | **ORD-09** | Escrow: copy or transfer, Joker eligibility, per-round trade limit. | feature not built |
 | **ORD-10** | Do the frozen V1 strings (`ui_allowed_mistakes_*`) stay wrong, or may the frozen artifact be re-cut? | stay wrong; V2 carries the new copy |
+| **ORD-11** | The "first wrong Joker ID forfeits the reward" rule cannot fire: a correct identification blocks every later accusation, and the reward is only ever granted on that same correct identification. Allow repeat accusations after a success (making the forfeiture real), or accept that the penalty is vestigial? | left as it is, with the branch recorded and the test asserting the reachability it actually has |
 
 `docs/gameplay/OPEN_RULE_DECISIONS.md` carries the same list in the repo's own format.
 
@@ -246,24 +258,36 @@ open; each is written to be answerable with a word.
 
 ## 6. Tests
 
-Engine-level (Kotlin, CI `./gradlew` + the JS artifact path):
+Engine suite (`packages/engine-core/commonTest`, the same file CI's `jsNodeDevelopmentRun`,
+`verify-suites.sh` and the JVM/Wasm target jobs compile):
 
-- `testV2ProportionalWrongGuessAllowanceAcrossAllPlayerCounts` — rewritten to the new
-  arithmetic: for every even N, initial tolerated = ⌈N/4⌉+1, elimination on +2.
-- New `testGuessEconomyFreeAllowanceAndFlatJokerReward` — flat +1 at every N, granted once,
-  duplicate identification not rewarded twice, forfeiture moves the reward to
-  `forfeitedAllowance` without touching the ordinary allowance, second wrong ID eliminates.
-- New `testGuessEconomyRejectionsAreFree` — invalid/eliminated/already-solved submissions
-  leave the ledger byte-identical.
-- `testV2Proportional…` also asserts the projection (`createClientView`) matches the ledger,
-  which is the only path the client reads.
+- `testV2ProportionalWrongGuessAllowanceAcrossAllPlayerCounts` — rewritten: for every even N,
+  the rule functions, the engine's seeded ledger and the projection must agree on the
+  tolerated count, the ceiling and the fatal guess.
+- `testMistakesAndElimination` — rewritten: two tolerated mistakes at four seats, last-chance
+  flag on the second, death on the third.
+- `testGuessEconomyFlatJokerRewardAcrossAllPlayerCounts` — new: flat +1 at all nine table
+  sizes, one envelope per detective, guard set, projection agrees.
+- `testGuessEconomyForfeitureIsRecordedAndNeedsARewardToBite` — new: nothing to forfeit costs
+  nothing; a rewarded detective cannot accuse again (ORD-11); the ordinary allowance is never
+  touched.
+- `testGuessEconomyRejectionsCostNothing` — new: wrong phase, blank suspect, unknown seat,
+  Joker submission, re-solve, eliminated seat — the `PlayerProgress` record is unchanged.
 
-Client-level (jsdom + the rebuilt JS artifact): `mistakes` copy renders "n of m", last
-chance appears at zero, and existing suites keep passing.
+Client suite (jsdom, against the rebuilt artifact): the board prints `n / m`, the last-chance
+line appears at zero, the forfeiture line appears when the reward was given up, and the
+Persian strings keep the corpus's informal register.
 
-Command results are recorded at the bottom of this file.
+**Measured on this branch** (commands in §8):
 
----
+- Engine suite on Node, via the pinned `kotlinc-js` (the same sources CI compiles):
+  `=== ALL ENGINE TESTS PASSED SUCCESSFULLY! ===`, including the 9,000-assignment and
+  500-match simulations.
+- `npx vitest run` — 341 passed, 1 skipped.
+- `npx tsc --noEmit` clean; budget 150.3 KB of 152; PWA 7/7; parity gate open.
+- Backend and networking suites run in CI on the PR; the first run caught a hard-coded `2`
+  in `MatchHttpTest` and the CI deployment smoke test (both updated with the protocol bump),
+  and the engine-suite assertions above.
 
 ## 7. Migration & rollback
 

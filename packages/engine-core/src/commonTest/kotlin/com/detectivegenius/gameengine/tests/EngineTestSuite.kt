@@ -125,8 +125,8 @@ fun main() {
     testGuessEconomyFlatJokerRewardAcrossAllPlayerCounts()
     println("✓ testGuessEconomyFlatJokerRewardAcrossAllPlayerCounts passed (flat +1, once per detective)")
 
-    testGuessEconomyForfeitureIsExplicitAndSparesOrdinaryAllowance()
-    println("✓ testGuessEconomyForfeitureIsExplicitAndSparesOrdinaryAllowance passed")
+    testGuessEconomyForfeitureIsRecordedAndNeedsARewardToBite()
+    println("✓ testGuessEconomyForfeitureIsRecordedAndNeedsARewardToBite passed")
 
     testGuessEconomyRejectionsCostNothing()
     println("✓ testGuessEconomyRejectionsCostNothing passed")
@@ -281,15 +281,16 @@ fun testMistakesAndElimination() {
     assertEquals(1, m1.currentMistakes)
     assert(!m1.isEliminated, "Player should be active after 1 mistake")
 
-    // Mistake 2
+    // Mistake 2 — the last tolerated one at four seats (ceil(4/4) + 1 = 2).
     val m2 = engine.submitGuess("p2", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, wrongSuspect, null) as GuessValidationResult.Incorrect
     assertEquals(2, m2.currentMistakes)
     assert(!m2.isEliminated, "Player should be active after 2 mistakes")
+    assert(engine.playerProgress["p2"]!!.isOnLastChance, "…and be told the next one is fatal")
 
-    // Mistake 3 -> Elimination!
+    // Mistake 3 -> Elimination
     val m3 = engine.submitGuess("p2", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, wrongSuspect, null) as GuessValidationResult.Incorrect
     assertEquals(3, m3.currentMistakes)
-    assert(m3.isEliminated, "Player must be eliminated after 3 mistakes")
+    assert(m3.isEliminated, "Player must be eliminated on the mistake past the allowance")
     assert(engine.players["p2"]!!.isEliminated, "Player state must be updated to eliminated")
     assertEquals(EliminationReason.ORDINARY_MISTAKES, engine.playerProgress["p2"]!!.eliminationReason)
 
@@ -1590,13 +1591,19 @@ fun testGuessEconomyFlatJokerRewardAcrossAllPlayerCounts() {
 }
 
 /**
- * A wrong accusation forfeits the reward and nothing else, and says so.
+ * The forfeiture path, and the fact that it cannot be reached after a success.
  *
- * The forfeiture used to be a silent zeroing of `bonusMistakeAllowance`, which made
- * "no reward" and "reward taken away" indistinguishable to a player. It is now a
- * recorded fact, and the ordinary allowance is provably untouched.
+ * The old engine "forfeited" the reward by zeroing `bonusMistakeAllowance`, which the
+ * player could not tell apart from never having earned it. It is recorded now
+ * (`forfeitedAllowance`) — but writing this test exposed something worth reporting: a
+ * detective who names the Joker correctly is refused every later accusation
+ * (`hasCorrectlyIdentifiedJoker`), and the reward is only ever granted on that same
+ * correct identification. So the forfeiture branch can only fire with a forfeit of
+ * zero. The penalty is vestigial unless the owner decides that a correct identifier
+ * may keep accusing (see docs/gameplay/OPEN_RULE_DECISIONS.md ORD-11). Asserted as it
+ * is rather than redesigned here.
  */
-fun testGuessEconomyForfeitureIsExplicitAndSparesOrdinaryAllowance() {
+fun testGuessEconomyForfeitureIsRecordedAndNeedsARewardToBite() {
     val engine = DetectiveGameEngine(roomPin = "FORF", hostPlayerId = "p1", random = Random(4242), lock = Lock.None)
     val ids = listOf("p1", "p2", "p3", "p4")
     ids.forEach { engine.joinPlayer(Player(id = it, nickname = it, avatarId = "detective", isReady = true)) }
@@ -1608,32 +1615,34 @@ fun testGuessEconomyForfeitureIsExplicitAndSparesOrdinaryAllowance() {
         engine.submitAnswers(it, view.assignedQuestionsToAnswer.associate { q -> q.id to "Ans" })
     }
 
-    val earned = engine.submitJokerIdentification("p2", "p4")
-    assert(earned is JokerIdentificationResult.Correct, "Naming the Joker is correct")
-    assertEquals(3, engine.playerProgress["p2"]!!.totalMistakeAllowance, "4 seats: 2 tolerated + 1 reward")
-
+    // 1. A detective with nothing earned: the accusation costs the first failure and
+    //    nothing else. The ordinary allowance is untouched, as the rules require.
     val wrong = engine.submitJokerIdentification("p2", "p1")
-    assert(wrong is JokerIdentificationResult.IncorrectFirst, "First wrong accusation is a forfeiture, not a death")
-    assertEquals(1, (wrong as JokerIdentificationResult.IncorrectFirst).bonusForfeited, "It must report what it took")
+    assert(wrong is JokerIdentificationResult.IncorrectFirst, "First wrong accusation is a first failure")
+    assertEquals(0, (wrong as JokerIdentificationResult.IncorrectFirst).bonusForfeited, "Nothing to forfeit, nothing taken")
+    val p2 = engine.playerProgress["p2"]!!
+    assert(!p2.isEliminated, "One wrong accusation never eliminates")
+    assertEquals(0, p2.forfeitedAllowance, "…and records no forfeiture")
+    assertEquals(2, p2.totalMistakeAllowance, "The ordinary allowance is never touched")
+    assertEquals(2, p2.ordinaryMistakeAllowance, "…still the four-seat allowance")
 
-    val prog = engine.playerProgress["p2"]!!
-    assert(!prog.isEliminated, "One wrong accusation never eliminates")
-    assertEquals(1, prog.bonusMistakeAllowance, "The reward stays on the record as granted")
-    assertEquals(1, prog.forfeitedAllowance, "…and is recorded as given up")
-    assertEquals(2, prog.totalMistakeAllowance, "Net effect: back to the ordinary allowance")
-    assertEquals(2, prog.ordinaryMistakeAllowance, "The ordinary allowance is never touched")
-    assertEquals(2, prog.remainingMistakes, "Nothing had been spent yet")
+    // 2. Earning the envelope, then trying to accuse again: refused, ledger frozen.
+    val earned = engine.submitJokerIdentification("p1", "p4")
+    assert(earned is JokerIdentificationResult.Correct, "Naming the Joker is correct")
+    assertEquals(1, engine.playerProgress["p1"]!!.bonusMistakeAllowance, "One flat reward")
+    assertEquals(3, engine.playerProgress["p1"]!!.totalMistakeAllowance, "2 tolerated + 1 reward")
+    val beforeRepeat = engine.playerProgress["p1"]!!
+    val repeat = engine.submitJokerIdentification("p1", "p2")
+    assert(repeat is JokerIdentificationResult.InvalidSubmission, "A correct identifier may not accuse again")
+    assertEquals(beforeRepeat, engine.playerProgress["p1"], "…and keeps the reward")
 
-    val view = engine.createClientView("p2")
-    assertEquals(1, view.forfeitedAllowance, "The seat is told what it lost")
-    assertEquals(2, view.maximumMistakeAllowance, "…and out of how much")
-
-    // Two wrong guesses are survived, the third is fatal — unchanged by the forfeiture.
+    // 3. Two wrong accusations are survived, the third guess past the allowance kills.
     repeat(2) { i ->
         val res = engine.submitGuess("p2", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "WRONG_$i", null)
         assert(res is GuessValidationResult.Incorrect)
         assert(!(res as GuessValidationResult.Incorrect).isEliminated, "Tolerated mistake ${i + 1} must not kill")
     }
+    assert(engine.playerProgress["p2"]!!.isOnLastChance, "Two spent of two is last chance")
     val fatal = engine.submitGuess("p2", ChallengeType.Q1_WHO_ANSWERED_MY_QUESTIONS, "WRONG_FATAL", null)
     assert(fatal is GuessValidationResult.Incorrect)
     assert((fatal as GuessValidationResult.Incorrect).isEliminated, "The third mistake is fatal")

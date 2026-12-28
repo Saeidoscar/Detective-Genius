@@ -73,3 +73,16 @@
   stay byte-reproducible — so the strings ship unchanged in that build while V2 carries the
   new copy.
 - **Status:** Decision needed: leave frozen, or authorise a V1 re-cut.
+
+### ORD-11: The Forfeiture Rule Cannot Fire
+- **Context:** "A first wrong Joker identification forfeits the unused reward" is preserved
+  by the Gameplay Upgrade. Writing a test for it exposed that it is unreachable: the reward
+  is only granted on a *correct* identification, and a correct identification refuses every
+  later accusation (`hasCorrectlyIdentifiedJoker`). So the branch can only ever forfeit zero.
+- **Decision (temporary):** leave the behaviour as it is, record the forfeiture explicitly
+  (`forfeitedAllowance`) and assert the reachability the engine actually has, rather than
+  redesign a penalty the owner did not ask to change.
+- **Possible resolutions:** (a) let a correct identifier keep accusing, making the penalty
+  real and the half-wave the only deterrent; (b) delete the forfeiture copy and treat the
+  rule as vestigial. Either is a rule change and needs a `RULE_CHANGELOG` entry.
+- **Status:** Open.

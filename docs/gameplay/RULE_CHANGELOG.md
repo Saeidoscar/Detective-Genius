@@ -2,6 +2,11 @@
 
 ## [2.1.0-gameplay-upgrade] - 2026-12-17
 ### Changed
+- **The shipped engine was running the V1 rule.** `DetectiveGameEngine.ruleSetVersion`
+  defaulted to `V1_CLASSIC` and no caller — JS bridge, LAN host, online server — ever passed
+  another value, so every match used a flat two tolerated mistakes no matter how many players
+  sat down, while the V2 proportional formula was unit-tested on a path no player took. The
+  default is `V2_PROPORTIONAL` now; `V1_CLASSIC` is an explicit opt-in nothing uses.
 - **Free allowance (§1 of the Gameplay Upgrade):** the initial allowance is now
   $\lceil N \times 0.25 \rceil + 1$ **tolerated** wrong guesses, so a detective is
   eliminated on the $(\lceil N/4 \rceil + 2)$-th. At four seats that is two survived

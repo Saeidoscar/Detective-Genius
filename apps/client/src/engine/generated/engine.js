@@ -5514,7 +5514,7 @@ class ValidationRules {
 }
 class DetectiveGameEngine {
   constructor(roomPin, hostPlayerId, ruleSetVersion, random, assignmentSolver, mysteryValidator, lock) {
-    ruleSetVersion = ruleSetVersion === VOID ? RuleSetVersion$V1_CLASSIC$getInstance() : ruleSetVersion;
+    ruleSetVersion = ruleSetVersion === VOID ? RuleSetVersion$V2_PROPORTIONAL$getInstance() : ruleSetVersion;
     random = random === VOID ? Random$Default$getInstance() : random;
     assignmentSolver = assignmentSolver === VOID ? new AssignmentSolver() : assignmentSolver;
     mysteryValidator = mysteryValidator === VOID ? new MysteryValidator() : mysteryValidator;
@@ -11091,10 +11091,6 @@ function RuleSetVersion$static_init() {
 }
 var RuleSetVersion$V1_CLASSIC$instance;
 var RuleSetVersion$V2_PROPORTIONAL$instance;
-function RuleSetVersion$V1_CLASSIC$getInstance() {
-  RuleSetVersion$static_init();
-  return RuleSetVersion$V1_CLASSIC$instance;
-}
 function RuleSetVersion$V2_PROPORTIONAL$getInstance() {
   RuleSetVersion$static_init();
   return RuleSetVersion$V2_PROPORTIONAL$instance;

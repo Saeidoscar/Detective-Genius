@@ -52,7 +52,18 @@ data class GameSessionSnapshot(
 class DetectiveGameEngine(
     var roomPin: String,
     var hostPlayerId: String,
-    val ruleSetVersion: com.detectivegenius.gameengine.rules.RuleSetVersion = com.detectivegenius.gameengine.rules.RuleSetVersion.V1_CLASSIC,
+    /**
+     * Which allowance rule this case is dealt under.
+     *
+     * It defaulted to `V1_CLASSIC` and nothing ever passed the other value — the JS
+     * bridge, the LAN host and the online server all construct the engine without
+     * this argument. So every match shipped the V1 rule: a flat two tolerated
+     * mistakes at every table size, the "fixed three guesses" the gameplay upgrade
+     * complains about, while `testV2ProportionalWrongGuessAllowanceAcrossAllPlayerCounts`
+     * proved the proportional formula on a path no player ever took. V2 is the
+     * default now, and V1 survives only as an explicit opt-in.
+     */
+    val ruleSetVersion: com.detectivegenius.gameengine.rules.RuleSetVersion = com.detectivegenius.gameengine.rules.RuleSetVersion.V2_PROPORTIONAL,
     private val random: Random = Random.Default,
     private val assignmentSolver: AssignmentSolver = AssignmentSolver(),
     private val mysteryValidator: MysteryValidator = MysteryValidator(),

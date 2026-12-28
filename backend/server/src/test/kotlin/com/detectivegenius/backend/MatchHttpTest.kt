@@ -197,7 +197,7 @@ class MatchHttpTest {
         // The room names its match; the row says which protocol and engine started it.
         assertEquals("IN_PROGRESS", client.roomStatus(host, code))
         assertEquals(
-            2L,
+            3L,
             database.scalarLong(
                 "SELECT protocol_version FROM matches WHERE room_id = (SELECT id FROM rooms WHERE code = ?)",
                 code,

@@ -6,6 +6,13 @@ All notable changes to Detective Genius are documented here. This changelog foll
 
 ### Changed
 
+- **The game was not playing the rule it documented.** `DetectiveGameEngine` defaulted to
+  the V1 rule set and nothing in the repository ever passed the V2 one, so every match —
+  pass-and-play, LAN and online — allowed a flat two mistakes regardless of table size and
+  threw a detective out on the third wrong deduction whether four players sat down or twenty.
+  The proportional formula existed, was unit-tested, and was never wired to a game. The
+  default is `V2_PROPORTIONAL` now, and a test asserts the shipped engine's ledger, not the
+  function's arithmetic.
 - **The guess economy is stated in three numbers, and the table gets one more mistake.** The
   engine used to store a single derived threshold; it now stores what a detective may
   *survive* — `ceil(N/4) + 1` — and eliminates on the guess past it. At four seats that is
