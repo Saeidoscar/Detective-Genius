@@ -288,6 +288,10 @@ Persian strings keep the corpus's informal register.
 - Backend and networking suites run in CI on the PR; the first run caught a hard-coded `2`
   in `MatchHttpTest` and the CI deployment smoke test (both updated with the protocol bump),
   and the engine-suite assertions above.
+- **CI on the final commit: 12/12 jobs green** — Backend (Ktor + PostgreSQL), Regression
+  suites (Kotlin engine + networking + JavaScript), Deployment (image, proxy, restore drill),
+  Engine on JS + Wasm, Engine platform targets, React client, PWA behaviour, APK build +
+  reproducibility, parity, secrets ×2.
 
 ## 7. Migration & rollback
 
