@@ -9,7 +9,43 @@ All notable changes to Detective Genius are documented here. This changelog foll
 
 ## [Unreleased]
 
+### Added
+
+- **The WSL runbook is now four scripts and an audit, instead of a paragraph and a hope.** The
+  handoff brief that asked for an "online backend" describes work this repository finished in
+  Phases 1–8 — transport, auth, commands, projections, persistence, V1–V10 — so the answer is an
+  audit that says so, with the evidence named, and the one part that was genuinely missing: a way
+  to bring it up on a laptop. `scripts/wsl-dev-up.sh` checks the runtime, brings PostgreSQL up,
+  starts the server, waits for `/health/ready` (not for a process), and prints the LAN address and
+  the two Windows commands a phone needs; `wsl-dev-down.sh` stops gradle *and* the JVM it forks,
+  which is the difference between a clean stop and a port that stays taken; `wsl-health.sh` asks
+  live, ready and meta separately and says which one is broken; `wsl-test.sh` runs the ladder
+  (rules → client → gates → backend) and stops at the first failure. `--backend` uses a scratch
+  database, because `TestDatabase` truncates and pointing it at your local game would delete the
+  rooms you were testing with. `docs/ONLINE_BACKEND_AUDIT.md` is Checkpoint A with confirmed and
+  inferred facts kept apart; `docs/ONLINE_BACKEND_STATUS.md` is what is implemented, what is
+  tested with which command, and what remains. `backend/README.md` is the brief's
+  `server/README.md` beside the module that exists.
+
 ### Changed
+
+- **Corrected what the internet milestone overtook.** `docs/online/RUNBOOK_WSL2.md` still told
+  readers to start the server with `gradle run` (the task is `:server:run`), expected
+  `rooms: false` in `/api/v1/meta`, listed "rooms do not exist yet — Phase 3" in troubleshooting,
+  and called every tunnel unsafe while the repository now ships a checked tunnel launcher. It now
+  leads with the scripts and points at `PC_INTERNET.md`. `README.md`, `README.fa.md` and
+  `backend/README.md` said the schema stops at `V9`; it is `V10`, and the restore example says
+  `--expect-version 10`, which is what `restore-db.sh` compares against `flyway_schema_history`.
+  The parity checklist's evidence pointed at five client files the milestone deleted; it points at
+  their replacements now, and `ROOM-2`'s note records ADR-0009 (joining is by room code, the
+  address field is deliberately gone).
+- **`DatabaseMigrationTest` expected the schema to stop at 9** while `V10` was already in the
+  tree, so the backend suite failed on `main`. It expects 10 and names what 10 adds.
+- **Branch coverage had fallen to 83.38% against an 84% floor**, because deleting the transport
+  tests took their branches with them. The floor stays where it is; `online-desk-and-parsers.test.ts`
+  covers the desk, the room parser's defaults and refusals, and guest sign-in's cosmetic PATCH,
+  invalid expiry and unreachable-server paths. It also records a gap rather than hiding it:
+  `POST /api/v1/desk/quick` has no client caller — `Desk.action` is `'join' | 'create'`.
 
 - **The game was not playing the rule it documented.** `DetectiveGameEngine` defaulted to
   the V1 rule set and nothing in the repository ever passed the V2 one, so every match —

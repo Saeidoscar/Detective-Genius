@@ -16,6 +16,10 @@ Everything here is loopback. Nothing binds a public interface, and no secret lea
 | Docker + compose | the database | `docker compose version` |
 | Node 20+ | the web client | `node --version` |
 
+On WSL2 the steps below are wrapped: `scripts/wsl-dev-up.sh` (database, server, health, LAN
+address), `scripts/wsl-dev-down.sh`, `scripts/wsl-health.sh` and `scripts/wsl-test.sh`. They run
+the same commands this page lists, in this order — read on if you want to know what they do.
+
 ## 1. The database
 
 ```bash
