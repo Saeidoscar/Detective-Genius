@@ -1,18 +1,6 @@
 /**
- * Build-time capability flags.
- *
- * `isLanJoinEnabled()` is false for the web build and true only in the native
- * shell (`VITE_LAN_JOIN=true`, set by `npm run build:shell`). It is not a
- * preference toggle: ADR-0009 established that an HTTPS-hosted page cannot
- * reach a plain-HTTP LAN host — the browser blocks it as mixed content — so the
- * web build must not offer the affordance at all.
- *
- * Read at render time rather than captured at import time so tests can prove
- * both states without a separate build.
+ * Build-time configuration for the online server.
  */
-export function isLanJoinEnabled(): boolean {
-  return import.meta.env.VITE_LAN_JOIN === 'true'
-}
 
 /**
  * The version a file export records. It is the Android `versionName`
@@ -31,9 +19,7 @@ export const APP_VERSION = '2.0.0'
  * works without a domain.
  *
  * A page served over `https` may still call `http://localhost`: browsers treat loopback as a
- * potentially-trustworthy origin, so this is not mixed content. An arbitrary `http://` LAN address
- * *is*, which is why LAN join stays in the native shell (ADR-0009) while this door works in the web
- * build.
+ * potentially-trustworthy origin, so this is not mixed content.
  */
 export function onlineApiDefault(): string {
   const configured = import.meta.env.VITE_ONLINE_API

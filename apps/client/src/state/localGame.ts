@@ -1,6 +1,6 @@
 import { LocalPassAndPlayHost, type LocalSeat } from '../transport/LocalHostTransport'
 import type { HostEvent } from '../transport/hostApi'
-import { setActiveHostLink } from './lanJoin'
+import { setActiveHostLink } from './activeHost'
 import { recordMatch } from './history'
 import { useSession } from './session'
 
@@ -10,7 +10,7 @@ import { useSession } from './session'
  * This module is the wiring between the setup screen and the local host: it
  * deals the table, mirrors the host's turn state into the session store so the
  * cover and the screens agree, and routes the screens' intents to it through the
- * same `sendHostIntent` they use for a LAN room.
+ * same `sendHostIntent` they use for an online room.
  *
  * Nothing here knows a rule. `LocalPassAndPlayHost` asks the canonical Kotlin
  * engine (compiled to JavaScript) and this file passes the answers through.
@@ -57,7 +57,7 @@ export function localCaseCode(): string | null {
  * Deals a case to everyone on this device.
  *
  * The host is the first seat, which matters because the engine only lets the
- * host's own player id start a match — the same rule the LAN room has.
+ * host's own player id start a match — the same rule an online room has.
  */
 export async function startLocalGame(
   players: readonly LocalPlayerSeed[],

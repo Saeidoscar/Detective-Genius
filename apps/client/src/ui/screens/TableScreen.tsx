@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { formatDuration, formatNumber } from '../../i18n/format'
 import { useLanguage } from '../../i18n/useLanguage'
-import { leaveLan } from '../../state/lanJoin'
+import { leaveActiveHost } from '../../state/activeHost'
 import { useSession } from '../../state/session'
 import { PlayerRow } from '../components/PlayerRow'
 import { LanguageSwitch } from '../components/LanguageSwitch'
@@ -35,7 +35,7 @@ export function TableScreen() {
         <LeaveMatchButton
           label={t('btn_back')}
           onLeave={() => {
-            leaveLan()
+            leaveActiveHost()
             goHome()
           }}
         />
@@ -82,7 +82,7 @@ export function TableScreen() {
       <LeaveMatchButton
         label={t('btn_back')}
         onLeave={() => {
-          leaveLan()
+          leaveActiveHost()
           goHome()
         }}
       />

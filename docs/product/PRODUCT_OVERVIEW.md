@@ -13,9 +13,9 @@ Detective Genius V2 elevates Detective Genius from an offline-only local party u
 
 ### The Three Product Pillars
 1. **HOME:** The central launchpad featuring three distinct experiences:
-   - **Campaign:** Level-based scenarios against AI agents ranging from goofy rookies to master deduction bots.
-   - **Multiplayer:** Global online rooms, private lobbies, invite codes, and real-time reconnect.
-   - **Local Play:** 100% offline, zero-account, zero-currency local hotspot, LAN, and Pass-the-Phone play.
+   - **Campaign:** Reserved for a future release; shown as Coming Soon, with no gameplay yet.
+   - **Online:** Global online rooms through the online backend — create a room, browse public rooms, or join with a Room ID — with real-time reconnect.
+   - **Local Play:** 100% offline, zero-account, zero-currency same-device Pass-the-Phone play on one shared phone.
 2. **STORE:** An ethical, cosmetic-only store powered by **Clue Coins**. Strictly no pay-to-win mechanics, no gambling loot boxes, and no competitive advantages.
 3. **PROFILE:** The player's social identity hub, featuring a profile hero card with 3 showcase badges, an identity editor, match history, statistics, trophy cabinet, server-validated achievements, friends, clubs, and comprehensive settings with native Persian RTL and English support.
 

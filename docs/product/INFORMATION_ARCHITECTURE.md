@@ -13,8 +13,8 @@
          │                       │                       │
  ┌───────┴───────┐       ┌───────┴───────┐       ┌───────┴───────┐
  │ • Campaign    │       │ • Avatar      │       │ • Hero Card   │
- │ • Multiplayer │       │   Frames      │       │ • Identity    │
- │ • Local Play  │       │ • Profile     │       │   Editor      │
+ │ • Online      │       │   Frames      │       │ • Identity    │
+ │ • Local       │       │ • Profile     │       │   Editor      │
  │ • Quick       │       │   Themes      │       │ • 8 Menu Hubs │
  │   Settings    │       │ • Name Badges │       │ • Settings    │
  │ • Coin Balance│       │ • Sound FX    │       │   (RTL/LTR)   │
@@ -26,9 +26,11 @@
 ### 1.1 Home
 - **Header:** Player greeting, Clue Coin balance display, quick settings shortcut.
 - **Primary Mode Cards (Rectangular, High-Contrast):**
-  1. **Campaign (Single-Player / Scenarios):** Level progression, AI bot matches, story briefings, cosmetic rewards.
-  2. **Multiplayer (Online Multi-Device):** Join by room code, host private lobby, public lobby browser, friend invitations.
-  3. **Local Play (100% Offline):** Local Wi-Fi / Hotspot radar discovery, Direct IP join, single-device Pass-the-Phone.
+  1. **Online:** Internet multiplayer through the online backend — Create Room, browse Public Rooms, or Join with Room ID. Identity comes from the saved profile automatically.
+  2. **Local (100% Offline):** Single-device Pass-the-Phone play on one shared phone. No network of any kind.
+  3. **Campaign:** Reserved for a future release; shown as Coming Soon, with no gameplay yet.
+
+  These are the only three game modes. There is no LAN, Wi-Fi, hotspot, nearby-device, or manual-IP multiplayer.
 
 ### 1.2 Store (Cosmetics Only)
 - **Top:** Clue Coins balance with "+" purchase button.

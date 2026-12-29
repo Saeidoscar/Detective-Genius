@@ -4,9 +4,9 @@ import userEvent from '@testing-library/user-event'
 import { I18nextProvider } from 'react-i18next'
 import { beforeEach, describe, expect, it } from 'vitest'
 import i18n, { setLanguage } from '../i18n'
-import { joinHostRoom, leaveLan } from '../state/lanJoin'
+import { leaveActiveHost, setActiveHostLink } from '../state/activeHost'
 import { useSession } from '../state/session'
-import { HostApiTransport, parseHostView, type HostView } from '../transport/hostApi'
+import { parseHostView, type HostIntent, type HostLink, type HostView } from '../transport/hostApi'
 import { AnsweringScreen } from '../ui/screens/AnsweringScreen'
 import { FinishedScreen } from '../ui/screens/FinishedScreen'
 import { InvestigationScreen } from '../ui/screens/InvestigationScreen'
@@ -20,31 +20,35 @@ import { QuestionsScreen } from '../ui/screens/QuestionsScreen'
  * button does something rather than looking like it does.
  */
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  })
-
 interface SentIntent {
   readonly type: string
   readonly [key: string]: unknown
 }
 
-function hostDouble(view: () => Record<string, unknown>) {
-  const intents: SentIntent[] = []
-  const impl = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input)
-    if (url.endsWith('/api/v2/join')) {
-      return json({ status: 'ok', session: 'S'.repeat(43), playerId: 'p1', view: view() })
-    }
-    if (url.endsWith('/api/v2/intent')) {
-      intents.push(JSON.parse(String(init?.body)) as SentIntent)
-      return json({ status: 'ok', view: view(), events: [] })
-    }
-    return json({ status: 'ok', view: view(), events: [] })
-  }) as unknown as typeof fetch
-  return { impl, intents }
+class FakeHostLink implements HostLink {
+  readonly playerId = 'p1'
+  readonly intents: SentIntent[] = []
+
+  async connect(): Promise<void> {}
+
+  subscribe(): () => void {
+    return () => {}
+  }
+
+  subscribeStatus(): () => void {
+    return () => {}
+  }
+
+  subscribeHost(): () => void {
+    return () => {}
+  }
+
+  async sendIntent(intent: HostIntent): Promise<HostView | null> {
+    this.intents.push(JSON.parse(JSON.stringify(intent)) as SentIntent)
+    return null
+  }
+
+  close(): void {}
 }
 
 const PLAYERS = [
@@ -90,12 +94,8 @@ async function renderScreen(
   element: ReactElement,
   view: Record<string, unknown>,
 ): Promise<{ intents: SentIntent[]; host: HostView }> {
-  const { impl, intents } = hostDouble(() => view)
-  const transport = new HostApiTransport('http://host:8099', 'Sherlock', 'DG-0042', null, impl)
-  const joined = await joinHostRoom('192.168.1.5', 'Sherlock', 'DG-0042', {
-    createTransport: () => transport,
-  })
-  expect(joined.ok).toBe(true)
+  const link = new FakeHostLink()
+  setActiveHostLink(link)
 
   const parsed = parseHostView(view)
   expect(parsed).not.toBeNull()
@@ -104,14 +104,14 @@ async function renderScreen(
   })
 
   render(<I18nextProvider i18n={i18n}>{element}</I18nextProvider>)
-  return { intents, host: parsed as HostView }
+  return { intents: link.intents, host: parsed as HostView }
 }
 
 beforeEach(async () => {
   await act(async () => {
     await setLanguage('en')
   })
-  leaveLan()
+  leaveActiveHost()
   useSession.setState({ host: null, actionError: null, chat: [] })
 })
 

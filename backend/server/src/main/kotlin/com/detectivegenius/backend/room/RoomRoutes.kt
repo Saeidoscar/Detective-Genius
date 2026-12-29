@@ -50,6 +50,11 @@ data class RoomMemberDto(
      * of a field.
      */
     val isConnected: Boolean = false,
+    /** Profile cosmetics, projected so the lobby can render the saved look. Absent = default. */
+    val frameId: String? = null,
+    val backdropId: String? = null,
+    val titleId: String? = null,
+    val signatureStyleId: String? = null,
 )
 
 @Serializable
@@ -295,6 +300,10 @@ private fun RoomView.toDto(): RoomDto = RoomDto(
             ready = member.ready,
             joinedAt = member.joinedAt.toString(),
             isConnected = member.isConnected,
+            frameId = member.frameId,
+            backdropId = member.backdropId,
+            titleId = member.titleId,
+            signatureStyleId = member.signatureStyleId,
         )
     },
 )

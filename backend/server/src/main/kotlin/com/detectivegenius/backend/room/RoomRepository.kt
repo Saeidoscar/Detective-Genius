@@ -202,7 +202,7 @@ class RoomRepository {
         connection.prepareStatement(
             """
             SELECT m.account_id, m.player_id, m.role, m.is_ready, m.joined_at,
-                   p.nickname, p.avatar_id
+                   p.nickname, p.avatar_id, p.frame_id, p.backdrop_id, p.title_id, p.signature_style_id
             FROM room_members m
             JOIN player_profiles p ON p.account_id = m.account_id
             WHERE m.room_id = ? AND m.left_at IS NULL
@@ -221,6 +221,10 @@ class RoomRepository {
                         role = RoomRole.valueOf(rows.getString("role")),
                         ready = rows.getBoolean("is_ready"),
                         joinedAt = instant(rows.getObject("joined_at", OffsetDateTime::class.java)),
+                        frameId = rows.getString("frame_id"),
+                        backdropId = rows.getString("backdrop_id"),
+                        titleId = rows.getString("title_id"),
+                        signatureStyleId = rows.getString("signature_style_id"),
                     )
                 }
                 members

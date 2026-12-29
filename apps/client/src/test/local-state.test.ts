@@ -7,7 +7,7 @@ import {
   seatsFor,
   startLocalGame,
 } from '../state/localGame'
-import { activeHostTransport, sendHostIntent } from '../state/lanJoin'
+import { activeHostTransport, sendHostIntent } from '../state/activeHost'
 import { useSession } from '../state/session'
 
 /**
