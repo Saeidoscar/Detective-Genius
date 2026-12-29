@@ -271,3 +271,12 @@ and `git show` if you want the original text back.
 Created by [Saeid Rajabzadeh (Saeidoscar)](https://github.com/Saeidoscar). Source under the
 [MIT License](LICENSE); the bundled typefaces are under the SIL Open Font License, and the fonts'
 licences ship beside them.
+
+
+## Internet multiplayer testing
+
+The development branch now includes public-lobby discovery, Quick Match, private room passwords, invitation links, and a Windows launcher that can expose the local Ktor server through Cloudflare Tunnel. The authoritative Kotlin engine and per-player privacy projections remain unchanged.
+
+For local testing, use the Windows artifact from the [PC and Android test workflow](https://github.com/Saeidoscar/Detective-Genius/actions). For internet testing, install Docker Desktop and `cloudflared`, then follow [docs/online/PC_INTERNET.md](docs/online/PC_INTERNET.md). The launcher verifies the local backend and public route before printing a link.
+
+The public tunnel path is a development test setup. It has not been claimed as a production service or a completed cross-country acceptance test.
