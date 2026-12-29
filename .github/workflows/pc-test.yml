@@ -10,6 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   apk:
+    if: "!contains(github.event.head_commit.message, '[backend only]')"
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -38,6 +39,7 @@ jobs:
           path: apps/client/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
   server:
+    if: "!contains(github.event.head_commit.message, '[backend only]')"
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

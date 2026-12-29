@@ -30,6 +30,7 @@ import com.detectivegenius.backend.realtime.realtimeRoutes
 import com.detectivegenius.backend.room.RoomSurface
 import com.detectivegenius.backend.room.roomRoutes
 import io.ktor.server.routing.routing
+import io.ktor.server.http.content.staticFiles
 import kotlinx.serialization.json.Json
 import org.slf4j.event.Level
 import java.net.URI
@@ -86,7 +87,7 @@ fun Application.detectiveGeniusModule(config: AppConfig, deps: ServerDeps) {
     install(CallLogging) {
         level = Level.valueOf(config.logLevel)
         // Liveness probes are frequent by design; logging them drowns real traffic.
-        filter { call -> call.request.path() != "/health/live" }
+        filter { call -> !call.request.path().startsWith("/api/v1/rooms") && call.request.path() != "/health/live" }
         format { call ->
             val status = call.response.status()?.value ?: "-"
             "${call.request.httpMethod.value} ${call.request.path()} $status requestId=${call.callId}"
@@ -201,6 +202,7 @@ fun Application.detectiveGeniusModule(config: AppConfig, deps: ServerDeps) {
     }
 
     routing {
+        System.getenv("DG_WEB_DIR")?.let { staticFiles("/", java.io.File(it)) }
         healthRoutes(deps)
         metaRoutes(config, deps)
         deps.auth?.let { surface -> authRoutes(surface) }

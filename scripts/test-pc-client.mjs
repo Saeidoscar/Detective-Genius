@@ -28,8 +28,32 @@ async function phase(name) {
 try {
   const seats = []
   for (let i = 0; i < 4; i++) seats.push(await api.signInGuest(base, { nickname: 'Player ' + i }))
-  const { code } = await api.createRoom(base, seats[0])
-  for (const seat of seats.slice(1)) await api.joinRoom(base, seat, code)
+  async function desk(seat, path, body, expected = 200) {
+    const response = await fetch(base + '/api/v1/' + path, { method:'POST',
+      headers:{ Authorization:'Bearer ' + seat.accessToken, 'Content-Type':'application/json' },
+      body: JSON.stringify(body) })
+    assert.equal(response.status, expected, path + ' returned ' + response.status)
+    return expected === 200 ? response.json() : null
+  }
+  const browse = () => fetch(base + '/api/v1/desk').then(r => r.json())
+  const extra = await api.signInGuest(base, {nickname:'Reserve'})
+  const password = crypto.randomUUID()
+  const hidden = await desk(extra,'desk/create',{name:'Secret',password})
+  assert.ok(!(await browse()).some(r => r.code === hidden.code))
+  await desk(seats[0], 'rooms/' + hidden.code + '/join', {}, 404)
+  await desk(seats[0], 'desk/join', {code:hidden.code,password:'incorrect'},404)
+  await desk(seats[0], 'desk/join', {code:hidden.code,password})
+  await api.leaveRoom(base,seats[0],hidden.code)
+  await api.leaveRoom(base,extra,hidden.code)
+  const { code } = await desk(seats[0],'desk/create',{name:'Night watch',listed:true,capacity:4})
+  const listing = (await browse()).find(r=>r.code===code)
+  assert.deepEqual(Object.keys(listing).sort(),['capacity','code','count','language','locked','name'])
+  await desk(extra,'desk/quick',{language:'fa'},204)
+  const guests = await Promise.all(seats.slice(1).map(seat=>desk(seat,'desk/quick',{language:'en'})))
+  assert.ok(guests.every(room=>room.code===code))
+  await desk(extra,'desk/quick',{language:'en'},204)
+  await desk(extra,'desk/join',{code},409)
+  console.log('PASS directory privacy, password enforcement, concurrent quick match, full and incompatible rooms')
   for (const seat of seats) await api.setReady(base, seat, code, true)
   for (const seat of seats.slice(1)) await api.readRoom(base, seat, code)
   const room = await api.readRoom(base, seats[0], code)

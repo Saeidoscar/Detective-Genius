@@ -78,17 +78,65 @@ class RoomService(
     }
 
 
+    private fun isCandidate(db: Connection, id: UUID, language: String) =
+        db.prepareStatement("SELECT 1 FROM rooms WHERE id=? AND settings->>'listed'='true' AND settings->>'language'=? AND settings->>'verifier' IS NULL AND protocol_version=?").use {
+            it.setObject(1, id)
+            it.setString(2, language)
+            it.setInt(3, protocolVersion)
+            it.executeQuery().use { rows -> rows.next() }
+        }
+
+    suspend fun directory(key: String, language: String? = null): List<Listing> = io {
+        requireQuota("directory", key, 180, Duration.ofMinutes(1))
+        database.withConnection { db ->
+            db.prepareStatement("""
+                SELECT r.code, r.settings->>'name', r.settings->>'language', r.capacity,
+                       count(m.account_id), r.settings->>'verifier' IS NOT NULL
+                FROM rooms r LEFT JOIN room_members m ON m.room_id=r.id AND m.left_at IS NULL
+                WHERE r.status='WAITING' AND r.expires_at>now() AND r.protocol_version=?
+                  AND r.settings->>'listed'='true'
+                  AND (?='' OR (r.settings->>'language'=? AND r.settings->>'verifier' IS NULL))
+                GROUP BY r.id
+                HAVING (?='' OR count(m.account_id)<r.capacity)
+                ORDER BY count(m.account_id) DESC, r.created_at LIMIT 100
+            """.trimIndent()).use { q ->
+                q.setInt(1, protocolVersion)
+                for (i in 2..4) q.setString(i, language.orEmpty())
+                q.executeQuery().use { rows ->
+                    buildList {
+                        while (rows.next()) add(Listing(rows.getString(1), rows.getString(2), rows.getString(3),
+                            rows.getInt(4), rows.getInt(5), rows.getBoolean(6)))
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun quick(caller: AuthenticatedSession, key: String, requestId: String?, language: String): RoomView? {
+        if (language !in setOf("fa", "en")) throw RoomFailure.invalid("Unsupported language.")
+        for (entry in directory(key, language).take(4)) {
+            try {
+                return join(caller, entry.code, key, requestId, quickLanguage = language)
+            } catch (failure: RoomFailure) {
+                if (failure.status.value !in setOf(403, 404, 409)) throw failure
+            }
+        }
+        return null
+    }
+
     suspend fun create(
         caller: AuthenticatedSession,
         clientKey: String,
         requestId: String?,
         capacity: Int?,
         visibility: String?,
+        desk: DeskRequest? = null,
     ): RoomView = io {
         requireQuota("room.create", caller.account.id.toString(), policy.createPerHour, Duration.ofHours(1))
 
         val seats = capacity ?: policy.defaultCapacity
         policy.capacityProblem(seats)?.let { throw RoomFailure.invalid(it) }
+        val settings = desk?.settings() ?: "{}"
         val allowedVisibility = when (visibility?.trim()?.uppercase()) {
             null, "", "CODE" -> RoomVisibility.CODE
             // Not a value any more (`ONL-3`, migration 8): a room is reachable by its code and
@@ -108,7 +156,7 @@ class RoomService(
                     "You already have ${policy.maxActiveRoomsPerAccount} open rooms. Close one first.",
                 )
             }
-            val room = insertWithUniqueCode(connection, caller.account.id, seats, allowedVisibility, now)
+            val room = insertWithUniqueCode(connection, caller.account.id, seats, allowedVisibility, now, settings)
             repository.insertMember(
                 connection,
                 RoomMemberRecord(
@@ -140,6 +188,8 @@ class RoomService(
         rawCode: String,
         clientKey: String,
         requestId: String?,
+        password: String = "",
+        quickLanguage: String? = null,
     ): RoomView = io {
         // Two buckets: an account cannot hammer, and neither can one address with many
         // accounts — which is what guessing a code actually looks like (§10.2). They are in memory,
@@ -159,6 +209,14 @@ class RoomService(
 
         try {
                 val view = database.inTransaction { connection ->
+                if (quickLanguage != null) {
+                    connection.prepareStatement("SELECT pg_advisory_xact_lock(?)").use {
+                        it.setLong(1, caller.account.id.leastSignificantBits)
+                        it.execute()
+                    }
+                    val prior = repository.roomsOf(connection, caller.account.id).firstOrNull { it.active }
+                    if (prior != null) return@inTransaction viewOf(connection, prior)
+                }
                 val room = repository.lockRoomByCode(connection, code) ?: throw RoomFailure.notFound()
 
                 // A ban is checked before the seat, and inside the lock: a room owner banning somebody
@@ -176,6 +234,10 @@ class RoomService(
                 }
                 if (room.status != RoomStatus.WAITING) throw RoomFailure.notActive()
 
+                if (quickLanguage != null) {
+                    if (!isCandidate(connection, room.id, quickLanguage)) throw RoomFailure.notActive()
+                }
+                room.verifyEntry(password)
                 val seated = repository.activeMemberCount(connection, room.id)
                 if (seated >= room.capacity) throw RoomFailure.full()
                 if (repository.activeMemberships(connection, caller.account.id) >= policy.maxActiveMembershipsPerAccount) {
@@ -554,6 +616,7 @@ class RoomService(
         capacity: Int,
         visibility: RoomVisibility,
         now: Instant,
+        settings: String,
     ): RoomRecord {
         repeat(MAX_CODE_ATTEMPTS) {
             val room = RoomRecord(
@@ -564,7 +627,7 @@ class RoomService(
                 visibility = visibility,
                 capacity = capacity,
                 protocolVersion = protocolVersion,
-                settingsJson = "{}",
+                settingsJson = settings,
                 currentMatchId = null,
                 createdAt = now,
                 updatedAt = now,
