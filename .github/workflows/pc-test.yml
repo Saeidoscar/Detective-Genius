@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: pc-test-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -61,8 +61,43 @@ jobs:
         run: |
           Copy-Item backend/server/build/install/server/lib windows-server/lib -Recurse
           jlink --add-modules java.se,jdk.crypto.ec,jdk.unsupported,jdk.naming.dns,jdk.charsets,jdk.localedata,jdk.management,jdk.zipfs --strip-debug --no-header-files --no-man-pages --output windows-server/runtime
+      - name: Exercise packaged server twice with a private test cluster
+        shell: pwsh
+        working-directory: windows-server
+        run: |
+          $env:DG_UNATTENDED = '1'
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'dg-check'
+          $original = Get-Content server.json -Raw
+          try {
+            $config = $original | ConvertFrom-Json
+            $config.address = '127.0.0.1'
+            $config | ConvertTo-Json | Set-Content server.json
+            foreach ($round in 1,2) {
+              .\START_SERVER.bat
+              if ($LASTEXITCODE) { throw 'start failed' }
+              .\CHECK_SERVER.bat
+              if ($LASTEXITCODE) { throw 'not ready' }
+              .\START_SERVER.bat
+              if (!$LASTEXITCODE) { throw 'duplicate not rejected' }
+              $base = 'http://127.0.0.1:8080/api/v1'
+              if ($round -eq 1) {
+                $guest = Invoke-RestMethod "$base/auth/guest" -Method Post -ContentType application/json -Body '{"locale":"en","deviceLabel":"Windows test"}'
+                $auth = @{Authorization = "Bearer $($guest.accessToken)"}
+                $room = Invoke-RestMethod "$base/rooms" -Headers $auth -Method Post -ContentType application/json -Body '{}'
+              } else {
+                $restored = Invoke-RestMethod "$base/rooms/$($room.room.code)" -Headers $auth
+                if (!$restored.room.code -or $restored.room.code -ne $room.room.code) { throw 'room recovery failed' }
+              }
+              .\STOP_SERVER.bat
+              if ($LASTEXITCODE) { throw 'stop failed' }
+              .\CHECK_SERVER.bat
+              if (!$LASTEXITCODE) { throw 'still ready after stop' }
+            }
+          } finally {
+            Set-Content server.json $original
+            .\STOP_SERVER.bat
+          }
       - uses: actions/upload-artifact@v4
-        if: hashFiles('windows-server/START_SERVER.bat') != ''
         with:
           name: Detective-Genius-Windows
           path: windows-server/
