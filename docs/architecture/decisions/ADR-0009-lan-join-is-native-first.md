@@ -1,10 +1,17 @@
 # ADR-0009: LAN multiplayer is native-shell-first; the web client is online-only
 
-**Status:** Accepted (M4, 2026-12-19)
+**Status:** Superseded (2026-12-29) — LAN multiplayer retired; see note below
 **Evidence:** `docs/architecture/prototypes/BROWSER_LAN_JOIN.md` (real Chromium 131 against the real host)
 **Affects:** M5 (Capacitor), M6 (PWA), the web product scope
 
 ---
+
+> **Superseded (2026-12-29):** LAN multiplayer has been retired from the product.
+> The game now exposes exactly three modes — Online (through the backend),
+> Local (same-device pass-the-phone), and Campaign (Coming Soon placeholder).
+> The shell's http WebView origin and cleartext grant remain, now justified by
+> reaching the HTTP online backend in dev/test builds. The decision text below
+> is kept as history.
 
 ## Context
 

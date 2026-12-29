@@ -35,24 +35,28 @@ repository root is the command that answers "does V2 do what V1 does?".
 ```
 src/i18n/        extracted V1 corpus (539 keys x 2) + language policy
 src/state/       Zustand session state (screen, room, last host snapshot)
-src/transport/   MatchTransport seam; HttpPollTransport (the real host protocol),
-                 InMemoryTransport (dev/test)
+src/transport/   MatchTransport seam; OnlineTransport (`/api/v1` + socket),
+                 LocalHostTransport (pass-the-phone), InMemoryTransport (dev/test)
 src/ui/          three screens and two components
 src/styles/      noir design tokens carried over from V1
 src/test/        language purity, screen rendering, no-rules guard
 ```
 
-## LAN join is native-only (ADR-0009)
+## Modes: Online, Local, Campaign
 
-The M4 prototype proved an HTTPS page cannot reach a plain-HTTP LAN host — the
-browser blocks it as mixed content. So `HttpPollTransport` exists and is tested,
-but the web build hides the join affordance entirely (`LAN_JOIN_ENABLED`,
-`VITE_LAN_JOIN`). The Capacitor shell sets that flag; the web app never does.
+Home offers exactly three modes. **Online** is internet multiplayer through the
+backend in `backend/server` (`/api/v1`): create a room, browse public rooms, or
+join with a Room ID, using the saved profile identity automatically — no name,
+avatar, server address, or IP is ever asked for (set `VITE_ONLINE_API` to point
+at a deployed backend; unset defaults to loopback for local development).
+**Local** is the same-device pass-the-phone game, fully offline. **Campaign**
+is a Coming Soon placeholder with no gameplay yet. LAN/Wi-Fi/hotspot
+multiplayer was retired; there is no manual-IP or gateway join flow.
 
 ## Deliberately absent
 
-Routing, a UI framework, fake match data, and a WebSocket transport (the host
-speaks HTTP polling; a WS server was never needed — see ADR-0009).
+Routing, a UI framework, and fake match data. Online play uses the backend's
+HTTP + socket transport (`/api/v1/ws`); Local play runs the engine on-device.
 
 Design decisions and the remaining localisation debt are recorded in
 `docs/architecture/decisions/ADR-0008-react-client-foundation.md`.

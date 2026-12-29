@@ -3,7 +3,7 @@ import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
 import i18n, { setLanguage } from '../i18n'
-import { saveResume } from '../state/resume'
+import { saveProfile, emptyProfile } from '../state/profile'
 import { useSession } from '../state/session'
 import { investigationView, lobbyView } from './fixtures'
 import type { MatchView } from '../transport/types'
@@ -30,13 +30,12 @@ interface State {
   readonly apply: () => void
   readonly resume?: boolean
   /** The LAN-join section only exists in the shell build, so opt in per state. */
-  readonly lanJoin?: boolean
 }
 
 const STATES: readonly State[] = [
   { name: 'home', apply: () => {} },
   { name: 'home + resume offer', apply: () => {}, resume: true },
-  { name: 'home, LAN join', apply: () => {}, lanJoin: true },
+  { name: 'home, three modes', apply: () => {} },
   {
     name: 'lobby',
     apply: () =>
@@ -63,14 +62,8 @@ async function renderState(language: 'fa' | 'en', state: State) {
   })
   state.apply()
   if (state.resume === true) {
-    saveResume({
-      address: '192.168.1.5:8099',
-      nickname: 'Watson',
-      playerId: 'p2',
-      roomCode: '4F2A',
-    })
+    saveProfile({ ...emptyProfile(), nickname: 'Data' })
   }
-  if (state.lanJoin === true) vi.stubEnv('VITE_LAN_JOIN', 'true')
   const rendered = render(
     <I18nextProvider i18n={i18n}>
       <App />
@@ -146,7 +139,9 @@ describe('accessibility invariants', () => {
   })
 
   it('labels every input rather than relying on its placeholder', async () => {
-    const lanState = STATES.find((s) => s.lanJoin === true) as State
+    const lanState = STATES.find((s) => s.name.includes('three modes')) as State
+    useSession.setState({ screen: 'online' })
+    saveProfile({ ...emptyProfile(), nickname: 'Data' })
     const { unmount } = await renderState('en', lanState)
     const inputs = [...document.querySelectorAll('input')]
     expect(inputs.length).toBeGreaterThan(0)

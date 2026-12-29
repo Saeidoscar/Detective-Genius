@@ -1,7 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { I18nextProvider } from 'react-i18next'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { App } from '../App'
 import i18n, { setLanguage } from '../i18n'
 import { InMemoryTransport } from '../transport/InMemoryTransport'
@@ -30,35 +30,23 @@ beforeEach(async () => {
 })
 
 describe('screens', () => {
-  it('renders the home screen with the host path', () => {
+  it('renders the home screen with the three mode entries', () => {
     renderApp()
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
     const buttons = screen.getAllByRole('button').map((b) => b.textContent ?? '')
-    expect(buttons.some((label) => label.includes('Host'))).toBe(true)
+    expect(buttons.some((label) => label.includes('Online'))).toBe(true)
+    expect(buttons.some((label) => label.includes('Play on this phone'))).toBe(true)
   })
 
-  it('shows the LAN-join affordance only when the shell build enables it', () => {
-    // Proves the flag actually gates the UI, in both directions.
-    vi.stubEnv('VITE_LAN_JOIN', 'true')
-    try {
-      renderApp()
-      // The shell asks for the host's address, not a room code: a guest joins a
-      // device on the LAN, and the host screen shows that address.
-      expect(screen.getByLabelText(/host phone/i)).toBeInTheDocument()
-      const buttons = screen.getAllByRole('button').map((b) => b.textContent ?? '')
-      expect(buttons.some((label) => label.includes('Connect'))).toBe(true)
-    } finally {
-      vi.unstubAllEnvs()
-    }
-  })
-
-  it('offers no LAN-join affordance in the web build (ADR-0009)', () => {
-    // An HTTPS page cannot reach a plain-HTTP LAN host: mixed content is blocked
-    // by the browser. The affordance must be absent, not merely disabled.
+  it('shows exactly Online, Local and Campaign, with no address door', () => {
     renderApp()
-    const buttons = screen.getAllByRole('button').map((b) => b.textContent ?? '')
-    expect(buttons.some((label) => label.includes('Connect'))).toBe(false)
-    expect(screen.queryByLabelText(/host phone/i)).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Online' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Local' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Campaign' })).toBeInTheDocument()
+    expect(screen.getByText('Coming Soon')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/host phone|ip address|server address/i)).toBeNull()
+    expect(screen.queryByRole('link', { name: /campaign/i })).toBeNull()
+    expect(document.body.textContent ?? '').not.toMatch(/wi-fi|hotspot|\bLAN\b/i)
   })
 
   it('renders the lobby from a host snapshot without inventing players', () => {
@@ -94,19 +82,12 @@ describe('screens', () => {
     expect(document.body.textContent ?? '').not.toMatch(/\b(v2|ui|home|lobby|btn)_[a-z_]+/)
   })
 
-  it('does not offer to host a room this build cannot host (CLI-4)', async () => {
-    const user = userEvent.setup()
+  it('offers no hosting action; Online rooms are created on the server', () => {
     renderApp()
-    const host = screen.getByRole('button', { name: /Host a Fresh Case/ })
-    // Disabled *and* explained: a dead end that says why is honest, a button that
-    // opens an empty lobby is not.
-    expect(host).toBeDisabled()
-    expect(host).toHaveAccessibleDescription(/not built yet/i)
-
-    await user.click(host)
-    expect(useSession.getState().screen).toBe('home')
+    const buttons = screen.getAllByRole('button').map((b) => b.textContent ?? '')
+    expect(buttons.some((label) => label.includes('Host a Fresh Case'))).toBe(false)
+    expect(screen.getByRole('button', { name: /Open Online/i })).toBeInTheDocument()
   })
-
   it('leaves the room when the player goes back from the lobby', async () => {
     const user = userEvent.setup()
     useSession.setState({ screen: 'lobby', roomCode: lobbyView.roomCode, match: lobbyView })

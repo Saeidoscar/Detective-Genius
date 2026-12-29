@@ -7,6 +7,12 @@
 
 ---
 
+
+> **Superseded in part (2026-12-29):** "Local Play" now means only the
+> same-device pass-the-phone game on one shared phone. LAN/Wi-Fi/hotspot
+> peer-to-peer play was removed from the active client; Online play goes
+> through the backend. Kept below as history.
+
 ## Context
 A non-negotiable core principle of Detective Genius is that Local Play must remain 100% first-class, requiring zero internet access, zero account creation, and zero virtual currency.
 

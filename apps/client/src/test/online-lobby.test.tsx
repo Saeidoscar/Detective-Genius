@@ -4,6 +4,7 @@ import { I18nextProvider } from 'react-i18next'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n, { setLanguage } from '../i18n'
 import { useOnline } from '../state/online'
+import { emptyProfile, saveProfile } from '../state/profile'
 import { useSession } from '../state/session'
 import { OnlineScreen } from '../ui/screens/OnlineScreen'
 
@@ -73,6 +74,8 @@ const createRoom = vi.fn()
 const joinRoom = vi.fn()
 const readRoom = vi.fn()
 const setReady = vi.fn()
+const deskRequest = vi.fn()
+const browse = vi.fn()
 const removeMember = vi.fn()
 const startMatch = vi.fn()
 const connect = vi.fn()
@@ -87,6 +90,8 @@ vi.mock('../transport/onlineApi', async () => {
     joinRoom: (...args: unknown[]) => joinRoom(...args),
     readRoom: (...args: unknown[]) => readRoom(...args),
     setReady: (...args: unknown[]) => setReady(...args),
+    deskRequest: (...args: unknown[]) => deskRequest(...args),
+    browse: (...args: unknown[]) => browse(...args),
     removeMember: (...args: unknown[]) => removeMember(...args),
     startMatch: (...args: unknown[]) => startMatch(...args),
     OnlineTransport: class {
@@ -115,6 +120,9 @@ describe('OnlineScreen', () => {
     useSession.setState({ language: 'en', screen: 'online', host: null })
     await setLanguage('en')
 
+    saveProfile({ ...emptyProfile(), nickname: 'Reem', avatarId: 'owl' })
+    deskRequest.mockResolvedValue(room())
+    browse.mockResolvedValue([])
     signInGuest.mockResolvedValue({
       accountId: 'account-1',
       nickname: 'Reem',
@@ -146,14 +154,11 @@ describe('OnlineScreen', () => {
     const user = userEvent.setup()
     renderScreen()
 
-    const address = screen.getByLabelText('Server address')
-    await user.clear(address)
-    await user.type(address, 'http://192.168.1.20:8080')
-    await user.click(screen.getByRole('button', { name: 'Open a room' }))
+    await user.click(screen.getByRole('button', { name: 'Create Room' }))
 
     await waitFor(() => expect(signInGuest).toHaveBeenCalledTimes(1))
-    expect(signInGuest).toHaveBeenCalledWith('http://192.168.1.20:8080', expect.objectContaining({ nickname: expect.any(String) }))
-    expect(createRoom).toHaveBeenCalledWith('http://192.168.1.20:8080', expect.objectContaining({ accountId: 'account-1' }))
+    expect(signInGuest).toHaveBeenCalledWith('http://localhost:8080', expect.objectContaining({ nickname: 'Reem', avatarId: 'owl' }))
+    expect(deskRequest).toHaveBeenCalledWith('http://localhost:8080', expect.objectContaining({ accountId: 'account-1' }), expect.objectContaining({ action: 'create', listed: false }))
 
     expect(await screen.findByTestId('online-room-code')).toHaveTextContent('K7QM2X')
     expect(screen.getByText(/Reem/)).toBeInTheDocument()
@@ -168,8 +173,8 @@ describe('OnlineScreen', () => {
     const user = userEvent.setup()
     renderScreen()
 
-    await user.type(screen.getByLabelText('Room code'), 'k7qm2x')
-    await user.click(screen.getByRole('button', { name: 'Join the table' }))
+    await user.type(screen.getByLabelText('Room ID'), 'k7qm2x')
+    await user.click(screen.getByRole('button', { name: 'Join Room' }))
 
     await waitFor(() => expect(joinRoom).toHaveBeenCalledTimes(1))
     // The code is normalised the way a person would shout it across a table.
@@ -184,7 +189,7 @@ describe('OnlineScreen', () => {
 
   it('follows a case started by another player without POSTing start', async () => {
     readRoom.mockResolvedValue({ ...guestRoom(), status: 'IN_PROGRESS' })
-    await useOnline.getState().joinRoom('http://localhost:8080', 'Reem', 'K7QM2X')
+    await useOnline.getState().joinRoom('http://localhost:8080', 'K7QM2X')
     await waitFor(() => expect(useOnline.getState().status).toBe('playing'), { timeout: 3000 })
     expect(startMatch).not.toHaveBeenCalled()
     expect(useSession.getState().host?.playerId).toBe(startedView.playerId)
@@ -194,7 +199,7 @@ describe('OnlineScreen', () => {
     const user = userEvent.setup()
     renderScreen()
 
-    await user.click(screen.getByRole('button', { name: 'Open a room' }))
+    await user.click(screen.getByRole('button', { name: 'Create Room' }))
     await screen.findByTestId('online-room-code')
 
     await user.click(screen.getByRole('button', { name: 'Start the game' }))
@@ -212,8 +217,8 @@ describe('OnlineScreen', () => {
     )
     renderScreen()
 
-    await user.type(screen.getByLabelText('Room code'), 'ZZZZZZ')
-    await user.click(screen.getByRole('button', { name: 'Join the table' }))
+    await user.type(screen.getByLabelText('Room ID'), 'ZZZZZZ')
+    await user.click(screen.getByRole('button', { name: 'Join Room' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('no room with that code')
     // Still on the door: nothing was joined, so there is no room code to show.
@@ -222,7 +227,7 @@ describe('OnlineScreen', () => {
 
   it('shows presence per seat, and gives the host a remove button the server has to agree with', async () => {
     const user = userEvent.setup()
-    createRoom.mockResolvedValue(
+    deskRequest.mockResolvedValue(
       room({
         members: [
           { accountId: 'account-1', nickname: 'Reem', role: 'OWNER', ready: false, isConnected: true },
@@ -238,7 +243,7 @@ describe('OnlineScreen', () => {
     )
     renderScreen()
 
-    await user.click(screen.getByRole('button', { name: 'Open a room' }))
+    await user.click(screen.getByRole('button', { name: 'Create Room' }))
     await screen.findByTestId('online-room-code')
 
     // Presence is rendered from the server's field, per seat, in words.
@@ -268,7 +273,7 @@ describe('OnlineScreen', () => {
     )
     renderScreen()
 
-    await user.click(screen.getByRole('button', { name: 'Open a room' }))
+    await user.click(screen.getByRole('button', { name: 'Create Room' }))
     await screen.findByTestId('online-room-code')
 
     await user.click(screen.getByRole('button', { name: 'Remove Dara from the room' }))
@@ -276,5 +281,73 @@ describe('OnlineScreen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Only the host can remove a player.')
     // Nothing is removed locally: the table is the server's answer, and the server said no.
     expect(useOnline.getState().members.map((member) => member.accountId)).toEqual(['account-1', 'account-2'])
+  })
+
+  it('prompts for a password only after selecting a locked public room', async () => {
+    const user = userEvent.setup()
+    browse.mockResolvedValue([
+      { code: 'K7QM2X', name: 'Locked Room', language: 'en', capacity: 4, count: 1, locked: true },
+    ])
+    joinRoom.mockResolvedValue(room({ code: 'K7QM2X' }))
+    deskRequest.mockResolvedValue(room({ code: 'K7QM2X' }))
+    renderScreen()
+
+    await user.click(screen.getByRole('button', { name: 'Public Rooms' }))
+    await user.click(await screen.findByRole('button', { name: /Locked Room/ }))
+
+    expect(joinRoom).not.toHaveBeenCalled()
+    expect(deskRequest).not.toHaveBeenCalled()
+    await user.type(screen.getByLabelText('Room password'), 'secretpass')
+    await user.click(screen.getByRole('button', { name: 'Join' }))
+
+    await waitFor(() => expect(deskRequest).toHaveBeenCalledTimes(1))
+    expect(deskRequest).toHaveBeenCalledWith(
+      'http://localhost:8080',
+      expect.objectContaining({ accountId: 'account-1' }),
+      expect.objectContaining({ action: 'join', code: 'K7QM2X', password: 'secretpass' }),
+    )
+    expect(screen.queryByRole('button', { name: /Quick Match/i })).toBeNull()
+  })
+
+  it('renders a member’s saved title, frame and signature hand in the lobby', async () => {
+    const user = userEvent.setup()
+    deskRequest.mockResolvedValue(
+      room({
+        members: [
+          {
+            accountId: 'account-1',
+            nickname: 'Reem',
+            avatarId: 'owl',
+            frameId: 'frame-brass',
+            backdropId: 'bg-ink',
+            titleId: 'title-archivist',
+            signatureStyleId: 'sig-typewriter',
+            role: 'OWNER',
+            ready: false,
+            isConnected: false,
+          },
+        ],
+      }),
+    )
+    renderScreen()
+
+    await user.click(screen.getByRole('button', { name: 'Create Room' }))
+    expect(await screen.findByText('The Archivist')).toBeInTheDocument()
+    const nameEl = screen.getByText('Reem')
+    expect(nameEl.getAttribute('data-signature')).toBe('sig-typewriter')
+  })
+
+  it('requires a saved display name before Online entry', async () => {
+    const user = userEvent.setup()
+    saveProfile({ ...emptyProfile(), nickname: '' })
+    renderScreen()
+
+    expect(screen.getByRole('button', { name: 'Set up profile' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Create Room' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Create Room' }))
+    expect(signInGuest).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Set up profile' }))
+    expect(useSession.getState().screen).toBe('profile')
   })
 })

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useOnline } from '../state/online'
+import { emptyProfile, saveProfile } from '../state/profile'
 // The real class, spread through the mock: a refusal has to be an `OnlineRefusal` instance for the
 // store to treat it as one, which is exactly the distinction the store's error handling turns on.
 import { OnlineRefusal } from '../transport/onlineApi'
@@ -45,7 +46,7 @@ vi.mock('../transport/onlineApi', async () => {
   }
 })
 
-vi.mock('../state/lanJoin', () => ({
+vi.mock('../state/activeHost', () => ({
   setActiveHostLink: (...args: unknown[]) => setActiveHostLink(...args),
 }))
 
@@ -65,6 +66,7 @@ describe('useOnline', () => {
     vi.clearAllMocks()
     vi.useFakeTimers()
     useOnline.getState().leave()
+    saveProfile({ ...emptyProfile(), nickname: 'Reem', avatarId: 'owl' })
     signInGuest.mockResolvedValue({
       accountId: 'account-1',
       nickname: 'Reem',
@@ -90,7 +92,7 @@ describe('useOnline', () => {
   })
 
   it('opens a room, then keeps the roster current by polling — and stops when told to', async () => {
-    await useOnline.getState().createRoom('http://localhost:8080', 'Reem')
+    await useOnline.getState().createRoom('http://localhost:8080')
     expect(useOnline.getState().code).toBe('K7QM2X')
     expect(useOnline.getState().isOwner).toBe(true)
 
@@ -105,7 +107,7 @@ describe('useOnline', () => {
   })
 
   it('ends the lobby when the room is gone, rather than polling a room that no longer exists', async () => {
-    await useOnline.getState().joinRoom('http://localhost:8080', 'Reem', 'K7QM2X')
+    await useOnline.getState().joinRoom('http://localhost:8080', 'K7QM2X')
 
     readRoom.mockRejectedValueOnce(new OnlineRefusal('ROOM_NOT_FOUND', 'the room expired', 404))
     await vi.advanceTimersByTimeAsync(1_000)
@@ -119,7 +121,7 @@ describe('useOnline', () => {
   })
 
   it('keeps polling through a link failure, because a dropped poll is not a closed room', async () => {
-    await useOnline.getState().joinRoom('http://localhost:8080', 'Reem', 'K7QM2X')
+    await useOnline.getState().joinRoom('http://localhost:8080', 'K7QM2X')
 
     readRoom.mockRejectedValueOnce(new OnlineRefusal('UNREACHABLE', 'unreachable', 0))
     await vi.advanceTimersByTimeAsync(1_000)
@@ -132,7 +134,7 @@ describe('useOnline', () => {
   })
 
   it('starts the case, installs the link, and hands the first projection to the session', async () => {
-    await useOnline.getState().createRoom('http://localhost:8080', 'Reem')
+    await useOnline.getState().createRoom('http://localhost:8080')
 
     await useOnline.getState().start()
 
@@ -144,7 +146,7 @@ describe('useOnline', () => {
   })
 
   it('reports a refused start and stays in the lobby, so the table is not lost', async () => {
-    await useOnline.getState().createRoom('http://localhost:8080', 'Reem')
+    await useOnline.getState().createRoom('http://localhost:8080')
     startMatch.mockRejectedValueOnce(new OnlineRefusal('MATCH_NOT_STARTABLE', 'the table needs four seats', 409))
 
     await expect(useOnline.getState().start()).resolves.toBe(false)
@@ -156,11 +158,11 @@ describe('useOnline', () => {
 
   it('says something a player can read even when the failure is not one it modelled', async () => {
     createRoom.mockRejectedValueOnce(new TypeError('boom'))
-    await useOnline.getState().createRoom('http://localhost:8080', 'Reem')
+    await useOnline.getState().createRoom('http://localhost:8080')
     expect(useOnline.getState().error).toBe('boom')
 
     createRoom.mockRejectedValueOnce('a string, not an error')
-    await useOnline.getState().createRoom('http://localhost:8080', 'Reem')
+    await useOnline.getState().createRoom('http://localhost:8080')
     expect(useOnline.getState().error).toBe('the server refused the request')
   })
 
@@ -172,7 +174,7 @@ describe('useOnline', () => {
   })
 
   it('toggles this seat readiness from the roster it was given', async () => {
-    await useOnline.getState().createRoom('http://localhost:8080', 'Reem')
+    await useOnline.getState().createRoom('http://localhost:8080')
     setReady.mockResolvedValueOnce(room({ members: [{ accountId: 'account-1', nickname: 'Reem', role: 'OWNER', ready: true, isConnected: false }] }))
 
     await useOnline.getState().toggleReady()
@@ -182,13 +184,13 @@ describe('useOnline', () => {
   })
 
   it('points at the loopback server when the address field is empty', async () => {
-    await useOnline.getState().createRoom('   ', 'Reem')
-    expect(signInGuest).toHaveBeenCalledWith('http://localhost:8080', expect.anything())
+    await useOnline.getState().createRoom('   ')
+    expect(signInGuest).toHaveBeenCalledWith('http://localhost:8080', expect.objectContaining({ nickname: 'Reem', avatarId: 'owl' }))
     expect(useOnline.getState().address).toBe('http://localhost:8080')
   })
 
   it('clears a message on request, and forgets everything on leave', async () => {
-    await useOnline.getState().createRoom('http://localhost:8080', 'Reem')
+    await useOnline.getState().createRoom('http://localhost:8080')
     useOnline.getState().setError('a message')
     expect(useOnline.getState().error).toBe('a message')
 
@@ -217,7 +219,7 @@ describe('useOnline', () => {
       accessExpiresAt: Date.now() + 900_000,
     })
     createRoom.mockResolvedValueOnce(room())
-    await store.getState().createRoom('http://localhost:8080', 'Reem')
+    await store.getState().createRoom('http://localhost:8080')
 
     removeMember.mockResolvedValueOnce(room({ members: [room().members[0]] }))
     await store.getState().remove('account-2')

@@ -23,13 +23,18 @@ data class ProfileUpdate(
     val avatarId: String? = null,
     val frameId: String? = null,
     val backdropId: String? = null,
+    val titleId: String? = null,
+    val signatureStyleId: String? = null,
     val locale: String? = null,
     val clearFrame: Boolean = false,
     val clearBackdrop: Boolean = false,
+    val clearTitle: Boolean = false,
+    val clearSignatureStyle: Boolean = false,
 ) {
     fun touchesNothing(): Boolean =
         nickname == null && avatarId == null && frameId == null &&
-            backdropId == null && locale == null && !clearFrame && !clearBackdrop
+            backdropId == null && titleId == null && signatureStyleId == null &&
+            locale == null && !clearFrame && !clearBackdrop && !clearTitle && !clearSignatureStyle
 
     fun fieldNames(): List<String> = buildList {
         if (nickname != null) add("nickname")
@@ -37,6 +42,8 @@ data class ProfileUpdate(
         if (locale != null) add("locale")
         if (clearFrame) add("frameId:cleared") else if (frameId != null) add("frameId")
         if (clearBackdrop) add("backdropId:cleared") else if (backdropId != null) add("backdropId")
+        if (clearTitle) add("titleId:cleared") else if (titleId != null) add("titleId")
+        if (clearSignatureStyle) add("signatureStyleId:cleared") else if (signatureStyleId != null) add("signatureStyleId")
     }
 }
 

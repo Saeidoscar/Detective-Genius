@@ -26,6 +26,8 @@ data class ProfileRecord(
     val avatarId: String,
     val frameId: String?,
     val backdropId: String?,
+    val titleId: String? = null,
+    val signatureStyleId: String? = null,
     val locale: String,
     val updatedAt: Instant,
 )

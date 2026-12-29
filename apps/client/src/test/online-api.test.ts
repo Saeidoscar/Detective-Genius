@@ -244,6 +244,32 @@ describe('signInGuest', () => {
     expect((failure as OnlineRefusal).message).toBe('too many guests')
   })
 
+  it('patches both the saved nickname and avatar when the server profile differs', async () => {
+    const { impl, calls } = fakeFetch([
+      () =>
+        json(
+          {
+            accountId: 'account-9',
+            isGuest: true,
+            profile: { nickname: '', avatarId: 'detective', locale: 'en' },
+            accessToken: 'dga_new',
+            accessExpiresAt: '2026-12-24T18:33:11.412Z',
+            refreshToken: 'dgr_new',
+            refreshExpiresAt: '2027-01-23T18:18:11.412Z',
+            sessionId: 'session-1',
+          },
+          201,
+        ),
+      () => json({ nickname: 'Reem', avatarId: 'owl' }),
+    ])
+
+    await signInGuest('http://localhost:8080', { nickname: 'Reem', avatarId: 'owl', frameId: 'frame-brass', backdropId: 'bg-ink', titleId: 'title-archivist', signatureStyleId: 'sig-typewriter', fetchImpl: impl })
+
+    expect(calls[1]?.url).toBe('http://localhost:8080/api/v1/me/profile')
+    expect(calls[1]?.init?.method).toBe('PATCH')
+    expect(JSON.parse(String(calls[1]?.init?.body))).toEqual({ nickname: 'Reem', avatarId: 'owl', frameId: 'frame-brass', backdropId: 'bg-ink', titleId: 'title-archivist', signatureStyleId: 'sig-typewriter' })
+  })
+
   it('reports an unreachable server as such instead of throwing a TypeError', async () => {
     const impl = (async () => {
       throw new TypeError('failed to fetch')
@@ -474,6 +500,7 @@ describe('the room routes', () => {
       {
         accountId: 'account-1',
         nickname: 'Reem',
+        avatarId: 'owl',
         role: 'OWNER',
         ready: false,
         joinedAt: '2026-12-24T18:00:00Z',
@@ -522,6 +549,8 @@ describe('the room routes', () => {
     expect(ready.members[1]?.ready).toBe(true)
     // Presence is the server's answer, read as it arrives and never inferred here.
     expect(read.members.map((member) => member.isConnected)).toEqual([true, false])
+    // The saved avatar is part of the member projection when the server sends it.
+    expect(read.members[0]?.avatarId).toBe('owl')
   })
 
   it("removes a player on the host's behalf, and refuses to pretend it worked", async () => {
@@ -804,7 +833,7 @@ describe('the parsers, at their edges', () => {
     expect(room.capacity).toBe(0)
     // A server that predates presence says nothing, and "not connected" is the safe reading.
     expect(room.members).toEqual([
-      { accountId: 'account-9', nickname: '', role: 'PLAYER', ready: false, isConnected: false },
+      { accountId: 'account-9', nickname: '', avatarId: '', frameId: null, backdropId: null, titleId: null, signatureStyleId: null, role: 'PLAYER', ready: false, isConnected: false },
     ])
   })
 

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { leaveLan, sendHostIntent } from '../../state/lanJoin'
+import { leaveActiveHost, sendHostIntent } from '../../state/activeHost'
 import { useSession } from '../../state/session'
 import { PlayerRow } from '../components/PlayerRow'
 import { LanguageSwitch } from '../components/LanguageSwitch'
@@ -109,7 +109,7 @@ export function LobbyScreen() {
         label={t('btn_back')}
         confirmLabel={t('leave_confirm_yes')}
         onLeave={() => {
-          leaveLan()
+          leaveActiveHost()
           goHome()
         }}
       />
