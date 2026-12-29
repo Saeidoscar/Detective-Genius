@@ -1,5 +1,53 @@
 # Changelog
 
+## 2026-12-30 — The game, made playable
+
+Six changes, one audit, no rule touched. The engine is the same engine; what changed is what a player
+meets on the way to it.
+
+### Added
+- **A first run that asks two questions.** Language, then the hand evidence is written in — the
+  existing `signature-style` cosmetic, finally asked out loud instead of buried in the studio. Its own
+  key (`dg:v2:setup`), always skippable ("later"), re-runnable from Settings, language preserved when
+  it is re-run. `/setup` is a screen with a row of its own in the parity matrix (`SETUP-1`).
+- **Ten suggested questions per slot, in both languages.** A new player no longer faces three empty
+  fields: `suggest_q_1…10` fill a slot through the same drawer as every other choice, and never send
+  one by themselves.
+- **`ChoiceDrawer`, an in-game picker.** The operating system's picker was the last piece of the game
+  that looked like a form. The drawer rises from the bottom edge in the game's own paper and ink,
+  dims the board behind it, and implements the listbox keyboard contract: ↓ ↑, Home, End, Enter, Space,
+  Escape, Tab held inside, focus returned to the trigger on close, `aria-activedescendant` on the list.
+  It replaces all five native `<select>`s — two in the case board, one in chat, one in seating, one in
+  the online door.
+- **`ScreenStage`, so the sectors of the game move into each other.** One keyed wrapper, two moves
+  (`dg-sector-slide`, `dg-sector-open`), and `prefers-reduced-motion` collapsing both to a short fade.
+
+### Changed
+- **Language and light/dark live in Settings alone.** `LanguageSwitch` and `ThemeToggle` are deleted;
+  they were rendered by twelve screens, including every public one. One fact, one home — and a test
+  that a running case offers neither.
+- **The launch payload is smaller than before this pass, not merely under budget.** Setup, the match
+  screens (lobby, questions, investigation), the verdict, seating and the hub's shelves load with the
+  case: launch **149.1 KB of 152**, deferred 36.1 of 40. The budget was not moved.
+- **Front pages carry measured numbers again**: 1225 translation keys (was 1135), 31 parity rows with
+  10 verified in CI (was "26 flows, 5"), 340 tests in 28 files.
+
+### Fixed
+- `online_capacity_label` duplicated `desk_capacity`; one string had two sources (`I18N-03`).
+- `windows-server/README_SERVER.md` shipped the literal string `undefined` as its fifth line
+  (`DOC-01`).
+- `LANG-1`'s evidence pointed at the deleted `LanguageSwitch.tsx`; the parity gate now checks the
+  screen that actually renders the switch.
+
+### Verified
+- Client: 340 tests in 28 files, `tsc --noEmit` clean, statements 93.63%, **branches 84.29%** of an
+  84% floor, launch 149.1/152 KB, deferred 36.1/40 KB, engine 45.2/60 KB, PWA 7/7, shell 9/9.
+- Gates: parity 31 rows (0 device · 20 partial · 10 CI · 1 missing), self-test 10/10, secrets 5 waived
+  and unexpired, M8 rehearsal 11/11, offline engine matches 12 sources.
+- **Not verified:** anything on a real phone. `PAR-1` is still the open row that says so.
+- Full audit, with confirmed-versus-inferred labelling and the six findings left open:
+  [`docs/GAME_AUDIT.md`](docs/GAME_AUDIT.md).
+
 ## 2026-12-29 — Internet multiplayer testing milestone
 
 Added public lobby discovery, Quick Match, private rooms, invitation links, Windows launchers, Cloudflare Tunnel test support, same-origin web packaging, and bilingual browser verification. See [RELEASE_NOTES.md](RELEASE_NOTES.md) and [docs/online/PC_INTERNET.md](docs/online/PC_INTERNET.md).

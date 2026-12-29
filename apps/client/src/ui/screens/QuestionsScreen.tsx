@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ChoiceDrawer } from '../components/ChoiceDrawer'
 import { JokerLetter } from '../components/JokerLetter'
-import { LanguageSwitch } from '../components/LanguageSwitch'
 import { sendHostIntent } from '../../state/activeHost'
 import { profileQuestions, readProfile, SAVED_QUESTION_COUNT } from '../../state/profile'
+import { suggestedQuestions } from '../../state/suggestedQuestions'
 import { useSession } from '../../state/session'
 
 /** How many questions each detective writes. A rule? No — the host rejects any other count. */
@@ -27,6 +28,8 @@ export function QuestionsScreen() {
     return Array.from({ length: QUESTIONS_PER_PLAYER }, (_, index) => saved[index] ?? '')
   })
 
+  const suggestions = suggestedQuestions(t)
+
   if (!host) return null
 
   const filled = texts.filter((text) => text.trim() !== '').length
@@ -39,7 +42,6 @@ export function QuestionsScreen() {
       <header className="dg-row">
         <h2 className="dg-heading">{t('v2_questions_title')}</h2>
         <div className="dg-spacer" />
-        <LanguageSwitch />
       </header>
 
       {/* The Joker learns the role here, before the first question is written. */}
@@ -48,21 +50,44 @@ export function QuestionsScreen() {
       <p className="dg-muted">{t('v2_questions_intro')}</p>
 
       {texts.map((text, index) => (
-        <label className="dg-heading" key={index} htmlFor={`question-${index}`}>
-          {t('v2_question_n', { n: index + 1 })}
-          <input
-            id={`question-${index}`}
-            className="dg-input"
-            value={text}
-            maxLength={140}
-            onChange={(event) => {
+        <div className="dg-field" key={index}>
+          <label className="dg-heading" htmlFor={`question-${index}`}>
+            {t('v2_question_n', { n: index + 1 })}
+            <input
+              id={`question-${index}`}
+              className="dg-input"
+              value={text}
+              maxLength={140}
+              onChange={(event) => {
+                const next = [...texts]
+                next[index] = event.target.value
+                setTexts(next)
+              }}
+            />
+          </label>
+          {/* Ten openers, in the language being read. A suggestion only fills the
+              slot; it never submits, and the player still has to mean it. */}
+          <ChoiceDrawer
+            className="dg-choice--suggest"
+            label={t('suggest_for_slot', { n: index + 1 })}
+            triggerLabel={t('suggest_for_slot', { n: index + 1 })}
+            value=""
+            placeholder={t('suggest_button')}
+            options={suggestions.map((question, at) => ({
+              value: String(at),
+              label: question,
+            }))}
+            onChange={(chosen) => {
+              const picked = suggestions[Number(chosen)]
+              if (picked === undefined) return
               const next = [...texts]
-              next[index] = event.target.value
+              next[index] = picked.slice(0, 140)
               setTexts(next)
             }}
           />
-        </label>
+        </div>
       ))}
+      <p className="dg-muted">{t('suggest_hint')}</p>
 
       <p className="dg-muted" aria-live="polite">
         {t('v2_questions_progress', { done: filled, total: QUESTIONS_PER_PLAYER })}

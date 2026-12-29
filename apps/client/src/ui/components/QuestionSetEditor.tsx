@@ -21,6 +21,8 @@ import {
 } from '../../state/questionSets'
 import { saveJsonFile } from '../../state/dataExport'
 import type { Profile } from '../../state/profile'
+import { suggestedQuestions } from '../../state/suggestedQuestions'
+import { ChoiceDrawer } from './ChoiceDrawer'
 import { cue } from '../feedback'
 
 /**
@@ -55,6 +57,7 @@ export function QuestionSetEditor({
   )
   const fileInput = useRef<HTMLInputElement | null>(null)
 
+  const suggestions = suggestedQuestions(t)
   const sets = profile.questionSets
   const commit = (nextSets: readonly QuestionSet[], defaultId = profile.defaultQuestionSetId): void => {
     const repaired = nextSets.some((set) => set.id === defaultId) ? defaultId : nextSets[0]?.id ?? defaultId
@@ -206,28 +209,46 @@ export function QuestionSetEditor({
             const value = draft.questions[index] ?? ''
             const problem = problems.find((entry) => entry.index === index)
             return (
-              <label className="dg-field-label" key={index} htmlFor={`qset-q-${index}`}>
-                {t('v2_question_n', { n: index + 1 })}
-                <textarea
-                  id={`qset-q-${index}`}
-                  className="dg-input dg-input--area"
-                  value={value}
-                  maxLength={QUESTION_MAX_LENGTH}
-                  rows={2}
-                  onChange={(event) => setDraft(withQuestion(draft, index, event.target.value))}
+              <div className="dg-field" key={index}>
+                <label className="dg-field-label" htmlFor={`qset-q-${index}`}>
+                  {t('v2_question_n', { n: index + 1 })}
+                  <textarea
+                    id={`qset-q-${index}`}
+                    className="dg-input dg-input--area"
+                    value={value}
+                    maxLength={QUESTION_MAX_LENGTH}
+                    rows={2}
+                    onChange={(event) => setDraft(withQuestion(draft, index, event.target.value))}
+                  />
+                  <span className="dg-counter">
+                    {
+                      t('qset_counter', {
+                        used: formatNumber(value.length, language),
+                        max: formatNumber(QUESTION_MAX_LENGTH, language),
+                      })
+                    }
+                  </span>
+                  {problem === undefined ? null : (
+                    <span className="dg-error-text">{t(`qset_problem_${problem.kind}`)}</span>
+                  )}
+                </label>
+                <ChoiceDrawer
+                  className="dg-choice--suggest"
+                  label={t('suggest_for_slot', { n: index + 1 })}
+                  triggerLabel={t('suggest_for_slot', { n: index + 1 })}
+                  value=""
+                  placeholder={t('suggest_button')}
+                  options={suggestions.map((question, at) => ({
+                    value: String(at),
+                    label: question,
+                  }))}
+                  onChange={(chosen) => {
+                    const picked = suggestions[Number(chosen)]
+                    if (picked === undefined) return
+                    setDraft(withQuestion(draft, index, picked.slice(0, QUESTION_MAX_LENGTH)))
+                  }}
                 />
-                <span className="dg-counter">
-                  {
-                    t('qset_counter', {
-                      used: formatNumber(value.length, language),
-                      max: formatNumber(QUESTION_MAX_LENGTH, language),
-                    })
-                  }
-                </span>
-                {problem === undefined ? null : (
-                  <span className="dg-error-text">{t(`qset_problem_${problem.kind}`)}</span>
-                )}
-              </label>
+              </div>
             )
           })}
 

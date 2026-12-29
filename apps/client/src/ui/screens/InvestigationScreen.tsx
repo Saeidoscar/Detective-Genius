@@ -3,15 +3,15 @@ import { useTranslation } from 'react-i18next'
 import { formatDuration, formatNumber } from '../../i18n/format'
 import { useLanguage } from '../../i18n/useLanguage'
 import { sendHostIntent } from '../../state/activeHost'
+import { equippedAsset, readInventory } from '../../state/cosmetics'
 import { isLocalTable } from '../../state/localGame'
 import { useSession } from '../../state/session'
 import { ChatPanel } from '../components/ChatPanel'
+import { ChoiceDrawer } from '../components/ChoiceDrawer'
 import { EliminationLetter } from '../components/EliminationLetter'
 import { JokerLetter } from '../components/JokerLetter'
-import { LanguageSwitch } from '../components/LanguageSwitch'
 import { LocalTurnBar } from '../components/LocalTurn'
 import { MyNotebook } from '../components/MyNotebook'
-import { ThemeToggle } from '../components/ThemeToggle'
 import type { HostView } from '../../transport/hostApi'
 
 /**
@@ -150,6 +150,15 @@ function JokerDossier({ database }: { readonly database: HostView['jokerComplete
 }
 
 export function InvestigationScreen() {
+  /**
+   * The hand evidence arrives in.
+   *
+   * Chosen once in setup (and changeable in the dossier), it is the same
+   * `signature-style` cosmetic the letters use, so a player's paperwork has one
+   * voice: what they sign and what they read look like the same detective's desk.
+   * It is presentation only — nothing here reaches the engine or the wire.
+   */
+  const evidenceHand = equippedAsset('signature-style', readInventory())
   const { t } = useTranslation()
   const language = useLanguage()
   const host = useSession((state) => state.host)
@@ -171,8 +180,6 @@ export function InvestigationScreen() {
       <header className="dg-row">
         <h2 className="dg-heading">{t('v2_investigation_title')}</h2>
         <div className="dg-spacer" />
-        <ThemeToggle />
-        <LanguageSwitch />
       </header>
       <hr className="dg-rule" />
 
@@ -256,7 +263,7 @@ export function InvestigationScreen() {
           <p className="dg-muted">{t('v2_waiting_for_players')}</p>
         ) : (
           host.receivedPackages.map((pkg) => (
-            <div key={pkg.id}>
+            <div key={pkg.id} data-signature={evidenceHand || undefined}>
               {pkg.questions.map((question, index) => (
                 <div key={`${pkg.id}-${index}`} className="dg-panel">
                   <p className="dg-heading">{t('v2_question_label')}</p>
@@ -358,42 +365,33 @@ export function InvestigationScreen() {
             {t('v2_will_title')}
           </h3>
           <p className="dg-muted">{t('v2_will_intro')}</p>
-          <label className="dg-field-label" htmlFor="will-type">
-            {t('v2_will_type')}
-            <select
-              id="will-type"
-              className="dg-input"
+          <div className="dg-field-label">
+            <span id="will-type-label">{t('v2_will_type')}</span>
+            <ChoiceDrawer
+              label={t('v2_will_type')}
+              labelledBy="will-type-label"
               value={willType}
-              onChange={(event) =>
-                setWillType(event.target.value as 'ACCUSATION' | 'REVELATION' | 'QUESTION')
-              }
-            >
-              {WILL_TYPES.map((entry) => (
-                <option key={entry.type} value={entry.type}>
-                  {t(entry.label)}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={WILL_TYPES.map((entry) => ({
+                value: entry.type,
+                label: t(entry.label),
+              }))}
+              onChange={(next) => setWillType(next as 'ACCUSATION' | 'REVELATION' | 'QUESTION')}
+            />
+          </div>
           {willType === 'ACCUSATION' ? (
-            <label className="dg-field-label" htmlFor="will-target">
-              {t('v2_will_target')}
-              <select
-                id="will-target"
-                className="dg-input"
+            <div className="dg-field-label">
+              <span id="will-target-label">{t('v2_will_target')}</span>
+              <ChoiceDrawer
+                label={t('v2_will_target')}
+                labelledBy="will-target-label"
                 value={willTarget}
-                onChange={(event) => setWillTarget(event.target.value)}
-              >
-                <option value="">—</option>
-                {host.players
+                placeholder={t('v2_will_target_none')}
+                options={host.players
                   .filter((player) => player.id !== host.playerId)
-                  .map((player) => (
-                    <option key={player.id} value={player.id}>
-                      {player.nickname}
-                    </option>
-                  ))}
-              </select>
-            </label>
+                  .map((player) => ({ value: player.id, label: player.nickname }))}
+                onChange={setWillTarget}
+              />
+            </div>
           ) : null}
           <label className="dg-field-label" htmlFor="will-text">
             {t('v2_will_payload')}
@@ -441,7 +439,7 @@ export function InvestigationScreen() {
         ) : (
           <ul className="dg-list">
             {host.publiclyRevealedPackages.map((pkg) => (
-              <li key={pkg.packageId} className="dg-panel">
+              <li key={pkg.packageId} className="dg-panel" data-signature={evidenceHand || undefined}>
                 <p className="dg-heading">{pkg.eliminatedPlayerNickname}</p>
                 {pkg.questions.map((question, index) => (
                   <p key={`${pkg.packageId}-${index}`}>

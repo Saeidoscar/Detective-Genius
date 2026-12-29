@@ -18,6 +18,7 @@ import { useSession } from '../../state/session'
 import { cue, vibrate } from '../feedback'
 import { BottomNav } from '../components/BottomNav'
 import { DataPanel } from '../components/DataPanel'
+import { resetSetup } from '../../state/setup'
 import { SettingsChoice, SettingsSection, SettingsSwitch } from '../components/SettingsSection'
 
 /**
@@ -228,6 +229,27 @@ export function SettingsScreen() {
           setSettings(readSettings())
         }}
       />
+
+      <SettingsSection
+        id="setup"
+        titleKey="settings_setup_title"
+        introKey="settings_setup_intro"
+      >
+        <div className="dg-row">
+          <button
+            type="button"
+            className="dg-btn dg-btn--ghost"
+            onClick={() => {
+              resetSetup()
+              // The screen is a route, not a modal: setup reopens as the screen a
+              // launch would have shown, and "later" comes straight back here.
+              useSession.setState({ screen: 'setup' })
+            }}
+          >
+            {t('settings_setup_run')}
+          </button>
+        </div>
+      </SettingsSection>
 
       <SettingsSection id="about" titleKey="settings_about" introKey="settings_about_intro">
         <p className="dg-muted">{t('settings_about_local_only')}</p>

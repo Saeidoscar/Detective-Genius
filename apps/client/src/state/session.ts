@@ -14,6 +14,8 @@ import { initialScreen } from './onboarding'
  */
 export type Screen =
   | 'onboarding'
+  /** After the rules, before the hub: language, then the hand evidence is written in. */
+  | 'setup'
   | 'home'
   | 'profile'
   | 'settings'

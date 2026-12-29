@@ -1,3 +1,5 @@
+import { hasCompletedSetup } from './setup'
+
 /**
  * "Has this person seen the rules yet?"
  *
@@ -29,7 +31,14 @@ export function markOnboardingSeen(): void {
   }
 }
 
-/** The screen a launch starts on. */
-export function initialScreen(): 'onboarding' | 'home' {
-  return hasSeenOnboarding() ? 'home' : 'onboarding'
+/**
+ * The screen a launch starts on.
+ *
+ * Rules first, then the two questions about the person holding the phone, then
+ * the hub. Each step is remembered separately, so a player who read the rules on
+ * an older build is still asked who they are — once.
+ */
+export function initialScreen(): 'onboarding' | 'setup' | 'home' {
+  if (!hasSeenOnboarding()) return 'onboarding'
+  return hasCompletedSetup() ? 'home' : 'setup'
 }

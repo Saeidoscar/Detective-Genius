@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ChoiceDrawer } from '../components/ChoiceDrawer'
 import { AVATARS } from '../../state/profile'
 import { leaveLocalGame, startLocalGame, type LocalPlayerSeed } from '../../state/localGame'
 import { useSession } from '../../state/session'
 import { BottomNav } from '../components/BottomNav'
-import { LanguageSwitch } from '../components/LanguageSwitch'
 import { LeaveMatchButton } from '../components/LeaveMatchButton'
 
 /**
@@ -62,7 +62,6 @@ export function LocalScreen() {
       <header className="dg-row">
         <h2 className="dg-heading">{t('local_title')}</h2>
         <div className="dg-spacer" />
-        <LanguageSwitch />
       </header>
 
       <p className="dg-muted">{t('local_intro')}</p>
@@ -78,18 +77,17 @@ export function LocalScreen() {
                 {t('local_player_n', { n: index + 1 })}
               </label>
               <div className="dg-row">
-                <select
-                  className="dg-input dg-input--avatar"
-                  aria-label={t('local_avatar_label')}
+                <ChoiceDrawer
+                  className="dg-choice--avatar"
+                  label={t('local_avatar_label')}
                   value={player.avatarId}
-                  onChange={(event) => update(index, { avatarId: event.target.value })}
-                >
-                  {AVATARS.map((avatar) => (
-                    <option key={avatar.id} value={avatar.id}>
-                      {avatar.emoji}
-                    </option>
-                  ))}
-                </select>
+                  options={AVATARS.map((avatar) => ({
+                    value: avatar.id,
+                    label: avatar.emoji,
+                    detail: t(`avatar_name_${avatar.id}`),
+                  }))}
+                  onChange={(avatarId) => update(index, { avatarId })}
+                />
                 <input
                   id={`seat-${index}`}
                   className="dg-input"

@@ -116,6 +116,39 @@ beforeEach(async () => {
 })
 
 describe('QuestionsScreen', () => {
+  it('fills a slot from the suggested questions, and still sends what was written', async () => {
+    const user = userEvent.setup()
+    const { intents } = await renderScreen(
+      <QuestionsScreen />,
+      base({ phase: 'QUESTION_CREATION' }),
+    )
+
+    // Three drawers, one per slot: the first belongs to question 1.
+    const drawers = screen.getAllByRole('button', { name: /suggestions for question/i })
+    expect(drawers).toHaveLength(3)
+    await user.click(drawers[0]!)
+    const options = screen.getAllByRole('option')
+    expect(options).toHaveLength(10)
+    // Read the label span, not the row's textContent: the row also carries the
+    // tick, which is aria-hidden but still text.
+    const picked = options[0]?.querySelector('.dg-drawer__label')?.textContent ?? ''
+    expect(picked.length).toBeGreaterThan(10)
+    await user.click(options[0]!)
+
+    // The suggestion lands in the slot and stays editable text.
+    const inputs = screen.getAllByRole('textbox')
+    expect((inputs[0] as HTMLInputElement).value).toBe(picked)
+
+    await user.type(inputs[1]!, 'Why does the clock stop at nine?')
+    await user.type(inputs[2]!, 'Who left the garden gate open?')
+    await user.click(screen.getByRole('button', { name: /seal and send/i }))
+
+    expect(intents[0]).toEqual({
+      type: 'questions',
+      questions: [picked, 'Why does the clock stop at nine?', 'Who left the garden gate open?'],
+    })
+  })
+
   it('sends exactly the three questions that were typed', async () => {
     const user = userEvent.setup()
     const { intents } = await renderScreen(
@@ -271,8 +304,12 @@ describe('InvestigationScreen', () => {
     // not know rather than inventing one.
     expect(screen.getByTestId('elimination-letter')).toBeInTheDocument()
     expect(screen.getByText(/you are off this case/i)).toBeInTheDocument()
-    await user.selectOptions(screen.getByLabelText(/^type$/i), 'ACCUSATION')
-    await user.selectOptions(screen.getByLabelText(/^accuse$/i), 'p2')
+    // The will's two pickers are the in-game drawer, not the phone's own list:
+    // open the drawer by its label, then choose the option by name.
+    await user.click(screen.getByRole('button', { name: /^type$/i }))
+    await user.click(screen.getByRole('option', { name: /accuse a fellow detective/i }))
+    await user.click(screen.getByRole('button', { name: /^accuse$/i }))
+    await user.click(screen.getByRole('option', { name: /^Watson$/ }))
     await user.type(screen.getByLabelText(/your words/i), 'It was Watson.')
     await user.click(screen.getByRole('button', { name: /seal & drop the will/i }))
 
@@ -510,15 +547,15 @@ describe('InvestigationScreen', () => {
     expect(screen.queryByTestId('elimination-letter')).toBeNull()
   })
 
-  it('reads as one of two palettes, and the switch moves between them', async () => {
-    const user = userEvent.setup()
+  it('offers no language or palette switch during a case — those live in Settings', async () => {
     await renderScreen(<InvestigationScreen />, base())
 
-    // The header's switch is the same setting Settings writes.
-    const toggle = screen.getByRole('button', { name: /switch to/i })
-    const before = document.documentElement.dataset.dgTheme
-    await user.click(toggle)
-    expect(document.documentElement.dataset.dgTheme).not.toBe(before)
+    // The board is a table, not a settings page. The two switches were removed
+    // from every screen outside Settings; this pins that they stayed removed,
+    // because a header that quietly grows one back is the regression.
+    expect(screen.queryByRole('button', { name: /switch to/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^English$/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /فارسی/ })).toBeNull()
   })
 
   it('sends public and private chat through the host', async () => {
@@ -530,7 +567,8 @@ describe('InvestigationScreen', () => {
     expect(intents[0]).toEqual({ type: 'chat', text: 'Anyone seen the key?' })
 
     await user.click(screen.getByRole('tab', { name: /personal letter/i }))
-    await user.selectOptions(screen.getByLabelText(/send a letter to/i), 'p2')
+    await user.click(screen.getByRole('button', { name: /send a letter to/i }))
+    await user.click(screen.getByRole('option', { name: /^Watson$/ }))
     await user.type(screen.getByPlaceholderText(/message the table/i), 'Meet me in the hall')
     await user.click(screen.getByRole('button', { name: /^send$/i }))
     expect(intents[1]).toEqual({ type: 'chat', text: 'Meet me in the hall', to: 'p2' })

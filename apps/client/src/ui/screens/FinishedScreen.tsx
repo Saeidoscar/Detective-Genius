@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { leaveActiveHost } from '../../state/activeHost'
 import { useSession } from '../../state/session'
-import { LanguageSwitch } from '../components/LanguageSwitch'
 
 /** The host's winner vocabulary, translated rather than printed as an enum. */
 const WINNER_TYPE_KEY: Record<string, string> = {
@@ -31,7 +30,6 @@ export function FinishedScreen() {
       <header className="dg-row">
         <h2 className="dg-heading">{t('victory_title')}</h2>
         <div className="dg-spacer" />
-        <LanguageSwitch />
       </header>
 
       <section className="dg-panel" aria-labelledby="winner-heading">

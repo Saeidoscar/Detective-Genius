@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ChoiceDrawer } from './ChoiceDrawer'
 import { formatNumber } from '../../i18n/format'
 import { useLanguage } from '../../i18n/useLanguage'
 import { sendHostIntent } from '../../state/activeHost'
@@ -99,22 +100,22 @@ export function ChatPanel() {
       </div>
 
       {tab === 'private' ? (
-        <label className="dg-field-label" htmlFor="chat-recipient">
-          {t('chat_partner_label')}
-          <select
-            id="chat-recipient"
-            className="dg-input"
+        <div className="dg-field-label">
+          <span id="chat-recipient-label">{t('chat_partner_label')}</span>
+          {/* A drawer, not the phone's own picker: the moment a table picks who to
+              whisper to should look like the game, not like a settings screen. */}
+          <ChoiceDrawer
+            label={t('chat_partner_label')}
+            labelledBy="chat-recipient-label"
             value={recipient}
-            onChange={(event) => setRecipient(event.target.value)}
-          >
-            <option value="">—</option>
-            {others.map((player) => (
-              <option key={player.id} value={player.id}>
-                {player.nickname}
-              </option>
-            ))}
-          </select>
-        </label>
+            placeholder={t('chat_no_recipient')}
+            options={others.map((player) => ({
+              value: player.id,
+              label: player.nickname,
+            }))}
+            onChange={setRecipient}
+          />
+        </div>
       ) : null}
 
       {tab === 'private' ? (

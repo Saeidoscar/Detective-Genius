@@ -334,9 +334,9 @@ describe('question archive', () => {
     render(wrap(<ArchiveScreen />))
 
     await user.click(screen.getByRole('button', { name: /^edit$/i }))
-    await user.type(screen.getByLabelText(/question 1/i), 'Who lit the lamp?')
-    await user.type(screen.getByLabelText(/question 2/i), 'Why the torn coat?')
-    await user.type(screen.getByLabelText(/question 3/i), 'Where is the key?')
+    await user.type(screen.getByRole('textbox', { name: /question 1/i }), 'Who lit the lamp?')
+    await user.type(screen.getByRole('textbox', { name: /question 2/i }), 'Why the torn coat?')
+    await user.type(screen.getByRole('textbox', { name: /question 3/i }), 'Where is the key?')
     await user.click(screen.getByRole('button', { name: /save the set/i }))
 
     // The archive is the profile's, not a second copy of it.
@@ -358,7 +358,7 @@ describe('question archive', () => {
     render(wrap(<ArchiveScreen />))
 
     await user.click(screen.getByRole('button', { name: /^edit$/i }))
-    await user.type(screen.getByLabelText(/question 1/i), 'Who lit the lamp?')
+    await user.type(screen.getByRole('textbox', { name: /question 1/i }), 'Who lit the lamp?')
     await user.click(screen.getByRole('button', { name: /save the set/i }))
 
     // Two empty slots are two problems, said where they are.
