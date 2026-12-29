@@ -22,6 +22,10 @@ const assert=require('node:assert/strict')
    await page.waitForTimeout(380)
    const file='screens/'+lang+'-'+width+'-'+name+'.png'
    await page.screenshot({path:file,fullPage:true})
+   if(width===360 && name==='directory'){
+    const preview=await page.screenshot({type:'jpeg',quality:42})
+    for(let i=0;i<preview.length;i+=6000) console.log('PREVIEW-'+lang+' '+preview.subarray(i,i+6000).toString('base64'))
+   }
    const result=await page.evaluate(()=>[document.documentElement.dir,document.documentElement.scrollWidth])
    console.log(file,result)
    assert.equal(result[0],lang==='fa'?'rtl':'ltr')

@@ -31,18 +31,6 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build
-      - name: Review both reading directions
-        run: |
-          npm install --no-save --package-lock=false playwright@1.56.1
-          npm run preview -- --port 4173 &
-          sleep 3
-          node scripts/desk-browser.cjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: Desk-screens
-          path: apps/client/screens
       - run: npm run cap:sync
       - run: cd android && bash gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
@@ -61,6 +49,16 @@ jobs:
             packages/engine-core
             gradle
             windows-server
+            apps/client
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Bundle same-origin game for invitations
+        working-directory: apps/client
+        run: |
+          npm ci
+          npm run build
+          Copy-Item dist ../../windows-server/web -Recurse
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -80,6 +78,9 @@ jobs:
         run: |
           $env:DG_UNATTENDED = '1'
           $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'dg-check'
+          foreach ($script in 'Internet.ps1','Control.ps1') {
+            [scriptblock]::Create((Get-Content $script -Raw)) | Out-Null
+          }
           $original = Get-Content server.json -Raw
           try {
             $config = $original | ConvertFrom-Json
@@ -98,6 +99,8 @@ jobs:
               .\START_SERVER.bat
               if (!$LASTEXITCODE) { throw 'duplicate not rejected' }
               $base = 'http://127.0.0.1:8080/api/v1'
+              $front = Invoke-WebRequest "http://127.0.0.1:8080/"
+              if ($front.Content -notmatch 'id="root"') { throw 'web client missing' }
               if ($round -eq 1) {
                 $guest = Invoke-RestMethod "$base/auth/guest" -Method Post -ContentType application/json -Body '{"locale":"en","deviceLabel":"Windows test"}'
                 $auth = @{Authorization = "Bearer $($guest.accessToken)"}
@@ -149,7 +152,7 @@ jobs:
             backend
             packages/engine-core
             gradle
-            apps/client/src/transport
+            apps/client
             scripts
       - uses: actions/setup-node@v4
         with:
@@ -167,11 +170,24 @@ jobs:
           gradle-version: '8.14'
 
       - run: gradle -p backend test :server:installDist --no-daemon
+      - name: Prepare browser checks
+        working-directory: apps/client
+        run: |
+          npm ci
+          npm run build
+          npm install --no-save --package-lock=false playwright@1.56.1
       - name: Play a case from the actual TypeScript transport
         run: |
           set -eu
-          APP_HOST=127.0.0.1 DB_MIGRATE_ON_START=true CORS_ALLOWED_ORIGINS=http://localhost ./backend/server/build/install/server/bin/server > "$RUNNER_TEMP/pc.log" 2>&1 &
+          DG_WEB_DIR="$PWD/apps/client/dist" RATE_LIMIT_GUEST_PER_HOUR=40 APP_HOST=127.0.0.1 DB_MIGRATE_ON_START=true CORS_ALLOWED_ORIGINS=http://localhost ./backend/server/build/install/server/bin/server > "$RUNNER_TEMP/pc.log" 2>&1 &
           server=$!
           trap 'kill "$server" || true' EXIT
           curl --retry 30 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/health/ready
           timeout 100 node scripts/test-pc-client.mjs
+          cd apps/client
+          DG_TEST_URL=http://127.0.0.1:8080 node scripts/desk-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Desk-screens
+          path: apps/client/screens

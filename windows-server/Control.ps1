@@ -3,7 +3,9 @@ $ErrorActionPreference = 'Stop'
 # A PowerShell 7 or IDE parent can pass incompatible module paths to Windows PowerShell.
 $env:PSModulePath = "$PSHOME\Modules;$env:ProgramFiles\WindowsPowerShell\Modules"
 Set-Location -LiteralPath $PSScriptRoot
+$internet = $env:DG_INTERNET -eq '1'
 $root = Join-Path $env:LOCALAPPDATA 'DetectiveGenius\Server'
+if ($internet) { $root = Join-Path $env:LOCALAPPDATA 'DetectiveGenius\Internet' }
 $logs = Join-Path $root logs
 $cluster = Join-Path $root postgres
 $marker = Join-Path $root server.pid
@@ -38,7 +40,37 @@ function Get-Postgres {
     }
     throw 'Install PostgreSQL 16 or 17 command line and server binaries. See README_SERVER.md.'
 }
+function Start-Container([string]$PasswordValue, [int]$PortNumber) {
+    $container = 'dg-internet-postgres'
+    $existing = docker container ls -a --filter "name=^/$container$" --format '{{.Names}}'
+    if ($LASTEXITCODE) { throw 'Docker is unavailable.' }
+    if ($existing -eq $container) {
+        $info = (docker inspect --format '{{json .HostConfig.PortBindings}}' $container | ConvertFrom-Json).'5432/tcp'
+        $label = docker inspect --format '{{.Config.Labels.dgowner}}' $container
+        if ($label -ne 'desk' -or $info.Count -ne 1 -or $info[0].HostIp -ne '127.0.0.1' -or [int]$info[0].HostPort -ne $PortNumber) {
+            throw 'Unexpected Docker container configuration. No changes made.'
+        }
+        if ((docker inspect --format '{{.State.Running}}' $container) -ne 'true') {
+            docker start $container | Out-Null
+            if ($LASTEXITCODE) { throw 'Could not start the existing game database.' }
+        }
+    } else {
+        $env:POSTGRES_PASSWORD = $PasswordValue
+        try {
+            docker run -d --name $container --label dgowner=desk -e POSTGRES_USER=dg -e POSTGRES_PASSWORD -e POSTGRES_DB=postgres -p "127.0.0.1:$($PortNumber):5432" -v dg-internet-data:/var/lib/postgresql/data postgres:17-alpine | Out-Null
+            if ($LASTEXITCODE) { throw 'Could not create PostgreSQL. Verify Docker Linux containers and the database port.' }
+        } finally { $env:POSTGRES_PASSWORD = $null }
+    }
+    for ($i=0; $i -lt 45; $i++) {
+        docker exec $container pg_isready -h 127.0.0.1 -U dg -d postgres | Out-Null
+        if (!$LASTEXITCODE) { return }
+        Start-Sleep 1
+    }
+    throw 'PostgreSQL readiness timeout.'
+}
 function Stop-Database {
+    if ($internet) { return } # persistent Docker service, shared across restarts
+
     if (!(Test-Path "$cluster\postmaster.pid")) { return }
     $bin = Get-Postgres
     & "$bin\pg_ctl.exe" stop -D $cluster -m fast -w -t 45
@@ -70,12 +102,16 @@ function Start-CaseServer {
     $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($java).ProductMajorPart
     if ($version -lt 21) { throw 'Java 21 or later required.' }
     if (!(Test-Path '.\lib\*.jar')) { throw 'Missing server libraries. Use the Windows build artifact, not the source folder.' }
-    $ip = Get-LanAddress $cfg.address
+    if ($internet) {
+        $ip = '127.0.0.1'
+        $dbPort = 55433
+        if (!(Test-Path '.\web\index.html')) { throw 'Missing browser files. Extract the complete Windows ZIP.' }
+    } else { $ip = Get-LanAddress $cfg.address }
     $url = "http://$($ip):$port"
     if ([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains $port) {
         throw 'Game port busy. Check server.json.'
     }
-    $bin = Get-Postgres
+    if (!$internet) { $bin = Get-Postgres }
     $secret = Join-Path $root password.dpapi
     Add-Type -AssemblyName System.Security
     $scope = [Security.Cryptography.DataProtectionScope]::CurrentUser
@@ -87,6 +123,7 @@ function Start-CaseServer {
         [IO.File]::WriteAllBytes($secret, [Security.Cryptography.ProtectedData]::Protect($bytes, $null, $scope))
     }
     $password = [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($secret), $null, $scope))
+    if ($internet) { Start-Container $password $dbPort } else {
     if (!(Test-Path "$cluster\PG_VERSION")) {
         $tmp = Join-Path $root ([guid]::NewGuid().ToString())
         try {
@@ -98,6 +135,7 @@ function Start-CaseServer {
     if (Test-Path "$cluster\postmaster.pid") { Stop-Database }
     & "$bin\pg_ctl.exe" start -D $cluster -l "$logs\postgres.log" -o "-h 127.0.0.1 -p $dbPort" -w -t 45
     if ($LASTEXITCODE) { throw 'Database failed to start. See postgres.log.' }
+    }
     $env:DG_CONTROL_DIR = $root
     $env:TRUSTED_PROXIES = $null
     $env:APP_HOST = $ip
@@ -105,6 +143,13 @@ function Start-CaseServer {
     $env:APP_ENV = 'development'
     $env:PUBLIC_BASE_URL = $url
     $env:CORS_ALLOWED_ORIGINS = 'http://localhost,http://localhost:5173,http://127.0.0.1:5173'
+    $env:DG_WEB_DIR = $null
+    if (($internet -or $env:DG_UNATTENDED -eq '1') -and (Test-Path '.\web\index.html')) { $env:DG_WEB_DIR = Join-Path $PSScriptRoot web }
+    if ($internet) {
+        $env:TRUSTED_PROXIES = '127.0.0.1/32'
+        $env:CORS_ALLOWED_ORIGINS = 'http://localhost'
+        if ($env:DG_PUBLIC_URL) { $env:PUBLIC_BASE_URL = $env:DG_PUBLIC_URL }
+    }
     $env:DB_MIGRATE_ON_START = 'true'
     $env:DATABASE_URL = "jdbc:postgresql://127.0.0.1:$dbPort/postgres"
     $env:DATABASE_USER = 'dg'
