@@ -1,5 +1,7 @@
 param([ValidateSet('START','CHECK','STOP')][string]$Action)
 $ErrorActionPreference = 'Stop'
+# A PowerShell 7 or IDE parent can pass incompatible module paths to Windows PowerShell.
+$env:PSModulePath = "$PSHOME\Modules;$env:ProgramFiles\WindowsPowerShell\Modules"
 Set-Location -LiteralPath $PSScriptRoot
 $root = Join-Path $env:LOCALAPPDATA 'DetectiveGenius\Server'
 $logs = Join-Path $root logs
@@ -75,15 +77,16 @@ function Start-CaseServer {
     }
     $bin = Get-Postgres
     $secret = Join-Path $root password.dpapi
+    Add-Type -AssemblyName System.Security
+    $scope = [Security.Cryptography.DataProtectionScope]::CurrentUser
     if (!(Test-Path $secret)) {
         if (Test-Path "$cluster\PG_VERSION") { throw 'Missing local database key. Restore your backup.' }
         $bytes = New-Object byte[] 32
         $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
         try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
-        [Convert]::ToBase64String($bytes) | ConvertTo-SecureString -AsPlainText -Force | ConvertFrom-SecureString | Set-Content $secret
+        [IO.File]::WriteAllBytes($secret, [Security.Cryptography.ProtectedData]::Protect($bytes, $null, $scope))
     }
-    $secure = Get-Content $secret | ConvertTo-SecureString
-    $password = [Net.NetworkCredential]::new('dg', $secure).Password
+    $password = [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($secret), $null, $scope))
     if (!(Test-Path "$cluster\PG_VERSION")) {
         $tmp = Join-Path $root ([guid]::NewGuid().ToString())
         try {

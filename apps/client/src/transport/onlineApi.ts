@@ -273,9 +273,15 @@ export async function signInGuest(
   if (!body || accountId === null || accessToken === null || refreshToken === null) {
     throw new OnlineRefusal('BAD_RESPONSE', 'the server did not issue a session', answer.status)
   }
+  const nickname = options.nickname?.trim()
+  if (nickname && nickname !== profile?.nickname) {
+    expectOk(await onlineRequest(baseUrl, 'PATCH', '/api/v1/me/profile', {
+      ...options, token: accessToken, body: { nickname },
+    }))
+  }
   return {
     accountId,
-    nickname: options.nickname?.trim() || (profile ? str(profile.nickname) ?? 'Detective' : 'Detective'),
+    nickname: nickname || (profile ? str(profile.nickname) ?? 'Detective' : 'Detective'),
     accessToken,
     refreshToken,
     accessExpiresAt: expiresAt ?? (options.now?.() ?? Date.now()) + 15 * 60 * 1000,
