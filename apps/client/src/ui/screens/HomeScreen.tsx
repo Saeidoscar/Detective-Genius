@@ -1,3 +1,4 @@
+import { readProfile, saveProfile } from '../../state/profile'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { leaveLocalGame } from '../../state/localGame'
@@ -18,6 +19,11 @@ export function HomeScreen() {
   // than in the store keeps the store free of transport imports.
   useEffect(() => {
     leaveLocalGame()
+    const profile = readProfile()
+    if (!profile.nickname.trim()) {
+      const suffix = crypto.getRandomValues(new Uint32Array(1))[0]! % 1000000
+      saveProfile({ ...profile, nickname: 'Jack-' + String(suffix).padStart(6, '0') })
+    }
   }, [])
 
   return (

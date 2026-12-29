@@ -76,16 +76,6 @@ function Stop-Database {
     & "$bin\pg_ctl.exe" stop -D $cluster -m fast -w -t 45
     if ($LASTEXITCODE) { throw 'PostgreSQL shutdown failed. Keep the data folder intact.' }
 }
-function Get-LanAddress([string]$wanted) {
-    if ($wanted -eq '127.0.0.1') { return $wanted } # explicit single-PC test only
-    $options = @(Get-NetIPConfiguration | Where-Object { $_.NetAdapter.Status -eq 'Up' } |
-        Sort-Object -Property @{Expression={if ($_.IPv4DefaultGateway) {0} else {1}}} |
-        ForEach-Object { $_.IPv4Address.IPAddress } |
-        Where-Object { $_ -match '^(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)' })
-    if ($wanted -eq 'auto' -and $options.Count) { return $options[0] }
-    if ($options -contains $wanted) { return $wanted }
-    throw 'Connect to private Wi-Fi or a hotspot. Check address in server.json.'
-}
 function Start-CaseServer {
     if (Test-Active) { throw 'Already running. Use CHECK_SERVER.bat.' }
     $cfg = Get-Content .\server.json -Raw | ConvertFrom-Json
@@ -106,7 +96,7 @@ function Start-CaseServer {
         $ip = '127.0.0.1'
         $dbPort = 55433
         if (!(Test-Path '.\web\index.html')) { throw 'Missing browser files. Extract the complete Windows ZIP.' }
-    } else { $ip = Get-LanAddress $cfg.address }
+    } else { $ip = '127.0.0.1' }
     $url = "http://$($ip):$port"
     if ([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains $port) {
         throw 'Game port busy. Check server.json.'

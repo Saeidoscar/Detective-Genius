@@ -54,12 +54,12 @@ function useSeatTargets(): readonly { seats: number; target: number }[] {
  * formula the engine enforces. Dismissing it records that this person has read
  * it, so the second launch goes straight to Home.
  */
-export function OnboardingScreen() {
+export function OnboardingScreen({ onRead }: { onRead?: () => void } = {}) {
   const { t } = useTranslation()
   const language = useLanguage()
   const goToSetup = (): void => {
     markOnboardingSeen()
-    // Not home yet: the next step asks who is holding the phone.
+    if (onRead) return onRead()
     useSession.setState({ screen: 'setup' })
   }
   const targetRows = useSeatTargets()
@@ -109,7 +109,7 @@ export function OnboardingScreen() {
         className="dg-btn dg-btn--gold"
         onClick={goToSetup}
       >
-        {t('v2_onboarding_cta')}
+        {onRead ? t('setup_continue') : t('v2_onboarding_cta')}
       </button>
     </main>
   )

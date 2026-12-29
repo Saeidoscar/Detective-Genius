@@ -1,3 +1,5 @@
+import { OnboardingScreen } from './OnboardingScreen'
+import { hasSeenOnboarding } from '../../state/onboarding'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SUPPORTED_LANGUAGES, type Language } from '../../i18n'
@@ -37,7 +39,8 @@ const SAMPLE_KEYS = [
 
 export function SetupScreen() {
   const { t, i18n } = useTranslation()
-  const [step, setStep] = useState<1 | 2>(1)
+  const [step, setStep] = useState<1 | 2 | 'cards'>(1)
+  const [needsTour] = useState(() => !hasSeenOnboarding())
   // The language that is live right now — resolved already from the stored
   // choice or the browser's preference by `i18n/index.ts`.
   const [language, setChoice] = useState<Language>(() => (i18n.language === 'en' ? 'en' : 'fa'))
@@ -46,6 +49,7 @@ export function SetupScreen() {
   const goHome = useSession((state) => state.goHome)
 
   const finish = (): void => {
+    pickHand(hand)
     markSetupComplete()
     goHome()
   }
@@ -63,6 +67,8 @@ export function SetupScreen() {
     saveInventory(result.inventory)
     setHand(id)
   }
+
+  if (step === 'cards') return <OnboardingScreen onRead={() => setStep(2)} />
 
   return (
     <main className="dg-screen dg-setup">
@@ -111,12 +117,12 @@ export function SetupScreen() {
           </div>
 
           <div className="dg-actions">
-            <button type="button" className="dg-btn dg-btn--gold" onClick={() => setStep(2)}>
+            <button type="button" className="dg-btn dg-btn--gold" onClick={() => setStep(needsTour && !hasSeenOnboarding() ? 'cards' : 2)}>
               {t('setup_continue')}
             </button>
-            <button type="button" className="dg-btn dg-btn--ghost" onClick={finish}>
+            {!needsTour && (<button type="button" className="dg-btn dg-btn--ghost" onClick={finish}>
               {t('setup_later')}
-            </button>
+            </button>)}
           </div>
         </section>
       ) : (

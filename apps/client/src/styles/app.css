@@ -1909,3 +1909,13 @@ input {
 .dg-choice--avatar { width: auto; min-width: 64px; justify-content: center; }
 .dg-choice--avatar .dg-choice__value { flex: 0; font-size: 1.3rem; }
 .dg-field { display: grid; gap: var(--dg-space-1); }
+
+/* Keep the list scrollable above Android's navigation bar. */
+.dg-drawer__sheet { max-height: min(80dvh, 640px); }
+.dg-drawer__list { min-height: 0; scroll-padding-block: 8px; }
+.dg-drawer__option { min-height: 48px; }
+.dg-setup__hand { min-width: 0; overflow-wrap: anywhere; }
+.dg-setup__hand--on { outline: 2px solid var(--dg-gold-bright); outline-offset: -3px; }
+.dg-setup__hand--on .dg-setup__hand-name::before { content: '✓ '; }
+#dg-host { width: 100%; box-sizing: border-box; }
+#dg-host + p { overflow-wrap: anywhere; }

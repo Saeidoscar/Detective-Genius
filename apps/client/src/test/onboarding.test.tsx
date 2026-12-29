@@ -26,9 +26,9 @@ beforeEach(async () => {
 })
 
 describe('first-run onboarding', () => {
-  it('starts a fresh install on the rules, not on the hub', () => {
+  it('starts a fresh install on language selection', () => {
     expect(hasSeenOnboarding()).toBe(false)
-    expect(initialScreen()).toBe('onboarding')
+    expect(initialScreen()).toBe('setup')
   })
 
   it('shows every rule card and the Joker warning', () => {
@@ -75,7 +75,7 @@ describe('first-run onboarding', () => {
     ])
   })
 
-  it('records that it was read, and hands over to the two setup questions', async () => {
+  it('records that it was read, and hands over to the evidence hand', async () => {
     const user = userEvent.setup()
     render(
       <I18nextProvider i18n={i18n}>
@@ -85,7 +85,7 @@ describe('first-run onboarding', () => {
     await user.click(screen.getByRole('button', { name: /let's play/i }))
 
     expect(localStorage.getItem(ONBOARDING_KEY)).toBe('1')
-    // Not home: language and the evidence hand are asked once, after the rules.
+    
     expect(initialScreen()).toBe('setup')
     expect(useSession.getState().screen).toBe('setup')
   })

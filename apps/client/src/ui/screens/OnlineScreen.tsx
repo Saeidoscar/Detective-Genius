@@ -16,7 +16,7 @@ import { cue, vibrate } from '../feedback'
  *
  * Exactly three actions are offered: create a room, browse public rooms, and
  * join with a Room ID. Identity comes from the saved profile automatically;
- * this screen never asks for a name, avatar, badge or server address.
+ * this screen never asks for a name, avatar, badge.
  *
  * There is no separate lobby state here: this screen renders `useOnline`, which
  * renders the server's `members` array. Room rules, readiness and start
@@ -37,11 +37,29 @@ function roomIdFromInput(raw: string): string {
   return candidate.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)
 }
 
+export function trustedOrigin(raw: string): string {
+  try {
+    const url = new URL(raw.trim())
+    return url.protocol === 'https:' && !url.username && !url.password &&
+      url.pathname === '/' && !url.search && (!url.hash || /^#room=[a-z0-9]{6}$/i.test(url.hash))
+      ? url.origin : ''
+  } catch { return '' }
+}
+
 export function OnlineScreen() {
   const { t } = useTranslation()
   const uiLanguage = useLanguage()
   const [profile] = useState(() => readProfile())
-  const [server] = useState(() => onlineApiDefault())
+  const nativeHost = location.hostname === 'localhost' && !location.port && onlineApiDefault() === 'http://localhost:8080'
+  const [host, setHost] = useState(() => {
+    if (!nativeHost) return ''
+    try { return localStorage.getItem('dg:host') ?? '' } catch { return '' }
+  })
+  const server = nativeHost ? trustedOrigin(host) : onlineApiDefault()
+  useEffect(() => {
+    if (!nativeHost || !server) return
+    try { localStorage.setItem('dg:host', server) } catch { /* session only */ }
+  }, [nativeHost, server])
   const [code, setCode] = useState(() => /^#room=([A-Z0-9]{6})$/.exec(location.hash)?.[1] ?? '')
   const [joinPassword, setJoinPassword] = useState('')
   const [passwordPromptCode, setPasswordPromptCode] = useState<string | null>(null)
@@ -62,8 +80,9 @@ export function OnlineScreen() {
 
   const online = useOnline()
   const inLobby = online.status === 'lobby'
-  const profileReady = profile.nickname.trim() !== ''
-  const createPasswordInvalid = createPassword !== '' && createPassword.length < 8
+  const hasName = profile.nickname.trim() !== ''
+  const profileReady = hasName && !!server
+  const createPasswordInvalid = createPassword !== '' && (createPassword.length < 8 || !createPassword.trim())
 
   // Asked once per mount, not on every render: a reload lands on this hub, and
   // the hub asks the tab whether it was in a room. The answer is an offer,
@@ -323,7 +342,7 @@ export function OnlineScreen() {
         <div>
           <h3 className="dg-heading">{t('online_connect_heading')}</h3>
           <p>{t('online_intro')}</p>
-          {profileReady ? (
+          {hasName ? (
             <p className="dg-muted">
               {profile.visibility !== 'minimal' && isKnownAvatar(profile.avatarId)
                 ? <span aria-hidden="true">{avatarEmoji(profile.avatarId)} </span>
@@ -334,7 +353,29 @@ export function OnlineScreen() {
         </div>
       </section>
 
-      {!profileReady ? (
+      {nativeHost && (
+        <section className="dg-panel">
+          <label className="dg-field-label" htmlFor="dg-host">{t('online_address_label')}</label>
+          <input id="dg-host" className="dg-input" dir="ltr" type="url" value={host}
+            placeholder="https://…trycloudflare.com" disabled={online.busy}
+            aria-invalid={!!host && !server}
+            onChange={event => {
+              const next = event.target.value.trim()
+              setHost(next)
+              setPublicOpen(false)
+              setSelectedRoom(null)
+              setJoinPassword('')
+              setPublicPassword('')
+              setCreatePassword('')
+              setPasswordPromptCode(null)
+              setCode(trustedOrigin(next) && next.includes('#room=') ? roomIdFromInput(next) : '')
+            }} />
+          <p className="dg-muted" role="status">{server ? <bdi>{server}</bdi> :
+            uiLanguage === 'fa' ? 'لینک امن HTTPS میزبان مورد اعتماد را وارد کنید.' : 'Paste the HTTPS link from a host you trust.'}</p>
+        </section>
+      )}
+
+      {!hasName ? (
         <section className="dg-panel" aria-labelledby="online-profile-heading">
           <h3 className="dg-heading" id="online-profile-heading">{t('online_profile_needed_heading')}</h3>
           <p className="dg-muted">{t('online_profile_needed')}</p>

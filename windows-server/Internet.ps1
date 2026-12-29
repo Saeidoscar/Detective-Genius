@@ -63,6 +63,7 @@ try {
         $tunnel = Start-Process -FilePath $cf -ArgumentList $arguments -WindowStyle Hidden -PassThru -RedirectStandardError $log -RedirectStandardOutput "$log.out"
         @{id=$tunnel.Id;time=$tunnel.StartTime.ToUniversalTime().Ticks.ToString()} | ConvertTo-Json | Set-Content $info
         Write-Host 'Checking the public route. Keep this window open.'
+        $published = $false
         $ready = $false
         for ($i=0; $i -lt 50; $i++) {
             if ($tunnel.HasExited) { break }
@@ -70,8 +71,9 @@ try {
                 $match = Select-String -Path $log -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' | Select-Object -First 1
                 if ($match) { $origin = $match.Matches[0].Value }
             }
-            if ($origin -and !(Test-Path "$root\public-origin")) {
+            if ($origin -and !$published) {
                 [IO.File]::WriteAllText("$root\public-origin",$origin)
+                $published = $true
                 Start-Sleep 1
             }
             if ($origin -and (Test-Public $origin)) { $ready=$true; break }

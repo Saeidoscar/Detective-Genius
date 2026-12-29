@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChoiceDrawer } from '../components/ChoiceDrawer'
-import { AVATARS } from '../../state/profile'
+import { AVATARS, readProfile } from '../../state/profile'
 import { leaveLocalGame, startLocalGame, type LocalPlayerSeed } from '../../state/localGame'
 import { useSession } from '../../state/session'
 import { BottomNav } from '../components/BottomNav'
@@ -29,12 +29,15 @@ const MAX_SEATS = 8
 export function LocalScreen() {
   const { t } = useTranslation()
   const goHome = useSession((state) => state.goHome)
-  const [players, setPlayers] = useState<LocalPlayerSeed[]>([
-    { nickname: '', avatarId: 'detective' },
+  const [players, setPlayers] = useState<LocalPlayerSeed[]>(() => {
+    const profile = readProfile()
+    return [
+    { nickname: profile.nickname, avatarId: profile.avatarId },
     { nickname: '', avatarId: 'owl' },
     { nickname: '', avatarId: 'fox' },
     { nickname: '', avatarId: 'cat' },
-  ])
+    ]
+  })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 

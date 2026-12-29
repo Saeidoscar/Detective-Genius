@@ -2,7 +2,7 @@ name: PC and Android test builds
 on:
   workflow_dispatch:
   push:
-    branches: [codex/windows-case-room]
+    branches: [codex/windows-case-room, codex/laptop-online-v2]
 permissions:
   contents: read
 concurrency:
@@ -33,6 +33,7 @@ jobs:
       - run: npm test
       - run: npm run cap:sync
       - run: cd android && bash gradlew assembleDebug --no-daemon
+      - run: mv android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Detective-Genius-Android-test

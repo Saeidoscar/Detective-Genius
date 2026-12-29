@@ -1,3 +1,4 @@
+import { markOnboardingSeen, ONBOARDING_KEY } from '../state/onboarding'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { I18nextProvider } from 'react-i18next'
@@ -186,6 +187,18 @@ describe('SetupScreen', () => {
         <SetupScreen />
       </I18nextProvider>,
     )
+
+  beforeEach(() => markOnboardingSeen())
+
+  it('places seven cards between language and evidence on first launch', async () => {
+    localStorage.removeItem(ONBOARDING_KEY)
+    const user = userEvent.setup()
+    renderSetup()
+    await user.click(screen.getByRole('button', { name: /continue/i }))
+    expect(screen.getAllByRole('listitem')).toHaveLength(7)
+    await user.click(screen.getByRole('button', { name: /continue/i }))
+    expect(screen.getByRole('button', { name: /typewriter/i })).toBeInTheDocument()
+  })
 
   it('asks the language first, and applies it on the tap', async () => {
     const user = userEvent.setup()
