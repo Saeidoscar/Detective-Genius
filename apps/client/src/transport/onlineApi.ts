@@ -199,16 +199,22 @@ async function onlineRequest(
   const init: RequestInit = { method, headers }
   if (options.body !== undefined) init.body = JSON.stringify(options.body)
 
+  const controller = new AbortController()
+  init.signal = controller.signal
+  init.redirect = 'error'
+  const deadline = setTimeout(() => controller.abort(), 15000)
   let response: Response
+  let text: string
   try {
     response = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}${path}`, init)
+    text = await response.text()
   } catch {
     // The browser could not reach the server at all: a refusal with its own code so the
     // screens can say "cannot reach the server" instead of showing a raw TypeError.
     throw new OnlineRefusal('UNREACHABLE', 'the server could not be reached', 0)
+  } finally {
+    clearTimeout(deadline)
   }
-
-  const text = await response.text()
   let body: unknown = null
   if (text !== '') {
     try {
@@ -513,6 +519,7 @@ export class OnlineTransport implements MatchTransport, HostLink {
   private hostListeners: HostTransportEvents | null = null
   private socket: SocketLike | null = null
   private closed = false
+  private refreshing: Promise<void> | null = null
   /** Set while a reconnect is pending, so `close()` can cancel it. */
   private reconnectHandle: unknown = null
   private pingHandle: unknown = null
@@ -660,6 +667,7 @@ export class OnlineTransport implements MatchTransport, HostLink {
         this.sendFrame({ type: 'AUTH', accessToken: this.credentials.accessToken })
       }
       socket.onmessage = (event) => {
+        if (this.closed || socket !== this.socket) return
         const frame = this.parseFrame(event.data)
         if (frame === null) return
         const type = str(frame.type)
@@ -686,6 +694,7 @@ export class OnlineTransport implements MatchTransport, HostLink {
           settled = true
           reject(new OnlineRefusal('UNREACHABLE', 'the socket closed before authenticating', 0))
         }
+        if (this.socket !== socket) return
         this.socket = null
         if (this.closed) return
         this.onDrop()
@@ -771,9 +780,8 @@ export class OnlineTransport implements MatchTransport, HostLink {
   private onDrop(): void {
     this.stopPing()
     this.bumpFailures(false)
-    if (this.status !== 'offline' || this.failures < ONLINE_OFFLINE_AFTER_FAILURES) {
-      this.scheduleReconnect()
-    }
+    // Offline describes the banner. Wi-Fi can return after a long interruption.
+    this.scheduleReconnect()
   }
 
   private scheduleReconnect(): void {
@@ -793,12 +801,19 @@ export class OnlineTransport implements MatchTransport, HostLink {
     if (Date.now() > this.credentials.accessExpiresAt - 30_000) {
       await this.refreshCredentials()
     }
-    await this.openSocket()
+    if (!this.closed && this.socket === null) await this.openSocket()
   }
 
-  private async refreshCredentials(): Promise<void> {
-    this.credentials = await refreshSession(this.baseUrl, this.credentials, this.requestOptions())
-    this.options.onCredentials?.(this.credentials)
+  private refreshCredentials(): Promise<void> {
+    // A reconnect and an intent must never spend the same rotating token twice.
+    this.refreshing ??= refreshSession(this.baseUrl, this.credentials, this.requestOptions())
+      .then((credentials) => {
+        if (this.closed) return
+        this.credentials = credentials
+        this.options.onCredentials?.(credentials)
+      })
+      .finally(() => { this.refreshing = null })
+    return this.refreshing
   }
 
   private sendFrame(frame: Record<string, unknown>): void {

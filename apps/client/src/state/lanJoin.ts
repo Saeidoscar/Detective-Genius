@@ -151,6 +151,7 @@ export async function joinLanRoom(
  * home screen without leaving would keep a dead room on offer forever.
  */
 export function leaveLan(): void {
+  if (active === null) activeHost?.close()
   if (active !== null) {
     active.close()
     active = null
