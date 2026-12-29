@@ -50,7 +50,7 @@ const assert=require('node:assert/strict')
     assert.equal(await page.locator('#online-address').inputValue(),process.env.DG_TEST_URL)
   }
   await page.locator('.dg-desk button[aria-expanded]').click()
-  await page.locator('.dg-register p,.dg-entry').first().waitFor()
+  await page.locator(process.env.DG_TEST_URL ? '.dg-entry' : '.dg-register p,.dg-entry').first().waitFor()
   if(process.env.DG_TEST_URL) assert.equal(await page.locator('.dg-entry').count(),2)
   await capture('directory')
   await page.locator('.dg-file summary').click()
