@@ -49,7 +49,7 @@ class DatabaseMigrationTest {
             // Running again is a no-op: migrations are versioned, not re-applied.
             val second = database.migrate()
             assertEquals(0, second.applied)
-            assertEquals("9", second.currentVersion)
+            assertEquals("10", second.currentVersion)
 
             val tables = tablesIn(config)
             assertTrue(
