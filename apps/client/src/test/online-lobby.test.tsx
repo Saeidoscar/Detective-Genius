@@ -6,7 +6,7 @@ import i18n, { setLanguage } from '../i18n'
 import { useOnline } from '../state/online'
 import { emptyProfile, saveProfile } from '../state/profile'
 import { useSession } from '../state/session'
-import { OnlineScreen } from '../ui/screens/OnlineScreen'
+import { OnlineScreen, trustedOrigin } from '../ui/screens/OnlineScreen'
 
 /**
  * The online door, end to end at the client's edge.
@@ -350,4 +350,11 @@ describe('OnlineScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Set up profile' }))
     expect(useSession.getState().screen).toBe('profile')
   })
+})
+
+it('accepts HTTPS room invitations without retaining the room ID in the origin', () => {
+  expect(trustedOrigin('https://host.example/#room=AB1234')).toBe('https://host.example')
+  for (const raw of ['http://host.example','https://name:secret@host.example','https://host.example/path','bad']) {
+    expect(trustedOrigin(raw)).toBe('')
+  }
 })

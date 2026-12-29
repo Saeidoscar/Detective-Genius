@@ -24,12 +24,13 @@ describe('offline state', () => {
     })
   })
 
-  it('says nothing while connected', () => {
+  it('says nothing while connected', async () => {
     render(
       <I18nextProvider i18n={i18n}>
         <App />
       </I18nextProvider>,
     )
+    await screen.findByTestId('setup-progress')
     expect(screen.queryByRole('status')).toBeNull()
   })
 
@@ -39,6 +40,7 @@ describe('offline state', () => {
         <App />
       </I18nextProvider>,
     )
+    await screen.findByTestId('setup-progress')
     await act(async () => {
       setOnline(false)
     })
@@ -53,6 +55,7 @@ describe('offline state', () => {
         <App />
       </I18nextProvider>,
     )
+    await screen.findByTestId('setup-progress')
     await act(async () => {
       setOnline(false)
     })
@@ -68,6 +71,7 @@ describe('offline state', () => {
         <App />
       </I18nextProvider>,
     )
+    await screen.findByTestId('setup-progress')
     await act(async () => {
       setOnline(false)
     })
