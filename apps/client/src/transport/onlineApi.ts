@@ -894,3 +894,35 @@ export async function leaveRoom(base: string, credentials: OnlineCredentials, co
     token: credentials.accessToken,
   }))
 }
+
+export interface Listing {
+  code: string
+  name: string
+  count: number
+  capacity: number
+  language: string
+  locked: boolean
+}
+export interface Desk {
+  action: 'quick' | 'join' | 'create'
+  name?: string
+  language?: string
+  listed?: boolean
+  password?: string
+  capacity?: number
+  code?: string
+}
+export async function browse(base: string): Promise<Listing[]> {
+  const data = expectOk(await onlineRequest(base, 'GET', '/api/v1/desk', {}))
+  if (!Array.isArray(data)) throw new Error('Invalid directory')
+  return data.filter(r => r && typeof r.name === 'string' && typeof r.code === 'string'
+    && typeof r.count === 'number' && typeof r.capacity === 'number')
+}
+export async function deskRequest(base: string, session: OnlineCredentials, request: Desk): Promise<OnlineRoom | null> {
+  const { action, ...body } = request
+  const answer = await onlineRequest(base, 'POST', '/api/v1/desk/' + action, {token:session.accessToken, body})
+  if (answer.status === 204 && action === 'quick') return null
+  const room = parseRoom(expectOk(answer))
+  if (!room) throw new OnlineRefusal('BAD_RESPONSE', 'Invalid room', answer.status)
+  return room
+}

@@ -31,6 +31,18 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: npm run build
+      - name: Review both reading directions
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npm run preview -- --port 4173 &
+          sleep 3
+          node scripts/desk-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Desk-screens
+          path: apps/client/screens
       - run: npm run cap:sync
       - run: cd android && bash gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
@@ -39,7 +51,7 @@ jobs:
           path: apps/client/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
   server:
-    if: "!contains(github.event.head_commit.message, '[backend only]')"
+    if: "!contains(github.event.head_commit.message, '[backend only]') && !contains(github.event.head_commit.message, '[ui only]')"
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -109,6 +121,7 @@ jobs:
           path: windows-server/
           if-no-files-found: error
   backend:
+    if: "!contains(github.event.head_commit.message, '[ui only]')"
     name: Backend (Ktor + PostgreSQL)
     runs-on: ubuntu-latest
     services:

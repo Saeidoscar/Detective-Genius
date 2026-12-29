@@ -1,3 +1,6 @@
+import { browse, type Listing } from '../../transport/onlineApi'
+import { cue, vibrate } from '../feedback'
+import { useRef } from 'react'
 import { pcAddress } from '../../pcAddress'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -30,7 +33,22 @@ export function OnlineScreen() {
   const [profile] = useState(() => readProfile())
   const [address, setAddress] = useState(() => onlineApiDefault())
   const [nickname, setNickname] = useState(profile.nickname)
-  const [code, setCode] = useState('')
+  const [code, setCode] = useState(() => /^#room=([A-Z0-9]{6})$/.exec(location.hash)?.[1] ?? '')
+  const [rooms, update] = useState<Listing[] | null>(null)
+  const [failed, fail] = useState(false)
+  const [open, show] = useState(false)
+  const [lang, language] = useState(document.documentElement.lang === 'fa' ? 'fa' : 'en')
+  const [order, sort] = useState('busy')
+  const [filter, filterBy] = useState('')
+  const [name, rename] = useState('')
+  const [capacity, resize] = useState(4)
+  const [password, protect] = useState('')
+  const [listed, publish] = useState(false)
+  const [custom, customize] = useState(false)
+  const [copied, copy] = useState('')
+  const [search, searching] = useState<AbortController | null>(null)
+  const confirm = useRef<HTMLDialogElement>(null)
+  const secret = useRef<HTMLInputElement>(null)
   const goHome = useSession((state) => state.goHome)
 
   const server = pcAddress(address)
@@ -45,6 +63,37 @@ export function OnlineScreen() {
     void findResume()
   }, [findResume])
 
+  useEffect(() => {
+    if (online.members.length) { cue('success'); vibrate() }
+  }, [online.members.length])
+  useEffect(() => {
+    if (!server || !open || inLobby) return
+    let alive = true
+    let timer: ReturnType<typeof setTimeout>
+    update(null)
+    const refresh = async () => {
+      try {
+        const data = await browse(server)
+        if (alive) { fail(false); update(data) }
+      } catch { if (alive) fail(true) }
+      if (alive) timer = setTimeout(() => void refresh(), 5000)
+    }
+    void refresh()
+    return () => { alive = false; clearTimeout(timer) }
+  }, [server, open, inLobby])
+  const rows = (rooms ?? []).filter(r => !filter || r.language === filter)
+    .sort((a,b) => order === 'busy' ? b.count-a.count : (b.capacity-b.count)-(a.capacity-a.count))
+  const invite = online.address.replace(/\/$/, '') + '/#room=' + (online.code ?? '')
+  async function quick() {
+    if (!server) return
+    const request = new AbortController()
+    searching(request)
+    cue()
+    try {
+      await online.desk(server, nickname, {action:'quick', language:lang}, request.signal)
+      if (useOnline.getState().error === 'NO_MATCH') { customize(true); publish(true) }
+    } finally { searching(null) }
+  }
   if (inLobby) {
     const you = online.members.find((member) => member.accountId === online.credentials?.accountId)
     return (
@@ -62,22 +111,30 @@ export function OnlineScreen() {
           <p className="dg-brand" aria-label={t('v2_room_code_aria')} data-testid="online-room-code">
             {online.code ?? '—'}
           </p>
+          {online.address.startsWith('https://') && <>
+            <button type="button" className="dg-btn" onClick={async () => {
+              try {
+                if (navigator.share) await navigator.share({url: invite})
+                else { await navigator.clipboard.writeText(invite); copy(t('desk_copied')) }
+              } catch { copy(invite) }
+            }}>{t('desk_invite')}</button><bdi role="status">{copied}</bdi>
+          </>}
           <p className="dg-muted">{t('online_room_share', { address: online.address })}</p>
         </section>
 
         {online.error === null ? null : (
           <p className="dg-error" role="alert">
-            {online.error}
+            {online.error === 'NO_MATCH' ? t('desk_none') : online.error}
           </p>
         )}
 
         <section aria-labelledby="online-members-heading">
           <h3 className="dg-heading" id="online-members-heading">
-            {t('lobby_players_heading')}
+            {t('lobby_players_heading')} · <span aria-live="polite">{online.members.length}</span>
           </h3>
           <ul className="dg-list">
             {online.members.map((member) => (
-              <li className="dg-row" key={member.accountId}>
+              <li className="dg-row dg-seat" key={member.accountId}>
                 <span>
                   {member.nickname}
                   {member.accountId === online.credentials?.accountId ? ` (${t('online_you')})` : ''}
@@ -153,10 +210,17 @@ export function OnlineScreen() {
           type="button"
           className="dg-btn"
           disabled={online.busy}
-          onClick={() => void online.depart().then(left => { if (left) goHome() })}
+          onClick={() => confirm.current?.showModal()}
         >
           {t('online_leave')}
         </button>
+        <dialog ref={confirm} className="dg-confirm">
+          <p>{t(online.isOwner ? 'desk_end' : 'desk_leave')}</p>
+          <form method="dialog" className="dg-row">
+            <button className="dg-btn">{t('desk_cancel')}</button>
+            <button className="dg-btn dg-btn--gold" onClick={() => void online.depart().then(left => { if(left) goHome() })}>{t('online_leave')}</button>
+          </form>
+        </dialog>
       </main>
     )
   }
@@ -207,6 +271,8 @@ export function OnlineScreen() {
           {t('online_connect_heading')}
         </h3>
 
+        <details open={!server?.startsWith('https:')}>
+        <summary>{t('online_address_label')}</summary>
         <label className="dg-muted" htmlFor="online-address">
           {t('online_address_label')}
         </label>
@@ -227,6 +293,7 @@ export function OnlineScreen() {
           {t(server ? 'pc_hint' : 'pc_invalid')}
         </p>
 
+        </details>
         <label className="dg-muted" htmlFor="online-nickname">
           {t('online_nickname_label')}
         </label>
@@ -241,19 +308,67 @@ export function OnlineScreen() {
 
       {online.error === null ? null : (
         <p className="dg-error" role="alert">
-          {online.error}
+          {online.error === 'NO_MATCH' ? t('desk_none') : online.error}
         </p>
       )}
 
-      <section className="dg-panel" aria-labelledby="online-open-heading">
+      <section className="dg-desk" aria-label={t('online_title')}>
+        <label className="dg-row">{t('desk_language')}
+          <select className="dg-input" value={lang} onChange={e=>language(e.target.value)}>
+            <option value="fa">فارسی</option><option value="en">English</option>
+          </select>
+        </label>
+        <button className="dg-btn dg-btn--gold" disabled={!server || online.busy} onClick={() => void quick()}>
+          {search ? t('desk_search') : t('desk_quick')}
+        </button>
+        {search && <button className="dg-btn" onClick={()=>search.abort()}>{t('desk_cancel')}</button>}
+        <button className="dg-btn" aria-expanded={open} disabled={!server || online.busy} onClick={()=>show(!open)}>
+          {t('desk_browse')} {open ? '−' : '+'}
+        </button>
+        {open && <div className="dg-register">
+          <div className="dg-row">
+            <select className="dg-input" aria-label={t('desk_language')} value={filter} onChange={e=>filterBy(e.target.value)}>
+              <option value="">{t('desk_all')}</option><option value="en">English</option><option value="fa">فارسی</option>
+            </select>
+            <select className="dg-input" aria-label={t('desk_sort')} value={order} onChange={e=>sort(e.target.value)}>
+              <option value="busy">{t('desk_busy')}</option><option value="space">{t('desk_free')}</option>
+            </select>
+          </div>
+          {failed ? <p role="alert">{t('desk_down')}</p> : rooms === null ? <p className="dg-muted" role="status">{t('common_loading')}</p> :
+          !rows.length ? <p role="status">{t('desk_empty')}</p> :
+          rows.map(r => <button key={r.code} className="dg-entry" disabled={online.busy || r.count >= r.capacity}
+            onClick={() => {
+              setCode(r.code)
+              protect('')
+              if (r.locked) secret.current?.focus()
+              else if (server) void online.desk(server, nickname, {action:'join', code:r.code})
+            }}>
+            <strong><bdi>{r.name}</bdi></strong><bdi>{r.count} / {r.capacity}</bdi>
+            <small>{r.language === 'fa' ? 'فارسی' : 'English'} · {t('desk_classic')} · {t(r.locked ? 'desk_locked' : 'desk_open')}</small>
+            <small>{r.count >= r.capacity ? t('desk_full') : t('desk_seats',{count:r.capacity-r.count})}</small>
+          </button>)}
+        </div>}
+      </section>
+      <section className="dg-panel dg-file" aria-labelledby="online-open-heading">
         <h3 className="dg-heading" id="online-open-heading">
-          {t('online_open_heading')}
+          {t(listed ? 'desk_public' : 'desk_private')}
         </h3>
+        <details open={custom} onToggle={e=>customize(e.currentTarget.open)}>
+          <summary>{t('desk_options')}</summary>
+          <label>{t('desk_name')}<input className="dg-input" maxLength={36} value={name} onChange={e=>rename(e.target.value)}/></label>
+          <label>{t('desk_capacity')}<select className="dg-input" value={capacity} onChange={e=>resize(Number(e.target.value))}>
+            {[4,6,8,10,12,14,16,18,20].map(n=><option key={n}>{n}</option>)}
+          </select></label>
+          <label><input type="checkbox" checked={listed} onChange={e=>publish(e.target.checked)}/> {t('desk_list')}</label>
+        </details>
+        <label>{t('desk_password')}<input ref={secret} type="password" autoComplete="off" className="dg-input" maxLength={96} value={password} onChange={e=>protect(e.target.value)}/></label>
         <button
           type="button"
           className="dg-btn dg-btn--gold"
           disabled={online.busy || !server}
-          onClick={() => server && void online.createRoom(server, nickname)}
+          onClick={() => server && void (custom || listed || name || password || capacity !== 4 ?
+            online.desk(server,nickname,{action:'create',language:lang,name:name.trim() || t('desk_default'),listed,capacity,password}) :
+            online.createRoom(server,nickname))}
         >
           {t('online_create')}
         </button>
@@ -270,15 +385,24 @@ export function OnlineScreen() {
           id="online-code"
           className="dg-input"
           value={code}
-          maxLength={8}
-          onChange={(event) => setCode(event.target.value.toUpperCase())}
+          dir="ltr"
+          onChange={e=>{
+            const raw = e.target.value.trim()
+            try {
+              const url = new URL(raw)
+              if (url.protocol === 'https:' && /^#room=[A-Z0-9]{6}$/.test(url.hash)) {
+                setAddress(url.origin); setCode(url.hash.slice(6)); return
+              }
+            } catch { /* a plain invite code */ }
+            setCode(raw.toUpperCase().slice(0,8))
+          }}
           autoCapitalize="characters"
         />
         <button
           type="button"
           className="dg-btn dg-btn--gold"
           disabled={online.busy || !server || code.trim() === ''}
-          onClick={() => server && void online.joinRoom(server, nickname, code)}
+          onClick={() => server && void (password ? online.desk(server,nickname,{action:'join',code,password}) : online.joinRoom(server, nickname, code))}
         >
           {t('online_join')}
         </button>

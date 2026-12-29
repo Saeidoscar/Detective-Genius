@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import { onlineApiDefault } from '../config'
 import {
   DEFAULT_ONLINE_API,
+  deskRequest,
+  type Desk,
   OnlineRefusal,
   OnlineTransport,
   createRoom as createRoomRequest,
@@ -75,6 +77,7 @@ export interface OnlineState {
    */
   readonly offer: OnlineResumeOffer | null
 
+  desk: (address: string, nickname: string, request: Desk, signal?: AbortSignal) => Promise<boolean>
   createRoom: (address: string, nickname: string) => Promise<boolean>
   joinRoom: (address: string, nickname: string, code: string) => Promise<boolean>
   toggleReady: () => Promise<void>
@@ -249,17 +252,36 @@ export const useOnline = create<OnlineState>()((set, get) => {
     pollHandle = handle
   }
 
+  let unused: {base: string; nickname: string; session: OnlineCredentials} | null = null
   async function enter(
     address: string,
     nickname: string,
-    join: (credentials: OnlineCredentials) => Promise<OnlineRoom>,
+    join: (credentials: OnlineCredentials) => Promise<OnlineRoom | null>,
+    signal?: AbortSignal,
   ): Promise<boolean> {
+    if (get().busy || get().status === 'lobby') return false
     stopPolling()
     const baseUrl = address.trim() === '' ? DEFAULT_ONLINE_API : address.trim()
     set({ busy: true, error: null, address: baseUrl, status: 'busy' })
     try {
-      const credentials = await signInGuest(baseUrl, { nickname, deviceLabel: 'web client' })
-      const room = await join(credentials)
+      const credentials = unused?.base === baseUrl && unused.nickname === nickname &&
+        unused.session.accessExpiresAt > Date.now() + REFRESH_SLACK_MS ? unused.session :
+        await signInGuest(baseUrl, { nickname, deviceLabel: 'web client' })
+      unused = {base: baseUrl, nickname, session: credentials}
+      const room = signal?.aborted ? null : await join(credentials)
+      if (!room) {
+        set({ status: 'idle', error: signal?.aborted ? null : 'NO_MATCH' })
+        return false
+      }
+      unused = null
+      if (signal?.aborted && room.status === 'WAITING') {
+        try {
+          await leaveRoom(baseUrl, credentials, room.code)
+          set({status: 'idle'})
+          return false
+        } catch { /* Keep the seat visible if cancellation was not confirmed. */ }
+      }
+      if (location.hash.startsWith('#room=')) history.replaceState(null, '', location.pathname)
       set({ credentials })
       applyRoom(room)
       startPolling(baseUrl, credentials, room.code)
@@ -284,6 +306,8 @@ export const useOnline = create<OnlineState>()((set, get) => {
     busy: false,
     offer: null,
 
+    desk: (address, nickname, request, signal) =>
+      enter(address, nickname, credentials => deskRequest(get().address, credentials, request), signal),
     createRoom: (address, nickname) =>
       enter(address, nickname, (credentials) => createRoomRequest(get().address, credentials)),
 
@@ -347,6 +371,7 @@ export const useOnline = create<OnlineState>()((set, get) => {
     },
 
     leave: () => {
+      unused = null
       stopPolling()
       transport?.close()
       transport = null
