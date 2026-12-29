@@ -1,86 +1,49 @@
-# Internet play from a Windows PC
+# Detective Genius • Windows internet test
 
-## Host setup
+## First installation
 
-Download the **Detective-Genius-Windows** artifact from the branch's **PC and Android test builds** run. Extract the entire ZIP into a writable folder such as C:\Games\DetectiveGenius. The distribution includes the game, Java runtime and web client. Use a standard Windows login. No Android SDK, cloud VM, inbound firewall rule or router change is needed.
+1. Open https://github.com/Saeidoscar/Detective-Genius/actions/workflows/pc-test.yml while signed in to GitHub. Choose the successful run on codex/laptop-online-v2. Download Detective-Genius-Windows and Detective-Genius-Android-test from Artifacts. Extract the whole Windows ZIP to C:\Games\DetectiveGenius. The source ZIP alone lacks Java, backend jars and web assets.
+2. Start Docker Desktop using Linux containers. If missing, run these commands from PowerShell for the missing programs only. Restart Windows if asked, then open a new PowerShell window.
 
-Install missing prerequisites in PowerShell, then restart if Docker requests it.
-
-```powershell
+~~~powershell
 winget install -e --id Docker.DockerDesktop
 winget install -e --id Cloudflare.cloudflared
-```
-
-Open Docker Desktop with Linux containers. Wait for the engine. Double-click **start-local-server.bat**. Or run the following in a fresh PowerShell window.
-
-```powershell
-Set-Location C:\Games\DetectiveGenius
 docker info --format '{{.ServerVersion}}'
 cloudflared --version
-.\start-local-server.bat
-```
+~~~
 
-Keep the PC awake and the launcher open. Allow time for the first image download. The launcher checks Ktor locally, then checks the remote readiness response, a unique marker for this copy of the game and a WSS upgrade. Only share the **Verified game link**. The second address is for diagnostics. A successful upgrade alone does not test a player's authenticated game session.
+3. Keep the laptop plugged in, online and awake. Use the same ordinary Windows account each time. Leave ports 8080 and 55433 free on loopback. No inbound router forwarding. The launcher starts Java and PostgreSQL 17 in Docker (first run downloads the image). Java itself runs on Windows. Do not install another database or expose PostgreSQL.
+4. Double-click START-ONLINE.bat. Wait for **Verified game link**. The launcher checks readiness, a unique web marker, room directory and WebSocket upgrade. Keep its window open. Share only that HTTPS URL with trusted testers. A Quick Tunnel is temporary and internet reachable. Use invented names and test data.
 
-Use **stop-local-server.bat** to disconnect the dedicated connector and request orderly JVM shutdown. The database continues running. After shutdown you can use `docker stop dg-internet-postgres` to release memory. The next launch starts it again. Never remove the volume to troubleshoot a connection. A Quick Tunnel normally has a different URL after relaunch. Same-tab recovery cannot move credentials between origins.
+## Playing
 
-**Local play remains separate.** START_SERVER.bat, CHECK_SERVER.bat and STOP_SERVER.bat control LAN mode with native PostgreSQL. Stop that mode before using the internet launcher. The two modes have separate databases and cannot share rooms. Neither launcher changes Windows startup.
+Open the HTTPS link in a browser or extract debug.apk and install it on Android. Allow installation from your chosen file manager temporarily. A signing conflict with another test build may require uninstalling that build, which erases its local data. Export history first.
 
-## Players
+Choose English or Persian, read seven cards, choose a handwriting sample and start. A blank profile gets an editable Jack name. Local uses one phone passed around. The first seat uses that phone's profile. Fill the other names manually.
 
-Open the verified HTTPS link in a modern browser on any network. Complete onboarding, choose Play online and pick a nickname. The web client uses the page's origin. In a test APK you can paste the complete HTTPS invitation into the room-code field. Check the displayed host before continuing. For the simplest test use a browser.
+For Online in the APK paste the current verified link into Server address. A complete link ending in /#room=ABC123 fills the ID too. Browser players use the page host. Everybody needs the same host. No account screen.
 
-- Quick Match selects a waiting public table with the selected language, common protocol and a free seat. Locked tables are excluded. When there is no match, choose a name and open a public room. Cancel requests a leave if a seat was just assigned.
-- Browse refreshes every five seconds. Filter by language and sort by occupancy or free seats. Only waiting rooms are listed. For a locked table, select it, enter the password and press Join.
-- Open a room privately by default. Expand the room options for a name, seat limit and public listing. Choose an optional 8–96 character password and send it separately. The invitation includes a six-character code in its fragment, never a password or session token.
-- Each player, including the owner, marks ready. The owner starts with an even number of 4–20 players as allowed by the engine. Leaving as owner closes a waiting room. Temporarily losing a connection is different from leaving. Keep the same tab and use the resume offer after a reload.
+- Public: create a listed room with a blank password. Other players open Browse and tap the room.
+- Locked public: choose public and enter at least eight characters. Share the password separately. Others select the room and enter it.
+- Private: choose private. Send the assigned ID directly. Others enter the ID and join. If prompted enter the password. A mistyped ID may also prompt.
+- Everyone can host. Use four players for a first test. Ready the seats, then have the host start. Check private evidence on separate phones and reconnect one player before relying on a long game.
 
-## Connection failures
+## Stop and restart
 
-Review %LOCALAPPDATA%\DetectiveGenius\Internet\logs locally. Do not send complete logs or Docker inspection output to other players. If Docker is down, open Docker Desktop. If the launcher rejects an existing container, check the loopback binding and label without deleting the data. A Windows login change can prevent DPAPI key access. Keep the original account and a database backup.
+Double-click STOP-ONLINE.bat before closing Windows or changing networks. Wait for shutdown. PostgreSQL stays available. To free memory after stopping use docker stop dg-internet-postgres. The next START-ONLINE.bat restarts it. Send the new link and replace the APK server address. A new browser origin has separate device storage and cannot recover the previous tab's credentials. Finish games before switching links.
 
-An unavailable public route with a healthy local /health/ready points to the connector, DNS, a proxy or outbound network restrictions. Check cloudflared access on the PC. A Quick Tunnel can conflict with existing .cloudflared configuration. Do not overwrite another application's configuration. Stop the launcher before retrying. Friends should use the current verified link. Keep this test to invited players. Anyone knowing the public site can obtain a guest account and see listed rooms. Private chat over the public table transport is blocked.
+Data lives in Docker volume dg-internet-data. The database secret is protected under %LOCALAPPDATA%\DetectiveGenius\Internet for this Windows user. Preserve both. Never post that folder or remove the volume as a troubleshooting step. For a database backup while Docker is running, use PowerShell in a private folder and check each command succeeds.
 
-## Stable address (optional)
+~~~powershell
+docker exec dg-internet-postgres pg_dump -U dg -d postgres -Fc -f /tmp/dg.dump
+docker cp dg-internet-postgres:/tmp/dg.dump .\dg-backup.dump
+docker exec dg-internet-postgres pg_restore -l /tmp/dg.dump
+~~~
 
-A locally managed named tunnel requires a domain in your Cloudflare account. Replace the sample hostname and UUID. Keep credentials outside the repository. Use a dedicated tunnel and configuration, never another service's connector.
+## If something fails
 
-```powershell
-cloudflared tunnel login
-cloudflared tunnel create detective-test
-cloudflared tunnel route dns detective-test game.example.com
-```
-
-Set %USERPROFILE%\.cloudflared\config.yml for that tunnel, using the credentials path printed by create. If a config already exists, preserve it and isolate this setup in another Windows profile.
-
-```yaml
-tunnel: YOUR-UUID
-credentials-file: C:\Users\YOUR-LOGIN\.cloudflared\YOUR-UUID.json
-ingress:
-  - hostname: game.example.com
-    service: http://127.0.0.1:8080
-  - service: http_status:404
-```
-
-```powershell
-cloudflared tunnel ingress validate
-$env:DG_PUBLIC_URL = 'https://game.example.com'
-$env:DG_TUNNEL_ID = 'YOUR-UUID'
-.\start-local-server.bat
-```
-
-For double-click use, set those two non-secret user environment variables in Windows and sign in again. Clear both to return to Quick Tunnels. See [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) and [WebSocket support](https://developers.cloudflare.com/network/websockets/).
-
-## Design and operational boundaries
-
-Ktor serves the built V2 web directory and the existing API from one origin. cloudflared forwards HTTPS and WSS to loopback. Only this local proxy is trusted for forwarded addresses. Docker publishes PostgreSQL on 127.0.0.1:55433 with volume dg-internet-data. The JVM reads DATABASE_URL, DATABASE_USER and DATABASE_PASSWORD at startup. The launcher stores a per-user DPAPI-protected credential. Local Docker administrators can inspect container environment values.
-
-Public discovery uses GET /api/v1/desk. POST /api/v1/desk/create, /join and /quick require an authenticated seat identity. The allowlist carries code, name, language, capacity, count and lock state. Room settings store opt-in listing and a salted PBKDF2 verifier. The original code route enforces the same gate. Quick Match serializes seat selection per account with a PostgreSQL transaction lock and checks live capacity under the existing room lock. No game rules moved to the browser. The first 100 waiting tables are returned. The browser polls the directory, while private game updates use one authenticated socket per seat.
-
-## Verification and migration
-
-The PC workflow runs browser checks at 360, 768 and 1280 pixels in English and Persian. The independent-client harness checks protected entry, language filtering, simultaneous joins, a full table, four per-player views and the Joker boundary. CI uses ephemeral test infrastructure. No public game is hosted there.
-
-Before inviting a larger group, test one phone on cellular and a second on unrelated broadband, plus two independent clients. Confirm the same room and player count, play through evidence and elimination, drop and restore one connection, verify the same seat, finish a case and test a restart. Record local, tunnel and cross-network results separately. An interrupted tunnel and a disconnected handset are different failures.
-
-For a future deployment, retain Ktor and the same schema. Back up PostgreSQL and rehearse a restore on isolated infrastructure. Configure APP_ENV=production, PUBLIC_BASE_URL, APP_HOST, APP_PORT, explicit CORS_ALLOWED_ORIGINS, TRUSTED_PROXIES, DATABASE_URL, DATABASE_USER, DATABASE_PASSWORD and DB_MIGRATE_ON_START per [DEPLOY](DEPLOY.md). Serve the client at the same HTTPS origin or set VITE_ONLINE_API at build time. WSS follows that HTTPS origin at /api/v1/ws. Keep the database private. Verify TLS, proxy upgrade forwarding, guest and IP limits, backups and recovery before changing DNS. No paid deployment is part of this test.
+- Docker permission denied or no server version: open Docker Desktop from the same Windows login and wait for Engine running. Check wsl --status and docker info. A browser proxy cannot give a process Docker permissions.
+- Already running or stale tunnel: STOP-ONLINE.bat then START-ONLINE.bat. CHECK_SERVER.bat and START_SERVER.bat are developer loopback tools with a separate native database. They do not control this internet session.
+- During startup check docker ps and Invoke-RestMethod http://127.0.0.1:8080/health/ready. If local health is ready but public verification fails, inspect the newest cf log under %LOCALAPPDATA%\DetectiveGenius\Internet\logs privately. Test Resolve-DnsName with the new hostname and open the link from cellular data. A Chrome extension does not route Windows PowerShell or cloudflared. START-ONLINE requests HTTP/2 for networks blocking UDP. If TCP or DNS is blocked too, use a working connection or a system tunnel that covers both processes and DNS. Keep loopback direct. The original start-local-server.bat uses automatic transport.
+- For a stable hostname with an existing named Cloudflare tunnel, configure its ingress to http://127.0.0.1:8080 and its DNS first. Set DG_PUBLIC_URL to the HTTPS origin and DG_TUNNEL_ID to the tunnel UUID in the same shell before running START-ONLINE.bat. Keep tunnel credentials outside the game folder.
+- A verified host still needs a real four-device test. If the address works in a browser but the APK fails, confirm the current HTTPS host, app version and exact room ID. Test the same link over cellular.

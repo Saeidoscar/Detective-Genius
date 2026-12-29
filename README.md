@@ -1,6 +1,6 @@
 # Detective Genius | کارآگاه نابغه
 
-**Windows internet play (test branch)** — [host setup, invitation links and matchmaking](docs/online/PC_INTERNET.md). Extract the Windows Actions artifact and use `start-local-server.bat`. The online directory is opt-in. The original LAN launcher remains available. Older release notes below describe their tagged builds.
+**Windows internet play** — [Laptop setup, restart and player guide](docs/online/PC_INTERNET.md). Use START-ONLINE.bat from the packaged Windows build. Older release notes describe historical builds.
 
 <div align="center">
 
@@ -9,7 +9,7 @@
 ### *Every answer is a clue. Every player is a suspect.*
 
 A social-deduction party game for 4–20 people: private evidence, a hidden Joker, and a case
-you can play on one phone passed round the table, over a shared Wi-Fi network, or online through
+you can play on one phone passed round the table, or online through
 a server you run yourself.
 
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?logo=android&logoColor=white)](#download)
