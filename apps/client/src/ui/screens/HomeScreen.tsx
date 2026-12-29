@@ -83,11 +83,6 @@ export function HomeScreen() {
         </h2>
         <ul className="dg-list">
           <li className="dg-panel">
-            <h3 className="dg-heading">{t('mode_campaign_title')}</h3>
-            <p className="dg-muted">{t('v2_mode_campaign_desc')}</p>
-            <span className="dg-tag">{t('v2_mode_campaign_status')}</span>
-          </li>
-          <li className="dg-panel">
             <h3 className="dg-heading">{t('mode_multiplayer_title')}</h3>
             <p className="dg-muted">{t('home_mode_online_body')}</p>
             {/*
@@ -95,7 +90,7 @@ export function HomeScreen() {
               only exists in the native shell — in the web build it scrolled to a section that was
               not rendered. A button that opens a screen is honest in both builds.
             */}
-            <button type="button" className="dg-btn dg-btn--ghost" onClick={goOnline}>
+            <button type="button" className="dg-btn dg-btn--gold" onClick={goOnline}>
               {t('home_mode_online_cta')}
             </button>
           </li>
@@ -109,6 +104,11 @@ export function HomeScreen() {
             <button type="button" className="dg-btn" onClick={startLocal}>
               {t('v2_mode_local_cta')}
             </button>
+          </li>
+          <li className="dg-panel">
+            <h3 className="dg-heading">{t('mode_campaign_title')}</h3>
+            <p className="dg-muted">{t('v2_mode_campaign_desc')}</p>
+            <span className="dg-tag">{t('v2_mode_campaign_status')}</span>
           </li>
         </ul>
       </section>

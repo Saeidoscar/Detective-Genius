@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: pc-test-${{ github.ref }}
+  group: pc-test-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 jobs:
   apk:
@@ -29,6 +29,7 @@ jobs:
           distribution: temurin
       - run: npm ci
       - run: npm run typecheck
+      - run: npm test
       - run: npm run cap:sync
       - run: cd android && bash gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
@@ -36,8 +37,6 @@ jobs:
           name: Detective-Genius-Android-test
           path: apps/client/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-      - run: npm test
-        if: always()
   server:
     runs-on: windows-latest
     steps:

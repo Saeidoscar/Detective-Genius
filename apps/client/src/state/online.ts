@@ -209,12 +209,17 @@ export const useOnline = create<OnlineState>()((set, get) => {
   function startPolling(address: string, credentials: OnlineCredentials, code: string): void {
     stopPolling()
     let pending = false
+    let missed = 0
     const handle = setInterval(async () => {
       if (pending || get().busy || handle !== pollHandle) return
       pending = true
       try {
         const room = await readRoomRequest(address, credentials, code)
         if (handle !== pollHandle || get().busy) return
+        if (missed > 0) {
+          missed = 0
+          useSession.getState().setConnection('connected')
+        }
         if (room.status === 'IN_PROGRESS') {
           set({ busy: true })
           try { await follow(address, credentials, code) }
@@ -229,6 +234,8 @@ export const useOnline = create<OnlineState>()((set, get) => {
         if (error instanceof OnlineRefusal && [401, 403, 404].includes(error.status)) {
           stopPolling()
           set({ error: describe(error), status: 'idle', code: null, members: [] })
+        } else if (error instanceof OnlineRefusal && error.status === 0) {
+          if (++missed >= 2) useSession.getState().setConnection('unstable')
         } else set({ error: describe(error) })
       } finally { pending = false }
     }, LOBBY_POLL_MS)
