@@ -101,7 +101,8 @@ data class Player(
     val role: PlayerRole = PlayerRole.DETECTIVE,
     val isReady: Boolean = false,
     val isConnected: Boolean = true,
-    val isEliminated: Boolean = false
+    val isEliminated: Boolean = false,
+    val signatureStyleId: String? = null
 )
 
 data class Question(

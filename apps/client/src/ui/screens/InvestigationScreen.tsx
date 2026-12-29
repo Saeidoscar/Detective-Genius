@@ -267,9 +267,9 @@ export function InvestigationScreen() {
               {pkg.questions.map((question, index) => (
                 <div key={`${pkg.id}-${index}`} className="dg-panel">
                   <p className="dg-heading">{t('v2_question_label')}</p>
-                  <p>{question}</p>
+                  <p data-signature={pkg.questionHand}>{question}</p>
                   <p className="dg-heading">{t('v2_answer_label')}</p>
-                  <p>{pkg.answers[index] ?? '—'}</p>
+                  <p data-signature={pkg.answerHand}>{pkg.answers[index] ?? '—'}</p>
                 </div>
               ))}
             </div>

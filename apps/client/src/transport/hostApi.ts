@@ -53,7 +53,8 @@ export interface HostPlayerView {
 
 export interface HostPackageView {
   readonly id: string
-  /** Question and answer text only: the host never tells a client who wrote what. */
+  readonly questionHand?: string
+  readonly answerHand?: string
   readonly questions: readonly string[]
   readonly answers: readonly string[]
 }
@@ -456,7 +457,11 @@ export function parseHostView(raw: unknown): HostView | null {
         const id = row ? str(row.id) : null
         return id === null
           ? []
-          : [{ id, questions: stringList(row?.questions), answers: stringList(row?.answers) }]
+          : [{
+              id, questions: stringList(row?.questions), answers: stringList(row?.answers),
+              ...(str(row?.questionHand) ? { questionHand: String(row?.questionHand) } : {}),
+              ...(str(row?.answerHand) ? { answerHand: String(row?.answerHand) } : {}),
+            }]
       },
     ),
     publiclyRevealedPackages: (Array.isArray(root.publiclyRevealedPackages)

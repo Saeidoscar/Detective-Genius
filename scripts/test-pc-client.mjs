@@ -26,8 +26,9 @@ async function phase(name) {
   throw Error('Timed out waiting for ' + name)
 }
 try {
+  const hands = ['sig-roman','sig-typewriter','sig-poster','sig-calligraphic']
   const seats = []
-  for (let i = 0; i < 4; i++) seats.push(await api.signInGuest(base, { nickname: 'Player ' + i }))
+  for (let i = 0; i < 4; i++) seats.push(await api.signInGuest(base, { nickname: 'Player ' + i, signatureStyleId: hands[i] }))
   async function desk(seat, path, body, expected = 200) {
     const response = await fetch(base + '/api/v1/' + path, { method:'POST',
       headers:{ Authorization:'Bearer ' + seat.accessToken, 'Content-Type':'application/json' },
@@ -84,7 +85,10 @@ try {
   for (const view of views.filter(v => !v.isJoker)) {
     assert.equal(view.jokerCompleteDatabase, null)
     assert.equal(view.receivedPackages.length, 1)
-    assert.equal(view.receivedPackages[0].answers.length, 3)
+    const pkg = view.receivedPackages[0]
+    assert.equal(pkg.answers.length, 3)
+    assert.equal(pkg.questionHand, hands[Number(pkg.questions[0].split(' ')[1])])
+    assert.equal(pkg.answerHand, hands[Number(pkg.answers[0].split(' ')[1])])
   }
   console.log('PASS profile, readiness, seat isolation, question and evidence flow')
 } catch (err) {

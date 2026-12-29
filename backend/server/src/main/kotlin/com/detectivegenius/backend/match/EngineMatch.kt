@@ -101,8 +101,24 @@ class EngineMatch private constructor(val engine: DetectiveGameEngine) {
      * the wire allowlist; passing both means a detective's payload cannot contain the Joker's
      * database even if a future engine field is added, because neither map names it.
      */
-    fun projection(playerId: String): Map<String, Any?> =
-        WireEncoding.encodeView(engine.createClientView(playerId))
+    fun projection(playerId: String): Map<String, Any?> {
+        val view = engine.createClientView(playerId)
+        val encoded = WireEncoding.encodeView(view)
+        if (view.receivedPackages.isEmpty()) return encoded
+        val players = engine.players
+        val packages = engine.packages.associateBy { it.id }
+        // Add only shared cosmetic keys to packages already visible to this seat.
+        return encoded + ("receivedPackages" to view.receivedPackages.map { visible ->
+            val source = packages.getValue(visible.id)
+            buildMap<String, Any?> {
+                put("id", visible.id)
+                put("questions", visible.questions)
+                put("answers", visible.answers)
+                players[source.authorId]?.signatureStyleId?.let { put("questionHand", it) }
+                players[source.answererId]?.signatureStyleId?.let { put("answerHand", it) }
+            }
+        })
+    }
 
     companion object {
 
@@ -127,6 +143,7 @@ class EngineMatch private constructor(val engine: DetectiveGameEngine) {
                         id = seat.accountId.toString(),
                         nickname = seat.nickname,
                         avatarId = seat.avatarId,
+                        signatureStyleId = seat.signatureStyleId,
                         isReady = seat.ready,
                     ),
                 ).getOrThrow()
