@@ -64,7 +64,7 @@ check('cleartext is granted by network security config, not a manifest flag', ()
   assert(manifest.includes('android:networkSecurityConfig="@xml/network_security_config"'), 'manifest does not reference the network security config')
 
   const nsc = read('android/app/src/main/res/xml/network_security_config.xml')
-  assert(/<base-config[^>]*cleartextTrafficPermitted="true"/.test(nsc), 'cleartext is not permitted: the shell could not reach a LAN host')
+  assert(/<base-config[^>]*cleartextTrafficPermitted="true"/.test(nsc), 'cleartext is not permitted: the shell could not reach an HTTP online server')
   assert(nsc.includes('Why cleartext is permitted'), 'the cleartext grant is undocumented — it must justify itself in place')
   return 'base-config cleartext, documented'
 })

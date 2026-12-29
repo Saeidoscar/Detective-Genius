@@ -175,9 +175,9 @@ about what this server does — a room is reachable by its code and nothing list
 `201 Created`:
 
 ```json
-{ "room": { "code": "K7QM2X", "status": "WAITING", "visibility": "CODE",
+{ "code": "K7QM2X", "status": "WAITING", "visibility": "CODE",
             "capacity": 6, "protocolVersion": 1,
-            "createdAt": "…", "expiresAt": "…" },
+            "createdAt": "…", "expiresAt": "…",
   "members": [ { "accountId": "…", "nickname": "Reem", "role": "OWNER",
                  "ready": false, "joinedAt": "…", "isConnected": false } ] }
 ```

@@ -5,7 +5,7 @@ import { App } from '../App'
 import i18n, { setLanguage } from '../i18n'
 import type { MatchView } from '../transport/types'
 import { useSession } from '../state/session'
-import { saveResume } from '../state/resume'
+import { saveProfile, emptyProfile } from '../state/profile'
 import { investigationView, lobbyView } from './fixtures'
 
 /**
@@ -69,7 +69,7 @@ async function renderState(state: State) {
     connection: state.connection,
   })
   if (state.withResume) {
-    saveResume({ address: '192.168.1.5:8099', nickname: 'Watson', playerId: 'p2', roomCode: '4F2A' })
+    saveProfile({ ...emptyProfile(), nickname: 'Data' })
   }
   return render(
     <I18nextProvider i18n={i18n}>

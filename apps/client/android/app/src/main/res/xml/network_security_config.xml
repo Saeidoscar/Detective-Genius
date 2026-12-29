@@ -2,22 +2,22 @@
 <!--
   Why cleartext is permitted.
 
-  The host device runs an HTTP server on the local network (EmbeddedHttpServer,
-  bound to 0.0.0.0, JSON over HTTP). It cannot present a TLS certificate that a
-  browser or the platform would trust for a 192.168.x.x address, which is why
-  ADR-0009 put LAN play in the native shell in the first place. Android has
-  blocked cleartext by default since API 28, so without this file the shell's
-  one job — talking to a host on the LAN — would fail on a real device.
+  The native shell serves the bundled web app from an http origin
+  (androidScheme: 'http', ADR-0009), and the online backend it talks to may be
+  reached over plain HTTP in development/test builds (the client's default
+  endpoint is loopback, and VITE_ONLINE_API can point at an HTTP server).
+  Android has blocked cleartext by default since API 28, so without this file
+  the shell could not reach an HTTP online server on a real device.
 
-  Android's config cannot express "private address ranges only": domain-config
-  takes hostnames, and the host address is discovered at runtime. A blanket
-  permit is therefore the only mechanism available. The mitigations are:
+  Android's config cannot express "loopback only" for a runtime-configured
+  host, so a blanket permit is the only mechanism available. The mitigations
+  are:
 
-    1. The app performs no other cleartext traffic. Its only remote calls are to
-       the user-selected LAN host; everything else is bundled local assets.
-    2. When the online backend lands (M6/M7) its domain gets an explicit
-       `cleartextTrafficPermitted="false"` domain-config, so HTTPS is pinned for
-       the internet and cleartext stays confined to LAN hosts.
+    1. The app performs no other cleartext traffic. Its only remote calls go
+       to the configured online backend; everything else is bundled assets.
+    2. A production backend should be served over HTTPS, and its domain can
+       then get an explicit `cleartextTrafficPermitted="false"` domain-config
+       so HTTPS is pinned for the internet.
     3. `android:usesCleartextTraffic` is NOT set in the manifest; this file is
        the only grant, so the policy is visible in one place and reviewable.
 -->

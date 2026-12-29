@@ -48,6 +48,8 @@ data class ProfileDto(
     val avatarId: String,
     val frameId: String? = null,
     val backdropId: String? = null,
+    val titleId: String? = null,
+    val signatureStyleId: String? = null,
     val locale: String,
 )
 
@@ -118,6 +120,8 @@ data class ProfilePatch(
     val avatarId: String? = null,
     val frameId: String? = null,
     val backdropId: String? = null,
+    val titleId: String? = null,
+    val signatureStyleId: String? = null,
     val locale: String? = null,
 )
 
@@ -321,11 +325,19 @@ private fun validate(body: ProfilePatch): ProfileUpdate {
     // An empty string clears; a present value sets. Absent (`null`) leaves it alone.
     val frameRaw = body.frameId?.trim()
     val backdropRaw = body.backdropId?.trim()
+    val titleRaw = body.titleId?.trim()
+    val signatureStyleRaw = body.signatureStyleId?.trim()
     if (frameRaw != null && frameRaw.isNotEmpty()) {
         ProfileRules.cosmeticProblem(frameRaw, "frameId")?.let { throw AuthFailure(AuthFailureCode.PROFILE_INVALID, it) }
     }
     if (backdropRaw != null && backdropRaw.isNotEmpty()) {
         ProfileRules.cosmeticProblem(backdropRaw, "backdropId")?.let { throw AuthFailure(AuthFailureCode.PROFILE_INVALID, it) }
+    }
+    if (titleRaw != null && titleRaw.isNotEmpty()) {
+        ProfileRules.cosmeticProblem(titleRaw, "titleId")?.let { throw AuthFailure(AuthFailureCode.PROFILE_INVALID, it) }
+    }
+    if (signatureStyleRaw != null && signatureStyleRaw.isNotEmpty()) {
+        ProfileRules.cosmeticProblem(signatureStyleRaw, "signatureStyleId")?.let { throw AuthFailure(AuthFailureCode.PROFILE_INVALID, it) }
     }
 
     return ProfileUpdate(
@@ -336,6 +348,10 @@ private fun validate(body: ProfilePatch): ProfileUpdate {
         clearFrame = frameRaw != null && frameRaw.isEmpty(),
         backdropId = backdropRaw?.takeUnless { it.isEmpty() },
         clearBackdrop = backdropRaw != null && backdropRaw.isEmpty(),
+        titleId = titleRaw?.takeUnless { it.isEmpty() },
+        clearTitle = titleRaw != null && titleRaw.isEmpty(),
+        signatureStyleId = signatureStyleRaw?.takeUnless { it.isEmpty() },
+        clearSignatureStyle = signatureStyleRaw != null && signatureStyleRaw.isEmpty(),
     )
 }
 
@@ -355,5 +371,7 @@ private fun ProfileRecord.toDto(): ProfileDto = ProfileDto(
     avatarId = avatarId,
     frameId = frameId,
     backdropId = backdropId,
+    titleId = titleId,
+    signatureStyleId = signatureStyleId,
     locale = locale,
 )

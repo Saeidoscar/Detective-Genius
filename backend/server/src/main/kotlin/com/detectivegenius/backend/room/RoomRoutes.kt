@@ -50,6 +50,11 @@ data class RoomMemberDto(
      * of a field.
      */
     val isConnected: Boolean = false,
+    /** Profile cosmetics, projected so the lobby can render the saved look. Absent = default. */
+    val frameId: String? = null,
+    val backdropId: String? = null,
+    val titleId: String? = null,
+    val signatureStyleId: String? = null,
 )
 
 @Serializable
@@ -91,6 +96,27 @@ data class BanRequest(val accountId: String, val reason: String? = null)
 
 fun Route.roomRoutes(surface: RoomSurface) {
     val service = surface.service
+
+    route("/api/v1/desk") {
+        get {
+            call.handleFailures { call.respond(service.directory(call.clientKey())) }
+        }
+        post("/{action}") {
+            val caller = call.requireSession(surface.auth) ?: return@post
+            val body = call.receiveOrNull<DeskRequest>() ?: return@post call.fail(
+                HttpStatusCode.BadRequest, "INVALID_REQUEST", "Invalid lobby request.")
+            call.handleFailures {
+                val key = call.clientKey()
+                val room = when (call.parameters["action"]) {
+                    "create" -> service.create(caller, key, call.callId, body.capacity, "CODE", body)
+                    "quick" -> service.quick(caller, key, call.callId, body.language)
+                    "join" -> service.join(caller, body.code, key, call.callId, body.password)
+                    else -> throw RoomFailure.invalid("Unknown lobby action.")
+                }
+                if (room == null) call.respond(HttpStatusCode.NoContent) else call.respond(room.toDto())
+            }
+        }
+    }
 
     route("/api/v1/rooms") {
         post {
@@ -274,6 +300,10 @@ private fun RoomView.toDto(): RoomDto = RoomDto(
             ready = member.ready,
             joinedAt = member.joinedAt.toString(),
             isConnected = member.isConnected,
+            frameId = member.frameId,
+            backdropId = member.backdropId,
+            titleId = member.titleId,
+            signatureStyleId = member.signatureStyleId,
         )
     },
 )

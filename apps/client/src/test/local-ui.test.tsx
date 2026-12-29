@@ -172,7 +172,7 @@ describe('pass-the-phone, as played', () => {
 
   it('keeps the hub entry honest about what it does', async () => {
     renderApp()
-    const card = screen.getByRole('heading', { name: /local play/i }).closest('li')
+    const card = screen.getByRole('heading', { name: 'Local' }).closest('li')
     expect(card).not.toBeNull()
     expect(within(card as HTMLElement).getByText(/one phone passed around the table/i)).toBeInTheDocument()
     expect(

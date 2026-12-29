@@ -108,6 +108,11 @@ data class RoomMemberView(
     val ready: Boolean,
     val joinedAt: Instant,
     val isConnected: Boolean = false,
+    /** Equipped cosmetics from the member's saved profile, when they have one set. */
+    val frameId: String? = null,
+    val backdropId: String? = null,
+    val titleId: String? = null,
+    val signatureStyleId: String? = null,
 )
 
 /**
@@ -185,6 +190,7 @@ enum class PresenceEndReason(val wire: String) {
     REMOVED("removed"),
     BANNED("banned"),
     LEFT("left"),
+    REPLACED("replaced"),
 }
 
 /** A ban row, on its way into `room_bans`. */

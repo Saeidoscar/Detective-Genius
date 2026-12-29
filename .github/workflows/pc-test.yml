@@ -1,0 +1,193 @@
+name: PC and Android test builds
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/windows-case-room]
+permissions:
+  contents: read
+concurrency:
+  group: pc-test-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  apk:
+    if: "!contains(github.event.head_commit.message, '[backend only]')"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/client
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            apps/client
+            packages/engine-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run cap:sync
+      - run: cd android && bash gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Detective-Genius-Android-test
+          path: apps/client/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+  server:
+    if: "!contains(github.event.head_commit.message, '[backend only]') && !contains(github.event.head_commit.message, '[ui only]')"
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            backend
+            packages/engine-core
+            gradle
+            windows-server
+            apps/client
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Bundle same-origin game for invitations
+        working-directory: apps/client
+        run: |
+          npm ci
+          npm run build
+          Copy-Item dist ../../windows-server/web -Recurse
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+      - run: gradle -p backend :server:installDist --no-daemon
+      - name: Assemble portable Java distribution
+        if: hashFiles('windows-server/START_SERVER.bat') != ''
+        run: |
+          Copy-Item backend/server/build/install/server/lib windows-server/lib -Recurse
+          jlink --add-modules java.se,jdk.crypto.ec,jdk.unsupported,jdk.naming.dns,jdk.charsets,jdk.localedata,jdk.management,jdk.zipfs --strip-debug --no-header-files --no-man-pages --output windows-server/runtime
+      - name: Exercise packaged server twice with a private test cluster
+        shell: pwsh
+        working-directory: windows-server
+        run: |
+          $env:DG_UNATTENDED = '1'
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'dg-check'
+          foreach ($script in 'Internet.ps1','Control.ps1') {
+            [scriptblock]::Create((Get-Content $script -Raw)) | Out-Null
+          }
+          $original = Get-Content server.json -Raw
+          try {
+            $config = $original | ConvertFrom-Json
+            $config.address = '127.0.0.1'
+            $config | ConvertTo-Json | Set-Content server.json
+            foreach ($round in 1,2) {
+              .\START_SERVER.bat
+              if ($LASTEXITCODE) {
+                Get-ChildItem "$env:LOCALAPPDATA\DetectiveGenius\Server\logs" -Filter '*.log' | ForEach-Object {
+                  Select-String -Path $_.FullName -Pattern '([A-Za-z0-9.]+(?:Exception|Error))\b' | ForEach-Object { $_.Matches[0].Value } | Select-Object -Unique
+                }
+                throw 'start failed'
+              }
+              .\CHECK_SERVER.bat
+              if ($LASTEXITCODE) { throw 'not ready' }
+              .\START_SERVER.bat
+              if (!$LASTEXITCODE) { throw 'duplicate not rejected' }
+              $base = 'http://127.0.0.1:8080/api/v1'
+              $front = Invoke-WebRequest "http://127.0.0.1:8080/"
+              if ($front.Content -notmatch 'id="root"') { throw 'web client missing' }
+              if ($round -eq 1) {
+                $guest = Invoke-RestMethod "$base/auth/guest" -Method Post -ContentType application/json -Body '{"locale":"en","deviceLabel":"Windows test"}'
+                $auth = @{Authorization = "Bearer $($guest.accessToken)"}
+                $room = Invoke-RestMethod "$base/rooms" -Headers $auth -Method Post -ContentType application/json -Body '{}'
+              } else {
+                $restored = Invoke-RestMethod "$base/rooms/$($room.code)" -Headers $auth
+                if (!$restored.code -or $restored.code -ne $room.code) { throw 'room recovery failed' }
+              }
+              .\STOP_SERVER.bat
+              if ($LASTEXITCODE) { throw 'stop failed' }
+              .\CHECK_SERVER.bat
+              if (!$LASTEXITCODE) { throw 'still ready after stop' }
+            }
+          } finally {
+            Set-Content server.json $original
+            .\STOP_SERVER.bat
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Detective-Genius-Windows
+          path: windows-server/
+          if-no-files-found: error
+  backend:
+    if: "!contains(github.event.head_commit.message, '[ui only]')"
+    name: Backend (Ktor + PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.2-alpine
+        env:
+          POSTGRES_DB: detective_genius
+          POSTGRES_USER: dg_ci
+          POSTGRES_PASSWORD: ${{ github.run_id }}-ephemeral
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dg_ci -d detective_genius"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: jdbc:postgresql://127.0.0.1:5432/detective_genius
+      DATABASE_USER: dg_ci
+      DATABASE_PASSWORD: ${{ github.run_id }}-ephemeral
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            backend
+            packages/engine-core
+            gradle
+            apps/client
+            scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # The repository has no committed wrapper jar (`gradle/wrapper/*.jar` is not
+      # tracked); every other Gradle job here uses this action and the system
+      # `gradle`. Matching the version the engine job proves is deliberate.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+
+      - run: gradle -p backend test :server:installDist --no-daemon
+      - name: Prepare browser checks
+        working-directory: apps/client
+        run: |
+          npm ci
+          npm run build
+          npm install --no-save --package-lock=false playwright@1.56.1
+      - name: Play a case from the actual TypeScript transport
+        run: |
+          set -eu
+          DG_WEB_DIR="$PWD/apps/client/dist" RATE_LIMIT_GUEST_PER_HOUR=40 APP_HOST=127.0.0.1 DB_MIGRATE_ON_START=true CORS_ALLOWED_ORIGINS=http://localhost ./backend/server/build/install/server/bin/server > "$RUNNER_TEMP/pc.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 30 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/health/ready
+          timeout 100 node scripts/test-pc-client.mjs
+          cd apps/client
+          DG_TEST_URL=http://127.0.0.1:8080 node scripts/desk-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Desk-screens
+          path: apps/client/screens

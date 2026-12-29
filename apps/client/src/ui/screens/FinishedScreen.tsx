@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { leaveLan } from '../../state/lanJoin'
+import { leaveActiveHost } from '../../state/activeHost'
 import { useSession } from '../../state/session'
 import { LanguageSwitch } from '../components/LanguageSwitch'
 
@@ -113,7 +113,7 @@ export function FinishedScreen() {
         type="button"
         className="dg-btn dg-btn--ghost"
         onClick={() => {
-          leaveLan()
+          leaveActiveHost()
           goHome()
         }}
       >

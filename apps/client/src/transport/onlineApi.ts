@@ -13,13 +13,13 @@ import type { ConnectionState, MatchIntent, MatchTransport, MatchView } from './
 /**
  * The online transport: `/api/v1` over HTTP and one socket at `/api/v1/ws`.
  *
- * This is the third implementation of `HostLink` — the LAN host (`HostApiTransport`), the
- * on-device pass-the-phone table (`LocalPassAndPlayHost`), and now the server. The screens cannot
- * tell them apart, which is the point: a rule cannot end up implemented once per transport if no
- * transport contains one. Everything the screens render arrives as a `HostView`, parsed by the same
- * defensive parser, from the same engine projection (`WireEncoding.encodeView`).
+ * This is the second implementation of `HostLink` — the on-device pass-the-phone table
+ * (`LocalPassAndPlayHost`) and the server. The screens cannot tell them apart, which is the
+ * point: a rule cannot end up implemented once per transport if no transport contains one.
+ * Everything the screens render arrives as a `HostView`, parsed by the same defensive parser,
+ * from the same engine projection (`WireEncoding.encodeView`).
  *
- * Three things are genuinely different from the LAN host, and they are why this file exists:
+ * Three things are genuinely different from the local host, and they are why this file exists:
  *
  *  1. **Identity is a session, not a room join.** A guest signs in once
  *     (`POST /auth/guest`) and the token travels in a header. It is never in a URL and never in a
@@ -86,6 +86,13 @@ export interface OnlineCredentials {
 export interface OnlineMember {
   readonly accountId: string
   readonly nickname: string
+  readonly avatarId: string
+  /** Equipped cosmetic frame/backdrop ids from the saved profile, when the server projects them. */
+  readonly frameId: string | null
+  readonly backdropId: string | null
+  /** Equipped title (badge) and signature style (hand/typography), when projected. */
+  readonly titleId: string | null
+  readonly signatureStyleId: string | null
   readonly role: 'OWNER' | 'PLAYER'
   readonly ready: boolean
   /**
@@ -146,6 +153,11 @@ function parseMember(raw: unknown): OnlineMember | null {
   return {
     accountId,
     nickname: str(row.nickname) ?? '',
+    avatarId: str(row.avatarId) ?? '',
+    frameId: str(row.frameId),
+    backdropId: str(row.backdropId),
+    titleId: str(row.titleId),
+    signatureStyleId: str(row.signatureStyleId),
     role: row.role === 'OWNER' ? 'OWNER' : 'PLAYER',
     ready: bool(row.ready),
     isConnected: bool(row.isConnected),
@@ -155,8 +167,8 @@ function parseMember(raw: unknown): OnlineMember | null {
 function parseRoom(raw: unknown): OnlineRoom | null {
   const root = asRecord(raw)
   if (!root) return null
-  const room = asRecord(root.room)
-  if (!room) return null
+  // Ktor RoomDto is flat. Older fixtures and adapters wrap the room metadata.
+  const room = asRecord(root.room) ?? root
   const code = str(room.code)
   if (code === null) return null
   const members = Array.isArray(root.members) ? root.members : []
@@ -199,16 +211,22 @@ async function onlineRequest(
   const init: RequestInit = { method, headers }
   if (options.body !== undefined) init.body = JSON.stringify(options.body)
 
+  const controller = new AbortController()
+  init.signal = controller.signal
+  init.redirect = 'error'
+  const deadline = setTimeout(() => controller.abort(), 15000)
   let response: Response
+  let text: string
   try {
     response = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}${path}`, init)
+    text = await response.text()
   } catch {
     // The browser could not reach the server at all: a refusal with its own code so the
     // screens can say "cannot reach the server" instead of showing a raw TypeError.
     throw new OnlineRefusal('UNREACHABLE', 'the server could not be reached', 0)
+  } finally {
+    clearTimeout(deadline)
   }
-
-  const text = await response.text()
   let body: unknown = null
   if (text !== '') {
     try {
@@ -248,7 +266,16 @@ function expectOk(answer: Answer): unknown {
 /** A guest account: the first thing any client does, and the only unauthenticated POST. */
 export async function signInGuest(
   baseUrl: string,
-  options: RequestOptions & { readonly nickname?: string; readonly deviceLabel?: string } = {},
+  options: RequestOptions & {
+    readonly nickname?: string
+    readonly avatarId?: string | undefined
+    /** `''` clears the cosmetic server-side; `undefined` leaves it alone. */
+    readonly frameId?: string | null | undefined
+    readonly backdropId?: string | null | undefined
+    readonly titleId?: string | null | undefined
+    readonly signatureStyleId?: string | null | undefined
+    readonly deviceLabel?: string
+  } = {},
 ): Promise<OnlineCredentials> {
   const answer = await onlineRequest(baseUrl, 'POST', '/api/v1/auth/guest', {
     ...options,
@@ -267,9 +294,36 @@ export async function signInGuest(
   if (!body || accountId === null || accessToken === null || refreshToken === null) {
     throw new OnlineRefusal('BAD_RESPONSE', 'the server did not issue a session', answer.status)
   }
+  const nickname = options.nickname?.trim()
+  const patch: {
+    nickname?: string
+    avatarId?: string
+    frameId?: string
+    backdropId?: string
+    titleId?: string
+    signatureStyleId?: string
+  } = {
+    ...(nickname && nickname !== profile?.nickname ? { nickname } : {}),
+    ...(options.avatarId && options.avatarId !== profile?.avatarId ? { avatarId: options.avatarId } : {}),
+  }
+  // Frame/backdrop/title/signature-style are the profile cosmetics the backend
+  // stores. An empty string clears one (a visibility choice); absent leaves alone.
+  for (const field of ['frameId', 'backdropId', 'titleId', 'signatureStyleId'] as const) {
+    const desired = options[field]
+    if (desired === undefined) continue
+    const wanted = desired ?? ''
+    const current = profile?.[field]
+    const currentValue = typeof current === 'string' && current !== '' ? current : ''
+    if (wanted !== currentValue) patch[field] = wanted
+  }
+  if (Object.keys(patch).length > 0) {
+    expectOk(await onlineRequest(baseUrl, 'PATCH', '/api/v1/me/profile', {
+      ...options, token: accessToken, body: patch,
+    }))
+  }
   return {
     accountId,
-    nickname: options.nickname?.trim() || (profile ? str(profile.nickname) ?? 'Detective' : 'Detective'),
+    nickname: nickname || (profile ? str(profile.nickname) ?? 'Detective' : 'Detective'),
     accessToken,
     refreshToken,
     accessExpiresAt: expiresAt ?? (options.now?.() ?? Date.now()) + 15 * 60 * 1000,
@@ -501,9 +555,9 @@ export function socketUrl(baseUrl: string): string {
 /**
  * The online host link: HTTP for actions, a socket for state.
  *
- * It publishes `HostView`s exactly like the LAN host, so every game screen works unchanged. It
- * also implements `MatchTransport` (the older, thinner interface) because `joinLanRoom`-style
- * callers still set `MatchView`; both views come from the same frame.
+ * It publishes `HostView`s exactly like the local host, so every game screen works unchanged. It
+ * also implements `MatchTransport` (the older, thinner interface); both views come from the
+ * same frame.
  */
 export class OnlineTransport implements MatchTransport, HostLink {
   playerId: string | null = null
@@ -513,12 +567,14 @@ export class OnlineTransport implements MatchTransport, HostLink {
   private hostListeners: HostTransportEvents | null = null
   private socket: SocketLike | null = null
   private closed = false
+  private refreshing: Promise<void> | null = null
   /** Set while a reconnect is pending, so `close()` can cancel it. */
   private reconnectHandle: unknown = null
   private pingHandle: unknown = null
   private failures = 0
   private status: ConnectionState = 'connected'
   private credentials: OnlineCredentials
+  private version = -1
   private lastView: HostView | null = null
   private readonly socketFactory: (url: string) => SocketLike
   private readonly setTimeoutImpl: (handler: () => void, ms: number) => unknown
@@ -582,8 +638,13 @@ export class OnlineTransport implements MatchTransport, HostLink {
   }
 
   /** Sends one intent, resolving with the projection it produced. Throws `OnlineRefusal`. */
-  async sendIntent(intent: HostIntent): Promise<HostView | null> {
+  async sendIntent(intent: HostIntent, retry = true): Promise<HostView | null> {
+    if (this.closed) throw new OnlineRefusal('CLOSED', 'This connection has ended.', 0)
     if (intent.type === 'chat') {
+      if (intent.to !== undefined) {
+        throw new OnlineRefusal('PRIVATE_UNAVAILABLE', 'Private chat is unavailable on this server.', 0)
+      }
+      if (!this.socket) throw new OnlineRefusal('OFFLINE', 'Reconnect before chatting.', 0)
       this.sendFrame({ type: 'CHAT', text: intent.text })
       return this.lastView
     }
@@ -600,19 +661,23 @@ export class OnlineTransport implements MatchTransport, HostLink {
     const body = toServerIntent(intent)
     if (body === null) throw new OnlineRefusal('NOT_A_MATCH_INTENT', intent.type, 0)
 
+    // Tie a guess to the board that was visible when the player tapped.
+    if (this.version >= 0 && (intent.type === 'guess' || intent.type === 'accuseJoker')) {
+      body.expectedVersion = this.version
+    }
     const answer = await onlineRequest(
       this.baseUrl,
       'POST',
       `/api/v1/rooms/${encodeURIComponent(this.options.code)}/match/intents`,
       { body, token: this.credentials.accessToken, ...this.requestOptions() },
     )
-    if (answer.status === 401) {
+    if (answer.status === 401 && retry) {
       await this.refreshCredentials()
-      return this.sendIntent(intent)
+      return this.sendIntent(intent, false)
     }
     const raw = asRecord(expectOk(answer))
     const view = raw ? parseHostView(raw.view) : null
-    if (view !== null) this.publish(view)
+    if (view !== null) this.publish(view, num(raw?.stateVersion))
     return view
   }
 
@@ -660,6 +725,7 @@ export class OnlineTransport implements MatchTransport, HostLink {
         this.sendFrame({ type: 'AUTH', accessToken: this.credentials.accessToken })
       }
       socket.onmessage = (event) => {
+        if (this.closed || socket !== this.socket) return
         const frame = this.parseFrame(event.data)
         if (frame === null) return
         const type = str(frame.type)
@@ -686,6 +752,7 @@ export class OnlineTransport implements MatchTransport, HostLink {
           settled = true
           reject(new OnlineRefusal('UNREACHABLE', 'the socket closed before authenticating', 0))
         }
+        if (this.socket !== socket) return
         this.socket = null
         if (this.closed) return
         this.onDrop()
@@ -706,7 +773,7 @@ export class OnlineTransport implements MatchTransport, HostLink {
     switch (type) {
       case 'STATE': {
         const view = parseHostView(frame.view)
-        if (view !== null) this.publish(view)
+        if (view !== null) this.publish(view, num(frame.stateVersion))
         return
       }
       case 'CHAT': {
@@ -771,9 +838,8 @@ export class OnlineTransport implements MatchTransport, HostLink {
   private onDrop(): void {
     this.stopPing()
     this.bumpFailures(false)
-    if (this.status !== 'offline' || this.failures < ONLINE_OFFLINE_AFTER_FAILURES) {
-      this.scheduleReconnect()
-    }
+    // Offline describes the banner. Wi-Fi can return after a long interruption.
+    this.scheduleReconnect()
   }
 
   private scheduleReconnect(): void {
@@ -793,12 +859,19 @@ export class OnlineTransport implements MatchTransport, HostLink {
     if (Date.now() > this.credentials.accessExpiresAt - 30_000) {
       await this.refreshCredentials()
     }
-    await this.openSocket()
+    if (!this.closed && this.socket === null) await this.openSocket()
   }
 
-  private async refreshCredentials(): Promise<void> {
-    this.credentials = await refreshSession(this.baseUrl, this.credentials, this.requestOptions())
-    this.options.onCredentials?.(this.credentials)
+  private refreshCredentials(): Promise<void> {
+    // A reconnect and an intent must never spend the same rotating token twice.
+    this.refreshing ??= refreshSession(this.baseUrl, this.credentials, this.requestOptions())
+      .then((credentials) => {
+        if (this.closed) return
+        this.credentials = credentials
+        this.options.onCredentials?.(credentials)
+      })
+      .finally(() => { this.refreshing = null })
+    return this.refreshing
   }
 
   private sendFrame(frame: Record<string, unknown>): void {
@@ -845,7 +918,9 @@ export class OnlineTransport implements MatchTransport, HostLink {
     this.statusListeners.forEach((listener) => listener(status))
   }
 
-  private publish(view: HostView): void {
+  private publish(view: HostView, version: number | null): void {
+    if (this.closed || (version !== null && version < this.version)) return
+    if (version !== null) this.version = version
     this.lastView = view
     this.playerId = view.playerId
     this.bumpFailures(true)
@@ -858,4 +933,52 @@ export class OnlineTransport implements MatchTransport, HostLink {
 /** The version this client understands. A server that speaks another one is a clean refusal. */
 export function supportsProtocol(serverVersions: readonly number[]): boolean {
   return serverVersions.includes(ONLINE_PROTOCOL)
+}
+
+export async function leaveRoom(base: string, credentials: OnlineCredentials, code: string): Promise<void> {
+  expectOk(await onlineRequest(base, 'POST', '/api/v1/rooms/' + encodeURIComponent(code) + '/leave', {
+    token: credentials.accessToken,
+  }))
+}
+
+export interface Listing {
+  code: string
+  name: string
+  host?: string
+  count: number
+  capacity: number
+  language: string
+  locked: boolean
+}
+export interface Desk {
+  action: 'join' | 'create'
+  name?: string
+  language?: string
+  listed?: boolean
+  password?: string
+  capacity?: number
+  code?: string
+}
+export async function browse(base: string): Promise<Listing[]> {
+  const data = expectOk(await onlineRequest(base, 'GET', '/api/v1/desk', {}))
+  if (!Array.isArray(data)) throw new Error('Invalid directory')
+  return data
+    .filter(r => r && typeof r.name === 'string' && typeof r.code === 'string'
+      && typeof r.count === 'number' && typeof r.capacity === 'number')
+    .map(r => ({
+      code: r.code as string,
+      name: r.name as string,
+      ...(typeof r.host === 'string' && r.host !== '' ? { host: r.host } : {}),
+      count: r.count as number,
+      capacity: r.capacity as number,
+      language: typeof r.language === 'string' ? r.language : 'en',
+      locked: r.locked === true,
+    }))
+}
+export async function deskRequest(base: string, session: OnlineCredentials, request: Desk): Promise<OnlineRoom> {
+  const { action, ...body } = request
+  const answer = await onlineRequest(base, 'POST', '/api/v1/desk/' + action, {token:session.accessToken, body})
+  const room = parseRoom(expectOk(answer))
+  if (!room) throw new OnlineRefusal('BAD_RESPONSE', 'Invalid room', answer.status)
+  return room
 }

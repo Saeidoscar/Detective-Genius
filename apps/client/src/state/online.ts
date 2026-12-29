@@ -2,10 +2,13 @@ import { create } from 'zustand'
 import { onlineApiDefault } from '../config'
 import {
   DEFAULT_ONLINE_API,
+  deskRequest,
+  type Desk,
   OnlineRefusal,
   OnlineTransport,
   createRoom as createRoomRequest,
   joinRoom as joinRoomRequest,
+  leaveRoom,
   readRoom as readRoomRequest,
   refreshSession,
   removeMember as removeMemberRequest,
@@ -16,7 +19,9 @@ import {
   type OnlineMember,
   type OnlineRoom,
 } from '../transport/onlineApi'
-import { setActiveHostLink } from './lanJoin'
+import { setActiveHostLink } from './activeHost'
+import { equippedAsset, readInventory } from './cosmetics'
+import { readProfile } from './profile'
 import {
   clearOnlineMemory,
   memoryFrom,
@@ -35,8 +40,8 @@ import { useSession } from './session'
  *     means are the server's answers. This store renders `members` as they arrive and shows the
  *     server's refusal verbatim; it never computes "4 or more and even and all ready".
  *  2. **The socket starts with the match, not before.** A room before a match has no `STATE` to
- *     subscribe to, so the lobby polls `GET /rooms/{code}` (one request a second, the same cadence
- *     the LAN host uses) and the socket opens when `POST /start` returns the first projection.
+ *     subscribe to, so the lobby polls `GET /rooms/{code}` once a second and the socket opens
+ *     when `POST /start` returns the first projection.
  *
  * One thing is persisted, and only in the tab (`ONL-17`): the session and the room it belongs to, in
  * `sessionStorage`, so a reload lands back on the same seat instead of signing in as a stranger.
@@ -55,7 +60,7 @@ export interface OnlineResumeOffer {
 }
 
 export interface OnlineState {
-  /** Where the server is, as typed. Remembered in memory so a retry does not retype it. */
+  /** Where the online server is, from build-time configuration. */
   readonly address: string
   readonly credentials: OnlineCredentials | null
   readonly code: string | null
@@ -64,6 +69,8 @@ export interface OnlineState {
   readonly status: OnlineStatus
   /** The last refusal, already a sentence the server wrote for a player. */
   readonly error: string | null
+  /** The server's machine-readable refusal code, when it sent one. */
+  readonly errorCode: string | null
   readonly busy: boolean
   /**
    * A room this tab was in before the page reloaded, if the server may still have a seat in it.
@@ -74,8 +81,9 @@ export interface OnlineState {
    */
   readonly offer: OnlineResumeOffer | null
 
-  createRoom: (address: string, nickname: string) => Promise<boolean>
-  joinRoom: (address: string, nickname: string, code: string) => Promise<boolean>
+  desk: (address: string, request: Desk, signal?: AbortSignal) => Promise<boolean>
+  createRoom: (address: string) => Promise<boolean>
+  joinRoom: (address: string, code: string, password?: string) => Promise<boolean>
   toggleReady: () => Promise<void>
   /**
    * The host removes a player. The server is the authority: it refuses a player who tried this,
@@ -84,6 +92,7 @@ export interface OnlineState {
    */
   remove: (accountId: string) => Promise<void>
   start: () => Promise<boolean>
+  depart: () => Promise<boolean>
   leave: () => void
   setError: (error: string | null) => void
   /**
@@ -127,6 +136,16 @@ function describe(error: unknown): string {
   return 'the server refused the request'
 }
 
+/** The machine-readable refusal code, if the failure carried one. */
+function refusalCode(error: unknown): string | null {
+  if (error instanceof OnlineRefusal) return error.code
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    const code = (error as { readonly code?: unknown }).code
+    return typeof code === 'string' ? code : null
+  }
+  return null
+}
+
 export const useOnline = create<OnlineState>()((set, get) => {
   /** Applies a room view: members, ownership, and the address the sign-in used. */
   function applyRoom(room: OnlineRoom): void {
@@ -152,41 +171,160 @@ export const useOnline = create<OnlineState>()((set, get) => {
     if (memory !== null) saveOnlineMemory(memory)
   }
 
-  /** Polls the room until the match starts or the player leaves. */
-  function startPolling(address: string, credentials: OnlineCredentials, code: string): void {
-    stopPolling()
-    pollHandle = setInterval(() => {
-      void readRoomRequest(address, credentials, code)
-        .then(applyRoom)
-        .catch((error: unknown) => {
-          // A room that is gone (closed, expired, cancelled by its owner) is not a link problem:
-          // stop polling and say so. A transient failure keeps the loop running.
-          if (error instanceof OnlineRefusal && error.status !== 0) {
-            stopPolling()
-            set({ error: describe(error), status: 'idle', code: null, members: [] })
-          }
+  // AUTH alone does not mean we have a seat. Wait for the first personal STATE.
+  async function follow(address: string, credentials: OnlineCredentials, code: string): Promise<void> {
+    const link = new OnlineTransport({
+      baseUrl: address, credentials, code,
+      onCredentials: (next) => {
+        if (transport !== link) return
+        set({ credentials: next })
+        remember(next, code)
+      },
+    })
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      await new Promise<void>((resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('No match update received. The online server may be unavailable.')), 15000)
+        link.subscribeHost({
+          onView: (view) => {
+            if (transport !== link) {
+              if (get().credentials !== credentials || get().code !== code) {
+                reject(new Error('Room changed'))
+                return
+              }
+              stopPolling()
+              setActiveHostLink(link)
+              transport = link
+              set({ status: 'playing', error: null })
+              useSession.getState().setConnection('connected')
+            }
+            useSession.getState().setHost(view)
+            if (view.phase === 'FINISHED') clearOnlineMemory()
+            resolve()
+          },
+          onEvents: (events) => {
+            if (transport === link) useSession.getState().pushEvents(events)
+            else reject(new Error('Room subscription refused'))
+          },
+          onStatus: (status) => {
+            if (transport === link) useSession.getState().setConnection(status)
+          },
         })
-    }, LOBBY_POLL_MS)
+        link.subscribeStatus((status) => {
+          if (transport === link) useSession.getState().setConnection(status)
+        })
+        void link.connect().catch(reject)
+      })
+    } catch (error) {
+      link.close()
+      throw error
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
+  function startPolling(address: string, credentials: OnlineCredentials, code: string): void {
+    stopPolling()
+    let pending = false
+    let missed = 0
+    const handle = setInterval(async () => {
+      if (pending || get().busy || handle !== pollHandle) return
+      pending = true
+      try {
+        if (credentials.accessExpiresAt - REFRESH_SLACK_MS <= Date.now()) {
+          const next = await refreshSession(address, credentials)
+          if (handle !== pollHandle) return
+          credentials = next
+          remember(next, code)
+          set({ credentials: next })
+        }
+        const room = await readRoomRequest(address, credentials, code)
+        if (handle !== pollHandle || get().busy) return
+        if (missed > 0) {
+          missed = 0
+          useSession.getState().setConnection('connected')
+        }
+        if (room.status === 'IN_PROGRESS') {
+          set({ busy: true })
+          try { await follow(address, credentials, code) }
+          finally { set({ busy: false }) }
+        } else if (['FINISHED', 'CANCELLED', 'EXPIRED'].includes(room.status)) {
+          stopPolling()
+          clearOnlineMemory()
+          set({ status: 'idle', code: null, members: [], credentials: null, error: room.status, errorCode: room.status })
+        } else applyRoom(room)
+      } catch (error) {
+        if (handle !== pollHandle) return
+        if (error instanceof OnlineRefusal && [401, 403, 404].includes(error.status)) {
+          stopPolling()
+          set({ error: describe(error), errorCode: refusalCode(error), status: 'idle', code: null, members: [] })
+        } else if (error instanceof OnlineRefusal && error.status === 0) {
+          if (++missed >= 2) useSession.getState().setConnection('unstable')
+        } else set({ error: describe(error), errorCode: refusalCode(error) })
+      } finally { pending = false }
+    }, LOBBY_POLL_MS)
+    pollHandle = handle
+  }
+
+  let unused: {base: string; nickname: string; avatarId: string | undefined; frameId: string; backdropId: string; titleId: string; signatureStyleId: string; session: OnlineCredentials} | null = null
   async function enter(
     address: string,
-    nickname: string,
     join: (credentials: OnlineCredentials) => Promise<OnlineRoom>,
+    signal?: AbortSignal,
   ): Promise<boolean> {
+    if (get().busy || get().status === 'lobby') return false
     stopPolling()
+    // The saved profile is the single source of truth for Online identity. Room
+    // entry never asks for a second name or avatar; the screen routes a missing
+    // display name to the existing profile screen before calling this.
+    const profile = readProfile()
+    const nickname = profile.nickname.trim()
+    const avatarId = profile.visibility === 'minimal' ? undefined : profile.avatarId
+    // Equipped frame/backdrop travel with the avatar (the backend stores both);
+    // minimal visibility clears them server-side instead of leaving a stale look.
+    const inventory = readInventory()
+    const frameId = profile.visibility === 'minimal' ? '' : equippedAsset('frame', inventory)
+    const backdropId = profile.visibility === 'minimal' ? '' : equippedAsset('background', inventory)
+    // Title follows the profile's own sharing rule (`publicIdentity`): only a
+    // full-visibility player broadcasts a title. The signature hand travels
+    // with the avatar tiers. `title-none` is the catalog's "no title" — clear.
+    const equippedTitle = equippedAsset('title', inventory)
+    const titleId = profile.visibility === 'full' && equippedTitle !== 'title-none' ? equippedTitle : ''
+    const signatureStyleId = profile.visibility === 'minimal' ? '' : equippedAsset('signature-style', inventory)
+    if (nickname === '') {
+      set({ error: null, errorCode: 'PROFILE_INCOMPLETE', status: 'idle', busy: false })
+      return false
+    }
     const baseUrl = address.trim() === '' ? DEFAULT_ONLINE_API : address.trim()
-    set({ busy: true, error: null, address: baseUrl, status: 'busy' })
+    set({ busy: true, error: null, errorCode: null, address: baseUrl, status: 'busy' })
     try {
-      const credentials = await signInGuest(baseUrl, { nickname, deviceLabel: 'web client' })
-      const room = await join(credentials)
+      const credentials = unused?.base === baseUrl && unused.nickname === nickname && unused.avatarId === avatarId &&
+        unused.frameId === frameId && unused.backdropId === backdropId &&
+        unused.titleId === titleId && unused.signatureStyleId === signatureStyleId &&
+        unused.session.accessExpiresAt > Date.now() + REFRESH_SLACK_MS ? unused.session :
+        await signInGuest(baseUrl, { nickname, avatarId, frameId, backdropId, titleId, signatureStyleId, deviceLabel: 'web client' })
+      unused = {base: baseUrl, nickname, avatarId, frameId, backdropId, titleId, signatureStyleId, session: credentials}
+      const room = signal?.aborted ? null : await join(credentials)
+      if (!room) {
+        set({ status: 'idle', error: signal?.aborted ? null : 'NO_MATCH', errorCode: signal?.aborted ? null : 'NO_MATCH' })
+        return false
+      }
+      unused = null
+      if (signal?.aborted && room.status === 'WAITING') {
+        try {
+          await leaveRoom(baseUrl, credentials, room.code)
+          set({status: 'idle'})
+          return false
+        } catch { /* Keep the seat visible if cancellation was not confirmed. */ }
+      }
+      if (location.hash.startsWith('#room=')) history.replaceState(null, '', location.pathname)
       set({ credentials })
       applyRoom(room)
       startPolling(baseUrl, credentials, room.code)
       remember(credentials, room.code)
       return true
     } catch (error) {
-      set({ error: describe(error), status: 'idle', credentials: null, code: null, members: [] })
+      set({ error: describe(error), errorCode: refusalCode(error), status: 'idle', credentials: null, code: null, members: [] })
       return false
     } finally {
       set({ busy: false })
@@ -201,16 +339,22 @@ export const useOnline = create<OnlineState>()((set, get) => {
     isOwner: false,
     status: 'idle',
     error: null,
+    errorCode: null,
     busy: false,
     offer: null,
 
-    createRoom: (address, nickname) =>
-      enter(address, nickname, (credentials) => createRoomRequest(get().address, credentials)),
+    desk: (address, request, signal) =>
+      enter(address, credentials => deskRequest(get().address, credentials, request), signal),
+    createRoom: (address) =>
+      enter(address, (credentials) => createRoomRequest(get().address, credentials)),
 
-    joinRoom: (address, nickname, code) =>
-      enter(address, nickname, (credentials) =>
-        joinRoomRequest(get().address, credentials, code.trim().toUpperCase()),
-      ),
+    joinRoom: (address, code, password = '') =>
+      enter(address, (credentials) => {
+        const roomCode = code.trim().toUpperCase()
+        return password
+          ? deskRequest(get().address, credentials, { action: 'join', code: roomCode, password })
+          : joinRoomRequest(get().address, credentials, roomCode)
+      }),
 
     toggleReady: async () => {
       const { address, credentials, code, members } = get()
@@ -218,9 +362,9 @@ export const useOnline = create<OnlineState>()((set, get) => {
       const own = members.find((member) => member.accountId === credentials.accountId)
       try {
         const room = await setReadyRequest(address, credentials, code, !(own?.ready ?? false))
-        applyRoom(room)
+        if (get().status === 'lobby' && get().credentials === credentials) applyRoom(room)
       } catch (error) {
-        set({ error: describe(error) })
+        set({ error: describe(error), errorCode: refusalCode(error) })
       }
     },
 
@@ -228,45 +372,46 @@ export const useOnline = create<OnlineState>()((set, get) => {
       const { address, credentials, code } = get()
       if (credentials === null || code === null) return
       try {
-        applyRoom(await removeMemberRequest(address, credentials, code, accountId))
+        const updated = await removeMemberRequest(address, credentials, code, accountId)
+        if (get().status === 'lobby' && get().credentials === credentials) applyRoom(updated)
       } catch (error) {
-        set({ error: describe(error) })
+        set({ error: describe(error), errorCode: refusalCode(error) })
       }
     },
 
     start: async () => {
       const { address, credentials, code } = get()
       if (credentials === null || code === null) return false
-      set({ busy: true, error: null })
+      set({ busy: true, error: null, errorCode: null })
       try {
-        const started = await startMatchRequest(address, credentials, code)
-        const link = new OnlineTransport({
-          baseUrl: address,
-          code,
-          credentials,
-          // A refresh token presented twice is theft, so the record is rewritten the moment the
-          // link rotates the pair — otherwise a reload would replay a spent token.
-          onCredentials: (rotated) => remember(rotated, code),
-          // The socket is opened here rather than at join time: before a match there is
-          // nothing to subscribe to, and a subscription to nothing is an error to explain.
-        })
-        await link.connect()
-        // Replaces whatever host was active; two answers to `sendHostIntent` is one too many.
-        setActiveHostLink(link)
-        transport = link
-        useSession.getState().setHost(started.view)
-        stopPolling()
-        set({ status: 'playing' })
+        await startMatchRequest(address, credentials, code)
+        if (get().credentials !== credentials) return false
+        await follow(address, credentials, code)
         return true
       } catch (error) {
-        set({ error: describe(error), busy: false })
+        set({ error: describe(error), errorCode: refusalCode(error), busy: false })
         return false
       } finally {
         set({ busy: false })
       }
     },
 
+    depart: async () => {
+      const { address, credentials, code, busy } = get()
+      if (busy || !credentials || !code) return false
+      set({ busy: true })
+      try {
+        await leaveRoom(address, credentials, code)
+        get().leave()
+        return true
+      } catch (error) {
+        set({ error: describe(error), errorCode: refusalCode(error) })
+        return false
+      } finally { set({ busy: false }) }
+    },
+
     leave: () => {
+      unused = null
       stopPolling()
       transport?.close()
       transport = null
@@ -280,12 +425,13 @@ export const useOnline = create<OnlineState>()((set, get) => {
         isOwner: false,
         status: 'idle',
         error: null,
+        errorCode: null,
         busy: false,
         offer: null,
       })
     },
 
-    setError: (error) => set({ error }),
+    setError: (error) => set({ error, errorCode: error === null ? null : get().errorCode }),
 
     findResume: async () => {
       const memory = readOnlineMemory()
@@ -305,7 +451,7 @@ export const useOnline = create<OnlineState>()((set, get) => {
       }
 
       stopPolling()
-      set({ busy: true, error: null, address: memory.address, status: 'busy' })
+      set({ busy: true, error: null, errorCode: null, address: memory.address, status: 'busy' })
 
       let credentials = memoryToCredentials(memory)
       try {
@@ -315,7 +461,10 @@ export const useOnline = create<OnlineState>()((set, get) => {
         if (credentials.accessExpiresAt - REFRESH_SLACK_MS <= Date.now()) {
           credentials = await refreshSession(memory.address, credentials)
         }
-        const room = await joinRoomRequest(memory.address, credentials, memory.roomCode)
+        remember(credentials, memory.roomCode)
+        const current = await readRoomRequest(memory.address, credentials, memory.roomCode)
+        const room = current.status === 'IN_PROGRESS' ? current :
+          await joinRoomRequest(memory.address, credentials, memory.roomCode)
         set({ credentials, offer: null })
         applyRoom(room)
         startPolling(memory.address, credentials, room.code)
@@ -329,7 +478,7 @@ export const useOnline = create<OnlineState>()((set, get) => {
           clearOnlineMemory()
           set({ offer: null })
         }
-        set({ error: describe(error), status: 'idle', credentials: null, code: null, members: [] })
+        set({ error: describe(error), errorCode: refusalCode(error), status: 'idle', credentials: null, code: null, members: [] })
         return false
       } finally {
         set({ busy: false })

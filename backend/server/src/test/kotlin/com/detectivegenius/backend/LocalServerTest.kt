@@ -391,6 +391,47 @@ class LocalServerTest {
         }
     }
 
+    @Test
+    fun `two rooms reject foreign reads and invalid actions and restore a private seat`() {
+        start().use { running ->
+            val base = running.baseUrl
+            val seats = (1..4).map { guest(base, "seat $it") }
+            val code = createRoom(base, seats.first())
+            val outsider = guest(base, "visitor")
+            val other = createRoom(base, outsider)
+            seats.drop(1).forEach { join(base, it, code) }
+            seats.forEach { ready(base, it, code) }
+            val room = "$base/api/v1/rooms/$code"
+            assertEquals(201, request("$room/start", "POST", null, seats.first(), null).statusCode())
+            assertEquals(404, request("$room/match", "GET", null, outsider, null).statusCode())
+            assertEquals(404, request("$base/api/v1/rooms/$other", "GET", null, seats.last(), null).statusCode())
+            val invalid = request("$room/match/intents", "POST", """{"type":"DECLARE_WINNER"}""", seats.last(), null)
+            assertTrue(invalid.statusCode() in 400..499)
+            val sockets = mutableListOf<WebSocket>()
+            fun attach(token: String): String {
+                val collector = Collector()
+                val ws = http.newWebSocketBuilder().buildAsync(running.socketUri, collector).get(10, TimeUnit.SECONDS)
+                sockets.add(ws)
+                ws.sendText("""{"type":"AUTH","accessToken":"$token"}""", true).get(10, TimeUnit.SECONDS)
+                collector.nextOfType("AUTHENTICATED", "login")
+                ws.sendText("""{"type":"SUBSCRIBE","code":"$code"}""", true).get(10, TimeUnit.SECONDS)
+                collector.nextOfType("SUBSCRIBED", "join")
+                val view = collector.nextOfType("STATE", "private state")["view"]!!.jsonObject
+                val expected = json(request("$room/match", "GET", null, token, null).body())
+                assertEquals(expected["view"]!!.jsonObject.text("playerId"), view.text("playerId"))
+                return view.text("playerId")
+            }
+            try {
+                val players = seats.map { attach(it) }
+                assertEquals(4, players.toSet().size)
+                sockets.last().abort()
+                assertEquals(players.last(), attach(seats.last()))
+            } finally {
+                sockets.forEach { it.abort() }
+            }
+        }
+    }
+
     private fun playARealRound(stage: (String) -> Unit) {
         start().use { running ->
             val baseUrl = running.baseUrl

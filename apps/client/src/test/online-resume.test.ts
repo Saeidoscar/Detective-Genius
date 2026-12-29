@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useOnline } from '../state/online'
+import { emptyProfile, saveProfile } from '../state/profile'
 import {
   ONLINE_MEMORY_KEY,
   ONLINE_MEMORY_TTL_MS,
@@ -51,7 +52,7 @@ vi.mock('../transport/onlineApi', async () => {
   }
 })
 
-vi.mock('../state/lanJoin', () => ({
+vi.mock('../state/activeHost', () => ({
   setActiveHostLink: (...args: unknown[]) => setActiveHostLink(...args),
 }))
 
@@ -109,6 +110,7 @@ describe('the online door across a reload', () => {
     } catch {
       /* storage may be denied */
     }
+    saveProfile({ ...emptyProfile(), nickname: 'Reem', avatarId: 'owl' })
     signInGuest.mockResolvedValue({
       accountId: 'account-1',
       nickname: 'Reem',
@@ -136,7 +138,7 @@ describe('the online door across a reload', () => {
   })
 
   it('remembers the session and the room it is for, as one record in the tab', async () => {
-    await useOnline.getState().createRoom(ADDRESS, 'Reem')
+    await useOnline.getState().createRoom(ADDRESS)
 
     expect(readOnlineMemory()).toMatchObject({
       address: ADDRESS,
@@ -146,7 +148,7 @@ describe('the online door across a reload', () => {
   })
 
   it('offers the room back after a reload and rejoins as the same account, without signing in again', async () => {
-    await useOnline.getState().createRoom(ADDRESS, 'Reem')
+    await useOnline.getState().createRoom(ADDRESS)
     reload()
 
     await useOnline.getState().findResume()
@@ -214,7 +216,7 @@ describe('the online door across a reload', () => {
   })
 
   it('forgets the record on leave and on request, so the door stops asking', async () => {
-    await useOnline.getState().createRoom(ADDRESS, 'Reem')
+    await useOnline.getState().createRoom(ADDRESS)
     useOnline.getState().leave()
     expect(readOnlineMemory()).toBeNull()
 

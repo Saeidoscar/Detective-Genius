@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { JokerLetter } from '../components/JokerLetter'
 import { LanguageSwitch } from '../components/LanguageSwitch'
-import { sendHostIntent } from '../../state/lanJoin'
+import { sendHostIntent } from '../../state/activeHost'
 import { useSession } from '../../state/session'
 
 /**

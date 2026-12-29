@@ -1,4 +1,4 @@
-import type { ConnectionState, MatchPhase, MatchTransport, MatchView } from './types'
+import type { ConnectionState, MatchPhase, MatchView } from './types'
 
 /**
  * The V2 host's protocol, client side.
@@ -19,10 +19,6 @@ import type { ConnectionState, MatchPhase, MatchTransport, MatchView } from './t
  */
 
 export const HOST_PROTOCOL = 2
-export const HOST_POLL_INTERVAL_MS = 1000
-export const HOST_UNSTABLE_AFTER_FAILURES = 2
-export const HOST_OFFLINE_AFTER_FAILURES = 5
-export const HOST_MAX_BACKOFF_MS = 8000
 
 export type HostPhase =
   | 'LOBBY'
@@ -575,11 +571,11 @@ export interface HostTransportEvents {
 /**
  * What the game screens need from whichever host is authoritative.
  *
- * Two very different hosts answer this: the LAN host over HTTP
- * (`HostApiTransport`) and the on-device pass-the-phone host running the same
- * Kotlin engine compiled to JavaScript (`LocalPassAndPlayHost`). The screens
- * cannot tell them apart, which is the point — a rule cannot end up implemented
- * once per transport if the transports have no rules between them.
+ * Two hosts answer this: the online server transport and the on-device
+ * pass-the-phone host running the same Kotlin engine compiled to JavaScript
+ * (`LocalPassAndPlayHost`). The screens cannot tell them apart, which is the
+ * point — a rule cannot end up implemented once per transport if the
+ * transports have no rules between them.
  */
 export interface HostLink {
   /** Who this device is acting as. Moves when the phone is handed over. */
@@ -590,192 +586,6 @@ export interface HostLink {
   subscribeHost(handlers: HostTransportEvents): () => void
   sendIntent(intent: HostIntent): Promise<HostView | null>
   close(): void
-}
-
-/**
- * Speaks `/api/v2/*` to a host on the LAN.
- *
- * Polling model: one request per second for the projection, and the same request
- * carries whatever the host queued for this player (chat, guess results, round
- * changes). A failed poll is not silent — two failures degrade the link, five
- * take it offline, and the interval backs off so a host that walked out of range
- * is not hammered (CLI-7).
- */
-export class HostApiTransport implements MatchTransport, HostLink {
-  readonly baseUrl: string
-  readonly nickname: string
-  readonly avatarId: string
-  readonly desiredPlayerId: string | null
-  playerId: string | null = null
-  sessionToken: string | null = null
-
-  private readonly viewListeners = new Set<(view: MatchView) => void>()
-  private readonly statusListeners = new Set<(status: ConnectionState) => void>()
-  private hostListeners: HostTransportEvents | null = null
-  private timer: ReturnType<typeof setTimeout> | null = null
-  private closed = false
-  private failures = 0
-  private lastKey: string | null = null
-  private status: ConnectionState = 'connected'
-  private pin = ''
-  /** Injectable so tests can drive the documented JSON without a socket. */
-  private readonly fetchImpl: typeof fetch
-
-  constructor(
-    baseUrl: string,
-    nickname: string,
-    pin: string,
-    desiredPlayerId: string | null = null,
-    fetchImpl: typeof fetch | null = null,
-    avatarId = 'detective',
-  ) {
-    this.baseUrl = baseUrl.replace(/\/+$/, '')
-    this.nickname = nickname
-    this.avatarId = avatarId
-    this.pin = pin
-    this.desiredPlayerId = desiredPlayerId
-    this.fetchImpl = fetchImpl ?? fetch
-  }
-
-  /** Joins the room and starts the poll loop. Throws when the host refuses. */
-  async connect(): Promise<void> {
-    const body: Record<string, unknown> = {
-      nickname: this.nickname,
-      avatarId: this.avatarId,
-      pin: this.pin,
-    }
-    if (this.desiredPlayerId !== null) body.playerId = this.desiredPlayerId
-
-    const response = await this.request('POST', '/api/v2/join', body)
-    const session = typeof response.session === 'string' ? response.session : null
-    const playerId = typeof response.playerId === 'string' ? response.playerId : null
-    if (session === null || playerId === null) {
-      throw new Error('host did not issue a session')
-    }
-    this.sessionToken = session
-    this.playerId = playerId
-
-    const view = parseHostView(response.view)
-    if (view !== null) this.publish(view)
-    this.schedulePoll(HOST_POLL_INTERVAL_MS)
-  }
-
-  subscribe(onView: (view: MatchView) => void): () => void {
-    this.viewListeners.add(onView)
-    return () => this.viewListeners.delete(onView)
-  }
-
-  subscribeStatus(onStatus: (status: ConnectionState) => void): () => void {
-    this.statusListeners.add(onStatus)
-    return () => this.statusListeners.delete(onStatus)
-  }
-
-  /** The richer projection: what the game screens render. */
-  subscribeHost(handlers: HostTransportEvents): () => void {
-    this.hostListeners = handlers
-    return () => {
-      if (this.hostListeners === handlers) this.hostListeners = null
-    }
-  }
-
-  send(): void {
-    // The old interface's intents (ready/start/leave) are sent through sendIntent,
-    // which is the only place that knows about the session header.
-  }
-
-  /** Sends one intent. Resolves with the host's answer, or throws on refusal. */
-  async sendIntent(intent: HostIntent): Promise<HostView | null> {
-    if (this.sessionToken === null) throw new Error('not joined')
-    const response = await this.request('POST', '/api/v2/intent', intent)
-    if (response.status === 'error') {
-      const message = typeof response.message === 'string' ? response.message : 'intent refused'
-      throw new Error(message)
-    }
-    const view = parseHostView(response.view)
-    const events = Array.isArray(response.events) ? (response.events as HostEvent[]) : []
-    if (events.length > 0) this.hostListeners?.onEvents(events)
-    if (view !== null) this.publish(view)
-    return view
-  }
-
-  close(): void {
-    this.closed = true
-    if (this.timer !== null) clearTimeout(this.timer)
-    this.timer = null
-    this.viewListeners.clear()
-    this.statusListeners.clear()
-    this.hostListeners = null
-  }
-
-  private publish(view: HostView): void {
-    this.failures = 0
-    this.setStatus('connected')
-    this.hostListeners?.onView(view)
-    const match = toMatchView(view)
-    // Only re-render on a real change: a 1 Hz poll must not repaint for nothing.
-    const key = `${match.phase}:${match.round}:${match.players.length}:${match.players
-      .map((player) => `${player.id}${player.isReady ? '1' : '0'}${player.isEliminated ? '1' : '0'}`)
-      .join('')}`
-    if (key === this.lastKey) return
-    this.lastKey = key
-    for (const listener of this.viewListeners) listener(match)
-  }
-
-  private schedulePoll(delayMs: number): void {
-    if (this.closed) return
-    this.timer = setTimeout(() => {
-      void this.poll()
-    }, delayMs)
-  }
-
-  private async poll(): Promise<void> {
-    if (this.closed || this.sessionToken === null) return
-    try {
-      const answer = await this.request('GET', '/api/v2/state', null)
-      const view = parseHostView(answer.view)
-      const events = Array.isArray(answer.events) ? (answer.events as HostEvent[]) : []
-      if (events.length > 0) this.hostListeners?.onEvents(events)
-      if (view !== null) this.publish(view)
-      this.schedulePoll(HOST_POLL_INTERVAL_MS)
-    } catch {
-      this.failures += 1
-      if (this.failures >= HOST_OFFLINE_AFTER_FAILURES) this.setStatus('offline')
-      else if (this.failures >= HOST_UNSTABLE_AFTER_FAILURES) this.setStatus('unstable')
-      const backoff = Math.min(HOST_POLL_INTERVAL_MS * this.failures, HOST_MAX_BACKOFF_MS)
-      this.schedulePoll(backoff)
-    }
-  }
-
-  private setStatus(status: ConnectionState): void {
-    if (status === this.status) return
-    this.status = status
-    // Both listeners hear it: the session banner (subscribeStatus) and the game
-    // screens, which keep the same facts on their own surfaces.
-    for (const listener of this.statusListeners) listener(status)
-    this.hostListeners?.onStatus(status)
-  }
-
-  private async request(
-    method: 'GET' | 'POST',
-    path: string,
-    body: Record<string, unknown> | null,
-  ): Promise<Record<string, unknown>> {
-    const headers: Record<string, string> = { Accept: 'application/json' }
-    if (this.sessionToken !== null) headers['X-DG-Session'] = this.sessionToken
-    if (body !== null) headers['Content-Type'] = 'application/json; charset=utf-8'
-
-    const init: RequestInit =
-      body === null ? { method, headers } : { method, headers, body: JSON.stringify(body) }
-    const response = await this.fetchImpl(`${this.baseUrl}${path}`, init)
-    const text = await response.text()
-    const parsed = text === '' ? {} : (JSON.parse(text) as unknown)
-    const record = asRecord(parsed)
-    if (!record) throw new Error('host sent a payload that is not an object')
-    if (!response.ok && record.status !== 'error') {
-      throw new Error(`host answered ${response.status}`)
-    }
-    return record
-  }
 }
 
 /** A chat event, narrowed. */

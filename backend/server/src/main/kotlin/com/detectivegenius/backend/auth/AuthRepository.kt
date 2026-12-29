@@ -54,8 +54,8 @@ class AuthRepository {
     ) {
         connection.prepareStatement(
             """
-            INSERT INTO player_profiles (account_id, nickname, avatar_id, frame_id, backdrop_id, locale, created_at, updated_at)
-            VALUES (?, ?, ?, NULL, NULL, ?, ?, ?)
+            INSERT INTO player_profiles (account_id, nickname, avatar_id, frame_id, backdrop_id, title_id, signature_style_id, locale, created_at, updated_at)
+            VALUES (?, ?, ?, NULL, NULL, NULL, NULL, ?, ?, ?)
             """.trimIndent(),
         ).use { statement ->
             statement.setObject(1, accountId)
@@ -71,7 +71,7 @@ class AuthRepository {
     fun findProfile(connection: Connection, accountId: UUID): ProfileRecord? =
         connection.prepareStatement(
             """
-            SELECT account_id, nickname, avatar_id, frame_id, backdrop_id, locale, updated_at
+            SELECT account_id, nickname, avatar_id, frame_id, backdrop_id, title_id, signature_style_id, locale, updated_at
             FROM player_profiles WHERE account_id = ?
             """.trimIndent(),
         ).use { statement ->
@@ -93,6 +93,8 @@ class AuthRepository {
                 locale      = COALESCE(?, locale),
                 frame_id    = CASE WHEN ? THEN NULL ELSE COALESCE(?, frame_id) END,
                 backdrop_id = CASE WHEN ? THEN NULL ELSE COALESCE(?, backdrop_id) END,
+                title_id    = CASE WHEN ? THEN NULL ELSE COALESCE(?, title_id) END,
+                signature_style_id = CASE WHEN ? THEN NULL ELSE COALESCE(?, signature_style_id) END,
                 updated_at  = ?
             WHERE account_id = ?
             """.trimIndent(),
@@ -104,8 +106,12 @@ class AuthRepository {
             statement.setString(5, patch.frameId)
             statement.setBoolean(6, patch.clearBackdrop)
             statement.setString(7, patch.backdropId)
-            statement.setObject(8, timestamp(now))
-            statement.setObject(9, accountId)
+            statement.setBoolean(8, patch.clearTitle)
+            statement.setString(9, patch.titleId)
+            statement.setBoolean(10, patch.clearSignatureStyle)
+            statement.setString(11, patch.signatureStyleId)
+            statement.setObject(12, timestamp(now))
+            statement.setObject(13, accountId)
             statement.executeUpdate()
         }
     }
@@ -236,6 +242,8 @@ class AuthRepository {
         avatarId = getString("avatar_id"),
         frameId = getString("frame_id"),
         backdropId = getString("backdrop_id"),
+        titleId = getString("title_id"),
+        signatureStyleId = getString("signature_style_id"),
         locale = getString("locale"),
         updatedAt = instant(getObject("updated_at", OffsetDateTime::class.java)),
     )
