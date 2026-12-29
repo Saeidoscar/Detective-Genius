@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next'
 import { leaveActiveHost, sendHostIntent } from '../../state/activeHost'
 import { useSession } from '../../state/session'
 import { PlayerRow } from '../components/PlayerRow'
-import { LanguageSwitch } from '../components/LanguageSwitch'
 import { LeaveMatchButton } from '../components/LeaveMatchButton'
 
 export function LobbyScreen() {
@@ -21,7 +20,6 @@ export function LobbyScreen() {
       <header className="dg-row">
         <h2 className="dg-heading">{t('v2_phase_lobby')}</h2>
         <div className="dg-spacer" />
-        <LanguageSwitch />
       </header>
 
       <section className="dg-panel" aria-labelledby="lobby-room-heading">

@@ -5,7 +5,6 @@ import { useLanguage } from '../../i18n/useLanguage'
 import { loadLocalEngine } from '../../engine/localEngine'
 import { markOnboardingSeen } from '../../state/onboarding'
 import { useSession } from '../../state/session'
-import { LanguageSwitch } from '../components/LanguageSwitch'
 
 /** The seven cards V1 taught before the first game, in the same order. */
 const RULES = [1, 2, 3, 4, 5, 6, 7] as const
@@ -58,7 +57,11 @@ function useSeatTargets(): readonly { seats: number; target: number }[] {
 export function OnboardingScreen() {
   const { t } = useTranslation()
   const language = useLanguage()
-  const goHome = useSession((state) => state.goHome)
+  const goToSetup = (): void => {
+    markOnboardingSeen()
+    // Not home yet: the next step asks who is holding the phone.
+    useSession.setState({ screen: 'setup' })
+  }
   const targetRows = useSeatTargets()
 
   return (
@@ -69,7 +72,6 @@ export function OnboardingScreen() {
           {t('app_brand')}
         </h1>
         <div className="dg-spacer" />
-        <LanguageSwitch />
       </header>
 
       <h2 className="dg-heading">{t('onboarding_main_title')}</h2>
@@ -105,10 +107,7 @@ export function OnboardingScreen() {
       <button
         type="button"
         className="dg-btn dg-btn--gold"
-        onClick={() => {
-          markOnboardingSeen()
-          goHome()
-        }}
+        onClick={goToSetup}
       >
         {t('v2_onboarding_cta')}
       </button>

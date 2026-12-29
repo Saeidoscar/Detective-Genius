@@ -9,6 +9,7 @@ import {
   initialScreen,
   markOnboardingSeen,
 } from '../state/onboarding'
+import { markSetupComplete } from '../state/setup'
 import { useSession } from '../state/session'
 import { OnboardingScreen } from '../ui/screens/OnboardingScreen'
 
@@ -74,7 +75,7 @@ describe('first-run onboarding', () => {
     ])
   })
 
-  it('records that it was read, so the next launch goes home', async () => {
+  it('records that it was read, and hands over to the two setup questions', async () => {
     const user = userEvent.setup()
     render(
       <I18nextProvider i18n={i18n}>
@@ -84,8 +85,15 @@ describe('first-run onboarding', () => {
     await user.click(screen.getByRole('button', { name: /let's play/i }))
 
     expect(localStorage.getItem(ONBOARDING_KEY)).toBe('1')
+    // Not home: language and the evidence hand are asked once, after the rules.
+    expect(initialScreen()).toBe('setup')
+    expect(useSession.getState().screen).toBe('setup')
+  })
+
+  it('goes straight home once both the rules and the setup are behind it', () => {
+    markOnboardingSeen()
+    markSetupComplete()
     expect(initialScreen()).toBe('home')
-    expect(useSession.getState().screen).toBe('home')
   })
 
   it('treats unreadable storage as "seen" rather than trapping the reader', () => {

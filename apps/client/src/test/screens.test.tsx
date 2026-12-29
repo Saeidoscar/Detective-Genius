@@ -49,10 +49,12 @@ describe('screens', () => {
     expect(document.body.textContent ?? '').not.toMatch(/wi-fi|hotspot|\bLAN\b/i)
   })
 
-  it('renders the lobby from a host snapshot without inventing players', () => {
+  it('renders the lobby from a host snapshot without inventing players', async () => {
     useSession.setState({ screen: 'lobby', roomCode: lobbyView.roomCode, match: lobbyView })
     renderApp()
-    const list = screen.getByRole('list')
+    // The match screens load with the case, so the first paint is the quiet
+    // fallback and the list arrives with the chunk.
+    const list = await screen.findByRole('list')
     expect(within(list).getAllByRole('listitem')).toHaveLength(lobbyView.players.length)
     expect(screen.getByLabelText(/room code/i)).toHaveTextContent(lobbyView.roomCode)
   })

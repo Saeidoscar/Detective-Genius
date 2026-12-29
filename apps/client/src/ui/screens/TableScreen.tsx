@@ -4,7 +4,6 @@ import { useLanguage } from '../../i18n/useLanguage'
 import { leaveActiveHost } from '../../state/activeHost'
 import { useSession } from '../../state/session'
 import { PlayerRow } from '../components/PlayerRow'
-import { LanguageSwitch } from '../components/LanguageSwitch'
 import type { MatchPhase } from '../../transport/types'
 import { LeaveMatchButton } from '../components/LeaveMatchButton'
 
@@ -48,7 +47,6 @@ export function TableScreen() {
       <header className="dg-row">
         <h2 className="dg-heading">{t('v2_table_title')}</h2>
         <div className="dg-spacer" />
-        <LanguageSwitch />
       </header>
 
       <section className="dg-panel">

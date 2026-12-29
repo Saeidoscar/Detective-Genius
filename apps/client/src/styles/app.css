@@ -1616,3 +1616,296 @@ input {
   .dg-screen:has(.dg-desk) > [aria-labelledby="online-connect-heading"],.dg-screen:has(.dg-desk) > .dg-file { grid-column:1 }
   .dg-screen:has(.dg-desk) > .dg-desk,.dg-screen:has(.dg-desk) > .dg-invite { grid-column:2 }
 }
+
+/* ==========================================================================
+ * Sector transitions and the in-game choice drawer
+ *
+ * Two things were missing from the game's feel: a screen change was a hard cut,
+ * and every "pick one" was the operating system's own picker. Both are fixed
+ * here, in CSS, so the JSX stays a description of the interface.
+ *
+ * The stage wrapper is `display: contents` — it must not introduce a box, or it
+ * would change the layout of screens that are themselves grids. Only its child
+ * animates, and the sweep is `position: fixed`, so neither can disturb a frame.
+ * ========================================================================== */
+
+.dg-stage,
+.dg-stage__screen { display: contents; }
+
+.dg-stage__screen > * {
+  animation: dg-sector-in var(--dg-enter) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* A table in progress slides in from the reading edge, like a sheet pulled
+   across the desk. `--dg-sector-x` flips with the script, so it is the same
+   gesture in both directions. */
+.dg-stage[data-stage-kind='table'] .dg-stage__screen > * {
+  animation-name: dg-sector-slide;
+}
+.dg-stage[data-stage-kind='setup'] .dg-stage__screen > * {
+  animation-name: dg-sector-open;
+}
+:root { --dg-sector-x: -18px; }
+[dir='rtl'] { --dg-sector-x: 18px; }
+
+/* The sweep: one gold band crossing the frame on a sector change. It is
+   `pointer-events: none` and sits under the drawers, so it can never eat a tap. */
+.dg-stage__sweep {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--dg-gold) 22%, transparent) 45%,
+    color-mix(in srgb, var(--dg-gold) 34%, transparent) 50%,
+    color-mix(in srgb, var(--dg-gold) 22%, transparent) 55%,
+    transparent 70%
+  );
+  opacity: 0;
+  animation: dg-sector-sweep 620ms ease-out 1;
+  will-change: transform, opacity;
+}
+
+@keyframes dg-sector-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes dg-sector-slide {
+  from { opacity: 0; transform: translateX(var(--dg-sector-x)) scale(0.994); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes dg-sector-open {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes dg-sector-sweep {
+  0% { opacity: 0; transform: translateX(-140%); }
+  18% { opacity: 0.5; }
+  55% { opacity: 0.32; }
+  100% { opacity: 0; transform: translateX(140%); }
+}
+
+/* --- the drawer ---------------------------------------------------------- */
+
+.dg-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--dg-space-2);
+  width: 100%;
+  min-height: 48px;
+  padding: 10px var(--dg-space-3);
+  font: inherit;
+  text-align: start;
+  color: var(--dg-text);
+  border: 1px solid var(--dg-ink-line);
+  border-radius: var(--dg-radius);
+  background: color-mix(in srgb, var(--dg-ink) 88%, black);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.dg-choice:hover { border-color: var(--dg-gold-deep); }
+.dg-choice:focus-visible { outline: 2px solid var(--dg-turquoise); outline-offset: 2px; }
+.dg-choice[aria-expanded='true'] { border-color: var(--dg-gold); }
+.dg-choice:disabled { opacity: 0.6; cursor: default; }
+.dg-choice__glyph { flex: none; font-size: 1.15em; }
+.dg-choice__value { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dg-choice__chevron {
+  flex: none;
+  color: var(--dg-gold-bright);
+  transition: transform 180ms ease;
+}
+.dg-choice[aria-expanded='true'] .dg-choice__chevron { transform: rotate(180deg); }
+
+.dg-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+/* A real button so the veil is dismissable by keyboard, announced as nothing. */
+.dg-drawer__veil {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: var(--dg-ink-veil);
+  cursor: pointer;
+  animation: dg-drawer-veil 200ms ease-out both;
+}
+
+.dg-drawer__sheet {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: min(76vh, 640px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--dg-space-1);
+  padding: 6px var(--dg-space-3) calc(var(--dg-space-3) + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, var(--dg-ink-panel), var(--dg-ink-raised));
+  border-block-start: 1px solid var(--dg-gold-deep);
+  border-start-start-radius: var(--dg-radius-lg);
+  border-start-end-radius: var(--dg-radius-lg);
+  box-shadow: 0 -18px 44px rgba(0, 0, 0, 0.45);
+  animation: dg-drawer-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.dg-drawer__handle {
+  width: 44px;
+  height: 4px;
+  margin: 4px auto 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dg-gold) 45%, transparent);
+}
+.dg-drawer__title {
+  margin: 0 0 var(--dg-space-1);
+  font-family: var(--dg-font-display);
+  color: var(--dg-gold-bright);
+  text-align: center;
+  font-size: 1rem;
+}
+.dg-drawer__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 2px;
+  border-radius: var(--dg-radius);
+}
+.dg-drawer__list:focus-visible { outline: 2px solid var(--dg-turquoise); outline-offset: -2px; }
+.dg-drawer__option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--dg-space-2);
+  padding: 14px var(--dg-space-2);
+  border: 1px solid transparent;
+  border-inline-start: 2px solid transparent;
+  border-radius: var(--dg-radius);
+  cursor: pointer;
+  animation: dg-drawer-option 240ms ease-out both;
+  animation-delay: calc(28ms * var(--dg-option-index, 0));
+}
+.dg-drawer__option[data-active='true'] {
+  background: var(--dg-ink-panel);
+  border-inline-start-color: var(--dg-turquoise);
+}
+.dg-drawer__option[aria-selected='true'] {
+  border-color: var(--dg-gold-deep);
+  background: color-mix(in srgb, var(--dg-gold) 12%, transparent);
+}
+.dg-drawer__glyph { font-size: 1.2em; }
+.dg-drawer__label { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.dg-drawer__detail { color: var(--dg-text-muted); font-size: 0.88em; }
+.dg-drawer__check { color: var(--dg-gold-bright); opacity: 0; transition: opacity 120ms ease; }
+.dg-drawer__option[aria-selected='true'] .dg-drawer__check { opacity: 1; }
+
+@keyframes dg-drawer-veil { from { opacity: 0; } }
+@keyframes dg-drawer-in { from { transform: translateY(22%); opacity: 0.4; } }
+@keyframes dg-drawer-option { from { opacity: 0; transform: translateY(10px); } }
+
+/* The drawer and the sweep are decoration; the destination is not. Reduced
+   motion keeps a fade so the change is still signalled, and drops the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .dg-stage__screen > * { animation: dg-sector-fade 160ms ease-out both; }
+  .dg-stage__sweep { display: none; }
+  .dg-drawer__sheet { animation: dg-drawer-veil 120ms ease-out both; }
+  .dg-drawer__option { animation: none; }
+  .dg-drawer__veil { animation: none; }
+}
+@keyframes dg-sector-fade { from { opacity: 0; } to { opacity: 1; } }
+
+
+/* --- setup: language, then the hand evidence is written in ---------------- */
+
+.dg-setup__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: var(--dg-space-2);
+}
+.dg-setup__dot {
+  flex: 1;
+  padding: 8px 10px;
+  text-align: center;
+  font-size: 0.86rem;
+  color: var(--dg-text-muted);
+  border-block-end: 2px solid var(--dg-ink-line);
+}
+.dg-setup__dot[aria-current='step'] {
+  color: var(--dg-gold-bright);
+  border-block-end-color: var(--dg-gold);
+}
+
+.dg-setup__panel { display: grid; gap: var(--dg-space-3); }
+.dg-setup__choices { display: grid; gap: var(--dg-space-2); }
+@media (min-width: 560px) { .dg-setup__choices { grid-template-columns: 1fr 1fr; } }
+
+.dg-setup__choice {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: var(--dg-space-4);
+  font: inherit;
+  text-align: start;
+  color: var(--dg-text);
+  background: var(--dg-ink-raised);
+  border: 1px solid var(--dg-ink-line);
+  border-inline-start: 3px solid transparent;
+  border-radius: var(--dg-radius);
+  cursor: pointer;
+  transition: border-color 140ms ease, transform 140ms ease, background 140ms ease;
+}
+.dg-setup__choice strong { font-size: 1.3rem; font-family: var(--dg-font-display); }
+.dg-setup__choice small { color: var(--dg-text-muted); }
+.dg-setup__choice:hover { transform: translateY(-1px); }
+.dg-setup__choice--on {
+  border-inline-start-color: var(--dg-gold);
+  background: color-mix(in srgb, var(--dg-gold) 10%, var(--dg-ink-raised));
+}
+
+.dg-setup__hands { display: grid; gap: var(--dg-space-2); }
+.dg-setup__hand {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: var(--dg-space-3);
+  font: inherit;
+  text-align: start;
+  color: var(--dg-text);
+  background: var(--dg-ink-raised);
+  border: 1px solid var(--dg-ink-line);
+  border-inline-start: 3px solid transparent;
+  border-radius: var(--dg-radius);
+  cursor: pointer;
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+.dg-setup__hand:hover { transform: translateY(-1px); }
+.dg-setup__hand--on {
+  border-inline-start-color: var(--dg-gold);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--dg-gold) 40%, transparent);
+}
+.dg-setup__hand-name { font-size: 0.82rem; letter-spacing: 0.04em; color: var(--dg-gold-bright); text-transform: uppercase; }
+/* The sample is the point: each card shows the hand it is offering. */
+.dg-setup__hand-sample { font-size: 1.15rem; line-height: 1.9; }
+
+/* A suggestion drawer sits under the field it fills, quieter than the field. */
+.dg-choice--suggest {
+  min-height: 40px;
+  padding-block: 6px;
+  background: transparent;
+  box-shadow: none;
+  border-style: dashed;
+  color: var(--dg-gold-bright);
+}
+.dg-choice--suggest .dg-choice__value { font-size: 0.92rem; }
+.dg-choice--avatar { width: auto; min-width: 64px; justify-content: center; }
+.dg-choice--avatar .dg-choice__value { flex: 0; font-size: 1.3rem; }
+.dg-field { display: grid; gap: var(--dg-space-1); }

@@ -134,13 +134,13 @@
             "path": "apps/client/src/i18n/index.ts"
           },
           {
-            "kind": "code",
-            "path": "apps/client/src/ui/components/LanguageSwitch.tsx"
-          },
-          {
             "kind": "ci",
             "path": "apps/client/src/test/game-screens.test.tsx",
             "job": "React client"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/SettingsScreen.tsx"
           },
           {
             "kind": "ci",
@@ -155,7 +155,7 @@
       },
       "status": "verified-ci",
       "register": "I18N-2",
-      "note": "Persian is a first language, not a translation. The player-facing corpus was rewritten twice: once for warmth and clarity after the play-test ruling, then proof-read against the language's own data — `shahind/Persian-Words-Database` (~700k words) and `b00f/lilak`'s morphology lexicon for spelling, and `rasoolims/Shekasteh` for the register (colloquial in tone, standard on the page, one voice: تو). The corpus rules are mechanical: no Latin beyond the declared allowlist, no rule formula in copy, identical placeholders in both languages, plus the house-style gate in `src/test/persian.test.ts` (half-spaces, Persian punctuation and digits, no stray whitespace, no return of the retired wire metaphor)."
+      "note": "Persian is a first language, not a translation. The player-facing corpus was rewritten twice: once for warmth and clarity after the play-test ruling, then proof-read against the language's own data — `shahind/Persian-Words-Database` (~700k words) and `b00f/lilak`'s morphology lexicon for spelling, and `rasoolims/Shekasteh` for the register (colloquial in tone, standard on the page, one voice: تو). The corpus rules are mechanical: no Latin beyond the declared allowlist, no rule formula in copy, identical placeholders in both languages, plus the house-style gate in `src/test/persian.test.ts` (half-spaces, Persian punctuation and digits, no stray whitespace, no return of the retired wire metaphor). The switch and the palette live in Settings alone (2026-12-29): the header copies on eleven screens were a second place for the same state to disagree with itself."
     },
     {
       "id": "ROOM-1",
@@ -1226,6 +1226,37 @@
       "status": "verified-ci",
       "register": "PAR-1",
       "note": "V1 kept no per-match history; V2 kept a flat `{roomPin, at, won}` array capped at 50. Schema 2 is a versioned record carrying only what a finished `HostView` could verify: pin, moment, this seat's outcome, and — when published — player count, mode, winning side, duration and the name worn. v1 lines migrate in place (the winning side stays `unknown` because v1 never recorded it) and retention is a stated 200, exportable before it bites. Statistics (games, wins, losses, win rate, streaks, per-mode counts, average duration) are derived from the records and nothing else; an unknown outcome breaks a streak instead of extending it. Export is an explicit field-by-field allowlist and is tested as one; import validates the format and schema, refuses a record with no outcome, counts duplicates by match id, and flags everything it accepts as `imported` so it is never presented as a verified result. The Android share sheet path itself has not been exercised on a device (PAR-1)."
+    },
+    {
+      "id": "SETUP-1",
+      "flow": "First-run setup asks two questions before the hub: the language, then the hand evidence and letters are written in",
+      "kind": "v2-only",
+      "v1": {
+        "screens": [],
+        "evidence": []
+      },
+      "v2": {
+        "screens": [
+          "setup"
+        ],
+        "evidence": [
+          {
+            "kind": "code",
+            "path": "apps/client/src/ui/screens/SetupScreen.tsx"
+          },
+          {
+            "kind": "ci",
+            "path": "apps/client/src/test/setup-drawers-stage.test.tsx",
+            "job": "React client"
+          },
+          {
+            "kind": "code",
+            "path": "apps/client/src/state/setup.ts"
+          }
+        ]
+      },
+      "status": "verified-ci",
+      "note": "V1 asked nothing: the rules cards ended at the hub, the language was a switch in every header, and nothing chose the hand evidence is set in. The step is skippable ('later') and re-runnable from Settings, because a setup screen that can trap a player is a bug. Never played on a device — that is still V-2."
     }
   ]
 }

@@ -215,9 +215,9 @@ describe('the question archive', () => {
 
     await user.click(screen.getByRole('button', { name: /new set/i }))
     await user.type(screen.getByLabelText(/set name/i), 'The station')
-    await user.type(screen.getByLabelText(/question 1/i), 'Who missed the train?')
-    await user.type(screen.getByLabelText(/question 2/i), 'Why the broken clock?')
-    await user.type(screen.getByLabelText(/question 3/i), 'Where is the ticket?')
+    await user.type(screen.getByRole('textbox', { name: /question 1/i }), 'Who missed the train?')
+    await user.type(screen.getByRole('textbox', { name: /question 2/i }), 'Why the broken clock?')
+    await user.type(screen.getByRole('textbox', { name: /question 3/i }), 'Where is the ticket?')
     await user.click(screen.getByRole('button', { name: /save the set/i }))
 
     expect(readProfile().questionSets).toHaveLength(2)

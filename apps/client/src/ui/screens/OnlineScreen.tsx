@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { onlineApiDefault } from '../../config'
+import { formatNumber } from '../../i18n/format'
 import { useLanguage } from '../../i18n/useLanguage'
+import { ChoiceDrawer } from '../components/ChoiceDrawer'
 import { cosmeticById } from '../../state/cosmetics'
 import { avatarEmoji, isKnownAvatar, readProfile } from '../../state/profile'
 import { useOnline } from '../../state/online'
 import { useSession } from '../../state/session'
 import { browse, type Listing } from '../../transport/onlineApi'
 import { cue, vibrate } from '../feedback'
-import { LanguageSwitch } from '../components/LanguageSwitch'
 
 /**
  * The online room hub.
@@ -159,7 +160,6 @@ export function OnlineScreen() {
         <header className="dg-row">
           <h2 className="dg-heading">{t('online_lobby_title')}</h2>
           <div className="dg-spacer" />
-          <LanguageSwitch />
         </header>
 
         <section className="dg-panel" aria-labelledby="online-room-heading">
@@ -307,7 +307,6 @@ export function OnlineScreen() {
       <header className="dg-row">
         <h2 className="dg-heading">{t('online_title')}</h2>
         <div className="dg-spacer" />
-        <LanguageSwitch />
       </header>
 
       <section className="dg-station">
@@ -391,18 +390,21 @@ export function OnlineScreen() {
           onChange={(event) => setName(event.target.value)}
           disabled={!profileReady || online.busy}
         />
-        <label className="dg-field-label" htmlFor="online-room-capacity">
+        <span className="dg-field-label" id="online-capacity-label">
           {t('desk_capacity')}
-        </label>
-        <select
-          id="online-room-capacity"
-          className="dg-input"
-          value={capacity}
-          onChange={(event) => setCapacity(Number(event.target.value))}
+        </span>
+        <ChoiceDrawer
+          label={t('desk_capacity')}
+          labelledBy="online-capacity-label"
+          value={String(capacity)}
+          options={[4, 6, 8, 10, 12, 14, 16, 18, 20].map((n) => ({
+            value: String(n),
+            label: formatNumber(n, uiLanguage),
+            detail: t('online_capacity_seats'),
+          }))}
+          onChange={(next) => setCapacity(Number(next))}
           disabled={!profileReady || online.busy}
-        >
-          {[4, 6, 8, 10, 12, 14, 16, 18, 20].map((n) => <option key={n}>{n}</option>)}
-        </select>
+        />
 
         <div role="group" aria-label={t('desk_options')} className="dg-row">
           <label className="dg-row">

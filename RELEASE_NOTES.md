@@ -1,5 +1,38 @@
 # Release notes — development multiplayer milestone
 
+## The game, made playable (2026-12-30, unreleased)
+
+The mechanics were already complete; the game did not yet feel like one. This milestone is about the
+path a player walks — without moving a single rule.
+
+- **First run asks two questions.** Language, then the hand your evidence and letters are written in.
+  Skippable, re-runnable from Settings, remembered per device, language kept when re-run.
+- **Ten suggested questions per interrogating slot, in English and Persian.** They fill a slot; they
+  never send for you.
+- **The operating system's picker is gone.** Choices open in an in-game drawer that rises from the
+  bottom edge, dims the table behind it, and keeps the full listbox keyboard contract (arrows, Home,
+  End, Enter, Space, Escape, focus returned, Tab held inside). All five native select elements are
+  replaced, in the board, the chat, the seating screen and the online door.
+- **The sectors move.** Screens arrive with one of two short moves instead of cutting; a player who
+  asked for reduced motion gets a fade instead.
+- **Language and light/dark now live in Settings alone.** The header copies on twelve screens are
+  deleted, so the two most-often-duplicated facts have exactly one home.
+- **The launch got smaller.** Setup, the match screens, the verdict and seating load with the case:
+  149.1 KB of a 152 KB budget (deferred 36.1 of 40) — the budget itself is unchanged.
+- **An audit, with its open findings named.** [`docs/GAME_AUDIT.md`](docs/GAME_AUDIT.md) separates what
+  was measured from what was read and from what is judgement, and lists the six findings left open —
+  including `PAR-1` (no device session) and `SEC-01` (the V1 signing identity is compromised).
+
+### Verification
+
+- Client tests: 340 passed in 28 files; `tsc --noEmit` clean.
+- Coverage: statements 93.63%, branches **84.29%** against an unchanged 84% floor.
+- Budgets: launch 149.1/152 KB, deferred 36.1/40 KB, engine 45.2/60 KB.
+- PWA invariants 7/7, shell invariants 9/9, offline engine matches 12 sources.
+- Parity: 31 rows — 0 on a device, 20 partial, 10 verified in CI, 1 missing; gate self-test 10/10.
+- Secrets: 5 known findings, all waived and unexpired. M8 rehearsal: 11/11.
+- **Not claimed:** any of this on a real phone. Nothing was published, tagged or uploaded.
+
 ## Windows internet-test milestone
 
 - Added public lobby directory with language filtering and occupancy sorting.

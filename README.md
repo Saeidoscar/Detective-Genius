@@ -42,8 +42,13 @@ online service is a third thing, and it is deliberately modest: guest sessions o
 password, no "sign in with"), one host that you run, and no cloud anything. Between the three there
 is no matchmaking queue, no store, and no analytics.
 
-## What you can play today (2026-12-25)
+## What you can play today (2026-12-30)
 
+- ✅ **A first run that asks two questions, then gets out of the way.** Language first, then the hand
+  evidence is written in — every dossier, verdict and evidence package arrives in it. Skippable
+  ("later"), re-runnable from Settings, remembered per device (`dg:v2:setup`). Language and light/dark
+  now live in Settings alone; the header copies on twelve screens are gone, so there is one place for
+  each fact instead of twelve chances to disagree.
 - ✅ **A full case on one phone, offline.** Seat 4–8 detectives, deal the case, pass the phone
   for question writing, anonymous answering, the four mysteries, the Joker accusation and the
   last wills. The rules run on the phone itself — the canonical Kotlin engine compiled to
@@ -65,8 +70,8 @@ is no matchmaking queue, no store, and no analytics.
   (`RESUME-1` in the parity matrix). The *online* door does resume after a page reload — the seat
   is the server's, and the client keeps one tab-scoped record to ask for it back — but a killed
   on-device host still has no store of its own.
-- ⬜ **Device parity is not claimed.** 0 of 26 flows have been played on a real device in this
-  repository; 5 are verified by an executed CI check, 20 are partial, 1 is missing. The matrix is
+- ⬜ **Device parity is not claimed.** 0 of 31 flows have been played on a real device in this
+  repository; 10 are verified by an executed CI check, 20 are partial, 1 is missing. The matrix is
   generated and graded, so this number cannot drift away from the code.
 
 ## Download
@@ -132,12 +137,15 @@ is one edit in one language.
 
 ## Languages and type
 
-- English and Persian, complete and identical: **1135 translation keys** per language, same key
+- English and Persian, complete and identical: **1225 translation keys** per language, same key
   set — including every cosmetic's name, asserted against the catalog itself — and
   `language.test.tsx` fails if a screen renders a single string in the wrong language.
 - Persian is RTL throughout, written in a colloquial-but-standard register (one voice, `تو`,
   house vocabulary پرونده / معمّا / مُهر / نامهٔ شخصی) and enforced by `src/test/persian.test.ts`:
   half-spaces, verb forms, digits and punctuation are checked, not left to taste.
+- Every slot in a first case can be filled from ten suggested questions, written in both languages and
+  read through the same drawer as any other choice — the hardest part of a first round is thinking of a
+  question, not answering one.
 - Four self-hosted OFL typefaces, precached with the shell so nothing is fetched at play time:
   **Vazirmatn** for body text in both scripts, **Lalezar** for Persian headings, **Cinzel** for
   English headings, **Gulzar** for the calligraphic hand on letters and verdicts. Gulzar is
@@ -256,6 +264,7 @@ and `git show` if you want the original text back.
 | What are the rules, exactly? | [`docs/gameplay/CANONICAL_RULES.md`](docs/gameplay/CANONICAL_RULES.md) · [`RULE_CHANGELOG.md`](docs/gameplay/RULE_CHANGELOG.md) |
 | What does V2 do versus V1? | [`docs/qa/PARITY_MATRIX.md`](docs/qa/PARITY_MATRIX.md) (generated) · [`PARITY_RUNBOOK.md`](docs/qa/PARITY_RUNBOOK.md) |
 | What is the profile / dossier system? | [`docs/product/IDENTITY_SYSTEM.md`](docs/product/IDENTITY_SYSTEM.md) |
+| What does the game feel like, and what does it cost? | [`docs/GAME_AUDIT.md`](docs/GAME_AUDIT.md) |
 | What is still broken? | [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) · [`docs/online/ISSUE_TRIAGE.md`](docs/online/ISSUE_TRIAGE.md) |
 | What must the owner do? | [`docs/OWNER_ACTIONS.md`](docs/OWNER_ACTIONS.md) |
 | How is it built? | [`docs/architecture/BUILD.md`](docs/architecture/BUILD.md) · [`SYSTEM_OVERVIEW.md`](docs/architecture/SYSTEM_OVERVIEW.md) · [`docs/architecture/decisions/`](docs/architecture/decisions) |
