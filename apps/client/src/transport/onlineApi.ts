@@ -874,3 +874,9 @@ export class OnlineTransport implements MatchTransport, HostLink {
 export function supportsProtocol(serverVersions: readonly number[]): boolean {
   return serverVersions.includes(ONLINE_PROTOCOL)
 }
+
+export async function leaveRoom(base: string, credentials: OnlineCredentials, code: string): Promise<void> {
+  expectOk(await onlineRequest(base, 'POST', '/api/v1/rooms/' + encodeURIComponent(code) + '/leave', {
+    token: credentials.accessToken,
+  }))
+}

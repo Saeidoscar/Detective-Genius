@@ -1,3 +1,4 @@
+import { pcAddress } from '../../pcAddress'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { onlineApiDefault } from '../../config'
@@ -32,6 +33,7 @@ export function OnlineScreen() {
   const [code, setCode] = useState('')
   const goHome = useSession((state) => state.goHome)
 
+  const server = pcAddress(address)
   const online = useOnline()
   const inLobby = online.status === 'lobby'
 
@@ -148,10 +150,8 @@ export function OnlineScreen() {
         <button
           type="button"
           className="dg-btn"
-          onClick={() => {
-            online.leave()
-            goHome()
-          }}
+          disabled={online.busy}
+          onClick={() => void online.depart().then(left => { if (left) goHome() })}
         >
           {t('online_leave')}
         </button>
@@ -210,12 +210,20 @@ export function OnlineScreen() {
         </label>
         <input
           id="online-address"
+          dir="ltr"
+          aria-describedby="pc-hint"
+          aria-invalid={server === null}
+          onFocus={event => event.currentTarget.select()}
           className="dg-input"
           value={address}
           onChange={(event) => setAddress(event.target.value)}
           autoComplete="url"
           inputMode="url"
         />
+
+        <p id="pc-hint" className={server ? 'dg-muted' : 'dg-error'}>
+          {t(server ? 'pc_hint' : 'pc_invalid')}
+        </p>
 
         <label className="dg-muted" htmlFor="online-nickname">
           {t('online_nickname_label')}
@@ -242,8 +250,8 @@ export function OnlineScreen() {
         <button
           type="button"
           className="dg-btn dg-btn--gold"
-          disabled={online.busy}
-          onClick={() => void online.createRoom(address, nickname)}
+          disabled={online.busy || !server}
+          onClick={() => server && void online.createRoom(server, nickname)}
         >
           {t('online_create')}
         </button>
@@ -267,8 +275,8 @@ export function OnlineScreen() {
         <button
           type="button"
           className="dg-btn dg-btn--gold"
-          disabled={online.busy || code.trim() === ''}
-          onClick={() => void online.joinRoom(address, nickname, code)}
+          disabled={online.busy || !server || code.trim() === ''}
+          onClick={() => server && void online.joinRoom(server, nickname, code)}
         >
           {t('online_join')}
         </button>
@@ -285,6 +293,7 @@ export function OnlineScreen() {
       <button
         type="button"
         className="dg-btn"
+        disabled={online.busy}
         onClick={() => {
           online.leave()
           goHome()

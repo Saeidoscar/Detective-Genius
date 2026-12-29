@@ -1135,5 +1135,7 @@
   "online_connected": "online",
   "online_offline": "offline",
   "online_remove": "Remove",
-  "online_remove_aria": "Remove {{nickname}} from the room"
+  "online_remove_aria": "Remove {{nickname}} from the room",
+  "pc_hint": "On the same trusted Wi-Fi, enter the PC address, e.g. 192.168.1.8:8080. LAN traffic is unencrypted.",
+  "pc_invalid": "Enter a private PC address or an HTTPS server URL."
 }

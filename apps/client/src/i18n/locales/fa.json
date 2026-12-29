@@ -1135,5 +1135,7 @@
   "online_connected": "متصل",
   "online_offline": "قطع",
   "online_remove": "حذف",
-  "online_remove_aria": "حذف {{nickname}} از اتاق"
+  "online_remove_aria": "حذف {{nickname}} از اتاق",
+  "pc_hint": "در وای‌فای امن و مشترک، نشانی رایانه را وارد کنید، مثلاً ‎192.168.1.8:8080‎. داده‌های شبکهٔ محلی رمزگذاری نمی‌شوند.",
+  "pc_invalid": "نشانی محلی رایانه یا نشانی سرور با HTTPS را وارد کنید."
 }
