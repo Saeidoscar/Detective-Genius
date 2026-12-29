@@ -61,7 +61,7 @@ body::before {
     calc(var(--dg-space-4) + env(safe-area-inset-top, 0px))
     var(--dg-space-4)
     calc(var(--dg-space-5) + env(safe-area-inset-bottom, 0px));
-  animation: dg-rise 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: dg-rise var(--dg-enter) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes dg-rise {
@@ -155,18 +155,13 @@ body::before {
   box-shadow: var(--dg-shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
-/* A gold hairline along the top edge of a highlighted card. */
-/* An inlaid hairline: the card is a panel of tilework, not a rounded box. */
-.dg-panel {
-  position: relative;
-}
-
 .dg-panel::after {
   content: '';
   position: absolute;
-  inset: 3px;
-  border: 1px solid rgba(216, 169, 67, 0.16);
-  border-radius: calc(var(--dg-radius) - 4px);
+  inset-block-start: 0;
+  inset-inline-start: var(--dg-space-3);
+  width: 2rem;
+  border-top: 1px solid var(--dg-gold-deep);
   pointer-events: none;
 }
 
@@ -1516,3 +1511,49 @@ input {
 
 [data-dg-theme='light'] .dg-avatar__star,
 [data-dg-theme='light'] .dg-cosmetic__star { background: rgba(255, 250, 240, 0.86); color: #5b4b2c; }
+
+/* Case files. The reading edge follows the script, the PIN stays LTR. */
+.dg-screen { gap: clamp(14px, 4vw, 22px); overflow-wrap: anywhere; }
+.dg-panel > p, .dg-screen > p { margin-block: 0; }
+.dg-row > * { min-width: 0; }
+.dg-panel .dg-input { width: 100%; min-height: 46px; font-size: 1rem; }
+.dg-panel label.dg-muted { margin-block-start: var(--dg-space-2); }
+.dg-btn { transition: transform var(--dg-press), box-shadow var(--dg-press); }
+.dg-btn:focus-visible, .dg-nav__item:focus-visible { outline: 2px solid var(--dg-turquoise); outline-offset: 3px; }
+.dg-panel[aria-labelledby="package-heading"], .dg-panel[aria-labelledby="winner-heading"] {
+  border-inline-start: 4px solid var(--dg-gold);
+  box-shadow: var(--dg-shadow-md);
+}
+[aria-labelledby="package-heading"] .dg-panel, [aria-labelledby="evidence-heading"] .dg-panel {
+  background: var(--dg-ink-raised);
+  border-inline-start: 2px solid var(--dg-turquoise);
+  line-height: 1.8;
+}
+[aria-labelledby="accuse-heading"] { border-inline-start: 3px solid var(--dg-pomegranate); }
+[data-testid="online-room-code"], #online-code {
+  direction: ltr; text-align: center; letter-spacing: .14em; font-variant-numeric: tabular-nums;
+}
+.dg-chat__bubble, .dg-missive__text { unicode-bidi: plaintext; overflow-wrap: anywhere; }
+.dg-screen [role="status"].dg-muted::before {
+  content: ''; display: inline-block; width: .72em; height: .72em; margin-inline-end: .6em;
+  border: 2px solid currentColor; border-block-start-color: transparent; border-radius: 50%;
+}
+@media (max-width: 380px) {
+  .dg-screen { padding-inline: 12px; }
+  .dg-panel { padding: 12px; }
+  .dg-screen .dg-row { flex-wrap: wrap; gap: 6px; }
+  .dg-actions > .dg-btn { white-space: normal; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [aria-labelledby="package-heading"]::after {
+    width: auto; inset: 0 0 auto; height: 3rem; background: var(--dg-gold-deep);
+    clip-path: polygon(0 0,100% 0,50% 100%); transform-origin: top;
+    animation: dg-unseal var(--dg-open) ease-out forwards;
+  }
+  [aria-labelledby="evidence-heading"] li, .dg-player--eliminated { animation: dg-rise var(--dg-enter) ease-out; }
+  [data-testid="winner-name"] { animation: dg-verdict-in var(--dg-open) ease-out; }
+  .dg-screen [role="status"].dg-muted::before { animation: dg-turn 900ms linear infinite; }
+}
+@keyframes dg-unseal { to { transform: perspective(350px) rotateX(120deg); opacity: 0; } }
+@keyframes dg-verdict-in { from { opacity: 0; transform: scale(.93); } }
+@keyframes dg-turn { to { transform: rotate(1turn); } }
