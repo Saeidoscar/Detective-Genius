@@ -44,3 +44,6 @@ deploy/.env
 deploy/prod/.env
 deploy/prod/backups/
 deploy/prod/client-dist/
+
+# Runtime state of scripts/wsl-dev-up.sh: the server pid and its log.
+.wsl-dev/
