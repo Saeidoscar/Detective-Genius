@@ -35,7 +35,11 @@ class DatabaseMigrationTest {
 
         Database(assertNotNull(config)).use { database ->
             val first = database.migrate()
-            assertEquals("9", first.currentVersion, "7 indexes the audit trail by age, 8 drops PUBLIC, 9 throttles guessing")
+            assertEquals(
+                "10",
+                first.currentVersion,
+                "7 indexes the audit trail by age, 8 drops PUBLIC, 9 throttles guessing, 10 adds the profile title and signature style",
+            )
 
             // Readiness is derived from the schema, not from a flag set at boot.
             val probe = database.probe()

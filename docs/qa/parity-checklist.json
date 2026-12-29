@@ -101,7 +101,7 @@
           },
           {
             "kind": "code",
-            "path": "apps/client/src/state/lanJoin.ts"
+            "path": "apps/client/src/state/activeHost.ts"
           }
         ]
       },
@@ -222,23 +222,18 @@
           },
           {
             "kind": "ci",
-            "path": "apps/client/src/test/lan-join.test.ts",
-            "job": "React client"
-          },
-          {
-            "kind": "ci",
-            "path": "apps/client/src/test/http-transport.test.ts",
+            "path": "apps/client/src/test/online-lobby.test.tsx",
             "job": "React client"
           },
           {
             "kind": "code",
-            "path": "apps/client/src/transport/HttpPollTransport.ts"
+            "path": "apps/client/src/transport/onlineApi.ts"
           }
         ]
       },
       "status": "partial",
       "register": "V-2",
-      "note": "Native shell only (ADR-0009) and asserted against a fake HTTP server in jsdom. It has never talked to a real V1 or V2 host on a real network — that is the M5 device gate."
+      "note": "Joining is by room code against a server (Online mode), not by typing a host device's address: ADR-0009 removed the address field from the web client, because a browser cannot reach a native host on the LAN reliably and the field only produced support questions. The native shell keeps discovery. Asserted against a fake HTTP server in jsdom; never against a real host on a real network — that is the M5 device gate."
     },
     {
       "id": "LOBBY-1",
@@ -831,14 +826,14 @@
           },
           {
             "kind": "ci",
-            "path": "apps/client/src/test/live-host-integration.test.ts",
-            "job": "React client"
+            "path": "networking/src/main/kotlin/com/detectivegenius/networking/tests/HostHttpApiTestSuite.kt",
+            "job": "Regression suites"
           }
         ]
       },
       "status": "partial",
       "register": "HOST-01",
-      "note": "The authoritative host runs: `scripts/run-v2-host.sh` starts DetectiveHostServer + HostHttpGateway + EmbeddedHttpServer, and the shipped client transport played a round against it on one socket (join, ready, start, questions, answers, board, guess verdict, private chat). One state, projected per player; only the Joker receives the database. Still missing: hosting inside the APK (#125) and a device run."
+      "note": "The authoritative host runs: `scripts/run-v2-host.sh` starts DetectiveHostServer + HostHttpGateway + EmbeddedHttpServer, and `HostHttpApiTestSuite` (in `Regression suites`) plays a full pre-game and reaches investigation over HTTP and sockets: sessions bound to players, only the host starts, one state projected per player, only the Joker receives the database. Still missing: hosting inside the APK (#125) and a device run."
     },
     {
       "id": "PWA-1",

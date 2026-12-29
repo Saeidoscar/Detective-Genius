@@ -201,7 +201,7 @@ files) that run against a real PostgreSQL on every push.
 
 When you decide to leave it running somewhere, `docs/online/DEPLOY.md` is the shape: one compose
 file, Caddy at the edge, PostgreSQL with no published port, `TRUSTED_PROXIES` pinned to the compose
-subnet, and a backup you have *restored* (`scripts/restore-db.sh --expect-version 9`). Production
+subnet, and a backup you have *restored* (`scripts/restore-db.sh --expect-version 10`). Production
 refuses to start without the secrets it needs rather than coming up half-configured.
 
 ### Suites, parity and the release guard
@@ -232,7 +232,7 @@ in CI.
 
 ```
 apps/client/        V2 React + TypeScript client (15 screens, 2 locales, PWA + Capacitor shell)
-backend/            The online service: Ktor routes, room/match/audit services, Flyway V1–V9
+backend/            The online service: Ktor routes, room/match/audit services, Flyway V1–V10
 deploy/             compose files, the edge config and the .env example for the service
 app/               V1 Android app: WebView host, JS bridge, the frozen index.html (ships today)
 packages/engine-core/  Canonical Kotlin Multiplatform rules, DTOs and tests — the only rules
