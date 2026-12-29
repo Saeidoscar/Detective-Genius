@@ -526,6 +526,7 @@ export class OnlineTransport implements MatchTransport, HostLink {
   private failures = 0
   private status: ConnectionState = 'connected'
   private credentials: OnlineCredentials
+  private version = -1
   private lastView: HostView | null = null
   private readonly socketFactory: (url: string) => SocketLike
   private readonly setTimeoutImpl: (handler: () => void, ms: number) => unknown
@@ -589,8 +590,13 @@ export class OnlineTransport implements MatchTransport, HostLink {
   }
 
   /** Sends one intent, resolving with the projection it produced. Throws `OnlineRefusal`. */
-  async sendIntent(intent: HostIntent): Promise<HostView | null> {
+  async sendIntent(intent: HostIntent, retry = true): Promise<HostView | null> {
+    if (this.closed) throw new OnlineRefusal('CLOSED', 'This connection has ended.', 0)
     if (intent.type === 'chat') {
+      if (intent.to !== undefined) {
+        throw new OnlineRefusal('PRIVATE_UNAVAILABLE', 'Private chat is unavailable on this server.', 0)
+      }
+      if (!this.socket) throw new OnlineRefusal('OFFLINE', 'Reconnect before chatting.', 0)
       this.sendFrame({ type: 'CHAT', text: intent.text })
       return this.lastView
     }
@@ -613,13 +619,13 @@ export class OnlineTransport implements MatchTransport, HostLink {
       `/api/v1/rooms/${encodeURIComponent(this.options.code)}/match/intents`,
       { body, token: this.credentials.accessToken, ...this.requestOptions() },
     )
-    if (answer.status === 401) {
+    if (answer.status === 401 && retry) {
       await this.refreshCredentials()
-      return this.sendIntent(intent)
+      return this.sendIntent(intent, false)
     }
     const raw = asRecord(expectOk(answer))
     const view = raw ? parseHostView(raw.view) : null
-    if (view !== null) this.publish(view)
+    if (view !== null) this.publish(view, num(raw?.stateVersion))
     return view
   }
 
@@ -715,7 +721,7 @@ export class OnlineTransport implements MatchTransport, HostLink {
     switch (type) {
       case 'STATE': {
         const view = parseHostView(frame.view)
-        if (view !== null) this.publish(view)
+        if (view !== null) this.publish(view, num(frame.stateVersion))
         return
       }
       case 'CHAT': {
@@ -860,7 +866,9 @@ export class OnlineTransport implements MatchTransport, HostLink {
     this.statusListeners.forEach((listener) => listener(status))
   }
 
-  private publish(view: HostView): void {
+  private publish(view: HostView, version: number | null): void {
+    if (this.closed || (version !== null && version < this.version)) return
+    if (version !== null) this.version = version
     this.lastView = view
     this.playerId = view.playerId
     this.bumpFailures(true)

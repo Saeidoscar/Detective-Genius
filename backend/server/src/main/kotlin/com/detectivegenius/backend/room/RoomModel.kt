@@ -185,6 +185,7 @@ enum class PresenceEndReason(val wire: String) {
     REMOVED("removed"),
     BANNED("banned"),
     LEFT("left"),
+    REPLACED("replaced"),
 }
 
 /** A ban row, on its way into `room_bans`. */

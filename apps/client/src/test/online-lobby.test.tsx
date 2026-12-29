@@ -90,6 +90,10 @@ vi.mock('../transport/onlineApi', async () => {
     removeMember: (...args: unknown[]) => removeMember(...args),
     startMatch: (...args: unknown[]) => startMatch(...args),
     OnlineTransport: class {
+      subscribeStatus = vi.fn()
+      subscribeHost(events: { onView: (view: typeof startedView) => void }) {
+        queueMicrotask(() => events.onView(startedView))
+      }
       connect = connect
       close = close
     },
@@ -176,6 +180,14 @@ describe('OnlineScreen', () => {
 
     await waitFor(() => expect(setReady).toHaveBeenCalledTimes(1))
     expect(setReady).toHaveBeenCalledWith('http://localhost:8080', expect.anything(), 'K7QM2X', true)
+  })
+
+  it('follows a case started by another player without POSTing start', async () => {
+    readRoom.mockResolvedValue({ ...guestRoom(), status: 'IN_PROGRESS' })
+    await useOnline.getState().joinRoom('http://localhost:8080', 'Reem', 'K7QM2X')
+    await waitFor(() => expect(useOnline.getState().status).toBe('playing'), { timeout: 3000 })
+    expect(startMatch).not.toHaveBeenCalled()
+    expect(useSession.getState().host?.playerId).toBe(startedView.playerId)
   })
 
   it('starts the case: the socket opens, and the first projection becomes the session host', async () => {

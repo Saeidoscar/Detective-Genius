@@ -46,6 +46,8 @@ class MatchHub : MatchEvents, RoomPresence {
     private val byMatch = HashMap<UUID, LinkedHashMap<UUID, Subscription>>()
 
     fun subscribe(subscription: Subscription): Subscription = synchronized(lock) {
+        // A reconnect wins even if a half-open old socket hasn't timed out.
+        endFor(subscription.matchId, subscription.accountId, PresenceEndReason.REPLACED)
         byMatch.getOrPut(subscription.matchId) { LinkedHashMap() }[subscription.connectionId] = subscription
         subscription
     }

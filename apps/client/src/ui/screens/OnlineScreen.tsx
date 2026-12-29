@@ -123,6 +123,10 @@ export function OnlineScreen() {
           </h3>
           {online.isOwner ? (
             <>
+              <button type="button" className="dg-btn" disabled={online.busy}
+                onClick={() => void online.toggleReady()}>
+                {you?.ready ? t('v2_ready_off') : t('v2_ready_on')}
+              </button>
               <button
                 type="button"
                 className="dg-btn dg-btn--gold"
