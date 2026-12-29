@@ -1,14 +1,14 @@
 # Online Backend — status
 
-**Updated:** 2026-12-28 · branch `arena/4840d75c-detective-genius` · base `main@1a26b3e`
-**Companion documents:** [`ONLINE_BACKEND_AUDIT.md`](ONLINE_BACKEND_AUDIT.md) (the audit
-this status answers to), [`online/RUN_LOCAL.md`](online/RUN_LOCAL.md),
-[`online/DEPLOY.md`](online/DEPLOY.md), [`online/ONLINE_API.md`](online/ONLINE_API.md),
-[`online/ONLINE_ARCHITECTURE.md`](online/ONLINE_ARCHITECTURE.md).
+**Updated:** 2026-12-29 · branch `arena/4840d75c-detective-genius` · tree audited:
+`main@358b70c` (internet multiplayer milestone) with this branch's WSL work on top.
+**Companions:** [`ONLINE_BACKEND_AUDIT.md`](ONLINE_BACKEND_AUDIT.md) (the brief answered line
+by line), [`online/PC_INTERNET.md`](online/PC_INTERNET.md) (the Windows internet test path),
+[`online/RUNBOOK_WSL2.md`](online/RUNBOOK_WSL2.md) (WSL by hand),
+[`online/RUN_LOCAL.md`](online/RUN_LOCAL.md), [`online/ONLINE_API.md`](online/ONLINE_API.md).
 
-This is the record the WSL handoff asks for: what is implemented, what is tested, with
-which command, and what remains. Results below are from runs on this branch, not from
-the README.
+Every number below was measured on this branch after merging the milestone; the command is
+named next to it.
 
 ---
 
@@ -16,76 +16,74 @@ the README.
 
 | Area | State | Where |
 |---|---|---|
-| Authoritative engine, shared by pass-and-play, LAN and online | done | `packages/engine-core` |
-| Guest accounts, rotating refresh tokens, session list, revocation, audit trail | done | `backend/…/auth` |
-| Rooms: create, join, leave, close, ban; capacity; owner rules; durable code throttle | done | `backend/…/room` |
+| Three client modes: Online (backend rooms from a saved profile), Local (pass-the-phone), Campaign (placeholder) | done | `apps/client` (PR #184) |
+| Public desk: listing, Quick Match, opt-in public room, password (PBKDF2), invitation code in the fragment | done | `backend/…/room`, `GET /api/v1/desk` |
+| Rooms: create, join, leave, close, bans, member removal, capacity, owner rules | done | `backend/…/room` |
 | Matches: start, intents, per-recipient projections, snapshots, resume, upkeep | done | `backend/…/match` |
-| Realtime: authenticated socket, subscribe, per-recipient `STATE`, chat, budgets | done | `backend/…/realtime` |
-| Persistence: Flyway `V1..V9`, snapshot history (newest 32), retention | done | `backend/server/src/main/resources/db/migration` |
+| Realtime: authenticated socket per seat, per-recipient `STATE`, chat, budgets | done | `backend/…/realtime` |
+| Identity: guest accounts, rotating single-use refresh tokens, sessions, revocation, audit, profile (title, signature style — `V10`) | done | `backend/…/auth` |
+| Persistence: Flyway `V1..V10`, snapshot history (newest 32), retention | done | `backend/server/src/main/resources/db/migration` |
+| One-origin serving of the built client (`DG_WEB_DIR`) | done | `backend/…/Server.kt` |
+| Windows launchers: native LAN mode, Docker + Cloudflare internet mode | done | `windows-server/` |
 | Health: `/health/live`, `/health/ready`, `/api/v1/meta` with capability flags | done | `backend/…/Routes.kt` |
-| Housekeeping: restore running matches, expire rooms, audit retention | done | `backend/…/Housekeeping.kt` |
-| WSL ergonomics: up / down / health / test scripts | **added on this branch** | `scripts/wsl-*.sh` |
-| Module README | **added on this branch** | `backend/README.md` |
+| WSL wrappers: up / down / health / test | **added on this branch** | `scripts/wsl-*.sh` |
+| This status record and the audit | **added on this branch** | `docs/ONLINE_BACKEND_*.md` |
 
-## 2. Tested — commands and results
-
-Run on this branch, in this order (the brief's ladder, cheapest first).
+## 2. Tested — commands and results from this tree
 
 | # | Stage | Command | Result |
 |---|---|---|---|
-| 1 | Engine, LAN networking, LAN HTTP server and host API (Kotlin, no database) | `scripts/verify-suites.sh --kotlin` | **PASS, 4 suites**: engine, network, http-server, host-http |
-| 2 | Client + local multiplayer (jsdom) | `scripts/verify-suites.sh --js` / `npx vitest run` in `apps/client` | **PASS — 10/10 jsdom suites; 341 client tests passed, 1 skipped** |
-| 3 | Engine artifact reproducibility | `node scripts/check-local-engine.mjs` | **PASS** — 12 sources, byte-identical to the committed artifact |
-| 3 | Parity matrix gate | `node scripts/check-parity.mjs` | **PASS** — gate open, no integrity errors |
-| 3 | Launch budget | `node apps/client/scripts/check-budget.mjs` | **PASS** — 150.3 KB of 152 KB (engine chunk 45.2 of 60) |
-| 3 | PWA invariants | `node apps/client/scripts/check-pwa.mjs` | **PASS** — 7 invariants |
-| 4 | Backend (Ktor + PostgreSQL, 23 test classes) | `cd backend && gradle test` (CI: service container) | **PASS in CI** — see the PR's "Backend (Ktor + PostgreSQL)" check |
-| — | APK build + reproducibility | CI job "APK build + reproducibility" (needs the Android SDK and the release key; `wsl-test.sh` deliberately does not name the V1 entry point — the M8 retirement moves it) | **PASS in CI** |
-| — | WSL scripts | `bash -n scripts/wsl-*.sh`; `wsl-health.sh` against a stub server (live/ready/meta, down, and alive-but-not-ready paths) | **PASS** — three paths exercised, exit codes 0/1 as documented |
+| 1 | Engine, LAN networking, LAN HTTP server, LAN host API (Kotlin, no database) | `scripts/verify-suites.sh --kotlin` | **PASS — 4 suites** (engine, network, http-server, host-http) |
+| 2 | Client + local multiplayer (jsdom) | `scripts/verify-suites.sh --js` | **PASS — 10/10 suites** |
+| 2 | Client unit/UI suite | `cd apps/client && npx vitest run` | **PASS — 26 files, 306 tests** |
+| 3 | Engine artifact reproducibility | `node scripts/check-local-engine.mjs` | **PASS — 12 engine sources, byte-identical** |
+| 3 | Parity gate | `node scripts/check-parity.mjs` | **PASS — gate open** (matrix refreshed for this tree) |
+| 3 | Launch budget | `npm run build` then `node apps/client/scripts/check-budget.mjs` | **PASS — 151.0 KB of 152** (engine chunk 45.2 of 60) |
+| 3 | PWA invariants | `node apps/client/scripts/check-pwa.mjs` | **PASS — 7 invariants** |
+| 3 | M8 retirement rehearsal (its own gate on live scripts) | `node scripts/phase-m8-retire-v1.mjs --rehearse` | **PASS — 11/11 assertions** |
+| 4 | Backend (Ktor + PostgreSQL, 23 test classes) | `cd backend && gradle test` (CI service container) | **PASS in CI** — "Backend (Ktor + PostgreSQL)" check |
+| 5 | APK build + reproducibility | CI job | **PASS in CI** |
+| — | WSL scripts | `bash -n scripts/wsl-*.sh`; `wsl-health.sh` against a stub server (healthy, down, alive-but-not-ready) | **PASS — exit 0/1 as documented** |
 
-A local `gradle` is not available in every environment; when it is not, stage 4 is CI's
-job and this document says so rather than claiming a local pass. Nothing in §1 depends on
-a result that has not been run somewhere.
+`wsl-test.sh` runs stages 1–3 as one command, and stage 4 with `--backend` on a scratch
+database (`detective_genius_test`), because `TestDatabase` truncates every mutable table —
+pointing it at the database your local game uses would delete the rooms you are testing with.
 
-**Projection and privacy tests that would fail if the boundary broke**:
-`MatchHttpTest` "each player reads their own view, and no detective sees the joker's
-material", `MatchSocketTest` (per-recipient `STATE`), `EngineTestSuite.testDataPrivacySanitization`,
-`NetworkTestSuite.testPrivateChatStrictIsolation`, `HostHttpApiTestSuite.testOnlyTheJokerReceivesTheDatabase`.
+**Privacy/integrity tests that would fail if a boundary broke:** `MatchHttpTest` (own view
+only), `MatchSocketTest` (per-recipient `STATE`), `EngineTestSuite.testDataPrivacySanitization`,
+`NetworkTestSuite.testPrivateChatStrictIsolation`, `HostHttpApiTestSuite.testOnlyTheJokerReceivesTheDatabase`,
+`MatchIntentHttpTest` (retried intent applied once), `RoomJoinThrottleTest`.
 
 ## 3. Remaining
 
 | Item | Why it is not done | Cost |
 |---|---|---|
-| TLS / reverse proxy for a public deployment | Deliberate: local and LAN only for now; `docs/online/DEPLOY.md` has the shape | deploy-time, no code |
-| More than one replica | The hub and round clock are in memory; a second process would push to nobody and double the rate limits | needs Redis pub/sub + shared clocks (`ONL-15`, `ONL-5`) |
-| Match history and replay | `features.matchHistory` is `false` on purpose — a flag is true only where a route exists | new read model |
-| Spectator projections | Not supported by rule; the brief makes it conditional ("only if deliberately supported") | none yet |
-| Handwriting clues (§2) and evidence escrow (§3) of the gameplay upgrade | Blocked on owner decisions ORD-08/ORD-09 | see `docs/gameplay/GAMEPLAY_UPGRADE_IMPACT.md` |
+| TLS inside the process | Both supported paths terminate TLS outside it (Cloudflare tunnel, or a proxy per `DEPLOY.md`) | deploy-time |
+| More than one replica | The hub and round clock are in memory; a second process would push to nobody and double the rate limits | needs pub/sub + shared clocks |
+| Match history / replay | `meta.features.matchHistory` is `false` on purpose — a flag is true only where a route exists | new read model |
+| Spectators | Not supported by the rules; the brief makes it conditional | none yet |
+| Handwriting clues, evidence escrow | Blocked on owner decisions ORD-08/ORD-09 (`docs/gameplay/GAMEPLAY_UPGRADE_IMPACT.md`) | see that document |
 
 ## 4. The one manual step
 
-An Android phone on the same Wi-Fi, against the WSL host:
+A phone against a server running on the laptop:
 
-```bash
-scripts/wsl-dev-up.sh --lan        # prints the LAN address and the portproxy reminder
-scripts/wsl-health.sh              # confirms live/ready/meta from WSL
-# on the phone: open the client, set the door's address to http://<windows-lan-ip>:8080
-```
+- **Internet test (supported):** use `windows-server/start-local-server.bat` and share the
+  verified HTTPS link — [`online/PC_INTERNET.md`](online/PC_INTERNET.md). Nothing to forward.
+- **Same Wi-Fi, from WSL:** `scripts/wsl-dev-up.sh --lan` prints the LAN address and the two
+  Windows commands (`netsh interface portproxy add …`, firewall rule) with the current address
+  filled in; with WSL2 mirrored networking nothing needs forwarding. Then `scripts/wsl-health.sh`
+  confirms live/ready/meta before you hand a phone the address.
+- **Same Wi-Fi, native Windows LAN mode:** `windows-server/START_SERVER.bat`, checked with
+  `CHECK_SERVER.bat` and stopped with `STOP_SERVER.bat`.
+- **Offline LAN play is unaffected** by any of this: it uses UDP beacons, covered by
+  `NetworkTestSuite`, and works on a plain hotspot.
 
-- **Mirrored networking** (Windows 11 22H2+): the WSL address *is* the Windows address;
-  nothing to forward.
-- **NAT mode**: `netsh interface portproxy add v4tov4 …` plus a firewall rule; the script
-  prints both commands with the current address filled in. Then use the **Windows** LAN
-  IPv4 from the phone — `localhost` on a phone is the phone.
-- **Offline LAN play is unaffected**: it uses UDP beacons, which do not cross a port
-  proxy. That path keeps working on a plain hotspot and is covered by
-  `NetworkTestSuite` (discovery, QR, multi-client).
+## 5. What is safe — three separate claims
 
-## 5. What is safe, kept as three separate claims
-
-1. **Local** — yes. Loopback only, no TLS needed, secrets in untracked `deploy/.env`.
-2. **Closed LAN test** — yes, accepting that guest tokens cross the Wi-Fi in clear text,
-   that the firewall must be opened on purpose, and that a LAN-reachable dev client is
-   served with `npm run dev -- --host 0.0.0.0`.
-3. **Public internet** — **no**, not as configured. No TLS, single process, development
-   secrets. `docs/online/DEPLOY.md` is the list of what changes.
+1. **Local** — yes. Loopback, no TLS needed, secrets in untracked `deploy/.env`.
+2. **Closed LAN test** — yes, accepting that guest tokens cross the Wi-Fi in clear text and
+   that the firewall must be opened on purpose.
+3. **Internet** — only through the documented tunnel launcher (TLS at Cloudflare, database
+   published on loopback only, invitation carrying a code in the fragment). Opening a port on
+   your own router is not that path; `docs/online/DEPLOY.md` is what a real deployment changes.

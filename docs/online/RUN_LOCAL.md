@@ -14,12 +14,12 @@ Everything here is loopback. Nothing binds a public interface, and no secret lea
 | JDK 21 | the backend's toolchain | `java -version` |
 | Gradle 8.14 | `backend/` is its own build and tracks **no wrapper jar** | `gradle --version` |
 | Docker + compose | the database | `docker compose version` |
+| Node 20+ | the web client | `node --version` |
 
 On WSL2 the four steps below are wrapped: `scripts/wsl-dev-up.sh` (database, server,
 health, LAN address), `scripts/wsl-dev-down.sh`, `scripts/wsl-health.sh` and
 `scripts/wsl-test.sh`. They run the same commands this page lists, in this order — read on
 if you want to know what they do.
-| Node 20+ | the web client | `node --version` |
 
 ## 1. The database
 

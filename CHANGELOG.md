@@ -44,7 +44,12 @@ All notable changes to Detective Genius are documented here. This changelog foll
 
 ### Added
 
-- **The WSL runbook is now four scripts and an audit, not a paragraph.** The handoff brief
+- **The WSL runbook is now four scripts and an audit, not a paragraph.** Re-verified against
+  the internet milestone (three modes, public desk, Quick Match, Windows launchers): the audit
+  now names the desk routes and the supported tunnel path instead of the pre-milestone world,
+  and `docs/online/RUNBOOK_WSL2.md` — which still told readers to start the server with
+  `gradle run`, expected `rooms: false` in `meta`, and called every tunnel unsafe — was
+  corrected against the code that now exists. The handoff brief
   that asked for an "online backend" describes work this repository finished in Phases 1–7 —
   so the useful half was proving it and wrapping it: `docs/ONLINE_BACKEND_AUDIT.md` maps every
   requirement in the brief to the file and the test that satisfies it (including the places

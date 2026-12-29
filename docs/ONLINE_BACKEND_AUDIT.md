@@ -1,19 +1,20 @@
-# Online Backend Audit — WSL handoff
+# Online Backend Audit — the WSL handoff brief, re-verified
 
-**Source brief:** `DETECTIVE_GENIUS_WSL_ONLINE_BACKEND_AGENT_HANDOFF.md` (owner upload, 2026-12-28).
-**Checkpoint:** A (inspect and report) — extended with the small set of artefacts the brief asks
-for that the repository did not already have.
-**Branch:** `arena/4840d75c-detective-genius`, cut from `main@1a26b3e`.
+**Source brief:** `DETECTIVE_GENIUS_WSL_ONLINE_BACKEND_AGENT_HANDOFF.md` (owner upload).
+**First written:** 2026-12-28 against `main@1a26b3e`.
+**Re-verified:** 2026-12-29 against `main@358b70c` — the "internet multiplayer testing
+milestone" (PR #184 and its predecessors) moved the ground under the first version of this
+file, so it was rewritten rather than patched. What changed on main: three client modes
+instead of a screen catalogue, a public desk (`GET /api/v1/desk`, Quick Match, opt-in
+listing, room passwords), Ktor serving the built web client (`DG_WEB_DIR`), Windows
+launchers (`windows-server/`), a Cloudflare-tunnel test path, and migration `V10`.
 
-The brief assumes an Android-first repository without a server. **That is not this repository.**
-A Ktor + PostgreSQL backend, a LAN host/client, a shared Kotlin engine, migrations, socket
-gateway, projections, rate limits and an audit trail already exist and run in CI. This document
-maps every requirement in the brief to the code and tests that satisfy it, names the places
-where the brief's proposed vocabulary differs from the shipped one (and why the shipped one
-stays), and lists what genuinely had to be built — which was the WSL ergonomics, not the backend.
-
-Nothing here is taken from the README. Each claim cites a file and, where it matters, the test
-that would fail if the claim stopped being true.
+The brief assumes an Android-first repository with no server. **This repository has had a
+Ktor + PostgreSQL backend since Phase 1**, and it now also has the Windows/wrapper path the
+milestone added. This document maps the brief's requirements to the code that satisfies
+them today, names the deliberate differences, and lists what this branch added. Every claim
+points at a file, a test, or a command whose output is recorded in
+[`ONLINE_BACKEND_STATUS.md`](ONLINE_BACKEND_STATUS.md).
 
 ---
 
@@ -21,216 +22,174 @@ that would fail if the claim stopped being true.
 
 | Question | Answer |
 |---|---|
-| Is there a backend to extend? | **Yes** — `backend/` (Ktor, 8 kLOC, 23 test classes) with its own Gradle build. |
-| Does it need a rewrite to meet the brief? | **No.** It already implements transport, auth/session, application commands, an engine adapter, per-recipient projections and persistence behind interfaces. |
-| Should a second `server/` module be created? | **No** — the brief's own constraints 7 and 8 (keep the engine framework-free, do not migrate for style) argue for extending what exists. |
-| What was actually missing? | WSL run scripts, a module README, this audit, a status document. Built in this branch. |
-| Is the project safe to run locally? | **Yes** (§7). |
-| Safe for a closed LAN test? | **Yes with the risks named in §7** — no TLS, firewall must be opened deliberately, UDP beacons do not cross a WSL port proxy. |
-| Safe for public internet exposure? | **No, not as configured.** It has no TLS, no proxy trust until you configure it, and one process by design. |
+| Is there a backend to extend? | **Yes** — `backend/server` (Ktor, ~9 kLOC, 23 test classes, Flyway `V1..V10`). |
+| Does the brief's architecture need building? | **No.** Transport, auth/session, application commands, engine adapter, projections and persistence all exist. |
+| Should a second `server/` module be created? | **No** — the brief's own constraints 7 and 8 argue for extending the shared engine and the existing module. |
+| What did this branch add? | WSL run scripts, a module README, this audit, a status record — the brief's "run it locally" half. |
+| Safe to run locally? | **Yes.** |
+| Safe for a closed LAN test? | **Yes**, with the firewall and no-TLS caveats named in §7. |
+| Safe to expose to the internet? | **Only through the documented tunnel launcher** (`windows-server/start-local-server.bat` + cloudflared, TLS terminated at Cloudflare) — not by opening a port. See §7. |
 
 ---
 
-## 2. Confirmed — repository facts, with evidence
+## 2. What the brief asked for, and where it is now
 
-### 2.1 Layout and build
-
-| Claim | Evidence | Verdict |
-|---|---|---|
-| Shared Kotlin engine, Android-independent | `packages/engine-core/src/commonMain` (rules, state, protocol); `apps/client/src/test/no-rules.test.ts` fails if the client owns a rule | confirmed |
-| LAN host/client | `networking/` — `EmbeddedHttpServer`, `DetectiveHostServer`, `LocalDiscoveryManager`, `NetworkTestSuite` (multi-client, private-chat isolation, discovery) | confirmed |
-| Online backend | `backend/server` as its own Gradle build (`backend/settings.gradle.kts`), Ktor + Exposed + Flyway, no committed wrapper jar | confirmed |
-| Android client unaffected by backend work | `apps/client` (Capacitor shell) and `app/` (V1, frozen) built by `build-apk.sh` / CI job "APK build + reproducibility" | confirmed |
-| Client has no server rules | online client is `apps/client/src/transport/onlineApi.ts` + `hostApi.ts`; both print host numbers | confirmed |
-
-### 2.2 Layers the brief requires, and where they live
+### 2.1 Layering
 
 | Brief layer | Shipped | Evidence |
 |---|---|---|
-| Transport (REST) | Ktor routes | `Routes.kt` (health, meta), `auth/AuthRoutes.kt`, `room/RoomRoutes.kt`, `match/MatchRoutes.kt` |
-| Transport (WebSocket) | one gateway, authenticated frames | `realtime/MatchSocket.kt:371` `webSocket("/api/v1/ws")`; `MatchHub` fan-out |
-| Auth / session | guest accounts, rotating refresh tokens, session list, revocation | `auth/AuthService.kt`, `auth/Tokens.kt`, `AuthHttpTest` |
-| Application commands | intents, validated per phase | `match/MatchService.kt`, `MatchIntentHttpTest` |
-| Engine adapter | one engine instance per match, snapshot restore | `match/EngineMatch.kt`, `resume` path in `MatchService` |
-| Projections | per-recipient build, engine-owned allowlist | `DetectiveGameEngine.createClientView` (engine) + `MatchService.projection` |
-| Persistence behind interfaces | repositories + Flyway migrations | `room/RoomRepository.kt`, `match/MatchRepository.kt`, `db/migration/V1…V9` |
+| Transport, REST | Ktor routes | `Routes.kt`, `auth/AuthRoutes.kt`, `room/RoomRoutes.kt`, `match/MatchRoutes.kt` |
+| Transport, WebSocket | one authenticated gateway, per-seat projections | `realtime/MatchSocket.kt` (`/api/v1/ws`), `realtime/MatchHub.kt` |
+| Auth / session | guest accounts, rotating single-use refresh tokens, session list, revocation, audit | `auth/AuthService.kt`, `AuthHttpTest`, `AuditHttpTest` |
+| Application commands | intents validated per phase | `match/MatchService.kt`, `MatchIntentHttpTest` |
+| Engine adapter | one engine per match, snapshot restore | `match/EngineMatch.kt`, `SnapshotCodec.kt` |
+| Projections | engine-owned allowlist per recipient | `DetectiveGameEngine.createClientView` + `MatchService.projection` |
+| Persistence | repositories + Flyway | `room/`, `match/` repositories, `db/migration/V1..V10` |
 
-### 2.3 REST surface (shipped) versus the brief's proposals
+### 2.2 REST surface today
 
-| Brief | Shipped | Note |
+| Brief proposes | Exists as | Note |
 |---|---|---|
-| `POST /rooms` | `POST /api/v1/rooms` (`RoomRoutes.kt:96`) | plus `GET /api/v1/rooms` (own rooms only) |
-| `POST /rooms/{code}/join` | `POST /api/v1/rooms/{code}/join` | idempotent per `Idempotency-Key` |
-| `POST /rooms/{code}/session/refresh` | `POST /api/v1/auth/refresh` | refresh is an *account* concern, not a room one: one token serves every room the account is in, and a room cannot outlive its owner. Room-scoping it would let a stolen room code refresh credentials. |
-| `GET /rooms/{code}/snapshot` | `GET /api/v1/rooms/{code}/match` (projection) and `GET …/match/snapshot` (resume metadata) | the projection is the caller's own view; no endpoint serves another seat's data |
-| `POST /rooms/{code}/leave` | `POST /api/v1/rooms/{code}/leave` | 204, idempotent |
-| `GET /health/live`, `GET /health/ready` | identical paths (`Routes.kt:28,32`) | live never touches the database; ready reports `"database": "ok"` or 503 |
+| `POST /rooms`, `join`, `leave` | `POST /api/v1/rooms`, `POST /api/v1/rooms/{code}/join`, `…/leave` | plus `close`, bans, member removal |
+| public listing / lobby | `GET /api/v1/desk`, `POST /api/v1/desk/create|join|quick` | added by the milestone: opt-in listing, six-character code in the URL fragment, 8–96-character password stored as a salted PBKDF2 verifier, Quick Match serialised per account in PostgreSQL |
+| `POST /rooms/{code}/session/refresh` | `POST /api/v1/auth/refresh` | refresh is an account concern; room-scoping it would let a stolen room code refresh credentials |
+| `GET /rooms/{code}/snapshot` | `GET /api/v1/rooms/{code}/match` (own projection) and `…/match/snapshot` (resume metadata) | no endpoint serves another seat's data |
+| `GET /health/live`, `/health/ready` | identical paths | live never touches the database; ready reports `"database": "ok"` or 503 |
 | — | `GET /api/v1/meta` | version + capability flags; a flag is true only where the route exists |
-| — | `GET /api/v1/me`, `PATCH /api/v1/me/profile`, `GET /api/v1/me/audit` | own data only |
+| — | `GET /api/v1/me`, `PATCH /api/v1/me/profile`, `GET /api/v1/me/audit` | own data only; `V10` added title + signature style |
 
-No unrestricted `GET /game-state` exists. Every match route resolves the caller's seat and
-projects for it (`MatchRoutes.kt`, `MatchHttpTest` "each player reads their own view").
+The web client is served from the same origin when `DG_WEB_DIR` is set (`Server.kt`), which
+is how the Windows launchers give a phone one origin instead of a CORS allowance.
 
-### 2.4 WebSocket surface
+### 2.3 WebSocket surface
 
-The brief proposes one command type per action (`SUBMIT_QUESTIONS`, `SUBMIT_MYSTERY_GUESS`, …).
-The shipped protocol uses **one authenticated envelope** carrying a typed intent:
+One authenticated envelope carrying a typed intent, shared by the socket and
+`POST /api/v1/rooms/{code}/match/intents`:
 
 ```json
 { "type": "INTENT", "requestId": "…", "intent": { "type": "guess", "challengeType": "Q1_WHO_ANSWERED_MY_QUESTIONS", "suspectId": "…" } }
 ```
 
-| Brief command | Shipped equivalent |
+| Brief command | Shipped |
 |---|---|
-| `AUTH` / `RECONNECT` | `AUTH {accessToken}` → `AUTHENTICATED`; a reconnect is the same account authenticating again and re-subscribing (`ONL-17` tab-scoped session record) |
+| `AUTH` / `RECONNECT` | `AUTH {accessToken}` → `AUTHENTICATED`; a reconnect is the same account authenticating again and re-subscribing |
 | `SUBSCRIBE` | `SUBSCRIBE {roomCode}` → `SUBSCRIBED`, then `STATE` per recipient |
-| `SUBMIT_QUESTIONS` | `INTENT` with `type: "questions"` |
-| `SUBMIT_ANSWERS` | `INTENT` with `type: "answers"` |
-| `SUBMIT_MYSTERY_GUESS` | `INTENT` with `type: "guess"` |
-| `SUBMIT_JOKER_IDENTIFICATION` | `INTENT` with `type: "jokerIdentification"` |
-| `SEND_PUBLIC_CHAT` / `SEND_PRIVATE_CHAT` | `CHAT {text, to?}` — private audiences are table-only, never persisted |
-| `REQUEST_PRIVATE_SNAPSHOT` | `STATE` is pushed per recipient; `GET …/match` fetches it on demand |
+| `SUBMIT_QUESTIONS` / `_ANSWERS` / `_MYSTERY_GUESS` / `_JOKER_IDENTIFICATION` | `INTENT` with `type: "questions" | "answers" | "guess" | "jokerIdentification"` |
+| `SEND_PUBLIC_CHAT` / `_PRIVATE_CHAT` | `CHAT {text, to?}`; private audiences stay in the table transport and are never persisted |
+| `REQUEST_PRIVATE_SNAPSHOT` | `STATE` is pushed per recipient; `GET …/match` on demand |
 | `PING` | `PING` → `PONG` |
 
-Why the shipped shape stays: the intent is the *same* object the HTTP route accepts
-(`POST /api/v1/rooms/{code}/match/intents`), so the socket and REST share one validator, one
-idempotency key and one error taxonomy. One command type per action would double that surface
-and add a second place for phase/authorisation rules to drift. The envelope is documented in
-`docs/online/ONLINE_API.md`.
+The brief's event names (`ROOM_SNAPSHOT`, `PHASE_CHANGED`, `PLAYER_ELIMINATED`, …) are
+carried inside each recipient's `STATE` view plus the frame types `AUTHENTICATED`,
+`SUBSCRIBED`, `STATE`, `PONG`, `ERROR`, `CLOSED`. Nothing private is ever broadcast: the hub
+sends each subscriber its own projection.
 
-Events: the brief's `ROOM_SNAPSHOT`, `PHASE_CHANGED`, `PLAYER_ELIMINATED`, … are carried inside
-the per-recipient `STATE` view and the response frames (`AUTHENTICATED`, `SUBSCRIBED`, `STATE`,
-`PONG`, `ERROR`, `CLOSED`). There is no shared broadcast of private data: `MatchHub` sends each
-subscriber its own projection, which is what the brief actually requires.
+Why one envelope instead of eleven command types: the same intent object drives the REST
+route and the socket, so there is one validator, one idempotency key and one error taxonomy
+instead of two that can disagree about phase or authorisation.
 
-### 2.5 Privacy and projections
+### 2.4 Privacy
 
 | Requirement | Evidence |
 |---|---|
-| Allowlist, not field-stripping in controllers | the projection is built in the engine (`createClientView`), one builder, all fields chosen explicitly |
-| A detective never sees another active player's package, questions, answers or hidden mappings | `MatchHttpTest` "each player reads their own view, and no detective sees the joker's material"; `EngineTestSuite.testDataPrivacySanitization` asserts absence |
-| The Joker gets the complete database through a deliberate projection | `jokerCompleteDatabase` is non-null only for the joker's own view; `testJokerDatabaseCarriesAnswers` |
-| Joker identity never leaks before the end | `jokerReveal` is populated only in `FINISHED`; asserted in the engine suite |
-| Eliminated evidence becomes public at the authoritative event | `publiclyRevealedPackages` is appended inside `eliminateDetectiveAtomically` |
-| Redaction in logs | the server logs intent type, room code and outcome — never question/answer text, tokens, or package contents (`MatchService.answered` logs `solved=…`, not the suspect) |
+| Allowlist projection, not controller filtering | `createClientView` builds every field explicitly |
+| No other active detective's package, questions, answers or mappings | `MatchHttpTest` "each player reads their own view…", `EngineTestSuite.testDataPrivacySanitization` (asserts absence) |
+| Joker's complete database only through the Joker projection | `jokerCompleteDatabase` non-null only for the Joker's own view |
+| Joker identity hidden until the end | `jokerReveal` populated only in `FINISHED` |
+| Eliminated evidence public exactly at the elimination event | `eliminateDetectiveAtomically` appends the revealed package |
+| Logs redacted | intent type, room code, outcome — never question/answer text, tokens or packages |
 
-### 2.6 Persistence
+### 2.5 Persistence
 
-Flyway migrations `V1..V9`: accounts/profiles, sessions/audit, rooms/members, matches,
-match_snapshots, room_bans, audit index, visibility narrowing, durable join throttle.
+Flyway `V1..V10`: accounts/profiles (incl. title + signature style), sessions/audit,
+rooms/members, matches, snapshots, bans, visibility narrowing, durable join throttle, desk
+listing + password verifier. The brief lists per-entity tables (`questions`, `guesses`,
+`eliminations`, `chat_messages`); the engine is the single authority and its state is
+persisted as one versioned snapshot per accepted intent (newest 32 kept), so a restore can
+never reproduce a half-applied rule. Chat is table talk and is written nowhere.
 
-The brief lists `questions`, `answers`, `evidence_packages`, `guesses`, `eliminations`,
-`chat_messages` as tables. **They are deliberately not tables.** The engine owns the rules and
-the whole authoritative state, and it is persisted as one versioned snapshot per accepted intent
-(`match_snapshots`, newest 32 kept) so a restore cannot reproduce a half-applied rule. Splitting
-it into per-entity tables would create a second authority for questions, guesses and eliminations
-— exactly the duplication constraint 3 forbids — and would have to be re-validated against the
-engine on every read. Chat is table talk by design and is written nowhere (`ONL-14`).
+### 2.6 Game integrity — where each rule is proven
 
-UUIDs are used internally; room codes are short, human, rate-limited (durable, keyed by address,
-never by code) and are **not** an authorisation credential — every command requires a session and
-membership.
+`EngineTestSuite` (all counts in `ONLINE_BACKEND_STATUS.md`): even 4–20, exactly one Joker,
+three rounds with cumulative 2/3/4, server-clock round timeouts, immediate win on 4/4, Joker
+immunity and victory conditions, the current guess economy (`ceil(N/4)+1` tolerated, flat +1
+envelope), duplicate-command idempotency (`MatchIntentHttpTest`, `HostHttpApiTestSuite`), no
+guesses after elimination or game end, no mutation from an unauthorised seat
+(`RoomModerationTest`, `MatchHttpTest`), public reveal only at elimination, disconnect and
+reconnect (`MatchSocketTest`, `online-resume.test.ts`, snapshot restore tests), secure
+assignment randomness (9,000-case invariant simulation).
 
-### 2.7 Game integrity — where each rule is proven
+### 2.7 Security gates
 
-| Rule | Proof |
-|---|---|
-| Even count, 4–20 | `ValidationRules.canStartGame`, `EngineTestSuite` + `testV2Proportional…` table walk |
-| Exactly one Joker | `assignJoker` / `startGame`, asserted across the simulation suite |
-| Three rounds, cumulative 2/3/4 | `RoundState`, `testCompleteGameFlowAndRules` |
-| Round clock from the server's clock | `realtime/RoundClock.kt`, `ResumeClock`, `testStaleRoundTimeoutRejectionAndMonotonicClock` |
-| Immediate win on 4/4 | `checkEarlyRoundAdvancement`, `testWinnerDeterminationAndImmediateVictory` |
-| Joker immunity | `testJokerVictoryByEliminationTarget`, runtime rejection of joker guesses |
-| Wrong-guess allowance (current rule) | `docs/gameplay/CANONICAL_RULES.md` §3; `testV2ProportionalWrongGuessAllowanceAcrossAllPlayerCounts`, `testGuessEconomy*` |
-| Joker-ID reward/penalties | `testGuessEconomyFlatJokerRewardAcrossAllPlayerCounts`, ORD-01/ORD-11 |
-| No duplicate application of a retried command | `Idempotency-Key` on intents (`MatchIntentHttpTest`, LAN: `HostHttpApiTestSuite.testRetriedIntentIsAppliedOnce`) |
-| No guesses after elimination or game end | engine rejects (`PlayerEliminated`, phase check); `testGuessEconomyRejectionsCostNothing` |
-| No mutation from an unauthorised player | every intent resolves the caller's seat; `RoomModerationTest`, `MatchHttpTest` "only the host may start" |
-| Public reveal only at elimination | `eliminateDetectiveAtomically` |
-| Disconnect/reconnect | `MatchSocketTest` (socket lifecycle), `online-resume.test.ts`, `testSnapshotAndRestore*` |
-| Secure randomness where required | `AssignmentSolver` + engine `random`; assignment invariant simulation (9,000 cases) |
-
-### 2.8 Security gates
-
-| Gate | Status | Evidence |
-|---|---|---|
-| Auth required for room actions | yes | `requireSession` on every route; `AuthHttpTest` |
-| Membership checked per command | yes | `MatchService`/`RoomService` resolve the seat first |
-| Room-code brute force | durable, escalating, keyed by address | `room/JoinThrottle.kt`, `RoomJoinThrottleTest` |
-| Bounded inputs | per-field limits in `ProfileRules` / `ValidationRules`; request body cap | `AppConfigTest`, `MatchIntentHttpTest` |
-| WebSocket frame cap + rate limit | 64 KB max frame (`RealtimeModel.kt:130`), per-account budgets | `MatchSocketTest`, `RateLimiterTest` |
-| CORS deliberate | `CORS_ALLOWED_ORIGINS`, https required in production | `Server.kt:183`, `ProxyTrustTest` |
-| No committed credentials | `deploy/.env.example` names only; `scripts/check-secrets.sh` + gitleaks in CI | CI jobs "Secret scan", "Gitleaks" |
-| Parameterised SQL | Exposed DSL | repositories |
-| Secrets from the environment | `AppConfig` refuses to start in production without them | `AppConfigTest` |
-| Errors reveal nothing | typed failure codes, no internal text | `Errors.kt`, `ApiHttp.kt` |
-| Reconnect tokens cannot cross rooms | a token authenticates an account, and membership is re-resolved per room | `MatchService` |
-| Health reveals nothing | `/health/*` returns status + `"database"` only | `ServerHttpTest` |
-| Redacted logs | see §2.5 | `MatchService` |
+Auth on every room action; membership resolved per command; durable escalating room-code
+throttle keyed by address (`room/JoinThrottle.kt`); bounded names/questions/answers/chat and a
+64 KB socket frame cap (`RealtimeModel.kt`); per-account rate budgets; deliberate CORS
+(`CORS_ALLOWED_ORIGINS`, https in production); no committed credentials
+(`deploy/.env.example` names only, `scripts/check-secrets.sh`, gitleaks in CI); parameterised
+SQL through Exposed; production refuses to start without its secrets (`AppConfig`); typed
+error codes that reveal no state; `/health/*` reveals no host, DSN or player.
 
 ---
 
-## 3. Inferred (source supports it, no direct test)
+## 3. What this branch added
 
-- The RoundClock's behaviour across a **WSL2 suspend/resume** of the whole VM (the repo tests a
-  server restart, not a laptop sleeping). Practical effect: a sleeping host pauses the wall clock
-  the engine uses, so a round that "should" have expired during the nap expires on wake with the
-  documented two-minute grace. Not separately tested.
-- `TRUSTED_PROXIES` handling for a Windows `netsh portproxy` hop — the proxy trust logic is tested
-  (`ProxyTrustTest`), the specific WSL→Windows hop is not, and it does not need to be: from the
-  server's point of view it is another loopback peer.
-
-## 4. Blockers
-
-None for local or closed-LAN use. For public exposure the blockers are by design and are already
-written down in `docs/online/DEPLOY.md`: no TLS, single process (in-memory hub and clocks), in-process
-rate limits that a second replica would double.
-
-## 5. What this branch adds
-
-| Artefact | Why the brief asks for it |
+| Artefact | Why |
 |---|---|
-| `scripts/wsl-dev-up.sh` | start database + server on WSL, print the health URL **and** the LAN address for a phone |
-| `scripts/wsl-dev-down.sh` | stop both, keep the data volume |
-| `scripts/wsl-health.sh` | live/ready/meta in one answer, with the LAN address and the Windows portproxy reminder |
-| `scripts/wsl-test.sh` | the brief's cheapest-first ladder as one command, stopping at the first failure |
+| `scripts/wsl-dev-up.sh` | database → server → health → addresses, with the Windows `netsh` portproxy and firewall commands filled in |
+| `scripts/wsl-dev-down.sh` | stops gradle and the JVM it forks; keeps the data volume |
+| `scripts/wsl-health.sh` | live / ready / meta in one answer, and which of the three is broken |
+| `scripts/wsl-test.sh` | the brief's ladder (rules → JavaScript → gates → backend), stopping at the first failure, backend on a scratch database |
 | `backend/README.md` | the brief's `server/README.md`, next to the module that exists |
-| `docs/ONLINE_BACKEND_STATUS.md` | the brief's required status record: implemented, tested, remaining |
+| `docs/ONLINE_BACKEND_STATUS.md` | implemented / tested-with-command / remaining |
 | this file | Checkpoint A |
 
-Mapped rather than created: `docker-compose.dev.yml` → `deploy/compose.yaml` (PostgreSQL on
-127.0.0.1, pinned image, no password in the file); `server/.env.example` → `deploy/.env.example`.
+Mapped rather than duplicated: `docker-compose.dev.yml` → `deploy/compose.yaml` (PostgreSQL
+on `127.0.0.1:5432`, pinned image, no password in the file); `server/.env.example` →
+`deploy/.env.example`. The Windows path already exists as `windows-server/` and is documented
+in [`online/PC_INTERNET.md`](online/PC_INTERNET.md); the WSL path is the same server with the
+scripts above.
 
-## 6. File-by-file implementation map
+## 4. Deliberate differences from the brief
+
+The 2.2/2.3 tables are the difference list: account-level refresh instead of room-scoped,
+one intent envelope instead of per-command frames, one snapshot instead of per-entity tables,
+and `deploy/` instead of a second compose file. Each has a reason above; none is silent, and
+none of them weakens a requirement the brief states.
+
+## 5. Remaining
+
+TLS terminated inside the process (the supported paths terminate it at Cloudflare or a proxy),
+more than one replica (the hub and round clock are in memory), match history
+(`meta.features.matchHistory` is `false` on purpose), spectators, and the gameplay upgrade's
+§2/§3 (handwriting clues, evidence escrow) which wait on owner decisions ORD-08/ORD-09.
+
+## 6. File map
 
 ```
 backend/server/src/main/kotlin/com/detectivegenius/backend/
-  Main.kt            process entry; frame cap (64 KB); config → engine-independent wiring
-  Server.kt          Ktor install order; CORS; socket; graceful shutdown
-  Routes.kt          /health/live, /health/ready, /api/v1/meta (capabilities)
-  AppConfig.kt       every knob, validated; production refuses to start without secrets
-  Database.kt        Hikari + Flyway; migrations on start (toggle)
-  Housekeeping.kt    restores running matches, expires rooms, retention
-  auth/              guest accounts, refresh rotation, audit, profile rules, rate limits
-  room/              create/join/leave/close/ban, durable code throttle, membership
-  match/             intents, projections, snapshots (codec), resume clock, upkeep
-  realtime/          socket frames, hub fan-out, round clock, budgets
-scripts/
-  run-local-server.sh   development defaults → gradle :server:run
-  wsl-dev-up.sh / down / health / test   ← new in this branch
-deploy/
-  compose.yaml       PostgreSQL 17.2 on 127.0.0.1, named volume, healthcheck
-  .env.example       names only
-docs/online/
-  ONLINE_API.md, ONLINE_ARCHITECTURE.md, RUN_LOCAL.md, DEPLOY.md, SECURITY.md
+  Main.kt / Server.kt / Routes.kt / AppConfig.kt / Database.kt / Housekeeping.kt
+  auth/     guest accounts, refresh rotation, sessions, audit, profile, rate limits
+  room/     desk (listing, quick match, passwords), create/join/leave/close/ban, throttle
+  match/    intents, projections, snapshots, resume clock, upkeep
+  realtime/ socket frames, hub fan-out, round clock, budgets
+backend/server/src/main/resources/db/migration/    V1..V10
+windows-server/   Windows launchers (native LAN mode + Docker/Cloudflare internet mode)
+scripts/          run-local-server.sh, wsl-dev-up.sh, wsl-dev-down.sh, wsl-health.sh, wsl-test.sh
+deploy/           compose.yaml (PostgreSQL, loopback), .env.example
+docs/online/      ONLINE_API.md, ONLINE_ARCHITECTURE.md, RUN_LOCAL.md, RUNBOOK_WSL2.md,
+                  DEPLOY.md, PC_INTERNET.md, SECURITY.md, DATABASE.md
 ```
 
-## 7. The three claims, kept separate
+## 7. Safety, kept as three claims
 
-1. **Safe to run locally** — yes. Loopback only, no TLS needed, secrets in an untracked env file.
-2. **Safe for a closed LAN test** — yes, accepting: guest tokens cross the Wi-Fi in clear text,
-   the firewall must be opened for the server port (and the dev client's port), and UDP beacons do
-   not cross a WSL port proxy (the online path is HTTPS/WSS, so this only affects the *offline*
-   discovery path, which keeps working on a plain LAN/hotspot).
-3. **Safe for public internet exposure** — no. Needs TLS termination, `TRUSTED_PROXIES`
-   configured, a single replica or a shared hub, and rotated secrets. `docs/online/DEPLOY.md`.
+1. **Local** — yes. Loopback, no TLS needed, secrets in untracked `deploy/.env`.
+2. **Closed LAN test** — yes, accepting: guest tokens cross the Wi-Fi in clear text, the
+   firewall must be opened deliberately, and a browser client on another port needs its
+   origin in `CORS_ALLOWED_ORIGINS` (or serve the built client from the server's own origin).
+   UDP discovery beacons do not cross a WSL port proxy; that only affects the *offline* LAN
+   game, which keeps working on a plain hotspot.
+3. **Internet** — only through the documented test path: `windows-server/start-local-server.bat`
+   with Docker + cloudflared, TLS terminated at Cloudflare, the database published on
+   `127.0.0.1` only, and the invitation carrying a code in the fragment rather than a secret.
+   Opening a port on your own machine is **not** that path, and `docs/online/DEPLOY.md` is the
+   list of what a real deployment changes.

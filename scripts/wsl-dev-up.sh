@@ -208,8 +208,11 @@ lan_ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
         say "  plain hotspot."
     fi
     say ""
-    say "web client is a second terminal:  cd apps/client && npm run dev"
-    say "stop everything:                  scripts/wsl-dev-down.sh"
+    say "web client, either of these:"
+    say "  dev server (hot reload)   cd apps/client && npm run dev   # then open :5173"
+    say "  one origin, no CORS       npm run build in apps/client, restart with:"
+    say "                              DG_WEB_DIR=\$PWD/apps/client/dist scripts/wsl-dev-up.sh"
+    say "stop everything:            scripts/wsl-dev-down.sh"
 } | tee "$run_dir/addresses"
 
 say ""
