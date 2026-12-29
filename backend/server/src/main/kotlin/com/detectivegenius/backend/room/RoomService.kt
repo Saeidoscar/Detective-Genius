@@ -61,7 +61,22 @@ class RoomService(
      * and a table does not.
      */
     private val throttle: JoinThrottle = JoinThrottle(),
+    private val trackLobby: Boolean = false,
 ) {
+    // The waiting room uses authenticated reads. After start only the socket counts.
+    private val lastPoll = LinkedHashMap<Pair<UUID, UUID>, Instant>()
+
+    private fun markPresent(room: UUID, player: UUID, now: Instant) = synchronized(lastPoll) {
+        val key = room to player
+        lastPoll.remove(key)
+        lastPoll[key] = now
+        while (lastPoll.size > 4096) lastPoll.remove(lastPoll.keys.first())
+    }
+
+    private fun recentlySeen(room: UUID, player: UUID): Boolean = synchronized(lastPoll) {
+        lastPoll[room to player]?.isAfter(clock.instant().minusSeconds(8)) == true
+    }
+
 
     suspend fun create(
         caller: AuthenticatedSession,
@@ -228,6 +243,7 @@ class RoomService(
             val room = repository.findRoomByCode(connection, code) ?: throw RoomFailure.notFound()
             val member = repository.findMember(connection, room.id, caller.account.id)
             if (member == null || !member.present) throw RoomFailure.notFound()
+            if (trackLobby && room.status == RoomStatus.WAITING) markPresent(room.id, member.accountId, now)
             viewOf(connection, room)
         }
     }
@@ -519,7 +535,7 @@ class RoomService(
         val matchId = room.currentMatchId
         val members = repository.membersOf(connection, room.id).map { member ->
             if (matchId == null) {
-                member
+                if (trackLobby) member.copy(isConnected = recentlySeen(room.id, member.accountId)) else member
             } else {
                 member.copy(isConnected = presence?.isConnected(matchId, member.accountId) == true)
             }

@@ -214,6 +214,13 @@ export const useOnline = create<OnlineState>()((set, get) => {
       if (pending || get().busy || handle !== pollHandle) return
       pending = true
       try {
+        if (credentials.accessExpiresAt - REFRESH_SLACK_MS <= Date.now()) {
+          const next = await refreshSession(address, credentials)
+          if (handle !== pollHandle) return
+          credentials = next
+          remember(next, code)
+          set({ credentials: next })
+        }
         const room = await readRoomRequest(address, credentials, code)
         if (handle !== pollHandle || get().busy) return
         if (missed > 0) {

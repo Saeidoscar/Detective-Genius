@@ -31,8 +31,10 @@ try {
   const { code } = await api.createRoom(base, seats[0])
   for (const seat of seats.slice(1)) await api.joinRoom(base, seat, code)
   for (const seat of seats) await api.setReady(base, seat, code, true)
+  for (const seat of seats.slice(1)) await api.readRoom(base, seat, code)
   const room = await api.readRoom(base, seats[0], code)
   assert.equal(room.members.filter(x => x.ready).length, 4)
+  assert.equal(room.members.filter(x => x.isConnected).length, 4)
   assert.ok(seats.every(s => room.members.some(m => m.nickname === s.nickname)))
   await api.startMatch(base, seats[0], code)
   for (const [i, credentials] of seats.entries()) {

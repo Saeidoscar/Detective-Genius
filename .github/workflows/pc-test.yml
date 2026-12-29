@@ -89,8 +89,8 @@ jobs:
                 $auth = @{Authorization = "Bearer $($guest.accessToken)"}
                 $room = Invoke-RestMethod "$base/rooms" -Headers $auth -Method Post -ContentType application/json -Body '{}'
               } else {
-                $restored = Invoke-RestMethod "$base/rooms/$($room.room.code)" -Headers $auth
-                if (!$restored.room.code -or $restored.room.code -ne $room.room.code) { throw 'room recovery failed' }
+                $restored = Invoke-RestMethod "$base/rooms/$($room.code)" -Headers $auth
+                if (!$restored.code -or $restored.code -ne $room.code) { throw 'room recovery failed' }
               }
               .\STOP_SERVER.bat
               if ($LASTEXITCODE) { throw 'stop failed' }

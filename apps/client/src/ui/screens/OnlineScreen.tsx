@@ -90,9 +90,7 @@ export function OnlineScreen() {
                   {member.ready ? t('online_ready') : t('online_not_ready')}
                 </span>
                 {/*
-                 * Presence, as the server sees it: false before a match exists, because a poll is
-                 * not a connection. Rendered as text rather than a dot so a screen reader gets the
-                 * same information a sighted player does.
+                 * Authenticated lobby polls establish presence until the match socket takes over.
                  */}
                 <span className="dg-muted" data-testid={`online-presence-${member.accountId}`}>
                   {member.isConnected ? t('online_connected') : t('online_offline')}

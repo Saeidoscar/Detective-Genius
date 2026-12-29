@@ -18,7 +18,7 @@
 
 ## Architecture and limits
 
-The Capacitor client uses the existing HTTP room API and authenticated WebSocket. The lobby polls, then each member subscribes to its own projection. The Kotlin engine decides assignments, guesses, round timing, elimination and winners. PostgreSQL holds server snapshots and sessions. The local stop file requests normal JVM shutdown before PostgreSQL stops. There is no remote shutdown route. One launcher per Windows account.
+The Capacitor client uses the existing HTTP room API and authenticated WebSocket. An authenticated lobby poll marks that seat connected for eight seconds. The lobby polls, then each member subscribes to its own projection. The Kotlin engine decides assignments, guesses, round timing, elimination and winners. PostgreSQL holds server snapshots and sessions. The local stop file requests normal JVM shutdown before PostgreSQL stops. There is no remote shutdown route. One launcher per Windows account.
 
 LAN HTTP/WS does not encrypt bearer tokens, chat or evidence in transit. Use only a trusted, isolated network. For remote use require a separately administered HTTPS/WSS endpoint. Directed chats are rejected on this public-chat transport. A second subscription replaces the older one for the same seat. No automatic discovery, public hosting, phone-hosted V2 service, payments or durable Android account recovery is added.
 

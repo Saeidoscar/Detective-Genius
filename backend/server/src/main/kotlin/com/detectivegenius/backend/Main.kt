@@ -93,6 +93,7 @@ fun main() {
                 policy = config.rooms,
                 limiter = limiter,
                 presence = hub,
+                trackLobby = true,
             ),
             auth = requireNotNull(authSurface).service,
         )

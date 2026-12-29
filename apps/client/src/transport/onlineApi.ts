@@ -155,8 +155,8 @@ function parseMember(raw: unknown): OnlineMember | null {
 function parseRoom(raw: unknown): OnlineRoom | null {
   const root = asRecord(raw)
   if (!root) return null
-  const room = asRecord(root.room)
-  if (!room) return null
+  // Ktor RoomDto is flat. Older fixtures and adapters wrap the room metadata.
+  const room = asRecord(root.room) ?? root
   const code = str(room.code)
   if (code === null) return null
   const members = Array.isArray(root.members) ? root.members : []
