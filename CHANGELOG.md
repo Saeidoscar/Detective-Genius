@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-29 — Internet multiplayer testing milestone
+
+Added public lobby discovery, Quick Match, private rooms, invitation links, Windows launchers, Cloudflare Tunnel test support, same-origin web packaging, and bilingual browser verification. See [RELEASE_NOTES.md](RELEASE_NOTES.md) and [docs/online/PC_INTERNET.md](docs/online/PC_INTERNET.md).
+
+
 All notable changes to Detective Genius are documented here. This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for app releases.
 
 ## [Unreleased]

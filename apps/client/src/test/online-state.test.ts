@@ -35,6 +35,10 @@ vi.mock('../transport/onlineApi', async () => {
     removeMember: (...args: unknown[]) => removeMember(...args),
     startMatch: (...args: unknown[]) => startMatch(...args),
     OnlineTransport: class {
+      subscribeStatus = vi.fn()
+      subscribeHost(events: { onView: (view: { playerId: string; phase: string }) => void }) {
+        void Promise.resolve().then(() => events.onView({ playerId: 'account-1', phase: 'QUESTION_CREATION' }))
+      }
       connect = connect
       close = close
     },

@@ -29,9 +29,12 @@
      where a Nastaliq face has no glyphs to offer. */
   --dg-font-letter: 'Gulzar', 'Lalezar', 'Vazirmatn Variable', serif;
 
-  --dg-radius: 14px;
-  --dg-radius-lg: 18px;
+  --dg-radius: 9px;
+  --dg-radius-lg: 13px;
   --dg-radius-arch: 26px 26px 14px 14px;
+  --dg-press: 120ms;
+  --dg-enter: 250ms;
+  --dg-open: 480ms;
   --dg-space-1: 4px;
   --dg-space-2: 8px;
   --dg-space-3: 16px;
@@ -45,14 +48,14 @@
 
 :root,
 [data-dg-theme='dark'] {
-  --dg-ink: #080f26;
-  --dg-ink-raised: #0d1834;
-  --dg-ink-panel: #122040;
-  --dg-ink-line: #2a3f6f;
+  --dg-ink: #090f14;
+  --dg-ink-raised: #111c23;
+  --dg-ink-panel: #17252c;
+  --dg-ink-line: #33434a;
   --dg-ink-veil: rgba(8, 15, 38, 0.82);
 
-  --dg-gold: #d8a943;
-  --dg-gold-bright: #f5d383;
+  --dg-gold: #d4ac66;
+  --dg-gold-bright: #f4d396;
   --dg-gold-deep: #8f6a22;
 
   --dg-lapis: #2f63b8;
@@ -69,25 +72,17 @@
   --dg-crimson: #cc4657;
   --dg-emerald: #3fa47c;
   --dg-amber: #d99a3c;
-  --dg-danger: #c33b46;
+  --dg-danger: #ff8490;
 
   --dg-text: #f4ead1;
-  --dg-text-muted: #b3a685;
+  --dg-text-muted: #c1bba9;
   --dg-text-on-gold: #14100a;
 
   --dg-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
   --dg-shadow-md: 0 12px 28px rgba(0, 0, 0, 0.5);
   --dg-shadow-lg: 0 24px 48px rgba(0, 0, 0, 0.55);
 
-  /* The tile behind everything: a lapis field, a lamp overhead, brass at the
-     foot, and one repeating lozenge weave at 45°. */
-  --dg-body-backdrop:
-    radial-gradient(120% 62% at 50% -14%, rgba(216, 169, 67, 0.2), transparent 60%),
-    radial-gradient(70% 46% at 106% 104%, rgba(176, 37, 64, 0.24), transparent 62%),
-    radial-gradient(60% 40% at -6% 88%, rgba(60, 189, 178, 0.14), transparent 60%),
-    repeating-linear-gradient(45deg, rgba(245, 211, 131, 0.045) 0 2px, transparent 2px 14px),
-    repeating-linear-gradient(-45deg, rgba(47, 99, 184, 0.1) 0 2px, transparent 2px 14px),
-    var(--dg-ink);
+  --dg-body-backdrop: radial-gradient(ellipse at 18% 0%, #233638, transparent 62%), var(--dg-ink);
 
   --dg-paper: linear-gradient(180deg, #f7ecd2 0%, #efdfbe 62%, #e7d3ab 100%);
   --dg-paper-ink: #241a0d;

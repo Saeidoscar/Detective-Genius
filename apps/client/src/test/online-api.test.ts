@@ -651,6 +651,9 @@ describe('OnlineTransport behaviour a happy path never reaches', () => {
     const { impl, calls } = fakeFetch([])
     const { transport, sockets } = await authenticated(impl)
 
+    await expect(transport.sendIntent({ type: 'chat', text: 'secret', to: 'p2' }))
+      .rejects.toMatchObject({ code: 'PRIVATE_UNAVAILABLE' })
+    expect(JSON.stringify(sockets[0])).not.toContain('secret')
     await transport.sendIntent({ type: 'chat', text: 'the lamp was lit twice' })
     await transport.sendIntent({ type: 'heartbeat' })
     await expect(transport.sendIntent({ type: 'start' })).rejects.toMatchObject({ code: 'NOT_A_MATCH_INTENT' })

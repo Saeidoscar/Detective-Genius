@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSession } from './state/session'
 import { ConnectionBanner } from './ui/components/ConnectionBanner'
@@ -48,6 +48,9 @@ const OnlineScreen = lazy(loadOnline)
 
 export function App() {
   const screen = useSession((s) => s.screen)
+  useEffect(() => {
+    if (screen === 'home' && /^#room=[A-Z0-9]{6}$/.test(location.hash)) useSession.getState().goOnline()
+  }, [screen])
   const local = useSession((s) => s.local)
   /**
    * A pass-the-phone hand-over replaces the screen instead of covering it: the

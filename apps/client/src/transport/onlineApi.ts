@@ -155,8 +155,8 @@ function parseMember(raw: unknown): OnlineMember | null {
 function parseRoom(raw: unknown): OnlineRoom | null {
   const root = asRecord(raw)
   if (!root) return null
-  const room = asRecord(root.room)
-  if (!room) return null
+  // Ktor RoomDto is flat. Older fixtures and adapters wrap the room metadata.
+  const room = asRecord(root.room) ?? root
   const code = str(room.code)
   if (code === null) return null
   const members = Array.isArray(root.members) ? root.members : []
@@ -199,16 +199,22 @@ async function onlineRequest(
   const init: RequestInit = { method, headers }
   if (options.body !== undefined) init.body = JSON.stringify(options.body)
 
+  const controller = new AbortController()
+  init.signal = controller.signal
+  init.redirect = 'error'
+  const deadline = setTimeout(() => controller.abort(), 15000)
   let response: Response
+  let text: string
   try {
     response = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}${path}`, init)
+    text = await response.text()
   } catch {
     // The browser could not reach the server at all: a refusal with its own code so the
     // screens can say "cannot reach the server" instead of showing a raw TypeError.
     throw new OnlineRefusal('UNREACHABLE', 'the server could not be reached', 0)
+  } finally {
+    clearTimeout(deadline)
   }
-
-  const text = await response.text()
   let body: unknown = null
   if (text !== '') {
     try {
@@ -267,9 +273,15 @@ export async function signInGuest(
   if (!body || accountId === null || accessToken === null || refreshToken === null) {
     throw new OnlineRefusal('BAD_RESPONSE', 'the server did not issue a session', answer.status)
   }
+  const nickname = options.nickname?.trim()
+  if (nickname && nickname !== profile?.nickname) {
+    expectOk(await onlineRequest(baseUrl, 'PATCH', '/api/v1/me/profile', {
+      ...options, token: accessToken, body: { nickname },
+    }))
+  }
   return {
     accountId,
-    nickname: options.nickname?.trim() || (profile ? str(profile.nickname) ?? 'Detective' : 'Detective'),
+    nickname: nickname || (profile ? str(profile.nickname) ?? 'Detective' : 'Detective'),
     accessToken,
     refreshToken,
     accessExpiresAt: expiresAt ?? (options.now?.() ?? Date.now()) + 15 * 60 * 1000,
@@ -513,12 +525,14 @@ export class OnlineTransport implements MatchTransport, HostLink {
   private hostListeners: HostTransportEvents | null = null
   private socket: SocketLike | null = null
   private closed = false
+  private refreshing: Promise<void> | null = null
   /** Set while a reconnect is pending, so `close()` can cancel it. */
   private reconnectHandle: unknown = null
   private pingHandle: unknown = null
   private failures = 0
   private status: ConnectionState = 'connected'
   private credentials: OnlineCredentials
+  private version = -1
   private lastView: HostView | null = null
   private readonly socketFactory: (url: string) => SocketLike
   private readonly setTimeoutImpl: (handler: () => void, ms: number) => unknown
@@ -582,8 +596,13 @@ export class OnlineTransport implements MatchTransport, HostLink {
   }
 
   /** Sends one intent, resolving with the projection it produced. Throws `OnlineRefusal`. */
-  async sendIntent(intent: HostIntent): Promise<HostView | null> {
+  async sendIntent(intent: HostIntent, retry = true): Promise<HostView | null> {
+    if (this.closed) throw new OnlineRefusal('CLOSED', 'This connection has ended.', 0)
     if (intent.type === 'chat') {
+      if (intent.to !== undefined) {
+        throw new OnlineRefusal('PRIVATE_UNAVAILABLE', 'Private chat is unavailable on this server.', 0)
+      }
+      if (!this.socket) throw new OnlineRefusal('OFFLINE', 'Reconnect before chatting.', 0)
       this.sendFrame({ type: 'CHAT', text: intent.text })
       return this.lastView
     }
@@ -600,19 +619,23 @@ export class OnlineTransport implements MatchTransport, HostLink {
     const body = toServerIntent(intent)
     if (body === null) throw new OnlineRefusal('NOT_A_MATCH_INTENT', intent.type, 0)
 
+    // Tie a guess to the board that was visible when the player tapped.
+    if (this.version >= 0 && (intent.type === 'guess' || intent.type === 'accuseJoker')) {
+      body.expectedVersion = this.version
+    }
     const answer = await onlineRequest(
       this.baseUrl,
       'POST',
       `/api/v1/rooms/${encodeURIComponent(this.options.code)}/match/intents`,
       { body, token: this.credentials.accessToken, ...this.requestOptions() },
     )
-    if (answer.status === 401) {
+    if (answer.status === 401 && retry) {
       await this.refreshCredentials()
-      return this.sendIntent(intent)
+      return this.sendIntent(intent, false)
     }
     const raw = asRecord(expectOk(answer))
     const view = raw ? parseHostView(raw.view) : null
-    if (view !== null) this.publish(view)
+    if (view !== null) this.publish(view, num(raw?.stateVersion))
     return view
   }
 
@@ -660,6 +683,7 @@ export class OnlineTransport implements MatchTransport, HostLink {
         this.sendFrame({ type: 'AUTH', accessToken: this.credentials.accessToken })
       }
       socket.onmessage = (event) => {
+        if (this.closed || socket !== this.socket) return
         const frame = this.parseFrame(event.data)
         if (frame === null) return
         const type = str(frame.type)
@@ -686,6 +710,7 @@ export class OnlineTransport implements MatchTransport, HostLink {
           settled = true
           reject(new OnlineRefusal('UNREACHABLE', 'the socket closed before authenticating', 0))
         }
+        if (this.socket !== socket) return
         this.socket = null
         if (this.closed) return
         this.onDrop()
@@ -706,7 +731,7 @@ export class OnlineTransport implements MatchTransport, HostLink {
     switch (type) {
       case 'STATE': {
         const view = parseHostView(frame.view)
-        if (view !== null) this.publish(view)
+        if (view !== null) this.publish(view, num(frame.stateVersion))
         return
       }
       case 'CHAT': {
@@ -771,9 +796,8 @@ export class OnlineTransport implements MatchTransport, HostLink {
   private onDrop(): void {
     this.stopPing()
     this.bumpFailures(false)
-    if (this.status !== 'offline' || this.failures < ONLINE_OFFLINE_AFTER_FAILURES) {
-      this.scheduleReconnect()
-    }
+    // Offline describes the banner. Wi-Fi can return after a long interruption.
+    this.scheduleReconnect()
   }
 
   private scheduleReconnect(): void {
@@ -793,12 +817,19 @@ export class OnlineTransport implements MatchTransport, HostLink {
     if (Date.now() > this.credentials.accessExpiresAt - 30_000) {
       await this.refreshCredentials()
     }
-    await this.openSocket()
+    if (!this.closed && this.socket === null) await this.openSocket()
   }
 
-  private async refreshCredentials(): Promise<void> {
-    this.credentials = await refreshSession(this.baseUrl, this.credentials, this.requestOptions())
-    this.options.onCredentials?.(this.credentials)
+  private refreshCredentials(): Promise<void> {
+    // A reconnect and an intent must never spend the same rotating token twice.
+    this.refreshing ??= refreshSession(this.baseUrl, this.credentials, this.requestOptions())
+      .then((credentials) => {
+        if (this.closed) return
+        this.credentials = credentials
+        this.options.onCredentials?.(credentials)
+      })
+      .finally(() => { this.refreshing = null })
+    return this.refreshing
   }
 
   private sendFrame(frame: Record<string, unknown>): void {
@@ -845,7 +876,9 @@ export class OnlineTransport implements MatchTransport, HostLink {
     this.statusListeners.forEach((listener) => listener(status))
   }
 
-  private publish(view: HostView): void {
+  private publish(view: HostView, version: number | null): void {
+    if (this.closed || (version !== null && version < this.version)) return
+    if (version !== null) this.version = version
     this.lastView = view
     this.playerId = view.playerId
     this.bumpFailures(true)
@@ -858,4 +891,42 @@ export class OnlineTransport implements MatchTransport, HostLink {
 /** The version this client understands. A server that speaks another one is a clean refusal. */
 export function supportsProtocol(serverVersions: readonly number[]): boolean {
   return serverVersions.includes(ONLINE_PROTOCOL)
+}
+
+export async function leaveRoom(base: string, credentials: OnlineCredentials, code: string): Promise<void> {
+  expectOk(await onlineRequest(base, 'POST', '/api/v1/rooms/' + encodeURIComponent(code) + '/leave', {
+    token: credentials.accessToken,
+  }))
+}
+
+export interface Listing {
+  code: string
+  name: string
+  count: number
+  capacity: number
+  language: string
+  locked: boolean
+}
+export interface Desk {
+  action: 'quick' | 'join' | 'create'
+  name?: string
+  language?: string
+  listed?: boolean
+  password?: string
+  capacity?: number
+  code?: string
+}
+export async function browse(base: string): Promise<Listing[]> {
+  const data = expectOk(await onlineRequest(base, 'GET', '/api/v1/desk', {}))
+  if (!Array.isArray(data)) throw new Error('Invalid directory')
+  return data.filter(r => r && typeof r.name === 'string' && typeof r.code === 'string'
+    && typeof r.count === 'number' && typeof r.capacity === 'number')
+}
+export async function deskRequest(base: string, session: OnlineCredentials, request: Desk): Promise<OnlineRoom | null> {
+  const { action, ...body } = request
+  const answer = await onlineRequest(base, 'POST', '/api/v1/desk/' + action, {token:session.accessToken, body})
+  if (answer.status === 204 && action === 'quick') return null
+  const room = parseRoom(expectOk(answer))
+  if (!room) throw new OnlineRefusal('BAD_RESPONSE', 'Invalid room', answer.status)
+  return room
 }

@@ -45,6 +45,9 @@ fun main() {
         exitProcess(2)
     }
 
+    // Only the Windows distribution sets this. Acquire before migrations or clocks run.
+    val control = System.getenv("DG_CONTROL_DIR")?.let { WindowsControl.acquire(java.nio.file.Path.of(it)) }
+
     val database = config.database?.let { Database(it) }
 
     if (database != null && config.migrateOnStart) {
@@ -90,6 +93,7 @@ fun main() {
                 policy = config.rooms,
                 limiter = limiter,
                 presence = hub,
+                trackLobby = true,
             ),
             auth = requireNotNull(authSurface).service,
         )
@@ -173,6 +177,7 @@ fun main() {
             runCatching { realtimeScope.cancel() }
             runCatching { server.stop(1_000, 5_000) }
             runCatching { database?.close() }
+            control?.close()
         },
     )
 
@@ -201,7 +206,13 @@ fun main() {
         if (config.trustedProxies.isConfigured) config.trustedProxies.describe() else "none (forwarded headers are ignored)",
     )
 
-    server.start(wait = true)
+    if (control == null) {
+        server.start(wait = true)
+    } else {
+        server.start(wait = false)
+        control.awaitStop()
+        exitProcess(0) // use the same shutdown hook as Ctrl+C
+    }
 }
 
 /**

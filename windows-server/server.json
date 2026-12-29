@@ -1,0 +1,5 @@
+{
+  "address": "auto",
+  "port": 8080,
+  "databasePort": 55432
+}

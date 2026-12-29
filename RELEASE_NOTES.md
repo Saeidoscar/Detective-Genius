@@ -1,3 +1,24 @@
+# Release notes — development multiplayer milestone
+
+## Windows internet-test milestone
+
+- Added public lobby directory with language filtering and occupancy sorting.
+- Added Quick Match with server-side seat selection and concurrent-join protection.
+- Added private room passwords using salted PBKDF2 verification.
+- Added invitation links, room options, and bilingual lobby UI.
+- Added Windows launchers for local hosting and Cloudflare Tunnel testing.
+- Bundled the web client with the Ktor server distribution for same-origin invitations.
+- Added browser checks for English and Persian RTL layouts at mobile, tablet, and desktop widths.
+- Verified four independent clients through question creation, answering, and investigation with private evidence isolation.
+
+### Verification
+
+- Client tests: 343 passed, 1 skipped.
+- Backend tests: 230 passed.
+- Real TypeScript transport: four clients reached investigation.
+- Windows package: startup, duplicate prevention, shutdown, restart, and room recovery passed.
+- Public Cloudflare Tunnel: launcher and route verification remain environment-dependent. A real intercity acceptance test is still required.
+
 # Release notes
 
 ## Repository snapshot — 2026-12-25 (an online server you can run, and a client that keeps your seat)

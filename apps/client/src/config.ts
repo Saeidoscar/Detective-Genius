@@ -39,5 +39,6 @@ export function onlineApiDefault(): string {
   const configured = import.meta.env.VITE_ONLINE_API
   return typeof configured === 'string' && configured.trim() !== ''
     ? configured.trim().replace(/\/+$/, '')
-    : 'http://localhost:8080'
+    : typeof location !== 'undefined' && (location.protocol === 'https:' || (location.hostname === '127.0.0.1' && location.port === '8080')) && location.hostname !== 'localhost'
+      ? location.origin : 'http://localhost:8080'
 }
