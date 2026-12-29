@@ -16,7 +16,14 @@ internal class WindowsControl private constructor(
 
     fun awaitStop() {
         Files.writeString(pid, ProcessHandle.current().pid().toString())
-        while (!Files.exists(stop)) Thread.sleep(300)
+        val originFile = directory.resolve("public-origin")
+        while (!Files.exists(stop)) {
+            if (publicOrigin == null && Files.isRegularFile(originFile)) {
+                val value = runCatching { Files.readString(originFile).trim() }.getOrNull()
+                if (value != null && value.matches(Regex("https://[a-zA-Z0-9.-]+"))) publicOrigin = value
+            }
+            Thread.sleep(300)
+        }
     }
 
     override fun close() {
@@ -29,12 +36,17 @@ internal class WindowsControl private constructor(
     }
 
     companion object {
+        @Volatile var publicOrigin: String? = null
+            private set
+
         fun acquire(directory: Path): WindowsControl {
             Files.createDirectories(directory)
             val channel = FileChannel.open(directory.resolve("server.lock"), CREATE, WRITE)
             try {
                 check(channel.tryLock() != null) { "A server already owns this data directory" }
                 Files.deleteIfExists(directory.resolve("stop"))
+                Files.deleteIfExists(directory.resolve("public-origin"))
+                publicOrigin = null
                 return WindowsControl(directory, channel)
             } catch (failure: Exception) {
                 channel.close()

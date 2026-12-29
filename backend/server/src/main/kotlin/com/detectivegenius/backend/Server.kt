@@ -182,6 +182,9 @@ fun Application.detectiveGeniusModule(config: AppConfig, deps: ServerDeps) {
 
     if (config.corsAllowedOrigins.isNotEmpty()) {
         install(CORS) {
+            // TLS terminates at the tunnel, so the browser's HTTPS Origin differs
+            // from the HTTP loopback origin seen by Ktor. Never allow a wildcard.
+            allowOrigins { origin -> WindowsControl.publicOrigin == origin }
             config.corsAllowedOrigins.forEach { origin ->
                 val uri = URI(origin)
                 val scheme = uri.scheme ?: "https"

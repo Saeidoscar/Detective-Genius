@@ -26,6 +26,8 @@ function Test-Public([string]$Origin) {
         if ($health.status -ne 'ready') { return $false }
         $stamp = Invoke-RestMethod "$Origin/desk-instance.txt?check=$nonce" -MaximumRedirection 0 -TimeoutSec 7
         if ($stamp.Trim() -ne $nonce) { return $false }
+        $probe = Invoke-WebRequest -UseBasicParsing -Uri "$Origin/api/v1/desk" -Headers @{Origin=$Origin} -TimeoutSec 7 -MaximumRedirection 0
+        if ($probe.StatusCode -ne 200) { return $false }
         $ws.ConnectAsync([Uri]($Origin.Replace('https://','wss://') + '/api/v1/ws'),$timeout.Token).GetAwaiter().GetResult() | Out-Null
         return $ws.State -eq 'Open'
     } catch { return $false }
@@ -67,6 +69,10 @@ try {
             if (!$origin) {
                 $match = Select-String -Path $log -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' | Select-Object -First 1
                 if ($match) { $origin = $match.Matches[0].Value }
+            }
+            if ($origin -and !(Test-Path "$root\public-origin")) {
+                [IO.File]::WriteAllText("$root\public-origin",$origin)
+                Start-Sleep 1
             }
             if ($origin -and (Test-Public $origin)) { $ready=$true; break }
             Start-Sleep 2

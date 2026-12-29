@@ -233,7 +233,21 @@ export function OnlineScreen() {
         <LanguageSwitch />
       </header>
 
-      <p className="dg-muted">{t('online_intro')}</p>
+      <section className="dg-station">
+        <svg viewBox="0 0 124 90" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <g transform="rotate(-10 55 44)">
+            <path d="M8 16h32l7 7h47v53H8z" fill="var(--dg-ink-panel)"/>
+            <path d="M18 29h66v40H18zM25 38h30m-30 7h23m-23 7h32m-32 7h15"/>
+            <path d="M61 35h17v18H61z" strokeDasharray="2 2"/>
+          </g>
+          <circle cx="79" cy="39" r="24" fill="var(--dg-ink)" strokeWidth="3"/>
+          <circle cx="79" cy="39" r="19"/>
+          <path d="M68 45q0-20 12-20t12 17M71 48q0-19 9-19t8 19M74 51q1-18 6-18t4 20M78 53l2-15M97 57l21 23" strokeLinecap="round"/>
+          <path d="M99 60l17 19" strokeWidth="7" strokeLinecap="round"/>
+        </svg>
+        <div><h3 className="dg-heading">{t('online_connect_heading')}</h3>
+        <p>{t('online_intro')}</p></div>
+      </section>
 
       {online.offer === null ? null : (
         <section
@@ -267,13 +281,13 @@ export function OnlineScreen() {
       )}
 
       <section className="dg-panel" aria-labelledby="online-connect-heading">
-        <h3 className="dg-heading" id="online-connect-heading">
+        <h3 className="dg-visually-hidden" id="online-connect-heading">
           {t('online_connect_heading')}
         </h3>
 
-        <details open={!server?.startsWith('https:')}>
+        <details open={server === 'http://localhost:8080' && location.protocol !== 'https:'}>
         <summary>{t('online_address_label')}</summary>
-        <label className="dg-muted" htmlFor="online-address">
+        <label className="dg-visually-hidden" htmlFor="online-address">
           {t('online_address_label')}
         </label>
         <input
@@ -284,7 +298,7 @@ export function OnlineScreen() {
           onFocus={event => event.currentTarget.select()}
           className="dg-input"
           value={address}
-          onChange={(event) => setAddress(event.target.value)}
+          onChange={(event) => { protect(''); setAddress(event.target.value) }}
           autoComplete="url"
           inputMode="url"
         />
@@ -323,7 +337,7 @@ export function OnlineScreen() {
         </button>
         {search && <button className="dg-btn" onClick={()=>search.abort()}>{t('desk_cancel')}</button>}
         <button className="dg-btn" aria-expanded={open} disabled={!server || online.busy} onClick={()=>show(!open)}>
-          {t('desk_browse')} {open ? '−' : '+'}
+          {t('desk_browse')} <span aria-hidden="true">{open ? '−' : '+'}</span>
         </button>
         {open && <div className="dg-register">
           <div className="dg-row">
@@ -364,7 +378,7 @@ export function OnlineScreen() {
         <label>{t('desk_password')}<input ref={secret} type="password" autoComplete="off" className="dg-input" maxLength={96} value={password} onChange={e=>protect(e.target.value)}/></label>
         <button
           type="button"
-          className="dg-btn dg-btn--gold"
+          className="dg-btn"
           disabled={online.busy || !server}
           onClick={() => server && void (custom || listed || name || password || capacity !== 4 ?
             online.desk(server,nickname,{action:'create',language:lang,name:name.trim() || t('desk_default'),listed,capacity,password}) :
@@ -374,7 +388,7 @@ export function OnlineScreen() {
         </button>
       </section>
 
-      <section className="dg-panel" aria-labelledby="online-join-heading">
+      <section className="dg-panel dg-invite" aria-labelledby="online-join-heading">
         <h3 className="dg-heading" id="online-join-heading">
           {t('online_join_heading')}
         </h3>
@@ -391,7 +405,12 @@ export function OnlineScreen() {
             try {
               const url = new URL(raw)
               if (url.protocol === 'https:' && /^#room=[A-Z0-9]{6}$/.test(url.hash)) {
-                setAddress(url.origin); setCode(url.hash.slice(6)); return
+                if (url.origin !== server) {
+                  if (!window.confirm(t('desk_host', {host:url.origin}))) return
+                  protect('')
+                  setAddress(url.origin)
+                }
+                setCode(url.hash.slice(6)); return
               }
             } catch { /* a plain invite code */ }
             setCode(raw.toUpperCase().slice(0,8))

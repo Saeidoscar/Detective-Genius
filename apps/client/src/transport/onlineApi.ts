@@ -619,6 +619,10 @@ export class OnlineTransport implements MatchTransport, HostLink {
     const body = toServerIntent(intent)
     if (body === null) throw new OnlineRefusal('NOT_A_MATCH_INTENT', intent.type, 0)
 
+    // Tie a guess to the board that was visible when the player tapped.
+    if (this.version >= 0 && (intent.type === 'guess' || intent.type === 'accuseJoker')) {
+      body.expectedVersion = this.version
+    }
     const answer = await onlineRequest(
       this.baseUrl,
       'POST',

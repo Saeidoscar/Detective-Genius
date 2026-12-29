@@ -5,6 +5,14 @@ const assert=require('node:assert/strict')
  const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox']})
  try {
  fs.mkdirSync('screens',{recursive:true})
+ if(process.env.DG_TEST_URL) {
+  const api=process.env.DG_TEST_URL+'/api/v1/'
+  for(const [language,name] of [['fa','سایه‌های شهر'],['en','Midnight Express']]){
+    const guest=await fetch(api+'auth/guest',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json())
+    const result=await fetch(api+'desk/create',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+guest.accessToken},body:JSON.stringify({name,language,listed:true,capacity:6})})
+    assert.equal(result.status,200)
+  }
+ }
  for(const lang of ['en','fa']){
  const words=JSON.parse(fs.readFileSync('src/i18n/locales/'+lang+'.json'))
  for(const width of [360,768,1280]){
@@ -23,6 +31,7 @@ const assert=require('node:assert/strict')
    const file='screens/'+lang+'-'+width+'-'+name+'.png'
    await page.screenshot({path:file,fullPage:true})
    if(width===360 && name==='directory'){
+    await page.evaluate(()=>window.scrollTo(0,0))
     const preview=await page.screenshot({type:'jpeg',quality:42})
     for(let i=0;i<preview.length;i+=6000) console.log('PREVIEW-'+lang+' '+preview.subarray(i,i+6000).toString('base64'))
    }
@@ -38,10 +47,11 @@ const assert=require('node:assert/strict')
   await action('home_mode_online_cta')
   await page.locator('.dg-desk').waitFor()
   if(process.env.DG_TEST_URL) {
-    await page.locator('#online-address').fill(process.env.DG_TEST_URL)
+    assert.equal(await page.locator('#online-address').inputValue(),process.env.DG_TEST_URL)
   }
   await page.locator('.dg-desk button[aria-expanded]').click()
   await page.locator('.dg-register p,.dg-entry').first().waitFor()
+  if(process.env.DG_TEST_URL) assert.equal(await page.locator('.dg-entry').count(),2)
   await capture('directory')
   await page.locator('.dg-file summary').click()
   await page.locator('.dg-file input:not([type])').fill(lang==='fa'?'پرونده شب':'Night watch')
@@ -56,6 +66,16 @@ const assert=require('node:assert/strict')
    await action('online_leave')
    await page.locator('dialog').getByText(words.online_leave).click()
    await page.locator('.dg-desk').waitFor({state:'detached'})
+  }
+  if(process.env.DG_TEST_URL && width===360) {
+    await page.getByText(words.home_mode_online_cta,{exact:true}).first().waitFor()
+    await action('home_mode_online_cta')
+    await action('desk_quick')
+    await page.getByTestId('online-room-code').waitFor()
+    await capture('quick')
+    await action('online_leave')
+    await page.locator('dialog').getByText(words.online_leave).click()
+    await page.getByText(words.home_mode_online_cta,{exact:true}).first().waitFor()
   }
   await page.close()
  }

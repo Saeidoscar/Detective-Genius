@@ -1166,5 +1166,6 @@
   "desk_copied": "Invite copied",
   "desk_invite": "Share invitation",
   "desk_end": "Leaving closes this room for everyone. Continue?",
-  "desk_leave": "Leave this table?"
+  "desk_leave": "Leave this table?",
+  "desk_host": "Switch to the server at {{host}}? Only accept a host you trust."
 }

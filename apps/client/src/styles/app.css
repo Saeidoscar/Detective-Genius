@@ -1594,3 +1594,25 @@ input {
 @media (prefers-reduced-motion:no-preference) {
  .dg-seat,.dg-register { animation:dg-rise var(--dg-enter) ease-out }
 }
+
+.dg-station { display:flex; gap:16px; align-items:center; padding:8px 0 16px; border-bottom:1px solid var(--dg-ink-line) }
+.dg-station svg { flex:none; width:clamp(78px,24vw,124px); color:var(--dg-gold) }
+.dg-station p { margin:4px 0 0; color:var(--dg-text-muted); font-size:.94rem }
+.dg-station + .dg-panel,.dg-screen [aria-labelledby="online-connect-heading"] { padding:0; background:none; border:0 }
+.dg-screen [aria-labelledby="online-connect-heading"]::after { display:none }
+.dg-screen [aria-labelledby="online-connect-heading"] details { order:3 }
+.dg-screen [aria-labelledby="online-connect-heading"] summary { font-size:.88rem; color:var(--dg-text-muted); padding:6px 0 }
+.dg-desk > button[aria-expanded] { display:flex; justify-content:space-between; align-items:center; background:none; padding-inline:4px; border:0; border-bottom:1px solid var(--dg-ink-line); box-shadow:none; border-radius:0 }
+.dg-desk > button[aria-expanded] span { font-size:1.4rem; color:var(--dg-gold) }
+.dg-screen .dg-register p { margin:4px 0 0 }
+.dg-entry { border-inline-start:2px solid var(--dg-turquoise); padding-inline:12px; background:var(--dg-ink-raised) }
+.dg-screen .dg-file,.dg-screen .dg-invite { border-radius:0; border:none; border-top:1px dashed var(--dg-ink-line); background:none; padding-inline:0 }
+.dg-screen .dg-file::after,.dg-screen .dg-invite::after { display:none }
+.dg-file label { color:var(--dg-text-muted); font-size:.91rem }
+.dg-screen .dg-file summary { padding-block:4px }
+@media(min-width:700px) {
+  .dg-screen:has(.dg-desk) { max-width:860px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;align-items:start }
+  .dg-screen:has(.dg-desk) > * { grid-column:1/-1 }
+  .dg-screen:has(.dg-desk) > [aria-labelledby="online-connect-heading"],.dg-screen:has(.dg-desk) > .dg-file { grid-column:1 }
+  .dg-screen:has(.dg-desk) > .dg-desk,.dg-screen:has(.dg-desk) > .dg-invite { grid-column:2 }
+}

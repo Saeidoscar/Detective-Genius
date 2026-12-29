@@ -1,5 +1,7 @@
 # Detective Genius | کارآگاه نابغه
 
+**Windows internet play (test branch)** — [host setup, invitation links and matchmaking](docs/online/PC_INTERNET.md). Extract the Windows Actions artifact and use `start-local-server.bat`. The online directory is opt-in. The original LAN launcher remains available. Older release notes below describe their tagged builds.
+
 <div align="center">
 
 <img src="app/src/main/assets/www/images/logo.png" alt="Detective Genius logo" width="200" />
