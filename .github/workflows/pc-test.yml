@@ -1,0 +1,111 @@
+name: PC and Android test builds
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/windows-case-room]
+permissions:
+  contents: read
+concurrency:
+  group: pc-test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/client
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            apps/client
+            packages/engine-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run cap:sync
+      - run: cd android && bash gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Detective-Genius-Android-test
+          path: apps/client/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+      - run: npm test
+        if: always()
+  server:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            backend
+            packages/engine-core
+            gradle
+            windows-server
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+      - run: gradle -p backend :server:installDist --no-daemon
+      - name: Assemble portable Java distribution
+        if: hashFiles('windows-server/START_SERVER.bat') != ''
+        run: |
+          Copy-Item backend/server/build/install/server/lib windows-server/lib -Recurse
+          jlink --add-modules java.se,jdk.crypto.ec,jdk.unsupported,jdk.naming.dns,jdk.charsets,jdk.localedata,jdk.management,jdk.zipfs --strip-debug --no-header-files --no-man-pages --output windows-server/runtime
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('windows-server/START_SERVER.bat') != ''
+        with:
+          name: Detective-Genius-Windows
+          path: windows-server/
+          if-no-files-found: error
+  backend:
+    name: Backend (Ktor + PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.2-alpine
+        env:
+          POSTGRES_DB: detective_genius
+          POSTGRES_USER: dg_ci
+          POSTGRES_PASSWORD: ${{ github.run_id }}-ephemeral
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dg_ci -d detective_genius"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: jdbc:postgresql://127.0.0.1:5432/detective_genius
+      DATABASE_USER: dg_ci
+      DATABASE_PASSWORD: ${{ github.run_id }}-ephemeral
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            backend
+            packages/engine-core
+            gradle
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # The repository has no committed wrapper jar (`gradle/wrapper/*.jar` is not
+      # tracked); every other Gradle job here uses this action and the system
+      # `gradle`. Matching the version the engine job proves is deliberate.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+
+      - run: gradle -p backend test --no-daemon
