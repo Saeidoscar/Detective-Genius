@@ -76,13 +76,21 @@ class MatchHub : MatchEvents, RoomPresence {
     }
 
     /**
-     * Table talk. Everyone subscribed to this match, nobody else — no database, no audit event,
+     * Private traffic only reaches its addressee. Letters echo to the writer — no database, no audit event,
      * no log line, and gone when the process is.
      */
-    fun chat(from: Subscription, message: ChatMessage) {
-        synchronized(lock) {
-            byMatch[from.matchId]?.values?.forEach { subscription -> subscription.chats.trySend(message) }
+    fun chat(from: Subscription, message: ChatMessage): Boolean = synchronized(lock) {
+        val members = byMatch[from.matchId] ?: return false
+        if (members[from.connectionId] !== from || message.playerId != from.accountId.toString()) return false
+        if (message.kind == RealtimeFrames.CHAT && message.recipientId == null) {
+            members.values.forEach { it.chats.trySend(message) }
+            return true
         }
+        if (message.kind != RealtimeFrames.LETTER && message.kind != RealtimeFrames.CALL) return false
+        val target = members.values.firstOrNull { it.accountId.toString() == message.recipientId } ?: return false
+        if (target === from || !target.chats.trySend(message).isSuccess) return false
+        if (message.kind == RealtimeFrames.LETTER) from.chats.trySend(message)
+        true
     }
 
     /**

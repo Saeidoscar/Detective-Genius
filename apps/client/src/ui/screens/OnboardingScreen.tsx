@@ -76,6 +76,13 @@ export function OnboardingScreen() {
 
       <h2 className="dg-heading">{t('onboarding_main_title')}</h2>
 
+      <button
+        type="button"
+        className="dg-btn dg-btn--gold"
+        onClick={goToSetup}
+      >
+        {t('v2_onboarding_cta')}
+      </button>
       <ol className="dg-list">
         {RULES.map((index) => (
           <li className="dg-panel" key={index}>
@@ -104,13 +111,7 @@ export function OnboardingScreen() {
         ))}
       </ol>
 
-      <button
-        type="button"
-        className="dg-btn dg-btn--gold"
-        onClick={goToSetup}
-      >
-        {t('v2_onboarding_cta')}
-      </button>
+
     </main>
   )
 }

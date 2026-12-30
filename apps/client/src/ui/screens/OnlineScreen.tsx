@@ -1,3 +1,5 @@
+import { Face } from '../components/Society'
+import { Salon } from '../components/Salon'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { onlineApiDefault } from '../../config'
@@ -5,7 +7,7 @@ import { formatNumber } from '../../i18n/format'
 import { useLanguage } from '../../i18n/useLanguage'
 import { ChoiceDrawer } from '../components/ChoiceDrawer'
 import { cosmeticById } from '../../state/cosmetics'
-import { avatarEmoji, isKnownAvatar, readProfile } from '../../state/profile'
+import { isKnownAvatar, readProfile } from '../../state/profile'
 import { useOnline } from '../../state/online'
 import { useSession } from '../../state/session'
 import { browse, type Listing } from '../../transport/onlineApi'
@@ -161,6 +163,7 @@ export function OnlineScreen() {
           <h2 className="dg-heading">{t('online_lobby_title')}</h2>
           <div className="dg-spacer" />
         </header>
+        {online.credentials && online.code && <Salon key={online.code} code={online.code} credentials={online.credentials}/>}
 
         <section className="dg-panel" aria-labelledby="online-room-heading">
           <p className="dg-muted" id="online-room-heading">
@@ -212,7 +215,7 @@ export function OnlineScreen() {
                         data-frame={member.frameId ?? undefined}
                         data-backdrop={member.backdropId ?? undefined}
                       >
-                        {avatarEmoji(member.avatarId)}{' '}
+                        <Face id={member.avatarId}/>{' '}
                       </span>
                     ) : null}
                     <bdi data-signature={member.signatureStyleId ?? undefined}>{member.nickname}</bdi>
@@ -323,10 +326,11 @@ export function OnlineScreen() {
         <div>
           <h3 className="dg-heading">{t('online_connect_heading')}</h3>
           <p>{t('online_intro')}</p>
+          <button type="button" className="dg-btn" onClick={()=>goTo('settings')}>{t('nav_settings')} · <bdi>{server}</bdi></button>
           {profileReady ? (
             <p className="dg-muted">
               {profile.visibility !== 'minimal' && isKnownAvatar(profile.avatarId)
-                ? <span aria-hidden="true">{avatarEmoji(profile.avatarId)} </span>
+                ? <span aria-hidden="true"><Face id={profile.avatarId}/> </span>
                 : null}
               <bdi>{profile.nickname}</bdi> · {t('online_saved_profile')}
             </p>
@@ -377,6 +381,13 @@ export function OnlineScreen() {
         </p>
       )}
 
+      <nav className="case-doors">
+        {[
+          ['online-create-heading',uiLanguage==='fa'?'پروندهٔ جدید':'Open a case'],
+          ['online-public-heading',uiLanguage==='fa'?'پرونده‌های عمومی':'Open cases'],
+          ['online-join-heading',uiLanguage==='fa'?'ورود با کد':'Join by ID'],
+        ].map(([id,label])=><button type="button" key={id} onClick={()=>document.getElementById(id ?? '')?.scrollIntoView({block:'start'})}>{label}</button>)}
+      </nav>
       <section className="dg-panel dg-file" aria-labelledby="online-create-heading">
         <h3 className="dg-heading" id="online-create-heading">{t('online_create')}</h3>
         <label className="dg-field-label" htmlFor="online-room-name">

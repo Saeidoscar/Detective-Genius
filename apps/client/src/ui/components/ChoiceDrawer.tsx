@@ -34,7 +34,7 @@ export interface DrawerOption {
   /** A second line: a role, a count, anything the option needs to be judged. */
   readonly detail?: string
   /** A glyph shown before the label — an avatar, a mark, a numeral. */
-  readonly glyph?: string
+  readonly glyph?: React.ReactNode
 }
 
 export interface ChoiceDrawerProps {
@@ -229,7 +229,7 @@ export function ChoiceDrawer({
                 </ul>
               </div>
             </div>,
-            document.body,
+            trigger.current?.closest('dialog[open]') ?? document.body,
           )
         : null}
     </>

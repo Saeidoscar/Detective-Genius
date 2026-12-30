@@ -1,3 +1,4 @@
+import { Face } from '../components/Society'
 import { useTranslation } from 'react-i18next'
 import { formatNumber } from '../../i18n/format'
 import { useLanguage } from '../../i18n/useLanguage'
@@ -8,7 +9,7 @@ import {
   equippedItem,
   type Inventory,
 } from '../../state/cosmetics'
-import { avatarEmoji, publicIdentity, type Profile } from '../../state/profile'
+import { publicIdentity, type Profile } from '../../state/profile'
 
 /**
  * The portrait, framed.
@@ -75,7 +76,7 @@ export function IdentityCard({
           <span className="dg-identity__headwear">{ATTACHMENT_GLYPHS[headwear] ?? ''}</span>
         ) : null}
         <span className="dg-identity__glyph">
-          {visible.avatarId === null ? '🕵️' : avatarEmoji(visible.avatarId)}
+          {visible.avatarId === null ? '🕵️' : <Face id={visible.avatarId}/>}
         </span>
         {accessory !== undefined ? (
           <span className="dg-identity__accessory">{ATTACHMENT_GLYPHS[accessory] ?? ''}</span>

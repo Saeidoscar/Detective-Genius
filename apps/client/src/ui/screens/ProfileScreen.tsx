@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { usesReducedMotion } from '../../state/settings'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatNumber } from '../../i18n/format'
 import { useLanguage } from '../../i18n/useLanguage'
@@ -56,6 +57,11 @@ export function ProfileScreen() {
   const [studioOpen, setStudioOpen] = useState(false)
   const [signatureOpen, setSignatureOpen] = useState(false)
 
+  useEffect(()=>{
+    if(studioOpen) document.getElementById('studio-heading')?.scrollIntoView?.({
+      block:'start', behavior:usesReducedMotion()?'auto':'smooth'
+    })
+  },[studioOpen])
   const stats = statistics(history.records)
   const titleId = equippedItem('title', inventory.value)?.nameKey
   const questions = profileQuestions(profile.value)

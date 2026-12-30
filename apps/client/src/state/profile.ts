@@ -46,14 +46,20 @@ export interface Avatar {
   readonly category: AvatarCategory
 }
 
+export const PORTRAITS = ['detective', 'laleh', 'sterling', 'agatha', 'ryu', 'celeste', 'arjun', 'vera', 'santiago', 'noir', 'magnus', 'elias', 'zahra', 'flynn', 'chen', 'rose']
+export function portraitIndex(id: string | undefined, fallback = 0): number {
+  const index = PORTRAITS.indexOf(id ?? '')
+  return index < 0 ? fallback % PORTRAITS.length : index
+}
+
 /**
- * V1's avatar list, in V1's order (`app/src/main/assets/www/index.html`, the
+ * The first sixteen IDs match both art sheets. Keep V1's avatar list (`app/src/main/assets/www/index.html`, the
  * `AVATARS` table). The ids are the protocol's `avatarId`, so a player keeps the
  * same face in a V1 room. The categories are for the studio's filters and are
  * cosmetic metadata — the wire never sees them.
  */
 export const AVATARS: readonly Avatar[] = [
-  { id: 'detective', emoji: '🕵️', category: 'detectives' },
+  ...PORTRAITS.map(id => ({ id, emoji: '🕵️', category: 'detectives' as const })),
   { id: 'owl', emoji: '🦉', category: 'animals' },
   { id: 'fox', emoji: '🦊', category: 'animals' },
   { id: 'cat', emoji: '🐱', category: 'animals' },

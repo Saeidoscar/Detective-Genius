@@ -254,13 +254,14 @@ describe('profile', () => {
     expect(screen.getByRole('textbox', { name: /call-sign/i })).toBeInTheDocument()
   })
 
-  it('offers exactly the avatars V1 ships, each translated, in the studio', () => {
+  it('offers Society portraits followed by legacy avatars, each translated, in the studio', () => {
     const user = userEvent.setup()
     const { container } = render(wrap(<ProfileScreen />))
     void user
 
     // The same 22 ids V1's AVATARS table carries, in the same order.
-    expect(AVATARS.map((avatar) => avatar.id)).toEqual([
+    expect(AVATARS.slice(0,16).map(a=>a.id)).toEqual(['detective', 'laleh', 'sterling', 'agatha', 'ryu', 'celeste', 'arjun', 'vera', 'santiago', 'noir', 'magnus', 'elias', 'zahra', 'flynn', 'chen', 'rose'])
+    expect(AVATARS.filter((_,i)=>i===0||i>=16).map((avatar) => avatar.id)).toEqual([
       'detective', 'owl', 'fox', 'cat', 'robot', 'ghost', 'artist', 'scientist',
       'pirate', 'knight', 'alien', 'penguin', 'raven', 'explorer', 'jester',
       'ninja', 'wizard', 'inventor', 'wolf', 'panda', 'time_traveler', 'phantom',
@@ -271,7 +272,7 @@ describe('profile', () => {
       screen.getByRole('button', { name: /change portrait/i }).click()
     })
 
-    expect(container.querySelectorAll('button.dg-avatar')).toHaveLength(22)
+    expect(container.querySelectorAll('button.dg-avatar')).toHaveLength(37)
     for (const avatar of AVATARS) {
       expect(screen.getByText(i18n.t(`avatar_name_${avatar.id}`))).toBeInTheDocument()
     }

@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChoiceDrawer } from './ChoiceDrawer'
 import { formatNumber } from '../../i18n/format'
 import { useLanguage } from '../../i18n/useLanguage'
-import { sendHostIntent } from '../../state/activeHost'
+import { activeHostTransport, sendHostIntent } from '../../state/activeHost'
 import { equippedAsset, equippedItem, reactionGlyphs, readInventory } from '../../state/cosmetics'
 import { readProfile } from '../../state/profile'
 import { useSession } from '../../state/session'
@@ -23,9 +23,10 @@ import type { HostChatEvent } from '../../transport/hostApi'
  * The sender's own line is echoed locally because the host does not broadcast
  * back to its author.
  */
-export function ChatPanel() {
+export function ChatPanel({ initial = 'public', partner = '' }: {initial?: 'public' | 'private'; partner?:string} = {}) {
   const { t } = useTranslation()
   const language = useLanguage()
+  const uid=useId()
   const host = useSession((state) => state.host)
   const chat = useSession((state) => state.chat)
   const inventory = readInventory()
@@ -35,8 +36,8 @@ export function ChatPanel() {
   const wallpaper = equippedAsset('chat-wallpaper', inventory)
   const signatureEnabled = profile.signature.enabled && profile.signature.text.trim() !== ''
   const signatureStyle = equippedAsset('signature-style', inventory)
-  const [tab, setTab] = useState<'public' | 'private'>('public')
-  const [recipient, setRecipient] = useState('')
+  const [tab, setTab] = useState<'public' | 'private'>(initial)
+  const [recipient, setRecipient] = useState(partner)
   const [text, setText] = useState('')
 
   if (!host) return null
@@ -49,7 +50,8 @@ export function ChatPanel() {
       message.recipientId === null ||
       message.recipientId === you
     if (!involveMe) return false
-    return tab === 'public' ? message.recipientId === null : message.recipientId !== null
+    return tab === 'public' ? message.recipientId === null : message.recipientId !== null &&
+      (recipient === '' || message.senderId === recipient || message.recipientId === recipient)
   })
 
   const send = (): void => {
@@ -59,8 +61,8 @@ export function ChatPanel() {
     if (tab === 'private' && (to === undefined || to === '')) return
 
     void sendHostIntent(to === undefined ? { type: 'chat', text: body } : { type: 'chat', text: body, to })
-    // Echo locally: the host broadcasts to everybody *except* the sender.
-    useSession.getState().pushChat({
+    // Only transports without their own sender echo need an optimistic line.
+    if (!activeHostTransport()?.serverEcho) useSession.getState().pushChat({
       type: 'chat',
       id: `local-${Date.now()}`,
       senderId: you,
@@ -73,8 +75,8 @@ export function ChatPanel() {
   }
 
   return (
-    <section className="dg-panel" aria-labelledby="chat-heading">
-      <h3 className="dg-heading" id="chat-heading">
+    <section className="dg-panel" aria-labelledby={uid+'-chat-heading'}>
+      <h3 className="dg-heading" id={uid+'-chat-heading'}>
         {t('chat_title')}
       </h3>
 
@@ -84,7 +86,7 @@ export function ChatPanel() {
           role="tab"
           aria-selected={tab === 'public'}
           className={tab === 'public' ? 'dg-btn dg-btn--gold' : 'dg-btn dg-btn--ghost'}
-          onClick={() => setTab('public')}
+          onClick={() => {setTab('public'); setText('')}}
         >
           {t('chat_public_tab')}
         </button>
@@ -93,7 +95,7 @@ export function ChatPanel() {
           role="tab"
           aria-selected={tab === 'private'}
           className={tab === 'private' ? 'dg-btn dg-btn--gold' : 'dg-btn dg-btn--ghost'}
-          onClick={() => setTab('private')}
+          onClick={() => {setTab('private'); setText('')}}
         >
           {t('chat_private_tab')}
         </button>
@@ -101,19 +103,19 @@ export function ChatPanel() {
 
       {tab === 'private' ? (
         <div className="dg-field-label">
-          <span id="chat-recipient-label">{t('chat_partner_label')}</span>
+          <span id={uid+'-chat-recipient-label'}>{t('chat_partner_label')}</span>
           {/* A drawer, not the phone's own picker: the moment a table picks who to
               whisper to should look like the game, not like a settings screen. */}
           <ChoiceDrawer
             label={t('chat_partner_label')}
-            labelledBy="chat-recipient-label"
+            labelledBy={uid+'-chat-recipient-label'}
             value={recipient}
             placeholder={t('chat_no_recipient')}
             options={others.map((player) => ({
               value: player.id,
               label: player.nickname,
             }))}
-            onChange={setRecipient}
+            onChange={id=>{setRecipient(id);setText('')}}
           />
         </div>
       ) : null}
@@ -190,11 +192,11 @@ export function ChatPanel() {
       <p className="dg-muted">{t('chat_set_note', { name: t(equippedItem('emoji-set', inventory)?.nameKey ?? '') })}</p>
 
       <div className="dg-row">
-        <label className="dg-visually-hidden" htmlFor="chat-input">
+        <label className="dg-visually-hidden" htmlFor={uid+'-chat-input'}>
           {t('v2_chat_placeholder')}
         </label>
         <input
-          id="chat-input"
+          id={uid+'-chat-input'} maxLength={200}
           className="dg-input"
           value={text}
           placeholder={t('v2_chat_placeholder')}

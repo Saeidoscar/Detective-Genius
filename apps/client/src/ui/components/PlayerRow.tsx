@@ -1,5 +1,6 @@
+import { Face } from '../components/Society'
 import { useTranslation } from 'react-i18next'
-import { avatarEmoji, isKnownAvatar } from '../../state/profile'
+import { isKnownAvatar } from '../../state/profile'
 import type { PlayerView } from '../../transport/types'
 
 interface Props {
@@ -12,7 +13,7 @@ export function PlayerRow({ player, isYou }: Props) {
   return (
     <li className={`dg-player${player.isEliminated ? ' dg-player--eliminated' : ''}`}>
       <span>
-        {isKnownAvatar(player.avatarId) ? <span aria-hidden="true">{avatarEmoji(player.avatarId)} </span> : null}
+        {isKnownAvatar(player.avatarId) ? <span aria-hidden="true"><Face id={player.avatarId}/> </span> : null}
         <bdi>{player.nickname}</bdi>
         {isYou ? <span className="dg-muted"> ({t('v2_you')})</span> : null}
       </span>

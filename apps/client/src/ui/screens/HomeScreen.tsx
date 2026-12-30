@@ -5,7 +5,12 @@ import { readSettings } from '../../state/settings'
 import { useSession } from '../../state/session'
 import { BottomNav } from '../components/BottomNav'
 
+import { ArtIcon, useCopy } from '../components/Society'
+import { Office as Tour } from '../components/Office'
+
 export function HomeScreen() {
+  const l = useCopy()
+  const [tour, showTour] = useState(false)
   const { t } = useTranslation()
   const startLocal = useSession((s) => s.startLocal)
   const goOnline = useSession((s) => s.goOnline)
@@ -20,50 +25,30 @@ export function HomeScreen() {
     leaveLocalGame()
   }, [])
 
+  if (tour) return <Tour exit={() => showTour(false)} />
   return (
-    <main className="dg-screen">
-      <header className="dg-row">
-        <h1 className="dg-brand">
-          <img className="dg-logo" src="logo-192.png" alt="" aria-hidden="true" />
-          {t('app_brand')}
-        </h1>
-        <div className="dg-spacer" />
+    <main className="dg-screen foyer">
+      <header className="society-title">
+        <p>{l('Elite Detective Society','انجمن کارآگاهان برگزیده')}</p>
+        <h1>{t('app_brand')}</h1>
       </header>
-      <hr className="dg-rule" />
-
-      {hints ? <p className="dg-muted">{t('home_how_to_play')}</p> : null}
-
-      <section aria-labelledby="modes-heading">
-        <h2 className="dg-heading" id="modes-heading">
-          {t('v2_modes_heading')}
-        </h2>
-        <ul className="dg-list">
-          <li className="dg-panel">
-            <h3 className="dg-heading">{t('mode_multiplayer_title')}</h3>
-            <p className="dg-muted">{t('home_mode_online_body')}</p>
-            <button type="button" className="dg-btn dg-btn--gold" onClick={goOnline}>
-              {t('home_mode_online_cta')}
-            </button>
-          </li>
-          <li className="dg-panel">
-            <h3 className="dg-heading">{t('mode_local_title')}</h3>
-            <p className="dg-muted">{t('v2_mode_local_desc')}</p>
-            {/*
-              A full case on this one device: the canonical engine is compiled
-              into the app, so this works with no host and no network.
-            */}
-            <button type="button" className="dg-btn" onClick={startLocal}>
-              {t('v2_mode_local_cta')}
-            </button>
-          </li>
-          <li className="dg-panel">
-            <h3 className="dg-heading">{t('mode_campaign_title')}</h3>
-            <p className="dg-muted">{t('v2_mode_campaign_desc')}</p>
-            <span className="dg-tag">{t('v2_mode_campaign_status')}</span>
-          </li>
+      <section className="admission" aria-label={t('v2_modes_heading')}>
+        <ul className="mode-list">
+        <li><h2 className="dg-visually-hidden">{t('mode_multiplayer_title')}</h2>
+        <button className="ticket" onClick={goOnline}><ArtIcon name="files"/>{t('home_mode_online_cta')}</button>
+        </li>
+        <li><h2 className="dg-visually-hidden">{t('mode_local_title')}</h2>
+        <p className="dg-visually-hidden">{t('v2_mode_local_desc')}</p>
+        <button className="ticket dark" onClick={startLocal}><ArtIcon name="profile"/>{t('v2_mode_local_cta')}</button>
+        </li>
         </ul>
-      </section>
+        <button className="tour" onClick={()=>showTour(true)}><ArtIcon name="eye"/>{l('Explore office','بازدید از دفتر')}</button>
+        {hints && <details className="how"><summary>{t('home_how_to_play')}</summary>
+          <p>{t('home_mode_online_body')}</p>
 
+        </details>}
+        <div className="upcoming"><h2>{t('mode_campaign_title')}</h2> · <span>{t('v2_mode_campaign_status')}</span></div>
+      </section>
       <BottomNav />
     </main>
   )

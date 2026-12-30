@@ -65,6 +65,8 @@ export interface OnlineState {
   readonly credentials: OnlineCredentials | null
   readonly code: string | null
   readonly members: readonly OnlineMember[]
+  readonly capacity: number
+  readonly seats: Record<string,number>
   readonly isOwner: boolean
   readonly status: OnlineStatus
   /** The last refusal, already a sentence the server wrote for a player. */
@@ -154,6 +156,8 @@ export const useOnline = create<OnlineState>()((set, get) => {
     set({
       code: room.code,
       members: room.members,
+      capacity: room.capacity,
+      seats: get().code === room.code ? get().seats : {},
       isOwner: own?.role === 'OWNER',
       status: 'lobby',
     })
@@ -195,6 +199,7 @@ export const useOnline = create<OnlineState>()((set, get) => {
               stopPolling()
               setActiveHostLink(link)
               transport = link
+              useSession.getState().setChat([])
               set({ status: 'playing', error: null })
               useSession.getState().setConnection('connected')
             }
@@ -336,6 +341,7 @@ export const useOnline = create<OnlineState>()((set, get) => {
     credentials: null,
     code: null,
     members: [],
+    capacity: 4, seats: {},
     isOwner: false,
     status: 'idle',
     error: null,

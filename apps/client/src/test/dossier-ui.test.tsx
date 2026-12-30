@@ -94,7 +94,7 @@ describe('the studio', () => {
     const { container } = render(wrap(<StudioScreen />))
 
     expect(screen.getByRole('heading', { level: 1, name: /the studio/i })).toBeInTheDocument()
-    expect(container.querySelectorAll('button.dg-avatar')).toHaveLength(22)
+    expect(container.querySelectorAll('button.dg-avatar')).toHaveLength(37)
 
     // Search narrows the tray to the one face whose name matches.
     await user.type(screen.getByLabelText(/find a face/i), 'owl')

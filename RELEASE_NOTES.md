@@ -1,3 +1,38 @@
+# Society — development candidate (2026-12-30; unpublished)
+
+Recovered the two original Society commits (`392e8de`, `bfeb12e`) and reconciled with `main`
+(`111857c`) without replacing the implementation or dropping upstream research. The branch preserves
+both original checkpoint tags (`society-desk-1`, `society-seating-2`).
+
+- Cinematic personal office with board, evidence, notebook and terminal; four independent color-coded
+  theories, kept separate from official deductions.
+- Sixteen default portrait identities and matching seated actors; server-assigned numbered seats and
+  collision rejection in adaptive online rooms up to 20 players.
+- Public Common Room, recipient-scoped private letters and mutually accepted direct voice calls.
+- Bilingual English/Persian layout and configurable local server origin; V2 remains separate from V1.
+- No changes to the canonical engine, win conditions, guess allowances or Joker role. Evidence
+  exchange, committees, dual Jokers, Newsstand, personal portrait uploads and Grand Archives remain
+  unimplemented proposals.
+
+### Local recovery verification
+
+- 352 client tests passed in 29 files; branch coverage 84.67% (84% floor unchanged), statements 93.66%, functions 80.02%.
+- Strict TypeScript check, production build, launch 150.5/152 KB, deferred 34.4/40 KB, engine 45.2/60 KB; shell 9/9 and PWA 7/7 checks passed.
+- Offline engine fingerprint matches all twelve sources; regenerated parity matrix and ten parity-gate self-tests passed. No device claim was added.
+- Java 21 / Gradle 8.14 backend tests and install distribution passed against isolated PostgreSQL 17: 231 tests, zero failures or skips.
+- Legacy JavaScript and Kotlin engine/networking/HTTP regression suites passed, including 500 engine match simulations; M8 retirement rehearsal passed 11/11 (no retirement performed).
+- Four real transport clients reached investigation with seat collision rejection, password enforcement, concurrent quick-match protection and recipient-scoped letters and calls. The built client and live server passed the Chromium layout/room checks at 360, 768 and 1280 px in both languages (32 screenshots); this is not physical-device or end-to-end voice qualification.
+- Shipped dependency audit passed the high-severity gate, with one moderate i18next advisory still open. Secret scan found only the five pre-existing, time-limited SEC-01 waivers; Gitleaks passed using the existing configuration.
+
+This is a **development candidate**, not a production or Play Store release. The prior Society APK
+was a separate debug-signed test app matched to its packaged server; the repository's published APK
+has not been replaced. The client and backend must be built and verified from the same merged revision.
+See [milestones and checks](docs/SOCIETY_MILESTONES.md). Run every required GitHub check before merging;
+cut a new official V2 test tag only on verified `main` and follow [the release procedure](docs/RELEASE.md).
+Physical Android/Windows tests, internet deployment safeguards and SEC-01 remediation remain open.
+
+---
+
 # Release notes — development multiplayer milestone
 
 ## The game, made playable (2026-12-30, unreleased)

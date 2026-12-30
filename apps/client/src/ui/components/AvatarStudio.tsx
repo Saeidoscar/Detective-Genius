@@ -1,3 +1,4 @@
+import { Face } from '../components/Society'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -24,7 +25,7 @@ const CATEGORIES: readonly AvatarCategory[] = [
 ]
 
 /**
- * The avatar studio: a tray of twenty-two faces, with a search box, the five
+ * The avatar studio: a tray of portraits, with a search box, the five
  * faces you used last, the ones you starred, and two optional layers on top.
  *
  * It is a **draft** editor on purpose. Nothing changes until "wear this" is
@@ -33,7 +34,7 @@ const CATEGORIES: readonly AvatarCategory[] = [
  * applied through the inventory, which is the only thing that decides what may
  * be worn.
  *
- * The ids stay V1's ids. A player who picks the owl here is still the owl in a
+ * Legacy V1 ids remain supported. A player who picks the owl here is still the owl in a
  * V1 room — the category, the search and the layers are client-side decoration
  * and never reach the wire.
  */
@@ -179,7 +180,7 @@ export function AvatarStudio({
                       aria-pressed={draftAvatar === avatar.id}
                       onClick={() => setDraftAvatar(avatar.id)}
                     >
-                      <span aria-hidden="true">{avatar.emoji}</span>
+                      <Face id={avatar.id}/>
                       <span className="dg-avatar__name">{t(`avatar_name_${avatar.id}`)}</span>
                     </button>
                   </li>
@@ -200,7 +201,7 @@ export function AvatarStudio({
                     aria-pressed={selected}
                     onClick={() => setDraftAvatar(avatar.id)}
                   >
-                    <span aria-hidden="true">{avatar.emoji}</span>
+                    <Face id={avatar.id}/>
                     <span className="dg-avatar__name">{t(`avatar_name_${avatar.id}`)}</span>
                   </button>
                   <button

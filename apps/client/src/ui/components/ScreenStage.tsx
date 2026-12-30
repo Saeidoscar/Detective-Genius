@@ -1,3 +1,4 @@
+import { Atmosphere } from './Society'
 import type { ReactNode } from 'react'
 
 /**
@@ -40,6 +41,7 @@ export function stageKind(screen: string): 'table' | 'setup' | 'hub' {
 export function ScreenStage({ screen, children }: { screen: string; children: ReactNode }) {
   return (
     <div className="dg-stage" data-stage={screen} data-stage-kind={stageKind(screen)}>
+      <div key={'scene'+screen} className="society-scene" aria-hidden="true"><Atmosphere /></div>
       {/* A sector change leaves a mark, once, and never blocks a tap. */}
       <span className="dg-stage__sweep" aria-hidden="true" />
       <div className="dg-stage__screen" key={screen}>
