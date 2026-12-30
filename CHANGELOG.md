@@ -59,6 +59,28 @@ All notable changes to Detective Genius are documented here. This changelog foll
 
 ### Documentation
 
+- **Dual-Joker research, a reproducible balance model, and the Grand Archives — all design, no gameplay.**
+  `docs/DUAL_JOKER_RESEARCH.md` traces the single-Joker assumption to twelve places with file references
+  (one `jokerPlayerId`, two `PlayerRole` values, three Joker-side numbers) and maps the eight open decisions
+  D-1…D-8 to code and alternatives. `scripts/dual-joker-sim/` is a seeded, dependency-free model (26 cells ×
+  1,000 trials, 47 edge assertions, a calibration sweep) whose results are published in
+  `docs/DUAL_JOKER_SIMULATION.md`: the elimination target's basis is the largest lever (~24 points), the
+  collective penalty is nearly unreachable under independent accusation, victory precedence is not a balance
+  lever at all, and information quality dwarfs every Joker knob. It is explicitly a model of the rules, not
+  the rules — `packages/engine-core` is untouched. `docs/DESK_AND_HANDWRITING_SPEC.md` and
+  `docs/SOCIAL_LAYER_SPEC.md` specify the Desk, exchange, committees and Newsstand with consent, ordering and
+  failure semantics. `docs/ENGINEERING_HARDENING.md` carries F-2…F-9 (idempotency design, provenance,
+  durable deadlines, per-match ordering, the measured bundle graph, CI-versus-local evidence) and substantiates
+  SEC-01 without printing a credential: the script half is remediated, the committed keystore and the Gradle
+  literal fallback are not. `docs/qa/DEVICE_CHECKLIST.md` turns `PAR-1` into an executable session — every row
+  **NOT RUN**. `docs/GRAND_ARCHIVES_SPEC.md` designs the universe (six attributes, rarity bands, four suits,
+  29 working-title originals, a 150-entry rights-labelled inspiration catalogue, 40 worlds, the asset
+  pipeline, a cosmetic-only economy with an idempotent ledger, and a 12/24/40/80/150 roadmap) with the
+  founding edition deliberately drawing on **no** licensed character. Labels are explicit throughout:
+  design only, nothing shipped, nothing for sale, and no licensed character in the founding cast.
+
+### Documentation
+
 - **A design document for the next evolution, published before anything is built.**
   `docs/GAME_EVOLUTION_SPEC.md` carries the owner's seven December-30 proposals — the detective's Desk,
   reciprocal evidence exchange, trusted committees, dual Jokers, a public Newsstand, human-versus-AI and
