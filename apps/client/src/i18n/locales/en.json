@@ -603,7 +603,7 @@
   "v2_ready_on": "I am ready",
   "v2_ready_off": "Not ready",
   "v2_chat_empty": "No messages yet.",
-  "v2_chat_placeholder": "Say something to everyone",
+  "v2_chat_placeholder": "Write a message",
   "v2_chat_send": "Send",
   "v2_onboarding_cta": "Let's play",
   "nav_settings": "Settings",

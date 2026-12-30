@@ -51,7 +51,7 @@ export default function Exchange({host,desk,contact,onLetter,onOpen}:Props) {
     {offers.map(o=><div key={o.id} className="exchange-slip">
       <bdi>{host.players.find(p=>p.id===o.peer)?.nickname}</bdi>
       {' · '}{o.incoming ? l('Wants to exchange','پیشنهاد تبادل داده') : l('Waiting for a reply','منتظر پاسخ')}
-      {' · '}<bdi>{Math.ceil((o.until-now)/1000).toLocaleString(l('en','fa'))}</bdi> {l('sec','ثانیه')}
+      {' · '}<bdi>{Math.max(1,Math.round((o.until-now)/1000)).toLocaleString(l('en','fa'))}</bdi> {l('sec','ثانیه')}
       <div className="dg-row">
         <button className="dg-btn" onClick={()=>onLetter?.(o.peer)}>{l('Write privately','نامهٔ خصوصی')}</button>
         {o.incoming && <button className="ticket" disabled={busy} onClick={()=>act('accept',o.peer,o.id)}>

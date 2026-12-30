@@ -174,7 +174,7 @@ describe('pass-the-phone, as played', () => {
     renderApp()
     const card = screen.getByRole('heading', { name: 'Local' }).closest('li')
     expect(card).not.toBeNull()
-    expect(within(card as HTMLElement).getByText(/one phone passed around the table/i)).toBeInTheDocument()
+    expect(within(card as HTMLElement).getByText(/pass one phone around the table/i)).toBeInTheDocument()
     expect(
       within(card as HTMLElement).queryByText(/not built yet/i),
     ).not.toBeInTheDocument()

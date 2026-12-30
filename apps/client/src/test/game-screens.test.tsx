@@ -198,7 +198,7 @@ describe('AnsweringScreen', () => {
     await user.type(inputs[0]!, 'Because it was lit twice')
     await user.type(inputs[1]!, 'The butler')
 
-    await user.click(screen.getByRole('button', { name: /seal answers/i }))
+    await user.click(screen.getByRole('button', { name: /seal and send my answers/i }))
     expect(intents[0]).toEqual({
       type: 'answers',
       answers: { q7: 'Because it was lit twice', q9: 'The butler' },
@@ -218,7 +218,7 @@ describe('AnsweringScreen', () => {
       }),
     )
     await user.type(screen.getAllByRole('textbox')[0]!, 'Only one')
-    expect(screen.getByRole('button', { name: /seal answers/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /seal and send my answers/i })).toBeDisabled()
     expect(intents).toHaveLength(0)
   })
 })
@@ -243,7 +243,7 @@ describe('InvestigationScreen', () => {
       base({ mistakes: 2, remainingMistakes: 0, maximumMistakeAllowance: 2, isOnLastChance: true }),
     )
     expect(screen.getByTestId('remaining-mistakes')).toHaveTextContent('0 / 2')
-    expect(screen.getByTestId('last-chance')).toHaveTextContent(/last chance/i)
+    expect(screen.getByTestId('last-chance')).toHaveTextContent(/one more wrong guess/i)
   })
 
   it('says when a wrong accusation forfeited the envelope', async () => {
@@ -503,7 +503,7 @@ describe('InvestigationScreen', () => {
 
     // And never the answer to the player's own question: the engine does not send
     // it, and the card says why.
-    expect(within(notebook).getByText(/travels inside another detective's sealed package/i)).toBeInTheDocument()
+    expect(within(notebook).getByText(/someone else holds the replies/i)).toBeInTheDocument()
   })
 
   it('prints the name that solved a mystery beside the solved mark', async () => {
@@ -532,7 +532,7 @@ describe('InvestigationScreen', () => {
     expect(within(letter).getByText(/the half-wave took you with it/i)).toBeInTheDocument()
     // The rule underneath, so the next case goes differently.
     expect(within(letter).getByText(/fires once per case/i)).toBeInTheDocument()
-    expect(within(letter).getByText(/you stay at the table as a witness/i)).toBeInTheDocument()
+    expect(within(letter).getByText(/your original dossier is public/i)).toBeInTheDocument()
   })
 
   it('keeps a dismissed verdict closed, so a passing phone does not re-read it', async () => {
@@ -562,14 +562,14 @@ describe('InvestigationScreen', () => {
     const user = userEvent.setup()
     const { intents } = await renderScreen(<InvestigationScreen />, base())
 
-    await user.type(screen.getByPlaceholderText(/message the table/i), 'Anyone seen the key?')
+    await user.type(screen.getByPlaceholderText(/write a message/i), 'Anyone seen the key?')
     await user.click(screen.getByRole('button', { name: /^send$/i }))
     expect(intents[0]).toEqual({ type: 'chat', text: 'Anyone seen the key?' })
 
     await user.click(screen.getByRole('tab', { name: /personal letter/i }))
     await user.click(screen.getByRole('button', { name: /send a letter to/i }))
     await user.click(screen.getByRole('option', { name: /^Watson$/ }))
-    await user.type(screen.getByPlaceholderText(/message the table/i), 'Meet me in the hall')
+    await user.type(screen.getByPlaceholderText(/write a message/i), 'Meet me in the hall')
     await user.click(screen.getByRole('button', { name: /^send$/i }))
     expect(intents[1]).toEqual({ type: 'chat', text: 'Meet me in the hall', to: 'p2' })
   })
@@ -641,13 +641,13 @@ describe('Office papers', () => {
     expect(suspect).toHaveAttribute('aria-pressed','false')
     await act(async()=>useSession.getState().setHost({...host,playerId:'p2'}))
     await user.click(screen.getAllByRole('button',{name:'Notebook'})[0] as HTMLElement)
-    await user.type(screen.getByRole('textbox',{name:/Private to this seat/}), 'blue key')
+    await user.type(screen.getByRole('textbox',{name:/Only you can see these notes/}), 'blue key')
     await act(async()=>useSession.getState().setHost(host))
     await user.click(screen.getAllByRole('button',{name:'Notebook'})[0] as HTMLElement)
-    expect(screen.getByRole('textbox',{name:/Private to this seat/})).toHaveValue('')
+    expect(screen.getByRole('textbox',{name:/Only you can see these notes/})).toHaveValue('')
     await act(async()=>useSession.getState().setHost({...host,playerId:'p2'}))
     await user.click(screen.getAllByRole('button',{name:'Notebook'})[0] as HTMLElement)
-    expect(screen.getByRole('textbox',{name:/Private to this seat/})).toHaveValue('blue key')
+    expect(screen.getByRole('textbox',{name:/Only you can see these notes/})).toHaveValue('blue key')
     expect(intents).toEqual([])
   })
 })
