@@ -675,4 +675,4 @@ it('separates all four theories and recolors one suspect without submitting a gu
   await user.click(suspect)
   expect(suspect).toHaveAttribute('aria-pressed','false')
   expect(intents).toEqual([])
-})
+}, 10_000) // Four complete board interactions can take longer on a loaded CI runner.

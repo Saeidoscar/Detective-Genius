@@ -1,5 +1,12 @@
 # Changelog
 
+## Society — unreleased development candidate
+
+- Recovered the original Society desk and seating commits with their checkpoint tags, preserving later main-branch research.
+- Added cinematic private offices, the four color-coded theory boards, portraits, adaptive seats, private letters, and consent-based direct calls.
+- Added regression coverage for room-response validation, seat selection, recipient isolation and call consent; regenerated the parity matrix without claiming a physical-device run.
+- The canonical Kotlin game engine and V1 are unchanged. Broader design proposals remain out of scope. See [Society milestones](docs/SOCIETY_MILESTONES.md).
+
 ## 2026-12-30 — The game, made playable
 
 Six changes, one audit, no rule touched. The engine is the same engine; what changed is what a player

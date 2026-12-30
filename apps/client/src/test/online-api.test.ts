@@ -374,6 +374,42 @@ describe('OnlineTransport', () => {
     })
   })
 
+  it('delivers private letters and call signals only to the intended seat', async () => {
+    const { impl } = fakeFetch([])
+    const { transport, sockets } = build({fetchImpl:impl})
+    const events: HostEvent[] = []
+    const signals = vi.fn()
+    const unsubscribe = transport.onSignal(signals)
+    transport.subscribeHost({onView:()=>undefined,onEvents:list=>events.push(...list),onStatus:()=>undefined})
+    expect(()=>transport.signal('player-2','ring')).toThrow('Offline')
+    const connected=transport.connect()
+    const socket=sockets[0]!
+    socket.onopen?.({}); socket.receive({type:'AUTHENTICATED'}); await connected
+    socket.receive({type:'STATE',matchId:'match-1',stateVersion:1,view:wireView()})
+    for (const frame of [
+      {type:'LETTER',playerId:'player-2',recipientId:'another',text:'private'},
+      {type:'LETTER',playerId:'player-2',text:'no destination'},
+      {type:'CHAT',playerId:'player-2',recipientId:'player-1',text:'not public'},
+      {type:'LETTER',playerId:'player-2',recipientId:'player-1',text:4},
+      {type:'CALL',playerId:'player-1',recipientId:'player-2',text:'echo'},
+    ]) socket.receive(frame)
+    expect(events).toEqual([]); expect(signals).not.toHaveBeenCalled()
+    socket.receive({type:'LETTER',playerId:'player-2',recipientId:'player-1',text:'private'})
+    socket.receive({type:'LETTER',playerId:'player-1',recipientId:'player-2',text:'outgoing'})
+    socket.receive({type:'CALL',playerId:'player-2',recipientId:'player-1',text:'ring'})
+    expect(events).toHaveLength(2)
+    expect(events[0]).toMatchObject({senderId:'player-2',recipientId:'player-1',text:'private'})
+    expect(signals).toHaveBeenCalledWith('player-2','ring')
+    unsubscribe(); socket.receive({type:'CALL',playerId:'player-2',recipientId:'player-1',text:'end'})
+    expect(signals).toHaveBeenCalledTimes(1)
+    transport.signal('player-2','ring')
+    expect(socket.frames().at(-1)).toEqual({type:'CALL',recipientId:'player-2',text:'ring'})
+    expect(()=>transport.signal('stranger','ring')).toThrow('Offline')
+    await transport.sendIntent({type:'chat',to:'player-2',text:'secret'})
+    expect(socket.frames().at(-1)).toEqual({type:'LETTER',recipientId:'player-2',text:'secret'})
+    transport.close()
+  })
+
   it('sends an in-match intent over HTTP with the bearer token and publishes the answer', async () => {
     const { impl, calls } = fakeFetch([
       () =>

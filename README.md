@@ -74,14 +74,27 @@ is no matchmaking queue, no store, and no analytics.
   repository; 10 are verified by an executed CI check, 20 are partial, 1 is missing. The matrix is
   generated and graded, so this number cannot drift away from the code.
 
+## Society — development candidate, not a released APK
+
+The preserved Society work introduces the cinematic office, portrait-first profile, private evidence
+and theory board for the four mysteries, and the seated lobby/Common Room. Sixteen default portraits
+and adaptive online seating through 20 players are included. Private letters and opt-in direct voice
+calls use authenticated room/match traffic; notes and pins stay in the current case/seat on the device.
+The terminal remains the only place to submit official guesses. The canonical game rules are unchanged.
+
+See [Society milestones S1–S5](docs/SOCIETY_MILESTONES.md) for the limits and release checklist.
+The original Society test APK/server are a matched private-network development kit, not the published
+V2 test APK below. Physical Android, reconnect, Windows deployment and production internet security
+still need qualification; voice requires a secure context and a mutually accepted call. Keep unencrypted
+HTTP test servers on a trusted network; there is no TURN relay or durable shared lobby state.
+
 ## Proposed next evolution (design only — not shipped)
 
-Nothing below exists in the game yet. It is a **design document awaiting owner decisions**, published so
-the questions can be argued with before anything is built:
+The Society candidate implements the initial private workspace and communications described above.
+The broader proposals below remain **design only, awaiting owner decisions**:
 
-- **Detective's Desk** — a private, per-match workspace where evidence you legitimately hold is pinned
-  next to your own notes, with suspicion, claim, observed evidence and confirmed deduction kept visually
-  and semantically apart.
+- **Detective's Desk evolution** — deeper provenance, durable archive of legitimately obtained evidence,
+  explicit distinctions between claims, observations and official deductions, and privacy-safe handwriting.
 - **Reciprocal evidence exchange** — two players negotiate, both consent, then both see each other's
   package; server-authoritative, atomic, expiring.
 - **Trusted committees** — alliances of three or more who consent to mutual disclosure, knowing a Joker

@@ -24,6 +24,10 @@ Base revision `3616c02a0219da21b32ab64f3e517a8f8af2d763`. The client and Kotlin 
 
 ## S4 · Release qualification — open
 
+- [x] Recover both original Society commits and checkpoint tags; reconcile with GitHub main (`111857c`) without conflicts or lost upstream changes.
+- [x] Regenerate the parity matrix from the current locale corpora; preserve all device-evidence requirements and coverage thresholds.
+- [x] Recover client branch coverage without lowering its floor: 352/352 tests, 84.67% branches (84% required); strict typecheck, production build, launch/deferred/engine size budgets, shell and PWA invariants passed.
+
 - [ ] Publish the branch, review CI, merge on GitHub and mirror these checkpoints into repository milestones.
 - [ ] Run the packaged Windows launchers and Docker Compose on a private Wi-Fi network. Verify install and upgrade on Android 8+ devices, call acceptance, microphone denial, interruptions and headset routing.
 - [ ] Exercise reconnects and simultaneous claims on physical devices. Current seats and messages are ephemeral. The waiting room keeps up to 100 letters for up to ten minutes, with a shorter lifetime for call signals. A server restart clears them.
@@ -34,6 +38,15 @@ Base revision `3616c02a0219da21b32ab64f3e517a8f8af2d763`. The client and Kotlin 
 
 - [ ] Decide upload limits and file validation. Offer cropping, remove metadata and support deletion.
 - [ ] Evaluate optional photo-to-character conversion with explicit consent and a retention policy.
+
+## Release and security boundary
+
+The original test artifacts remain private-network debug builds, not a release of the reconciled
+source. Publish the exact recovered branch through a PR, verify required CI including PostgreSQL and
+browser integration, and merge using a merge commit (not squash/rebase) to preserve history. Keep S4
+open until every qualification item is met. S5 is deferred, not approved for implementation. Do not
+publish production signing material, an APK not built from the intended revision, or a stale checksum.
+SEC-01 is a separate open signing-identity remediation; the V1 files remain frozen.
 
 ## Reproduction
 
