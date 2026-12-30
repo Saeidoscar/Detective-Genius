@@ -47,3 +47,8 @@ deploy/prod/client-dist/
 
 # `scripts/wsl-dev-up.sh` state: server pid and log. Not evidence, not shared.
 .wsl-dev/
+
+# Local Gradle/Kotlin and Society browser verification outputs (never source).
+.kotlin/
+/packages/engine-core/build/
+/apps/client/screens/
