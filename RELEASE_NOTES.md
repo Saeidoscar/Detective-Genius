@@ -19,7 +19,10 @@ both original checkpoint tags (`society-desk-1`, `society-seating-2`).
 - 352 client tests passed in 29 files; branch coverage 84.67% (84% floor unchanged), statements 93.66%, functions 80.02%.
 - Strict TypeScript check, production build, launch 150.5/152 KB, deferred 34.4/40 KB, engine 45.2/60 KB; shell 9/9 and PWA 7/7 checks passed.
 - Offline engine fingerprint matches all twelve sources; regenerated parity matrix and ten parity-gate self-tests passed. No device claim was added.
-- Shipped dependency audit passed the high-severity gate, with one moderate i18next advisory still open. Secret scan found only the five pre-existing, time-limited SEC-01 waivers.
+- Java 21 / Gradle 8.14 backend tests and install distribution passed against isolated PostgreSQL 17: 231 tests, zero failures or skips.
+- Legacy JavaScript and Kotlin engine/networking/HTTP regression suites passed, including 500 engine match simulations; M8 retirement rehearsal passed 11/11 (no retirement performed).
+- Four real transport clients reached investigation with seat collision rejection, password enforcement, concurrent quick-match protection and recipient-scoped letters and calls. The built client and live server passed the Chromium layout/room checks at 360, 768 and 1280 px in both languages (32 screenshots); this is not physical-device or end-to-end voice qualification.
+- Shipped dependency audit passed the high-severity gate, with one moderate i18next advisory still open. Secret scan found only the five pre-existing, time-limited SEC-01 waivers; Gitleaks passed using the existing configuration.
 
 This is a **development candidate**, not a production or Play Store release. The prior Society APK
 was a separate debug-signed test app matched to its packaged server; the repository's published APK

@@ -52,3 +52,5 @@ deploy/prod/client-dist/
 .kotlin/
 /packages/engine-core/build/
 /apps/client/screens/
+
+/backend/build/
