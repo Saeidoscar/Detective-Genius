@@ -1399,7 +1399,7 @@ input {
 
 /* A letter on real paper keeps its ink legible: the gold of the night theme is
    unreadable on cream, so the light papers get a dark ink of their own. */
-.dg-letter[data-paper] { background: var(--dg-paper); color: var(--dg-paper-ink); }
+.dg-panel.dg-letter[data-paper] { background: var(--dg-paper); color: var(--dg-paper-ink); }
 .dg-letter[data-paper]::before { border-color: rgba(36, 26, 13, 0.2); }
 .dg-letter[data-paper]:not([data-paper='paper-burgundy']) .dg-letter__title,
 .dg-letter[data-paper]:not([data-paper='paper-burgundy']) .dg-eyebrow { color: #6b4a0c; }
