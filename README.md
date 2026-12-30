@@ -74,6 +74,32 @@ is no matchmaking queue, no store, and no analytics.
   repository; 10 are verified by an executed CI check, 20 are partial, 1 is missing. The matrix is
   generated and graded, so this number cannot drift away from the code.
 
+## Proposed next evolution (design only — not shipped)
+
+Nothing below exists in the game yet. It is a **design document awaiting owner decisions**, published so
+the questions can be argued with before anything is built:
+
+- **Detective's Desk** — a private, per-match workspace where evidence you legitimately hold is pinned
+  next to your own notes, with suspicion, claim, observed evidence and confirmed deduction kept visually
+  and semantically apart.
+- **Reciprocal evidence exchange** — two players negotiate, both consent, then both see each other's
+  package; server-authoritative, atomic, expiring.
+- **Trusted committees** — alliances of three or more who consent to mutual disclosure, knowing a Joker
+  may be inside.
+- **Dual Jokers** — a proposed ten-seat flagship (eight detectives, two Jokers), with **every** threshold
+  question listed as open rather than guessed.
+- **Public Newsstand** — one chronological public feed of round announcements, wills and released
+  evidence, kept strictly separate from private letters and chat.
+- **Human versus AI** — AI seats as ordinary clients of the same projection API, never of the solution map.
+- **Physical / cross-platform** — one ruleset, with a neutral Chief Inspector as a *facilitator*, not a role.
+
+[`docs/GAME_EVOLUTION_SPEC.md`](docs/GAME_EVOLUTION_SPEC.md) carries the full proposal set, a sixteen-row
+decision register, a validation plan and a read-only readiness review. It labels every statement
+**confirmed** (with a file path), **proposed**, **recommended** or **unresolved**, and it names three
+constraints the proposals must design against — starting with the fact that a player's evidence hand is
+currently a *public* cosmetic, so "fonts as authorship clues" would publish the answer key if built
+naively.
+
 ## Download
 
 Two Android artifacts are distributed from this repository, and they install **beside** each
@@ -265,6 +291,7 @@ and `git show` if you want the original text back.
 | What does V2 do versus V1? | [`docs/qa/PARITY_MATRIX.md`](docs/qa/PARITY_MATRIX.md) (generated) · [`PARITY_RUNBOOK.md`](docs/qa/PARITY_RUNBOOK.md) |
 | What is the profile / dossier system? | [`docs/product/IDENTITY_SYSTEM.md`](docs/product/IDENTITY_SYSTEM.md) |
 | What does the game feel like, and what does it cost? | [`docs/GAME_AUDIT.md`](docs/GAME_AUDIT.md) |
+| What is being proposed next, and what is still undecided? | [`docs/GAME_EVOLUTION_SPEC.md`](docs/GAME_EVOLUTION_SPEC.md) |
 | What is still broken? | [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) · [`docs/online/ISSUE_TRIAGE.md`](docs/online/ISSUE_TRIAGE.md) |
 | What must the owner do? | [`docs/OWNER_ACTIONS.md`](docs/OWNER_ACTIONS.md) |
 | How is it built? | [`docs/architecture/BUILD.md`](docs/architecture/BUILD.md) · [`SYSTEM_OVERVIEW.md`](docs/architecture/SYSTEM_OVERVIEW.md) · [`docs/architecture/decisions/`](docs/architecture/decisions) |
