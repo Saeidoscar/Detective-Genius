@@ -125,6 +125,7 @@ data class MatchIntent(
     val answerText: String? = null,
     /** Optional guard: refuse when the caller's view is not the state they think they are editing. */
     val expectedVersion: Long? = null,
+    val hand: String? = null,
     val exchangeMatch: String? = null,
     val exchangeId: String? = null,
     val action: String? = null,

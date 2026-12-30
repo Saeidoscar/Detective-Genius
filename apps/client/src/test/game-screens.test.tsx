@@ -460,7 +460,7 @@ describe('InvestigationScreen', () => {
     const stake = screen.getByTestId('joker-stake')
     expect(within(stake).getByText(/the joker needs/i)).toBeInTheDocument()
     expect(within(stake).getByText('2 / 4')).toBeInTheDocument()
-    expect(within(stake).getByText(/half the table naming him at once/i)).toBeInTheDocument()
+    expect(within(stake).getByText(/trap is set/i)).toBeInTheDocument()
   })
 
   it('says when the one-shot half-wave has already been spent', async () => {
@@ -469,8 +469,8 @@ describe('InvestigationScreen', () => {
       base({ jokerTarget: 4, eligibleEliminationCount: 3, collectivePenaltyServed: true }),
     )
     const stake = screen.getByTestId('joker-stake')
-    expect(within(stake).getByText(/half-wave has been spent/i)).toBeInTheDocument()
-    expect(within(stake).queryByText(/half the table naming him at once/i)).not.toBeInTheDocument()
+    expect(within(stake).getByText(/trap has sprung/i)).toBeInTheDocument()
+    expect(within(stake).queryByText(/trap is set/i)).not.toBeInTheDocument()
   })
 
   it('hands a player back their own papers, and only theirs', async () => {
@@ -529,7 +529,7 @@ describe('InvestigationScreen', () => {
     )
 
     const letter = screen.getByTestId('elimination-letter')
-    expect(within(letter).getByText(/the half-wave took you with it/i)).toBeInTheDocument()
+    expect(within(letter).getByText(/caught in the joker’s trap/i)).toBeInTheDocument()
     // The rule underneath, so the next case goes differently.
     expect(within(letter).getByText(/fires once per case/i)).toBeInTheDocument()
     expect(within(letter).getByText(/your original dossier is public/i)).toBeInTheDocument()
@@ -572,6 +572,7 @@ describe('InvestigationScreen', () => {
     await user.type(screen.getByPlaceholderText(/write a message/i), 'Meet me in the hall')
     await user.click(screen.getByRole('button', { name: /^send$/i }))
     expect(intents[1]).toEqual({ type: 'chat', text: 'Meet me in the hall', to: 'p2' })
+    expect(screen.getByTestId('chat-messages')).toHaveTextContent(/To Watson/i)
   })
 
   it('renders in Persian, right to left, with the host’s numbers', async () => {
@@ -628,6 +629,23 @@ describe('FinishedScreen', () => {
 })
 
 describe('Office papers', () => {
+  it('keeps two hands on a single page and offers an exchange from evidence', async () => {
+    const user = userEvent.setup()
+    await renderScreen(<InvestigationScreen/>,base({
+      receivedPackages:[{id:'letter',questions:['Which train?'],answers:['قطار شب']}],
+      hands:{letter:['sig-roman','sig-poster']}, exchange:{match:'case',offers:[],files:[]}
+    }))
+    await user.click(screen.getAllByRole('button',{name:'Evidence'})[0]!)
+    const paper = document.querySelector('article.case-paper')!
+    expect(paper.querySelector('[data-signature="sig-roman"]')).toHaveTextContent('Which train?')
+    expect(paper.querySelector('[data-signature="sig-poster"]')).toHaveTextContent('قطار شب')
+    expect(screen.getByRole('button',{name:'Exchange evidence'})).toBeEnabled()
+  })
+  it('shows a private commission even when the optional letter is missing', async () => {
+    await renderScreen(<InvestigationScreen/>,base({isJoker:true,jokerLetter:null}))
+    expect(screen.getByText(/tell one small truth/i)).toBeInTheDocument()
+  })
+
   it('keeps pins and notes per seat, without sending a guess', async () => {
     const user = userEvent.setup()
     const {host,intents} = await renderScreen(<InvestigationScreen/>,base({

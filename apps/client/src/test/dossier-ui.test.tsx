@@ -94,49 +94,47 @@ describe('the studio', () => {
     const { container } = render(wrap(<StudioScreen />))
 
     expect(screen.getByRole('heading', { level: 1, name: /the studio/i })).toBeInTheDocument()
-    expect(container.querySelectorAll('button.dg-avatar')).toHaveLength(37)
+    expect(container.querySelectorAll('button.dg-avatar')).toHaveLength(16)
 
     // Search narrows the tray to the one face whose name matches.
-    await user.type(screen.getByLabelText(/find a face/i), 'owl')
+    await user.type(screen.getByLabelText(/find a face/i), 'laleh')
     expect(container.querySelectorAll('button.dg-avatar')).toHaveLength(1)
 
     await user.clear(screen.getByLabelText(/find a face/i))
     await user.type(screen.getByLabelText(/find a face/i), 'nothing like this')
     expect(screen.getByText(/no face matches/i)).toBeInTheDocument()
     await user.clear(screen.getByLabelText(/find a face/i))
+    expect(screen.queryByText(/wise owl/i)).toBeNull()
+    expect(screen.getByRole("button",{name:"Sherlock Holmes"})).toBeDisabled()
 
-    // A category is a filter, not a second catalogue.
-    await user.click(screen.getByRole('button', { name: /^animals$/i }))
-    expect(container.querySelectorAll('button.dg-avatar')).toHaveLength(7)
-    await user.click(screen.getByRole('button', { name: /^everyone$/i }))
 
     // A star bookmarks without choosing: the draft is untouched.
-    await user.click(screen.getByRole('button', { name: /star wise owl/i }))
-    expect(readInventory().favoriteAvatars).toEqual(['owl'])
+    await user.click(screen.getByRole('button', { name: /star laleh/i }))
+    expect(readInventory().favoriteAvatars).toEqual(['laleh'])
     expect(readProfile().avatarId).toBe('detective')
 
     // …and the starred filter reads exactly that list.
     await user.click(screen.getByRole('button', { name: /^starred$/i }))
     expect(container.querySelectorAll('button.dg-avatar')).toHaveLength(1)
-    expect(screen.getByRole('button', { name: /remove the star from wise owl/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /remove the star from laleh/i })).toBeInTheDocument()
   })
 
   it('wears a portrait, keeps the recent row, and never stores before "wear this"', async () => {
     const user = userEvent.setup()
     render(wrap(<StudioScreen />))
 
-    await user.click(tile(/fox$/i))
+    await user.click(tile(/sterling$/i))
     expect(readProfile().avatarId).toBe('detective')
 
     await user.click(screen.getByRole('button', { name: /wear this/i }))
-    expect(readProfile().avatarId).toBe('fox')
-    expect(readInventory().recentAvatars).toEqual(['fox'])
+    expect(readProfile().avatarId).toBe('sterling')
+    expect(readInventory().recentAvatars).toEqual(['sterling'])
     expect(screen.getByText(/recently used/i)).toBeInTheDocument()
 
     // A second face goes to the front of the row, without duplicates.
-    await user.click(tile(/cat$/i))
+    await user.click(tile(/agatha$/i))
     await user.click(screen.getByRole('button', { name: /wear this/i }))
-    expect(readInventory().recentAvatars).toEqual(['cat', 'fox'])
+    expect(readInventory().recentAvatars).toEqual(['agatha', 'sterling'])
   })
 
   it('explains a locked frame and refuses a store-only one', async () => {

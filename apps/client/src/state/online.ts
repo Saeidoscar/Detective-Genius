@@ -178,6 +178,7 @@ export const useOnline = create<OnlineState>()((set, get) => {
   // AUTH alone does not mean we have a seat. Wait for the first personal STATE.
   async function follow(address: string, credentials: OnlineCredentials, code: string): Promise<void> {
     const link = new OnlineTransport({
+      hand: () => equippedAsset('signature-style', readInventory()),
       baseUrl: address, credentials, code,
       onCredentials: (next) => {
         if (transport !== link) return

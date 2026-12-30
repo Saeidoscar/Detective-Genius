@@ -341,7 +341,7 @@ class MatchIntentHttpTest {
         val code = client.createRoom(host)
         val tokens = listOf(host) + client.seated(host, code)
         tokens.forEachIndexed { index, token ->
-            assertEquals(HttpStatusCode.OK, client.intent(token, code, questions("player $index q")).status)
+            assertEquals(HttpStatusCode.OK, client.intent(token, code, questions("player $index q").dropLast(1) + ""","hand":"sig-roman"}""").status)
         }
         val auth = AuthService(database = database, settings = AuthSettings(), limiter = RateLimiter())
         val hub = com.detectivegenius.backend.realtime.MatchHub()
@@ -357,7 +357,7 @@ class MatchIntentHttpTest {
                 val key = (item as Map<*, *>)["id"] as String
                 key to "an answer to $key"
             }
-            game.intent(seat, code, MatchIntent("SUBMIT_ANSWERS", answers = answers), null)
+            game.intent(seat, code, MatchIntent("SUBMIT_ANSWERS", answers = answers, hand = "sig-poster"), null)
         }
         fun MatchView.rows(key: String) = (body["exchange"] as Map<*, *>)[key] as List<*>
         fun MatchView.original() = (body["receivedPackages"] as List<*>).single() as Map<*, *>
@@ -386,6 +386,10 @@ class MatchIntentHttpTest {
         assertEquals(initial[joker].original()["answers"], file["answers"])
         assertEquals(initial[other].original(), granted.original())
         assertEquals(null, granted.body["jokerCompleteDatabase"])
+        val hands = granted.body["hands"] as Map<*, *>
+        assertEquals(2, hands.size)
+        assertEquals(listOf("sig-roman", "sig-poster"), hands["shared:${seats[joker].account.id}"])
+        assertEquals(1, (game.projection(seats[third], code).body["hands"] as Map<*, *>).size)
         val second = act(other, third, "offer")
         val nextId = (second.rows("offers").single() as Map<*, *>)["id"] as String
         val next = act(third, other, "accept", nextId)
@@ -394,6 +398,8 @@ class MatchIntentHttpTest {
         val restarted = service()
         val restored = restarted.projection(seats[joker], code)
         assertTrue(restored.rows("offers").isEmpty())
+        assertEquals(listOf("sig-roman", "sig-poster"),
+            (restored.body["hands"] as Map<*, *>)["shared:${seats[other].account.id}"])
         assertEquals(initial[other].original()["questions"], (restored.rows("files").single() as Map<*, *>)["questions"])
         assertEquals(2, restarted.projection(seats[other], code).rows("files").size)
     }

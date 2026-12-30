@@ -80,7 +80,7 @@ export function Salon({code,credentials}:{code:string;credentials:OnlineCredenti
         <strong><bdi>{partner.nickname}</bdi> · {l('Private · 10 min','خصوصی · ۱۰ دقیقه')}</strong>
         <div aria-live="polite" className="salon-mail">
           {letters.filter(m=>m.from===peer||m.to===peer).slice(-12).reverse().map((m,i)=>
-            <p key={i}><bdi>{m.from===me?l('You','شما'):partner.nickname}</bdi> · <bdi>{m.text}</bdi></p>)}
+            <p key={i}><bdi>{m.from===me?l('To ','به ')+partner.nickname:partner.nickname}</bdi> · <bdi>{m.text}</bdi></p>)}
         </div>
         <form onSubmit={e=>{e.preventDefault();void send()}}>
           <input dir="auto" aria-label={l('Private message','پیام خصوصی')} maxLength={200} disabled={pending}

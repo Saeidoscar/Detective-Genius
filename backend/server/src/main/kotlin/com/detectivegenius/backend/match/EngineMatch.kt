@@ -33,6 +33,7 @@ class EngineMatch private constructor(val engine: DetectiveGameEngine) {
      * to be one unit: two intents that both read version 7 must not both write version 8.
      */
     val intentLock = Mutex()
+    @Volatile internal var hands: Map<String, String> = emptyMap()
 
     // Publish the immutable ledger only after the snapshot transaction commits.
     @Volatile internal var exchanges = com.detectivegenius.gameengine.state.ExchangeLedger()

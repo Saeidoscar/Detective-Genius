@@ -141,7 +141,7 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
     {files.length>1 && <div className="dg-row dossier-tabs">{files.map((f,i)=><button key={f.id} className="dg-btn" aria-pressed={file===i} onClick={()=>selectFile(i)}><bdi>{f.title}</bdi></button>)}</div>}
     {!current ? <p>{t('v2_evidence_empty')}</p>:<article key={current.id} className="case-paper" data-signature={hand || undefined}>
       <strong>{current.title}</strong>
-      {current.questions.map((q,i)=><div key={i}><p dir="auto">{q}</p><p dir="auto">{current.answers[i]}</p></div>)}
+      {current.questions.map((q,i)=><div key={i}><p dir="auto" data-signature={host?.hands?.[current.id]?.[0]}>{q}</p><p dir="auto" data-signature={host?.hands?.[current.id]?.[1]}>{current.answers[i]}</p></div>)}
     </article>}
   </>
   return <section className="office" id="office" aria-label={l('Private office','دفتر شخصی')}>
@@ -192,7 +192,7 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
               : (host?.myAnswers??[{questionText:l('When did you leave?','کی رفتی؟'),answerText:l('At midnight.','نیمه‌شب.')}]).map((a,i)=><div key={i}><p dir="auto">{a.questionText}</p><p dir="auto">{a.answerText}</p></div>)}
           </article>}
         </>}
-        {panel==='files' && <>{pages}<button className="ticket" onClick={()=>{setSide(3);open('board')}}>{labels.board}</button></>}
+        {panel==='files' && <>{host?.exchange && !host.isEliminated && <button className="ticket" onClick={()=>open('club')}>{l('Exchange evidence','تبادل مدارک')}</button>}{pages}<button className="ticket" onClick={()=>{setSide(3);open('board')}}>{labels.board}</button></>}
         {panel==='notes' && <>
           <label>{l('Only you can see these notes.','این یادداشت‌ها را فقط خودت می‌بینی.')}
             <textarea dir="auto" maxLength={5000} className="case-paper" value={book.notes} onChange={e=>save({...book,notes:e.target.value})} placeholder={l('Who knew about the key?','چه کسی از کلید خبر داشت؟')}/>

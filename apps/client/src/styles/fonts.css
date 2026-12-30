@@ -34,5 +34,6 @@
 /* English display: inscriptional Roman capitals. */
 @import '@fontsource-variable/cinzel';
 
-/* The hand on documents: Arabic only; it is never asked to set Latin. */
+/* The hand on documents: Arabic and Latin share one bundled face. */
 @import '@fontsource/gulzar/arabic-400.css';
+@import '@fontsource/gulzar/latin-400.css';

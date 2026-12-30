@@ -28,6 +28,10 @@ internal fun EngineMatch.exchange(
         now, round.deadlineEpochMillis, state.eligible(connections)) ?: refuse()
 }
 
+internal fun allowedHand(value: String?) = value?.takeIf {
+    it in setOf("sig-roman", "sig-calligraphic", "sig-typewriter", "sig-poster")
+}
+
 internal fun EngineMatch.privateView(
     player: String, matchId: UUID, now: Long, connections: Map<String, String>,
 ): Map<String, Any?> {
@@ -47,13 +51,26 @@ internal fun EngineMatch.privateView(
         val original = engine.createClientView(peer).receivedPackages.singleOrNull() ?: return@mapNotNull null
         mapOf("peer" to peer, "questions" to original.questions, "answers" to original.answers)
     }
-    return base + ("exchange" to mapOf("match" to matchId.toString(), "offers" to offers, "files" to files))
+    // Publish no seat-to-style directory. Only key styles by already visible dossier IDs.
+    val visible = state.packages.map { pkg ->
+        val key = when {
+            player in pkg.recipientIds || state.jokerPlayerId == player ||
+                state.publiclyRevealedPackages.any { it.packageId == pkg.id } -> pkg.id
+            else -> null
+        }
+        val ink = listOf(hands["q:${pkg.authorId}"], hands["a:${pkg.answererId}"])
+        buildList {
+            if (key != null) add(key to ink)
+            for (peer in book.sources(player)) if (peer in pkg.recipientIds) add("shared:$peer" to ink)
+        }
+    }.flatten().toMap()
+    return base + ("hands" to visible) + ("exchange" to mapOf("match" to matchId.toString(), "offers" to offers, "files" to files))
 }
 
 // Persist only mutual rights. Socket-bound offers intentionally die on restart.
-internal fun ExchangeLedger.seal(envelope: JsonObject): JsonObject {
-    if (grants.isEmpty()) return envelope
-    val body = JsonObject(envelope + ("exchangeGrants" to JsonArray(grants.map { (a, b) ->
+internal fun ExchangeLedger.seal(envelope: JsonObject, hands: Map<String, String>): JsonObject {
+    if (grants.isEmpty() && hands.isEmpty()) return envelope
+    val body = JsonObject(envelope + ("hands" to JsonObject(hands.mapValues { JsonPrimitive(it.value) })) + ("exchangeGrants" to JsonArray(grants.map { (a, b) ->
         JsonArray(listOf(JsonPrimitive(a), JsonPrimitive(b)))
     })))
     return JsonObject(body + ("checksum" to JsonPrimitive(SnapshotCodec.checksumOf(body))))

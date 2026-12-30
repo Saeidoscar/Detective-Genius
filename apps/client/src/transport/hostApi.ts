@@ -166,6 +166,7 @@ function readExchange(raw:unknown): ExchangeView | undefined {
 }
 
 export interface HostView {
+  readonly hands?: Record<string, (string | undefined)[]>
   readonly exchange?: ExchangeView | undefined
   readonly playerId: string
   readonly phase: HostPhase
@@ -232,6 +233,7 @@ export interface HostView {
 
 /** One chat line, as a reader sees it. Public when `recipientId` is null. */
 export interface HostChatMessage {
+  readonly hand?: string
   readonly id: string
   readonly senderId: string
   readonly senderNickname: string
@@ -435,6 +437,8 @@ export function parseHostView(raw: unknown): HostView | null {
   return {
     playerId,
     phase: phase as HostPhase,
+    hands: Object.fromEntries(Object.entries(asRecord(root.hands) ?? {}).map(([id,pair]) =>
+      [id, Array.isArray(pair) ? pair.slice(0,2).map(x=>typeof x==='string' && /^sig-(roman|calligraphic|typewriter|poster)$/.test(x) ? x : undefined) : []])),
     ...(phase === 'INVESTIGATION' && root.exchange ? {exchange:readExchange(root.exchange)} : {}),
     roomPin: str(root.roomPin) ?? '',
     hostPlayerId: str(root.hostPlayerId) ?? '',

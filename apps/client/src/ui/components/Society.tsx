@@ -1,4 +1,4 @@
-import { avatarEmoji, PORTRAITS, portraitIndex } from '../../state/profile'
+import { portraitIndex } from '../../state/profile'
 import { useLanguage } from '../../i18n/useLanguage'
 
 export function useCopy() {
@@ -43,5 +43,5 @@ export function Atmosphere() {
 }
 
 export function Face({ id }: { id: string }) {
-  return PORTRAITS.includes(id) ? <Portrait index={portraitIndex(id)}/> : <span aria-hidden="true">{avatarEmoji(id)}</span>
+  return <Portrait index={portraitIndex(id)}/>
 }
