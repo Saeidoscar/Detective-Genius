@@ -195,6 +195,7 @@ export const useOnline = create<OnlineState>()((set, get) => {
               stopPolling()
               setActiveHostLink(link)
               transport = link
+              useSession.getState().setChat([])
               set({ status: 'playing', error: null })
               useSession.getState().setConnection('connected')
             }

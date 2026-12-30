@@ -578,6 +578,9 @@ export interface HostTransportEvents {
  * transports have no rules between them.
  */
 export interface HostLink {
+  readonly serverEcho?: boolean
+  signal?(recipientId: string, text: string): void
+  onSignal?(handler: (sender: string, text: string) => void): () => void
   /** Who this device is acting as. Moves when the phone is handed over. */
   readonly playerId: string | null
   connect(): Promise<void>

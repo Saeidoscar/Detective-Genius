@@ -25,6 +25,7 @@ data class ClientFrame(
     /** The same body the HTTP intent route accepts, reused so the two cannot drift. */
     val intent: IntentRequest? = null,
     val text: String? = null,
+    val recipientId: String? = null,
 )
 
 @Serializable
@@ -41,6 +42,7 @@ data class ServerFrame(
     val playerId: String? = null,
     val nickname: String? = null,
     val text: String? = null,
+    val recipientId: String? = null,
     val at: Long? = null,
     val reason: String? = null,
     val protocolVersion: Int? = null,
@@ -52,6 +54,8 @@ object RealtimeFrames {
     const val SUBSCRIBE = "SUBSCRIBE"
     const val INTENT = "INTENT"
     const val CHAT = "CHAT"
+    const val LETTER = "LETTER"
+    const val CALL = "CALL"
     const val PING = "PING"
 
     // server -> client
@@ -107,7 +111,7 @@ const val CLOSE_ECHO_TIMEOUT_MS: Long = 1_000
  * One chat line, as the hub carries it.
  *
  * Not persisted anywhere and not part of the snapshot: the engine has no chat log, so a restart
- * loses chat, and this phase says so rather than pretending. Chat is table talk — every seat in the
+ * loses chat, and this phase says so rather than pretending. Public chat reaches every seat in the
  * match — and it is never written to a database, a log line or an audit event.
  */
 data class ChatMessage(
@@ -115,6 +119,8 @@ data class ChatMessage(
     val nickname: String,
     val text: String,
     val at: Long,
+    val recipientId: String? = null,
+    val kind: String = RealtimeFrames.CHAT,
 )
 
 /**

@@ -59,6 +59,7 @@ export interface LocalHostOptions {
  * is eliminated, or who won. Those arrive as facts in the projection.
  */
 export class LocalPassAndPlayHost implements HostLink {
+  readonly serverEcho = true
   readonly roomPin: string
   readonly seats: readonly LocalSeat[]
 

@@ -1,3 +1,4 @@
+import { Office } from '../components/Office'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatDuration, formatNumber } from '../../i18n/format'
@@ -176,7 +177,9 @@ export function InvestigationScreen() {
   const canGuess = !eliminated && host.phase === 'INVESTIGATION'
 
   return (
-    <main className="dg-screen">
+    <main className="dg-screen investigation">
+      <Office key={host.playerId} host={host} clock={secondsLeft === null ? "" : formatDuration(secondsLeft,language)} />
+      <button id="terminal" className="dg-btn" onClick={()=>document.getElementById("office")?.scrollIntoView()}>{language==="fa"?"بازگشت به دفتر":"Back to office"}</button>
       <header className="dg-row">
         <h2 className="dg-heading">{t('v2_investigation_title')}</h2>
         <div className="dg-spacer" />

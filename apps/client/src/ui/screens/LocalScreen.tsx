@@ -1,3 +1,4 @@
+import { Briefing } from '../components/Society'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChoiceDrawer } from '../components/ChoiceDrawer'
@@ -63,6 +64,7 @@ export function LocalScreen() {
         <h2 className="dg-heading">{t('local_title')}</h2>
         <div className="dg-spacer" />
       </header>
+        <Briefing seats={players} />
 
       <p className="dg-muted">{t('local_intro')}</p>
 

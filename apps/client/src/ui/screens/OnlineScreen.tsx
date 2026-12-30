@@ -1,3 +1,4 @@
+import { Briefing } from '../components/Society'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { onlineApiDefault } from '../../config'
@@ -161,6 +162,7 @@ export function OnlineScreen() {
           <h2 className="dg-heading">{t('online_lobby_title')}</h2>
           <div className="dg-spacer" />
         </header>
+        <Briefing seats={online.members} />
 
         <section className="dg-panel" aria-labelledby="online-room-heading">
           <p className="dg-muted" id="online-room-heading">
@@ -323,6 +325,7 @@ export function OnlineScreen() {
         <div>
           <h3 className="dg-heading">{t('online_connect_heading')}</h3>
           <p>{t('online_intro')}</p>
+          <button type="button" className="dg-btn" onClick={()=>goTo('settings')}>{t('nav_settings')} · <bdi>{server}</bdi></button>
           {profileReady ? (
             <p className="dg-muted">
               {profile.visibility !== 'minimal' && isKnownAvatar(profile.avatarId)
@@ -377,6 +380,13 @@ export function OnlineScreen() {
         </p>
       )}
 
+      <nav className="case-doors">
+        {[
+          ['online-create-heading',uiLanguage==='fa'?'پروندهٔ جدید':'Open a case'],
+          ['online-public-heading',uiLanguage==='fa'?'پرونده‌های عمومی':'Open cases'],
+          ['online-join-heading',uiLanguage==='fa'?'ورود با کد':'Join by ID'],
+        ].map(([id,label])=><button type="button" key={id} onClick={()=>document.getElementById(id ?? '')?.scrollIntoView({block:'start'})}>{label}</button>)}
+      </nav>
       <section className="dg-panel dg-file" aria-labelledby="online-create-heading">
         <h3 className="dg-heading" id="online-create-heading">{t('online_create')}</h3>
         <label className="dg-field-label" htmlFor="online-room-name">

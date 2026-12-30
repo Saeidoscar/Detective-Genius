@@ -187,6 +187,8 @@ export const useSession = create<SessionState>()((set) => ({
   pushEvents: (events) =>
     set((state) => {
       const chats = events.filter(isChatEvent)
+      const error = events.find(e => e.type === 'error')
+      if (error && typeof error.message === 'string') return { actionError: error.message }
       if (chats.length === 0) return {}
       const chat = [...state.chat, ...chats].slice(-MAX_CHAT)
       return { chat }

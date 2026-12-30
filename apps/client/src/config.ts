@@ -22,9 +22,23 @@ export const APP_VERSION = '2.0.0'
  * potentially-trustworthy origin, so this is not mixed content.
  */
 export function onlineApiDefault(): string {
+  try {
+    const saved = localStorage.getItem('dg:v2:server')
+    if(saved && serverOrigin(saved)) return saved
+  } catch { /* use the build default */ }
   const configured = import.meta.env.VITE_ONLINE_API
   return typeof configured === 'string' && configured.trim() !== ''
     ? configured.trim().replace(/\/+$/, '')
-    : typeof location !== 'undefined' && (location.protocol === 'https:' || (location.hostname === '127.0.0.1' && location.port === '8080')) && location.hostname !== 'localhost'
+    : typeof location !== 'undefined' && (location.protocol === 'https:' || (location.hostname === '127.0.0.1' && location.port === '8080') || (location.port === '8181' && serverOrigin(location.origin))) && location.hostname !== 'localhost'
       ? location.origin : 'http://localhost:8080'
+}
+
+export function serverOrigin(value: string) {
+  try {
+    const url = new URL(value)
+    const local = /^(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(url.hostname)
+    if(url.pathname!=='/' || url.search || url.hash || url.username || url.password) return null
+    if(url.protocol==='https:' || (url.protocol==='http:' && local))return url.origin
+  } catch { /* invalid origin */ }
+  return null
 }

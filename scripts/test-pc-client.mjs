@@ -15,6 +15,7 @@ const api = await import(await source('onlineApi'))
 const base = 'http://127.0.0.1:8080'
 const links = []
 const views = []
+const letters = [[],[],[],[]], signals = [[],[],[],[]]
 async function phase(name) {
   for (let i = 0; i < 150; i++) {
     if (links.length === 4 && links.every((_, seat) => views[seat]?.phase === name)) {
@@ -64,7 +65,8 @@ try {
   for (const [i, credentials] of seats.entries()) {
     const link = new api.OnlineTransport({ baseUrl: base, credentials, code })
     links.push(link)
-    link.subscribeHost({ onView: v => { views[i] = v }, onEvents() {}, onStatus() {} })
+    link.subscribeHost({ onView: v => { views[i] = v }, onEvents(events) { letters[i].push(...events) }, onStatus() {} })
+    link.onSignal((from, text)=>signals[i].push({from,text}))
     await link.connect()
   }
   await phase('QUESTION_CREATION')
@@ -86,6 +88,14 @@ try {
     assert.equal(view.receivedPackages.length, 1)
     assert.equal(view.receivedPackages[0].answers.length, 3)
   }
+  await links[0].sendIntent({type:'chat', text:'Private', to:views[1].playerId})
+  links[0].signal(views[1].playerId,'signal')
+  await links[0].sendIntent({type:'chat', text:'Public'})
+  for(let tries=0; tries<50 && letters.some(messages=>!messages.some(m=>m.text==='Public')); tries++) await wait(100)
+  assert.deepEqual(letters.map(messages=>messages.map(m=>m.text)),[['Private','Public'],['Private','Public'],['Public'],['Public']])
+  assert.equal(letters[1][0].recipientId,views[1].playerId)
+  assert.deepEqual(signals,[[],[{from:views[0].playerId,text:'signal'}],[],[]])
+  console.log('PASS recipient isolation for letters and calls')
   console.log('PASS profile, readiness, seat isolation, question and evidence flow')
 } catch (err) {
   // Avoid frame dumps, credentials, private projections or embedded module source in logs.

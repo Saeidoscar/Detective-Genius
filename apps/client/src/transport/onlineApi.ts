@@ -562,6 +562,19 @@ export function socketUrl(baseUrl: string): string {
 export class OnlineTransport implements MatchTransport, HostLink {
   playerId: string | null = null
 
+  readonly serverEcho = true
+  private receiveSignal: ((sender: string, text: string) => void) | undefined
+
+  onSignal(handler: (sender: string, text: string) => void) {
+    this.receiveSignal = handler
+    return () => { if (this.receiveSignal === handler) this.receiveSignal = undefined }
+  }
+
+  signal(recipientId: string, text: string) {
+    if (!this.socket || !this.lastView?.players.some(p => p.id === recipientId)) throw Error('Offline')
+    this.socket.send(JSON.stringify({ type: 'CALL', recipientId, text }))
+  }
+
   private readonly viewListeners = new Set<(view: MatchView) => void>()
   private readonly statusListeners = new Set<(status: ConnectionState) => void>()
   private hostListeners: HostTransportEvents | null = null
@@ -641,11 +654,13 @@ export class OnlineTransport implements MatchTransport, HostLink {
   async sendIntent(intent: HostIntent, retry = true): Promise<HostView | null> {
     if (this.closed) throw new OnlineRefusal('CLOSED', 'This connection has ended.', 0)
     if (intent.type === 'chat') {
-      if (intent.to !== undefined) {
+      if (intent.to !== undefined && !this.lastView?.players.some(p => p.id === intent.to && p.id !== this.playerId)) {
         throw new OnlineRefusal('PRIVATE_UNAVAILABLE', 'Private chat is unavailable on this server.', 0)
       }
       if (!this.socket) throw new OnlineRefusal('OFFLINE', 'Reconnect before chatting.', 0)
-      this.sendFrame({ type: 'CHAT', text: intent.text })
+      this.socket.send(JSON.stringify(intent.to === undefined
+        ? { type: 'CHAT', text: intent.text }
+        : { type: 'LETTER', recipientId: intent.to, text: intent.text }))
       return this.lastView
     }
     if (intent.type === 'heartbeat') {
@@ -776,17 +791,27 @@ export class OnlineTransport implements MatchTransport, HostLink {
         if (view !== null) this.publish(view, num(frame.stateVersion))
         return
       }
+      case 'CALL':
+      case 'LETTER':
       case 'CHAT': {
+        const recipientId = str(frame.recipientId)
+        if (type !== 'CHAT') {
+          if (!recipientId || !this.playerId || (this.playerId !== recipientId && this.playerId !== frame.playerId)) return
+        } else if (recipientId !== null) return
         const playerId = str(frame.playerId)
         const text = str(frame.text)
         if (playerId === null || text === null) return
+        if (type === 'CALL') {
+          if (recipientId === this.playerId) this.receiveSignal?.(playerId, text)
+          return
+        }
         const at = num(frame.at) ?? Date.now()
         const event: HostChatEvent = {
           type: 'chat',
           id: `${playerId}:${at}:${text.length}`,
           senderId: playerId,
           senderNickname: str(frame.nickname) ?? '',
-          recipientId: null,
+          recipientId,
           text,
           timestamp: at,
         }

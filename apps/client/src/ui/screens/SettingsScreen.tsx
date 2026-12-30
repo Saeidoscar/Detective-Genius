@@ -1,3 +1,4 @@
+import { onlineApiDefault,serverOrigin } from '../../config'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { setLanguage } from '../../i18n'
@@ -41,6 +42,8 @@ export function SettingsScreen() {
   const language = useSession((state) => state.language)
   const setLanguageChoice = useSession((state) => state.setLanguageChoice)
   const [settings, setSettings] = useState<Settings>(() => readSettings())
+  const [endpoint, setEndpoint] = useState(onlineApiDefault)
+  const [savedServer, saved] = useState('')
   const [receipt, setReceipt] = useState('')
   const [, forceRefresh] = useState(0)
 
@@ -85,6 +88,20 @@ export function SettingsScreen() {
         <h1 className="dg-heading">{t('settings_title')}</h1>
       </header>
 
+      <details className="dg-panel server-picker">
+        <summary>{language==='fa'?'سرور بازی آنلاین':'Online game server'}</summary>
+        <p>{language==='fa'?'نشانی سرور مورد اعتماد خود را وارد کنید. برای بازی در اینترنت از HTTPS استفاده کنید.':'Use a trusted server. Internet play requires HTTPS. Local HTTP is unencrypted.'}</p>
+        <input aria-label={language==='fa'?'نشانی سرور':'Server URL'} type="url" className="dg-input" dir="ltr" value={endpoint} onChange={e=>{setEndpoint(e.target.value);saved('')}}/>
+        <button disabled={!!endpoint && !serverOrigin(endpoint)} className="dg-btn" onClick={()=>{
+          try {
+            const origin=serverOrigin(endpoint)
+            if(origin)localStorage.setItem('dg:v2:server',origin)
+            else localStorage.removeItem('dg:v2:server')
+            setEndpoint(onlineApiDefault());saved(t('settings_saved_receipt'))
+          }catch{saved(t('storage_failed'))}
+        }}>{language==='fa'?'ذخیره':'Save server'}</button>
+        {savedServer && <p role="status">{savedServer}</p>}
+      </details>
       <SettingsSection id="language" titleKey="settings_language">
         <div className="dg-row">
           {languages.map((entry) => (

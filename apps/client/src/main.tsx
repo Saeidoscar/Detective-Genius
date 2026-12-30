@@ -6,6 +6,7 @@ import i18n from './i18n'
 import { applyTheme, readSettings } from './state/settings'
 import './styles/fonts.css'
 import './styles/app.css'
+import './styles/society.css'
 
 // Before the first paint: a saved light theme must not flash dark first.
 applyTheme(readSettings().theme)

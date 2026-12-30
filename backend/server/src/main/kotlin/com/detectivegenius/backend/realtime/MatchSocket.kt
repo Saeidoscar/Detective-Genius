@@ -247,7 +247,8 @@ class MatchSocket(
                             for (message in sub.chats) {
                                 send(
                                     ServerFrame(
-                                        type = RealtimeFrames.CHAT,
+                                        type = message.kind,
+                                        recipientId = message.recipientId,
                                         matchId = sub.matchId.toString(),
                                         playerId = message.playerId,
                                         nickname = message.nickname,
@@ -283,10 +284,16 @@ class MatchSocket(
                         send(stateFrame(view))
                     }
 
-                    RealtimeFrames.CHAT -> {
+                    RealtimeFrames.CHAT, RealtimeFrames.LETTER, RealtimeFrames.CALL -> {
                         val sub = subscription
                         if (sub == null) {
                             fail(RealtimeFrames.NOT_SUBSCRIBED, "SUBSCRIBE to a match before chatting.")
+                            continue
+                        }
+                        val kind = clientFrame.type.uppercase()
+                        val recipient = clientFrame.recipientId
+                        if ((kind == RealtimeFrames.CHAT) != (recipient == null) || recipient?.isBlank() == true) {
+                            fail(RealtimeFrames.INVALID_CHAT, "Invalid destination.")
                             continue
                         }
                         val text = clientFrame.text?.trim().orEmpty()
@@ -294,8 +301,9 @@ class MatchSocket(
                             fail(RealtimeFrames.INVALID_CHAT, "A chat line needs 'text'.")
                             continue
                         }
-                        if (text.length > settings.chatMaxChars) {
-                            fail(RealtimeFrames.INVALID_CHAT, "A chat line must be at most ${settings.chatMaxChars} characters.")
+                        val limit = if (kind == RealtimeFrames.CALL) 16384 else settings.chatMaxChars
+                        if (text.length > limit) {
+                            fail(RealtimeFrames.INVALID_CHAT, "A chat line must be at most $limit characters.")
                             continue
                         }
                         val chatBudget = limiter.check(
@@ -308,22 +316,25 @@ class MatchSocket(
                             fail(RealtimeFrames.RATE_LIMITED, "Slow down; retry in ${chatBudget.retryAfterSeconds}s.")
                             continue
                         }
-                        hub.chat(
+                        val delivered = hub.chat(
                             sub,
                             ChatMessage(
                                 playerId = caller.account.id.toString(),
                                 nickname = sub.nickname,
+                                recipientId = recipient,
+                                kind = kind,
                                 text = text,
                                 at = clock.millis(),
                             ),
                         )
+                        if (!delivered) fail(RealtimeFrames.INVALID_CHAT, "Recipient unavailable.")
                     }
 
                     RealtimeFrames.AUTH -> fail(RealtimeFrames.UNKNOWN_FRAME, "This connection is already authenticated.")
 
                     else -> fail(
                         RealtimeFrames.UNKNOWN_FRAME,
-                        "Unknown frame '${clientFrame.type}'. Known: AUTH, SUBSCRIBE, INTENT, CHAT, PING.",
+                        "Unknown frame '${clientFrame.type}'. Known: AUTH, SUBSCRIBE, INTENT, CHAT, LETTER, CALL, PING.",
                     )
                 }
             }

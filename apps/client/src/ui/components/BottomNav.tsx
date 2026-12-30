@@ -1,3 +1,4 @@
+import { ArtIcon } from './Society'
 import { useTranslation } from 'react-i18next'
 import { useSession } from '../../state/session'
 
@@ -32,7 +33,7 @@ export function BottomNav() {
           aria-current={screen === tab.screen ? 'page' : undefined}
           onClick={() => go(tab.screen)}
         >
-          <span aria-hidden="true">{tab.icon}</span>
+          <ArtIcon name={tab.screen} />
           <span>{t(tab.labelKey)}</span>
         </button>
       ))}
