@@ -57,6 +57,21 @@ All notable changes to Detective Genius are documented here. This changelog foll
 
 ## [Unreleased]
 
+### Documentation
+
+- **A design document for the next evolution, published before anything is built.**
+  `docs/GAME_EVOLUTION_SPEC.md` carries the owner's seven December-30 proposals — the detective's Desk,
+  reciprocal evidence exchange, trusted committees, dual Jokers, a public Newsstand, human-versus-AI and
+  the physical/cross-platform vision — as *design only*, with a sixteen-row decision register (options,
+  tradeoffs, a recommendation that is advice and not a decision, and the cheapest experiment for each), a
+  validation plan, and a read-only readiness review. Every claim is labelled confirmed (with a path),
+  proposed, recommended or unresolved, so a wish cannot be read as a fact. Three constraints the
+  proposals must design against came out of the review: a player's evidence hand is a **public** lobby
+  cosmetic today (so "fonts as authorship clues" built naively publishes the answer key), intents carry
+  **no client idempotency key** (so an exchange needs its own), and dual Jokers are an engine change
+  rather than a mode flag (one `jokerPlayerId`, three Joker-side numbers). No rule, UI, schema,
+  dependency or gate changed; `README.md` and `README.fa.md` link it under "design only — not shipped".
+
 ### Added
 
 - **The WSL runbook is now four scripts and an audit, instead of a paragraph and a hope.** The
