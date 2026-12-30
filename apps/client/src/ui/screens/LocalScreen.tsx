@@ -1,8 +1,9 @@
-import { Briefing } from '../components/Society'
+import { Face } from '../components/Society'
+import { Briefing } from '../components/Briefing'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChoiceDrawer } from '../components/ChoiceDrawer'
-import { AVATARS } from '../../state/profile'
+import { AVATARS, readProfile } from '../../state/profile'
 import { leaveLocalGame, startLocalGame, type LocalPlayerSeed } from '../../state/localGame'
 import { useSession } from '../../state/session'
 import { BottomNav } from '../components/BottomNav'
@@ -31,10 +32,10 @@ export function LocalScreen() {
   const { t } = useTranslation()
   const goHome = useSession((state) => state.goHome)
   const [players, setPlayers] = useState<LocalPlayerSeed[]>([
-    { nickname: '', avatarId: 'detective' },
-    { nickname: '', avatarId: 'owl' },
-    { nickname: '', avatarId: 'fox' },
-    { nickname: '', avatarId: 'cat' },
+    { nickname: '', avatarId: readProfile().avatarId },
+    { nickname: '', avatarId: 'laleh' },
+    { nickname: '', avatarId: 'sterling' },
+    { nickname: '', avatarId: 'agatha' },
   ])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -64,7 +65,7 @@ export function LocalScreen() {
         <h2 className="dg-heading">{t('local_title')}</h2>
         <div className="dg-spacer" />
       </header>
-        <Briefing seats={players} />
+        <Briefing seats={players} onPick={i=>document.getElementById("seat-"+i)?.focus()}/>
 
       <p className="dg-muted">{t('local_intro')}</p>
 
@@ -85,8 +86,8 @@ export function LocalScreen() {
                   value={player.avatarId}
                   options={AVATARS.map((avatar) => ({
                     value: avatar.id,
-                    label: avatar.emoji,
-                    detail: t(`avatar_name_${avatar.id}`),
+                    glyph: <Face id={avatar.id}/>,
+                    label: t(`avatar_name_${avatar.id}`),
                   }))}
                   onChange={(avatarId) => update(index, { avatarId })}
                 />

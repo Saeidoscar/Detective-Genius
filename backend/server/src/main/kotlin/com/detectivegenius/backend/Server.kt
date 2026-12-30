@@ -209,7 +209,10 @@ fun Application.detectiveGeniusModule(config: AppConfig, deps: ServerDeps) {
         healthRoutes(deps)
         metaRoutes(config, deps)
         deps.auth?.let { surface -> authRoutes(surface) }
-        deps.rooms?.let { surface -> roomRoutes(surface) }
+        deps.rooms?.let { surface ->
+            roomRoutes(surface)
+            salonRoutes(surface)
+        }
         deps.matches?.let { surface -> matchRoutes(surface) }
         deps.realtime?.let { surface -> realtimeRoutes(surface) }
     }

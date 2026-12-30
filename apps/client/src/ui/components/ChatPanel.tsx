@@ -23,7 +23,7 @@ import type { HostChatEvent } from '../../transport/hostApi'
  * The sender's own line is echoed locally because the host does not broadcast
  * back to its author.
  */
-export function ChatPanel({ initial = 'public' }: {initial?: 'public' | 'private'} = {}) {
+export function ChatPanel({ initial = 'public', partner = '' }: {initial?: 'public' | 'private'; partner?:string} = {}) {
   const { t } = useTranslation()
   const language = useLanguage()
   const uid=useId()
@@ -37,7 +37,7 @@ export function ChatPanel({ initial = 'public' }: {initial?: 'public' | 'private
   const signatureEnabled = profile.signature.enabled && profile.signature.text.trim() !== ''
   const signatureStyle = equippedAsset('signature-style', inventory)
   const [tab, setTab] = useState<'public' | 'private'>(initial)
-  const [recipient, setRecipient] = useState('')
+  const [recipient, setRecipient] = useState(partner)
   const [text, setText] = useState('')
 
   if (!host) return null

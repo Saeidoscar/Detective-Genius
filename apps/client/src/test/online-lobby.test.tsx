@@ -91,6 +91,7 @@ vi.mock('../transport/onlineApi', async () => {
     readRoom: (...args: unknown[]) => readRoom(...args),
     setReady: (...args: unknown[]) => setReady(...args),
     deskRequest: (...args: unknown[]) => deskRequest(...args),
+    salonRequest: async () => ({seats:{},letters:[],signals:[]}),
     browse: (...args: unknown[]) => browse(...args),
     removeMember: (...args: unknown[]) => removeMember(...args),
     startMatch: (...args: unknown[]) => startMatch(...args),
@@ -161,8 +162,8 @@ describe('OnlineScreen', () => {
     expect(deskRequest).toHaveBeenCalledWith('http://localhost:8080', expect.objectContaining({ accountId: 'account-1' }), expect.objectContaining({ action: 'create', listed: false }))
 
     expect(await screen.findByTestId('online-room-code')).toHaveTextContent('K7QM2X')
-    expect(screen.getByText(/Reem/)).toBeInTheDocument()
-    expect(screen.getByText(/Dara/)).toBeInTheDocument()
+    expect(screen.getAllByText(/Reem/)[0]).toBeInTheDocument()
+    expect(screen.getAllByText(/Dara/)[0]).toBeInTheDocument()
     // The owner is told they are the host; the other seat is not.
     expect(screen.getAllByText('host')).toHaveLength(1)
     expect(screen.getByText('not ready')).toBeInTheDocument()
@@ -333,7 +334,7 @@ describe('OnlineScreen', () => {
 
     await user.click(screen.getByRole('button', { name: 'Create Room' }))
     expect(await screen.findByText('The Archivist')).toBeInTheDocument()
-    const nameEl = screen.getByText('Reem')
+    const nameEl = screen.getAllByText('Reem').at(-1)!
     expect(nameEl.getAttribute('data-signature')).toBe('sig-typewriter')
   })
 

@@ -1,3 +1,4 @@
+import { avatarEmoji, PORTRAITS, portraitIndex } from '../../state/profile'
 import { useLanguage } from '../../i18n/useLanguage'
 
 export function useCopy() {
@@ -24,9 +25,14 @@ export function ArtIcon({ name }: { name: keyof typeof shapes }) {
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={shapes[name]}/></svg>
 }
 
-export function Portrait({ index }: { index: number }) {
+export function atlasPosition(index:number) {
   const columns = 4
-  return <span aria-hidden="true" className="portrait" style={{ backgroundPosition: (index%4)*100/3+'% '+(Math.floor(index/columns)%4)*100/3+'%' }} />
+  const step = 100/(columns-1)
+  return (index%columns)*step+'% '+(Math.floor(index/columns)%columns)*step+'%'
+}
+
+export function Portrait({ index }: { index: number }) {
+  return <span aria-hidden="true" className="portrait" style={{ backgroundPosition: atlasPosition(index) }} />
 }
 
 export function Atmosphere() {
@@ -36,10 +42,6 @@ export function Atmosphere() {
   </div>
 }
 
-export function Briefing({ seats }: { seats: readonly { nickname: string; ready?: boolean }[] }) {
-  const l = useCopy()
-  return <div className="briefing">
-    <strong>{l('Briefing Room','اتاق توجیه')}</strong>
-    <div>{seats.map((s,i) => <span className={s.ready ? 'present' : ''} key={i}><Portrait index={i}/><bdi data-caption={s.nickname || "—"} /></span>)}</div>
-  </div>
+export function Face({ id }: { id: string }) {
+  return PORTRAITS.includes(id) ? <Portrait index={portraitIndex(id)}/> : <span aria-hidden="true">{avatarEmoji(id)}</span>
 }

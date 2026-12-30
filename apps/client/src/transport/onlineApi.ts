@@ -1007,3 +1007,28 @@ export async function deskRequest(base: string, session: OnlineCredentials, requ
   if (!room) throw new OnlineRefusal('BAD_RESPONSE', 'Invalid room', answer.status)
   return room
 }
+
+export type SalonAction = {kind:'poll'} | {kind:'seat'; seat:number} | {kind:'letter'|'call';to:string;text:string}
+export interface SalonMessage { from:string; to:string; text:string }
+export interface SalonSnapshot {
+  seats: Record<string,number>
+  letters: SalonMessage[]
+  signals: SalonMessage[]
+}
+
+export async function salonRequest(address:string, credentials:OnlineCredentials, code:string, body:SalonAction): Promise<SalonSnapshot> {
+  const reply=asRecord(expectOk(await onlineRequest(address,'POST','/api/v1/rooms/'+encodeURIComponent(code)+'/salon',{
+    token:credentials.accessToken,body
+  })))
+  const map=asRecord(reply?.seats)
+  if(!map || !Array.isArray(reply?.letters) || !Array.isArray(reply.signals)) throw Error('Invalid lobby response')
+  const seats:Record<string,number>={}
+  for(const [id,n] of Object.entries(map)) {
+    if(typeof n==='number' && Number.isInteger(n) && n>=1 && n<=20) seats[id]=n
+  }
+  function message(row: unknown): row is SalonMessage {
+    const m=asRecord(row)
+    return !!m && typeof m.from==='string' && typeof m.to==='string' && typeof m.text==='string'
+  }
+  return {seats,letters:reply.letters.filter(message),signals:reply.signals.filter(message)}
+}

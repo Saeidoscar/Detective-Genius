@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { activeHostTransport } from '../../state/activeHost'
 import { useSession } from '../../state/session'
-import type { HostView } from '../../transport/hostApi'
+import { portraitIndex } from '../../state/profile'
 import { cue, vibrate } from '../feedback'
 import { Portrait, useCopy } from './Society'
 
@@ -16,9 +16,19 @@ interface Line {
   timer?:ReturnType<typeof setTimeout>
 }
 
-export function Telephone({ host,visible,hide }:{host:HostView|undefined;visible:boolean;hide:()=>void}) {
+interface PhoneProps {
+  host: {playerId:string; players: readonly {id:string;nickname:string;avatarId:string}[]} | undefined
+  visible:boolean
+  hide:()=>void
+  target?: string
+  lobby?: {
+    signal:(peer:string,text:string)=>void
+    onSignal:(fn:(from:string,text:string)=>void)=>()=>void
+  }
+}
+export function Telephone({host,visible,hide,target,lobby}:PhoneProps) {
   const l = useCopy()
-  const transport = host ? activeHostTransport() : null
+  const transport = lobby ?? (host ? activeHostTransport() : null)
   const connection = useSession(s=>s.connection)
   const line = useRef<Line|null>(null)
   const audio = useRef<HTMLAudioElement>(null)
@@ -106,6 +116,9 @@ export function Telephone({ host,visible,hide }:{host:HostView|undefined;visible
   })
   const accepted=useRef<string|null>(null)
   useEffect(()=>()=>{stop()},[transport,host?.playerId,connection])
+  useEffect(()=>{
+    if(line.current && !players?.some(p=>p.id===line.current?.peer)) stop(lost,false)
+  },[players])
   const c=line.current
   const status=phase==='ring'?l('Incoming call','تماس ورودی'):phase==='live'?l('On call','در حال مکالمه'):phase==='dial'?l('Calling…','در حال تماس…'):l('Connecting…','در حال اتصال…')
   const controls=(c||notice) && <div className="call-strip" role="status">{c ? <>
@@ -121,10 +134,10 @@ export function Telephone({ host,visible,hide }:{host:HostView|undefined;visible
     {controls && createPortal(controls,modal.current?.closest('dialog')?.open ? modal.current : document.body)}
     {visible && (!transport?.signal ? <p>{l('Voice calls need two devices in an online case.','تماس صوتی به دو دستگاه در پروندهٔ آنلاین نیاز دارد.')}</p> : <>
       <p>{l('Direct voice calls work best on the same Wi-Fi. Both players must agree.','تماس مستقیم با رضایت هر دو نفر و ترجیحاً روی یک شبکهٔ وای‌فای برقرار می‌شود.')}</p>
-      {players?.map((p,i)=>p.id!==host?.playerId && <button className="directory" key={p.id} disabled={!!c} onClick={()=>{
+      {players?.map((p,i)=>p.id!==host?.playerId && (!target || target===p.id) && <button className="directory" key={p.id} disabled={!!c} onClick={()=>{
         hide()
         start({peer:p.id,id:crypto.getRandomValues(new Uint32Array(4)).join('-'),phase:'dial'})
-      }}><Portrait index={i}/>{p.nickname}</button>)}
+      }}><Portrait index={portraitIndex(p.avatarId,i)}/>{target && l('Call ','تماس با ')}{p.nickname}</button>)}
     </>)}
   </>
 }

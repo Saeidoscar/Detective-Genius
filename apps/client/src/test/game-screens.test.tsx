@@ -637,7 +637,7 @@ describe('Office papers', () => {
     const suspect = screen.getByRole('button',{name:'Watson'})
     await user.click(suspect)
     expect(suspect).toHaveAttribute('aria-pressed','true')
-    await user.click(screen.getByRole('button',{name:'Answer writer'}))
+    await user.click(screen.getByRole('button',{name:'Whose answers am I holding?'}))
     expect(suspect).toHaveAttribute('aria-pressed','false')
     await act(async()=>useSession.getState().setHost({...host,playerId:'p2'}))
     await user.click(screen.getAllByRole('button',{name:'Notebook'})[0] as HTMLElement)
@@ -650,4 +650,29 @@ describe('Office papers', () => {
     expect(screen.getByRole('textbox',{name:/Private to this seat/})).toHaveValue('blue key')
     expect(intents).toEqual([])
   })
+})
+
+it('separates all four theories and recolors one suspect without submitting a guess', async () => {
+  const user = userEvent.setup()
+  const {intents}=await renderScreen(<InvestigationScreen/>,base({
+    receivedPackages:[{id:'color-test',questions:['Q'],answers:['A']}]
+  }))
+  await user.click(screen.getAllByRole('button',{name:'Case board'})[0]!)
+  const suspect=screen.getByRole('button',{name:'Watson'})
+  const colors=['red','green','yellow','blue']
+  const names=['Suspect','Ruled out','Unsure','Lead']
+  for(let i=0;i<4;i++){
+    await user.click(screen.getByRole('button',{name:i18n.t('v2_mystery_q'+(i+1))}))
+    expect(suspect).toHaveAttribute('aria-pressed','false')
+    await user.click(screen.getByRole('button',{name:names[i]!}))
+    await user.click(suspect)
+    expect(suspect).toHaveAttribute('data-pin',colors[i])
+  }
+  await user.click(screen.getByRole('button',{name:'Who answered my questions?'}))
+  expect(suspect).toHaveAttribute('data-pin','red')
+  await user.click(suspect)
+  expect(suspect).toHaveAttribute('data-pin','blue')
+  await user.click(suspect)
+  expect(suspect).toHaveAttribute('aria-pressed','false')
+  expect(intents).toEqual([])
 })

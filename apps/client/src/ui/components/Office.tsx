@@ -1,19 +1,26 @@
+import { Briefing } from './Briefing'
+import { useOnline } from '../../state/online'
+import { portraitIndex } from '../../state/profile'
 import { usesReducedMotion } from '../../state/settings'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { HostView } from '../../transport/hostApi'
 import { localCaseCode } from '../../state/localGame'
 import { useSession } from '../../state/session'
 import { equippedAsset, readInventory } from '../../state/cosmetics'
-import { ChatPanel } from './ChatPanel'
 import { ArtIcon, Atmosphere, Portrait, useCopy } from './Society'
 import { Telephone } from './Telephone'
 import { cue, vibrate } from '../feedback'
 import '../../styles/office.css'
 
+const ChatPanel=lazy(()=>import('./ChatPanel').then(m=>({default:m.ChatPanel})))
+
 type Panel = 'board'|'files'|'notes'|'phone'|'letters'|'club'|'desk'
 type Links = Record<string, string[]>
-interface Journal { notes: string; links: Links }
+type Mark = 'red' | 'green' | 'yellow' | 'blue'
+const marks: Mark[] = ['red','green','yellow','blue']
+const symbols = {red:'!',green:'×',yellow:'?',blue:'◆'}
+interface Journal { notes: string; links: Links; colors?: Record<string, Mark> }
 const blank = (): Journal => ({notes:'',links:{}})
 const prefix = 'dg:society:'
 function read(key:string): Journal {
@@ -28,15 +35,26 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
   const l = useCopy()
   const { t } = useTranslation()
   const [panel, setPanel] = useState<Panel|null>(null)
+  const contactActions = useRef<HTMLDivElement>(null)
+  const [contact,selectContact] = useState('')
+  useEffect(()=>{
+    if(contact && panel==='club') contactActions.current?.scrollIntoView?.({block:'nearest',behavior:usesReducedMotion()?'auto':'smooth'})
+  },[contact,panel])
+  const seats=useOnline(s=>s.seats)
   const [wide,setWide] = useState(false)
   const [file,selectFile] = useState(0)
-  const [side,setSide] = useState(0)
+  const [side,setSide] = useState(1)
+  const [ink,setInk] = useState<Mark>('red')
+  const meanings = {
+    red:l('Suspect','مظنون'),green:l('Ruled out','منتفی'),
+    yellow:l('Unsure','نامطمئن'),blue:l('Lead','سرنخ')
+  }
   const [hints,setHints] = useState(true)
   const dialog = useRef<HTMLDialogElement>(null)
   const letters = useSession(s=>s.chat.filter(c=>c.recipientId===host?.playerId).length)
   const [seen,setSeen] = useState(0)
   const actionError = useSession(s=>s.actionError)
-  const people = host?.players ?? ['Cyrus','Laleh','Jules','Rose','Han','Vera','Arjun','Nora'].map((nickname,i)=>({nickname,id:String(i),isEliminated:false}))
+  const people = host?.players ?? ['Cyrus','Laleh','Jules','Rose','Han','Vera','Arjun','Nora'].map((nickname,i)=>({nickname,id:String(i),isEliminated:false,avatarId:undefined}))
   const key = prefix+JSON.stringify([localCaseCode() ?? host?.roomPin,host?.playerId,host?.receivedPackages[0]?.id])
   const [book, write] = useState(()=>host ? read(key):blank())
   const [unsaved, warn] = useState(false)
@@ -50,7 +68,13 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
     answers:[l('A green umbrella. It was dry.','یک چتر سبز. خشک بود.'),l('The pianist at the club.','پیانیست باشگاه.')]
   }]
   const current = files[file] ?? files[0]
-  const tag = JSON.stringify([current?.id,side])
+  // Preserve old writer and answerer links at slots 0 and 1 of each dossier.
+  const tag = JSON.stringify(side <= 2 ? ['personal',-side] : [current?.id,side-3])
+  const colorKey = (id:string) => JSON.stringify([tag,id])
+  function color(id:string): Mark {
+    const old = book.colors?.[colorKey(id)]
+    return old && marks.includes(old) ? old : 'red'
+  }
   const pins = book.links[tag] ?? []
   const labels = {
     board:l('Case board','تابلوی سرنخ‌ها'), files:l('Evidence','مدارک'), desk:l('Terminal','رایانه'),
@@ -63,12 +87,16 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
     if (host) try {sessionStorage.setItem(key,JSON.stringify(next));warn(false)} catch {warn(true)}
   }
   function toggle(id:string) {
-    if (!current) return
-    const next = pins.includes(id) ? pins.filter(p=>p!==id) : [...pins,id]
-    save({...book,links:{...book.links,[tag]:next}})
+    if (side > 2 && !current) return
+    const colors = {...book.colors}
+    const next = pins.filter(p=>p!==id)
+    if (pins.includes(id) && color(id)===ink) delete colors[colorKey(id)]
+    else { next.push(id); colors[colorKey(id)]=ink }
+    save({...book,colors,links:{...book.links,[tag]:next}})
     cue(); vibrate()
   }
-  function open(next:Panel) {
+  function open(next:Panel, peer='') {
+    selectContact(peer)
     cue()
     if(next==='desk' && host) {
       dialog.current?.close?.()
@@ -97,10 +125,13 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
   const rows = 1 + Math.floor((people.length-1) / ncol)
   const board = <div className="pinboard" style={{gridTemplateColumns:'repeat('+ncol+',minmax(0,1fr))'}}>
     <svg aria-hidden="true" viewBox={'0 0 100 '+(rows*100+36)} preserveAspectRatio="none">
-      {people.map((p,i)=>pins.includes(p.id) && <line key={p.id} x1={50} y1={rows*100+27} x2={(i%ncol+.5)*100/ncol} y2={Math.floor(i/ncol)*100+6} vectorEffect="non-scaling-stroke" />)}
+      {people.map((p,i)=>pins.includes(p.id) && <line data-pin={color(p.id)} key={p.id+color(p.id)} x1={50} y1={rows*100+27} x2={(i%ncol+.5)*100/ncol} y2={Math.floor(i/ncol)*100+6} vectorEffect="non-scaling-stroke" />)}
     </svg>
-    {people.map((p,i)=><button key={p.id} className="photo" aria-pressed={pins.includes(p.id)} disabled={!current} onClick={()=>toggle(p.id)}>
-      <Portrait index={i}/><bdi>{p.nickname}</bdi>{p.isEliminated && <s/>}
+    {people.map((p,i)=><button key={p.id} className="photo" data-pin={pins.includes(p.id)?color(p.id):undefined}
+      aria-label={p.nickname} aria-description={pins.includes(p.id)?meanings[color(p.id)]:undefined}
+      aria-pressed={pins.includes(p.id)} disabled={side>2&&!current} onClick={()=>toggle(p.id)}>
+      <Portrait index={portraitIndex(p.avatarId,i)}/>
+      {pins.includes(p.id) && <em aria-hidden="true">{symbols[color(p.id)]}</em>}<bdi>{p.nickname}</bdi>{p.isEliminated && <s/>}
     </button>)}
   </div>
   const pages = <>
@@ -132,29 +163,55 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
         <header><button onClick={()=>dialog.current?.close?.()} aria-label={l('Back to office','بازگشت به دفتر')}><ArtIcon name="back"/></button>
           <h2>{labels[panel]}</h2><bdi>{clock}</bdi></header>
         {panel==='board' && <>
-          <p>{l('Pick a role, then tap portraits to pin or remove a theory. No guesses spent.','نقش را انتخاب کن و روی عکس بزن تا نخ وصل یا جدا شود. از حدس‌هایت کم نمی‌شود.')}</p>
-          <div className="roles">{[l('Question writer','پرسشگر'),l('Answer writer','پاسخ‌دهنده')].map((s,i)=><button key={i} aria-pressed={side===i} onClick={()=>setSide(i)}>{s}</button>)}</div>
+          <div className="roles">{[1,2,3,4].map(n=>
+            <button key={n} aria-pressed={side===n} onClick={()=>{setSide(n);selectFile(0)}}>
+              <b aria-hidden="true">{n}</b>{t('v2_mystery_q'+n)}
+            </button>)}</div>
+          <div className="inks">{marks.map(m=><button key={m} data-pin={m} aria-label={meanings[m]} aria-pressed={ink===m} onClick={()=>setInk(m)}>
+            <em aria-hidden="true">{symbols[m]}</em>{meanings[m]}
+          </button>)}</div>
+          <p className="pin-help">{l('Tap a portrait to mark it. Tap again to clear. No guesses spent.','با لمس عکس سنجاق بزن، با لمس دوباره پاک کن. حدسی مصرف نمی‌شود.')}</p>
+          {side>2 && file>0 && <strong>{l('Released evidence','مدرک منتشرشده')} · {current?.title} · {side===3?l('Question writer','پرسشگر'):l('Answer writer','پاسخ‌دهنده')}</strong>}
           {board}
-          <div className="thread-key">{l('Suspected','مظنون')} · {people.filter(p=>pins.includes(p.id)).map(p=>p.nickname).join(' / ')||'—'}</div>
-          {host && host.solvedChallenges.map(type=><p className="verified" key={type}>✓ {t('v2_mystery_q'+type.charAt(1))} · {host.solvedSuspects[type]}</p>)}
-          {pages}
+          <div className="threads" aria-live="polite">{marks.map(m=>{
+            const names=people.filter(p=>pins.includes(p.id)&&color(p.id)===m)
+            return names.length>0 && <div className="thread-key" data-pin={m} key={m}>
+              <strong>{meanings[m]}</strong> · {names.map(p=>p.nickname).join(' / ')}
+            </div>
+          })}</div>
+          {host && host.solvedChallenges.map(type=><p className="verified" key={type}>✓ {t('v2_solved')} · {t('v2_mystery_q'+type.charAt(1))} · {host.solvedSuspects[type]}</p>)}
+          {side>2 ? pages : <article className="case-paper">
+            <strong>{t(side===1?'notebook_my_questions':'notebook_my_answers')}</strong>
+            {side===1 ? (host?.myQuestions??[l('Who was still at the station?','چه کسی هنوز در ایستگاه بود؟')]).map((q,i)=><p key={i} dir="auto">{q}</p>)
+              : (host?.myAnswers??[{questionText:l('When did you leave?','کی رفتی؟'),answerText:l('At midnight.','نیمه‌شب.')}]).map((a,i)=><div key={i}><p dir="auto">{a.questionText}</p><p dir="auto">{a.answerText}</p></div>)}
+          </article>}
         </>}
-        {panel==='files' && <>{pages}<button className="ticket" onClick={()=>open('board')}>{labels.board}</button></>}
+        {panel==='files' && <>{pages}<button className="ticket" onClick={()=>{setSide(3);open('board')}}>{labels.board}</button></>}
         {panel==='notes' && <>
           <label>{l('Private to this seat for this case','یادداشت خصوصی شما برای این پرونده')}
             <textarea dir="auto" maxLength={5000} className="case-paper" value={book.notes} onChange={e=>save({...book,notes:e.target.value})} placeholder={l('Who knew about the key?','چه کسی از کلید خبر داشت؟')}/>
           </label>
           {host && <><h3>{t('notebook_my_questions')}</h3>{host.myQuestions.map((q,i)=><p key={i}>{q}</p>)}<h3>{t('notebook_my_answers')}</h3>{host.myAnswers.map((a,i)=><p key={i}>{a.questionText} — {a.answerText}</p>)}</>}
         </>}
-        {panel==='desk' && <><p>{l('During a case, this terminal holds your timer, guesses, reports and official deductions.','در بازی، زمان، حدس‌ها، گزارش‌ها و ثبت پاسخ نهایی اینجاست.')}</p><button className="ticket" onClick={()=>open('board')}>{labels.board}</button></>}
+        {panel==='desk' && <><p>{l('During a case, this terminal holds your timer, guesses, reports and official deductions.','در بازی، زمان، حدس‌ها، گزارش‌ها و ثبت پاسخ نهایی اینجاست.')}</p><button className="ticket" onClick={()=>{setSide(3);open('board')}}>{labels.board}</button></>}
         {(panel==='club'||panel==='letters') && <>
-          {panel==='club' && <div className="lounge"><Atmosphere/></div>}
-          {host ? <ChatPanel key={panel} initial={panel==='club'?'public':'private'}/> : <p>{l('Start a case to talk to other players.','برای گفت‌وگو با دیگران، یک پرونده باز کن.')}</p>}
+          {panel==='club' && <>
+            <Briefing club seats={people.map(p=>({nickname:p.nickname,avatarId:p.avatarId,mine:p.id===host?.playerId,seat:seats[p.id]}))}
+              capacity={Math.max(people.length,...people.map(p=>seats[p.id]??0))}
+              selected={people.findIndex(p=>p.id===contact)}
+              onPick={i=>selectContact(people[i]?.id??'')}/>
+            {contact && host && contact!==host.playerId && <div ref={contactActions} className="dg-row">
+              <bdi>{people.find(p=>p.id===contact)?.nickname}</bdi>
+              <button className="dg-btn" onClick={()=>open('letters',contact)}>{labels.letters}</button>
+              <button className="dg-btn" onClick={()=>open('phone',contact)}>{labels.phone}</button>
+            </div>}
+          </>}
+          {host ? <Suspense fallback={<p>{t('common_loading')}</p>}><ChatPanel key={panel} partner={panel==='letters'?contact:''} initial={panel==='club'?'public':'private'}/></Suspense> : <p>{l('Start a case to talk to other players.','برای گفت‌وگو با دیگران، یک پرونده باز کن.')}</p>}
           {actionError && <p role="alert">{actionError}</p>}
         </>}
         {unsaved && <p role="alert">{l('Storage unavailable. Changes last only until you leave this view.','ذخیره‌سازی در دسترس نیست. تغییرات فقط تا خروج از این صفحه می‌ماند.')}</p>}
       </>}
-      <Telephone host={host} visible={panel==='phone'} hide={()=>dialog.current?.close?.()} />
+      <Telephone host={host} target={contact} visible={panel==='phone'} hide={()=>dialog.current?.close?.()} />
     </dialog>
   </section>
 }

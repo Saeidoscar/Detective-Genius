@@ -1,4 +1,5 @@
-import { Briefing } from '../components/Society'
+import { Face } from '../components/Society'
+import { Salon } from '../components/Salon'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { onlineApiDefault } from '../../config'
@@ -6,7 +7,7 @@ import { formatNumber } from '../../i18n/format'
 import { useLanguage } from '../../i18n/useLanguage'
 import { ChoiceDrawer } from '../components/ChoiceDrawer'
 import { cosmeticById } from '../../state/cosmetics'
-import { avatarEmoji, isKnownAvatar, readProfile } from '../../state/profile'
+import { isKnownAvatar, readProfile } from '../../state/profile'
 import { useOnline } from '../../state/online'
 import { useSession } from '../../state/session'
 import { browse, type Listing } from '../../transport/onlineApi'
@@ -162,7 +163,7 @@ export function OnlineScreen() {
           <h2 className="dg-heading">{t('online_lobby_title')}</h2>
           <div className="dg-spacer" />
         </header>
-        <Briefing seats={online.members} />
+        {online.credentials && online.code && <Salon key={online.code} code={online.code} credentials={online.credentials}/>}
 
         <section className="dg-panel" aria-labelledby="online-room-heading">
           <p className="dg-muted" id="online-room-heading">
@@ -214,7 +215,7 @@ export function OnlineScreen() {
                         data-frame={member.frameId ?? undefined}
                         data-backdrop={member.backdropId ?? undefined}
                       >
-                        {avatarEmoji(member.avatarId)}{' '}
+                        <Face id={member.avatarId}/>{' '}
                       </span>
                     ) : null}
                     <bdi data-signature={member.signatureStyleId ?? undefined}>{member.nickname}</bdi>
@@ -329,7 +330,7 @@ export function OnlineScreen() {
           {profileReady ? (
             <p className="dg-muted">
               {profile.visibility !== 'minimal' && isKnownAvatar(profile.avatarId)
-                ? <span aria-hidden="true">{avatarEmoji(profile.avatarId)} </span>
+                ? <span aria-hidden="true"><Face id={profile.avatarId}/> </span>
                 : null}
               <bdi>{profile.nickname}</bdi> · {t('online_saved_profile')}
             </p>

@@ -6,10 +6,8 @@ import { ErrorBoundary } from './ui/components/ErrorBoundary'
 import { HandoverCover } from './ui/components/LocalTurn'
 import { OfflineBanner } from './ui/components/OfflineBanner'
 import { ScreenStage } from './ui/components/ScreenStage'
-import { AnsweringScreen } from './ui/screens/AnsweringScreen'
 import { TableScreen } from './ui/screens/TableScreen'
 import { HomeScreen } from './ui/screens/HomeScreen'
-import { OnboardingScreen } from './ui/screens/OnboardingScreen'
 
 /**
  * The five hub screens are split out of the launch bundle.
@@ -63,6 +61,8 @@ const loadLobby = () => import('./ui/screens/LobbyScreen').then((m) => ({ defaul
 const loadQuestions = () => import('./ui/screens/QuestionsScreen').then((m) => ({ default: m.QuestionsScreen }))
 const loadInvestigation = () => import('./ui/screens/InvestigationScreen').then((m) => ({ default: m.InvestigationScreen }))
 
+const OnboardingScreen = lazy(() => import('./ui/screens/OnboardingScreen').then(m=>({default:m.OnboardingScreen})))
+const AnsweringScreen = lazy(() => import('./ui/screens/AnsweringScreen').then(m=>({default:m.AnsweringScreen})))
 const ProfileScreen = lazy(loadProfile)
 const StudioScreen = lazy(loadStudio)
 const ArchiveScreen = lazy(loadArchive)
@@ -101,11 +101,11 @@ export function App() {
             move through the game reads as a sector change rather than a re-render. */}
         <ScreenStage screen={shown}>
           {handingOver ? <HandoverCover /> : null}
-          {!handingOver && screen === 'onboarding' ? <OnboardingScreen /> : null}
           {!handingOver && screen === 'home' ? <HomeScreen /> : null}
-          {!handingOver && screen === 'answering' ? <AnsweringScreen /> : null}
           {!handingOver && screen === 'table' ? <TableScreen /> : null}
           <Suspense fallback={<ChunkFallback />}>
+            {!handingOver && screen === 'answering' ? <AnsweringScreen /> : null}
+            {!handingOver && screen === 'onboarding' ? <OnboardingScreen /> : null}
             {!handingOver && screen === 'online' ? <OnlineScreen /> : null}
             {!handingOver && screen === 'setup' ? <SetupScreen /> : null}
             {!handingOver && screen === 'profile' ? <ProfileScreen /> : null}
