@@ -8,7 +8,7 @@ import {
   type Inventory,
 } from '../../state/cosmetics'
 import {
-  AVATARS,
+  AVATARS, PORTRAITS,
   avatarCategory,
   type AvatarCategory,
   type Profile,
@@ -18,10 +18,7 @@ import { IdentityCard } from './IdentityCard'
 
 const CATEGORIES: readonly AvatarCategory[] = [
   'detectives',
-  'animals',
-  'mythical',
-  'disguises',
-  'objects',
+
 ]
 
 /**
@@ -34,9 +31,7 @@ const CATEGORIES: readonly AvatarCategory[] = [
  * applied through the inventory, which is the only thing that decides what may
  * be worn.
  *
- * Legacy V1 ids remain supported. A player who picks the owl here is still the owl in a
- * V1 room — the category, the search and the layers are client-side decoration
- * and never reach the wire.
+ * Legacy IDs remain readable, but only Society portraits can be chosen.
  */
 export function AvatarStudio({
   profile,
@@ -53,7 +48,7 @@ export function AvatarStudio({
   onApply: (avatarId: string) => void
   onClose: () => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [draftAvatar, setDraftAvatar] = useState(profile.avatarId)
   const [category, setCategory] = useState<AvatarCategory | 'all'>('all')
   const [query, setQuery] = useState('')
@@ -65,6 +60,7 @@ export function AvatarStudio({
   const faces = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase()
     return AVATARS.filter((avatar) => {
+      if (!PORTRAITS.includes(avatar.id)) return false
       if (category !== 'all' && avatar.category !== category) return false
       if (showFavorites && !inventory.favoriteAvatars.includes(avatar.id)) return false
       if (needle === '') return true
@@ -73,7 +69,7 @@ export function AvatarStudio({
     })
   }, [category, query, showFavorites, inventory.favoriteAvatars, t])
 
-  const recent = inventory.recentAvatars
+  const recent = inventory.recentAvatars.filter(id=>PORTRAITS.includes(id))
     .map((id) => AVATARS.find((avatar) => avatar.id === id))
     .filter((avatar): avatar is (typeof AVATARS)[number] => avatar !== undefined)
 
@@ -219,6 +215,11 @@ export function AvatarStudio({
               )
             })}
           </ul>
+          {!query && !showFavorites && category==='all' && <section className="sealed-portraits">
+            <h3>{i18n.language==='fa'?'پرونده‌های قفل‌شده':'Locked portraits'}</h3>
+            {['Sherlock Holmes|شرلوک هولمز','Dr John Watson|دکتر جان واتسون','Hercule Poirot|هرکول پوآرو','Leo Park|لئو پارک','Silas Reed|سایلاس رید'].map((pair,i)=>
+              <button disabled key={pair}><span aria-hidden="true">{['SH','JW','HP','LP','SR'][i]}</span>{pair.split('|')[i18n.language==='fa'?1:0]}</button>)}
+          </section>}
           {faces.length === 0 ? <p className="dg-muted">{t('studio_no_matches')}</p> : null}
         </>
       ) : (

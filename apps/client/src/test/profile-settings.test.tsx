@@ -254,7 +254,7 @@ describe('profile', () => {
     expect(screen.getByRole('textbox', { name: /call-sign/i })).toBeInTheDocument()
   })
 
-  it('offers Society portraits followed by legacy avatars, each translated, in the studio', () => {
+  it('offers only Society portraits, each translated, in the studio', () => {
     const user = userEvent.setup()
     const { container } = render(wrap(<ProfileScreen />))
     void user
@@ -272,8 +272,8 @@ describe('profile', () => {
       screen.getByRole('button', { name: /change portrait/i }).click()
     })
 
-    expect(container.querySelectorAll('button.dg-avatar')).toHaveLength(37)
-    for (const avatar of AVATARS) {
+    expect(container.querySelectorAll('button.dg-avatar')).toHaveLength(16)
+    for (const avatar of AVATARS.slice(0,16)) {
       expect(screen.getByText(i18n.t(`avatar_name_${avatar.id}`))).toBeInTheDocument()
     }
   })
@@ -284,18 +284,18 @@ describe('profile', () => {
 
     await user.click(screen.getByRole('button', { name: /change portrait/i }))
     // The star beside the tile carries the same name; the tile is the toggle.
-    const owl = screen
-      .getAllByRole('button', { name: /wise owl/i })
+    const laleh = screen
+      .getAllByRole('button', { name: /laleh/i })
       .find((button) => button.hasAttribute('aria-pressed'))
-    if (owl === undefined) throw new Error('no owl tile')
-    await user.click(owl)
+    if (laleh === undefined) throw new Error('no laleh tile')
+    await user.click(laleh)
     // Nothing is stored until the draft is worn: a portrait is an identity.
     expect(readProfile().avatarId).toBe('detective')
 
     await user.click(screen.getByRole('button', { name: /wear this/i }))
 
-    expect(readProfile().avatarId).toBe('owl')
-    expect(JSON.parse(localStorage.getItem('dg:v2:cosmetics') ?? '{}').recentAvatars[0]).toBe('owl')
+    expect(readProfile().avatarId).toBe('laleh')
+    expect(JSON.parse(localStorage.getItem('dg:v2:cosmetics') ?? '{}').recentAvatars[0]).toBe('laleh')
   })
 
   it('counts only matches this device finished, and says so when there are none', () => {

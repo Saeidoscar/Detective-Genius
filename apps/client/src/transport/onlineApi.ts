@@ -478,6 +478,9 @@ export async function startMatch(
  */
 export function toServerIntent(intent: HostIntent): Record<string, unknown> | null {
   switch (intent.type) {
+    case 'exchange':
+      return { type:'EXCHANGE', action:intent.action, targetPlayerId:intent.targetPlayerId,
+        exchangeMatch:intent.exchangeMatch, ...(intent.exchangeId ? {exchangeId:intent.exchangeId} : {}) }
     case 'questions':
       return { type: 'SUBMIT_QUESTIONS', questions: intent.questions }
     case 'answers':
@@ -522,6 +525,7 @@ export interface SocketLike {
 }
 
 export interface OnlineTransportOptions {
+  readonly hand?: () => string
   readonly baseUrl: string
   readonly code: string
   readonly credentials: OnlineCredentials
@@ -660,7 +664,7 @@ export class OnlineTransport implements MatchTransport, HostLink {
       if (!this.socket) throw new OnlineRefusal('OFFLINE', 'Reconnect before chatting.', 0)
       this.socket.send(JSON.stringify(intent.to === undefined
         ? { type: 'CHAT', text: intent.text }
-        : { type: 'LETTER', recipientId: intent.to, text: intent.text }))
+        : { type: 'LETTER', hand:this.options.hand?.(), recipientId: intent.to, text: intent.text }))
       return this.lastView
     }
     if (intent.type === 'heartbeat') {
@@ -676,8 +680,9 @@ export class OnlineTransport implements MatchTransport, HostLink {
     const body = toServerIntent(intent)
     if (body === null) throw new OnlineRefusal('NOT_A_MATCH_INTENT', intent.type, 0)
 
+    if (this.options.hand && (intent.type === 'questions' || intent.type === 'answers')) body.hand = this.options.hand()
     // Tie a guess to the board that was visible when the player tapped.
-    if (this.version >= 0 && (intent.type === 'guess' || intent.type === 'accuseJoker')) {
+    if (this.version >= 0 && (intent.type === 'exchange' || intent.type === 'guess' || intent.type === 'accuseJoker')) {
       body.expectedVersion = this.version
     }
     const answer = await onlineRequest(
@@ -812,6 +817,7 @@ export class OnlineTransport implements MatchTransport, HostLink {
           senderId: playerId,
           senderNickname: str(frame.nickname) ?? '',
           recipientId,
+          ...(typeof frame.hand === "string" ? {hand:frame.hand} : {}),
           text,
           timestamp: at,
         }

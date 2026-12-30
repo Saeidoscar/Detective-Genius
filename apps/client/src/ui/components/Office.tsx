@@ -14,6 +14,7 @@ import { cue, vibrate } from '../feedback'
 import '../../styles/office.css'
 
 const ChatPanel=lazy(()=>import('./ChatPanel').then(m=>({default:m.ChatPanel})))
+const Exchange = lazy(() => import('./Exchange'))
 
 type Panel = 'board'|'files'|'notes'|'phone'|'letters'|'club'|'desk'
 type Links = Record<string, string[]>
@@ -61,6 +62,8 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
   const hand = equippedAsset('signature-style', readInventory())
   const files = host ? [
     ...host.receivedPackages.map(p=>({...p,title:l('My dossier','پروندهٔ من')})),
+    ...(host.exchange?.files ?? []).map(p=>({...p,id:'shared:'+p.peer,
+      title:l('Shared by ','از طرف ')+(people.find(person=>person.id===p.peer)?.nickname ?? '…')})),
     ...host.publiclyRevealedPackages.map(p=>({...p,id:p.packageId,title:p.eliminatedPlayerNickname})),
   ] : [{
     title:l('The midnight train','قطار نیمه‌شب'),id:'demo',
@@ -135,10 +138,10 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
     </button>)}
   </div>
   const pages = <>
-    {files.length>1 && <div className="dg-row">{files.map((f,i)=><button key={f.id} className="dg-btn" aria-pressed={file===i} onClick={()=>selectFile(i)}>{f.title}</button>)}</div>}
-    {!current ? <p>{t('v2_evidence_empty')}</p>:<article className="case-paper" data-signature={hand || undefined}>
+    {files.length>1 && <div className="dg-row dossier-tabs">{files.map((f,i)=><button key={f.id} className="dg-btn" aria-pressed={file===i} onClick={()=>selectFile(i)}><bdi>{f.title}</bdi></button>)}</div>}
+    {!current ? <p>{t('v2_evidence_empty')}</p>:<article key={current.id} className="case-paper" data-signature={hand || undefined}>
       <strong>{current.title}</strong>
-      {current.questions.map((q,i)=><div key={i}><p dir="auto">{q}</p><p dir="auto">{current.answers[i]}</p></div>)}
+      {current.questions.map((q,i)=><div key={i}><p dir="auto" data-signature={host?.hands?.[current.id]?.[0]}>{q}</p><p dir="auto" data-signature={host?.hands?.[current.id]?.[1]}>{current.answers[i]}</p></div>)}
     </article>}
   </>
   return <section className="office" id="office" aria-label={l('Private office','دفتر شخصی')}>
@@ -157,6 +160,9 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
     <div className="office-foot">
       {host && <button className="case-status" onClick={()=>open('desk')}>{host.isJoker ? t('joker_letter_title') : host.isEliminated ? t('local_pass_cant_act') : t('v2_solved')+' '+host.solvedChallenges.length+'/4'} · {l('View report','مشاهدهٔ گزارش')}</button>}
       <div className="shortcuts">{channels.map(id=><button key={id} onClick={()=>open(id)} title={labels[id]} aria-label={labels[id]}><ArtIcon name={id}/>{id==='letters' && letters>seen && <sup>●</sup>}</button>)}</div>
+    {host?.exchange && !host.isEliminated && <Suspense fallback={null}>
+      <Exchange host={host} desk={host.exchange} onOpen={()=>open('club')}/>
+    </Suspense>}
     </div>
     <dialog ref={dialog} onClose={()=>setPanel(null)} className={'office-panel view-'+panel}>
       {panel && <>
@@ -170,8 +176,8 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
           <div className="inks">{marks.map(m=><button key={m} data-pin={m} aria-label={meanings[m]} aria-pressed={ink===m} onClick={()=>setInk(m)}>
             <em aria-hidden="true">{symbols[m]}</em>{meanings[m]}
           </button>)}</div>
-          <p className="pin-help">{l('Tap a portrait to mark it. Tap again to clear. No guesses spent.','با لمس عکس سنجاق بزن، با لمس دوباره پاک کن. حدسی مصرف نمی‌شود.')}</p>
-          {side>2 && file>0 && <strong>{l('Released evidence','مدرک منتشرشده')} · {current?.title} · {side===3?l('Question writer','پرسشگر'):l('Answer writer','پاسخ‌دهنده')}</strong>}
+          <p className="pin-help">{l('Tap a portrait to pin a theory. Tap again to clear it. This costs no guesses.','روی عکس بزن تا نشانه بگذاری. دوباره بزن تا پاک شود. از حدس‌هایت کم نمی‌شود.')}</p>
+          {side>2 && file>0 && <strong>{l('Evidence','مدارک')} · {current?.title} · {side===3?l('Question writer','پرسشگر'):l('Answer writer','پاسخ‌دهنده')}</strong>}
           {board}
           <div className="threads" aria-live="polite">{marks.map(m=>{
             const names=people.filter(p=>pins.includes(p.id)&&color(p.id)===m)
@@ -186,9 +192,9 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
               : (host?.myAnswers??[{questionText:l('When did you leave?','کی رفتی؟'),answerText:l('At midnight.','نیمه‌شب.')}]).map((a,i)=><div key={i}><p dir="auto">{a.questionText}</p><p dir="auto">{a.answerText}</p></div>)}
           </article>}
         </>}
-        {panel==='files' && <>{pages}<button className="ticket" onClick={()=>{setSide(3);open('board')}}>{labels.board}</button></>}
+        {panel==='files' && <>{host?.exchange && !host.isEliminated && <button className="ticket" onClick={()=>open('club')}>{l('Exchange evidence','تبادل مدارک')}</button>}{pages}<button className="ticket" onClick={()=>{setSide(3);open('board')}}>{labels.board}</button></>}
         {panel==='notes' && <>
-          <label>{l('Private to this seat for this case','یادداشت خصوصی شما برای این پرونده')}
+          <label>{l('Only you can see these notes.','این یادداشت‌ها را فقط خودت می‌بینی.')}
             <textarea dir="auto" maxLength={5000} className="case-paper" value={book.notes} onChange={e=>save({...book,notes:e.target.value})} placeholder={l('Who knew about the key?','چه کسی از کلید خبر داشت؟')}/>
           </label>
           {host && <><h3>{t('notebook_my_questions')}</h3>{host.myQuestions.map((q,i)=><p key={i}>{q}</p>)}<h3>{t('notebook_my_answers')}</h3>{host.myAnswers.map((a,i)=><p key={i}>{a.questionText} — {a.answerText}</p>)}</>}
@@ -206,6 +212,10 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
               <button className="dg-btn" onClick={()=>open('phone',contact)}>{labels.phone}</button>
             </div>}
           </>}
+          {host?.exchange && !host.isEliminated && <Suspense fallback={null}>
+            <Exchange host={host} desk={host.exchange} contact={contact}
+              onLetter={id=>open('letters',id)} />
+          </Suspense>}
           {host ? <Suspense fallback={<p>{t('common_loading')}</p>}><ChatPanel key={panel} partner={panel==='letters'?contact:''} initial={panel==='club'?'public':'private'}/></Suspense> : <p>{l('Start a case to talk to other players.','برای گفت‌وگو با دیگران، یک پرونده باز کن.')}</p>}
           {actionError && <p role="alert">{actionError}</p>}
         </>}

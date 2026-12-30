@@ -250,6 +250,8 @@ export class LocalPassAndPlayHost implements HostLink {
           ),
         )
         break
+      case 'exchange':
+        throw new Error('Exchange requires an online case.')
       case 'skipWill':
         require(table.skipWill(seatId))
         break

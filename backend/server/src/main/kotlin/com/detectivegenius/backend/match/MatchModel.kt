@@ -77,6 +77,7 @@ data class MatchUpdate(
 )
 
 fun interface MatchEvents {
+    fun connections(matchId: UUID): Map<String, String> = emptyMap()
     fun published(update: MatchUpdate)
 
     companion object {
@@ -124,6 +125,10 @@ data class MatchIntent(
     val answerText: String? = null,
     /** Optional guard: refuse when the caller's view is not the state they think they are editing. */
     val expectedVersion: Long? = null,
+    val hand: String? = null,
+    val exchangeMatch: String? = null,
+    val exchangeId: String? = null,
+    val action: String? = null,
 )
 
 object MatchIntentTypes {

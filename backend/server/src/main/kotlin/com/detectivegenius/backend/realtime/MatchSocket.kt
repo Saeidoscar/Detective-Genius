@@ -249,6 +249,7 @@ class MatchSocket(
                                     ServerFrame(
                                         type = message.kind,
                                         recipientId = message.recipientId,
+                                        hand = message.hand,
                                         matchId = sub.matchId.toString(),
                                         playerId = message.playerId,
                                         nickname = message.nickname,
@@ -322,6 +323,7 @@ class MatchSocket(
                                 playerId = caller.account.id.toString(),
                                 nickname = sub.nickname,
                                 recipientId = recipient,
+                                hand = com.detectivegenius.backend.match.allowedHand(clientFrame.hand),
                                 kind = kind,
                                 text = text,
                                 at = clock.millis(),

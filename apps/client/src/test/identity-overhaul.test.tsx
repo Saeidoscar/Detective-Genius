@@ -425,7 +425,7 @@ describe('the dossier’s public ceiling', () => {
 describe('the new screens', () => {
   it('shows the record’s real numbers and says when it has none', () => {
     const { unmount } = render(wrap(<HistoryScreen />))
-    expect(screen.getByText(/no case in this filter yet/i)).toBeInTheDocument()
+    expect(screen.getByText(/no cases here yet/i)).toBeInTheDocument()
     unmount()
 
     recordMatch({ roomPin: 'DG-8', at: 1, won: true, playerCount: 6 })

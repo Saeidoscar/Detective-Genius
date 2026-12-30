@@ -26,6 +26,7 @@ data class ClientFrame(
     val intent: IntentRequest? = null,
     val text: String? = null,
     val recipientId: String? = null,
+    val hand: String? = null,
 )
 
 @Serializable
@@ -43,6 +44,7 @@ data class ServerFrame(
     val nickname: String? = null,
     val text: String? = null,
     val recipientId: String? = null,
+    val hand: String? = null,
     val at: Long? = null,
     val reason: String? = null,
     val protocolVersion: Int? = null,
@@ -121,6 +123,7 @@ data class ChatMessage(
     val at: Long,
     val recipientId: String? = null,
     val kind: String = RealtimeFrames.CHAT,
+    val hand: String? = null,
 )
 
 /**

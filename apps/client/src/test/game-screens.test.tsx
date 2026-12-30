@@ -198,7 +198,7 @@ describe('AnsweringScreen', () => {
     await user.type(inputs[0]!, 'Because it was lit twice')
     await user.type(inputs[1]!, 'The butler')
 
-    await user.click(screen.getByRole('button', { name: /seal answers/i }))
+    await user.click(screen.getByRole('button', { name: /seal and send my answers/i }))
     expect(intents[0]).toEqual({
       type: 'answers',
       answers: { q7: 'Because it was lit twice', q9: 'The butler' },
@@ -218,7 +218,7 @@ describe('AnsweringScreen', () => {
       }),
     )
     await user.type(screen.getAllByRole('textbox')[0]!, 'Only one')
-    expect(screen.getByRole('button', { name: /seal answers/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /seal and send my answers/i })).toBeDisabled()
     expect(intents).toHaveLength(0)
   })
 })
@@ -243,7 +243,7 @@ describe('InvestigationScreen', () => {
       base({ mistakes: 2, remainingMistakes: 0, maximumMistakeAllowance: 2, isOnLastChance: true }),
     )
     expect(screen.getByTestId('remaining-mistakes')).toHaveTextContent('0 / 2')
-    expect(screen.getByTestId('last-chance')).toHaveTextContent(/last chance/i)
+    expect(screen.getByTestId('last-chance')).toHaveTextContent(/one more wrong guess/i)
   })
 
   it('says when a wrong accusation forfeited the envelope', async () => {
@@ -460,7 +460,7 @@ describe('InvestigationScreen', () => {
     const stake = screen.getByTestId('joker-stake')
     expect(within(stake).getByText(/the joker needs/i)).toBeInTheDocument()
     expect(within(stake).getByText('2 / 4')).toBeInTheDocument()
-    expect(within(stake).getByText(/half the table naming him at once/i)).toBeInTheDocument()
+    expect(within(stake).getByText(/trap is set/i)).toBeInTheDocument()
   })
 
   it('says when the one-shot half-wave has already been spent', async () => {
@@ -469,8 +469,8 @@ describe('InvestigationScreen', () => {
       base({ jokerTarget: 4, eligibleEliminationCount: 3, collectivePenaltyServed: true }),
     )
     const stake = screen.getByTestId('joker-stake')
-    expect(within(stake).getByText(/half-wave has been spent/i)).toBeInTheDocument()
-    expect(within(stake).queryByText(/half the table naming him at once/i)).not.toBeInTheDocument()
+    expect(within(stake).getByText(/trap has sprung/i)).toBeInTheDocument()
+    expect(within(stake).queryByText(/trap is set/i)).not.toBeInTheDocument()
   })
 
   it('hands a player back their own papers, and only theirs', async () => {
@@ -503,7 +503,7 @@ describe('InvestigationScreen', () => {
 
     // And never the answer to the player's own question: the engine does not send
     // it, and the card says why.
-    expect(within(notebook).getByText(/travels inside another detective's sealed package/i)).toBeInTheDocument()
+    expect(within(notebook).getByText(/someone else holds the replies/i)).toBeInTheDocument()
   })
 
   it('prints the name that solved a mystery beside the solved mark', async () => {
@@ -529,10 +529,10 @@ describe('InvestigationScreen', () => {
     )
 
     const letter = screen.getByTestId('elimination-letter')
-    expect(within(letter).getByText(/the half-wave took you with it/i)).toBeInTheDocument()
+    expect(within(letter).getByText(/caught in the joker’s trap/i)).toBeInTheDocument()
     // The rule underneath, so the next case goes differently.
     expect(within(letter).getByText(/fires once per case/i)).toBeInTheDocument()
-    expect(within(letter).getByText(/you stay at the table as a witness/i)).toBeInTheDocument()
+    expect(within(letter).getByText(/your original dossier is public/i)).toBeInTheDocument()
   })
 
   it('keeps a dismissed verdict closed, so a passing phone does not re-read it', async () => {
@@ -562,16 +562,17 @@ describe('InvestigationScreen', () => {
     const user = userEvent.setup()
     const { intents } = await renderScreen(<InvestigationScreen />, base())
 
-    await user.type(screen.getByPlaceholderText(/message the table/i), 'Anyone seen the key?')
+    await user.type(screen.getByPlaceholderText(/write a message/i), 'Anyone seen the key?')
     await user.click(screen.getByRole('button', { name: /^send$/i }))
     expect(intents[0]).toEqual({ type: 'chat', text: 'Anyone seen the key?' })
 
     await user.click(screen.getByRole('tab', { name: /personal letter/i }))
     await user.click(screen.getByRole('button', { name: /send a letter to/i }))
     await user.click(screen.getByRole('option', { name: /^Watson$/ }))
-    await user.type(screen.getByPlaceholderText(/message the table/i), 'Meet me in the hall')
+    await user.type(screen.getByPlaceholderText(/write a message/i), 'Meet me in the hall')
     await user.click(screen.getByRole('button', { name: /^send$/i }))
     expect(intents[1]).toEqual({ type: 'chat', text: 'Meet me in the hall', to: 'p2' })
+    expect(screen.getByTestId('chat-messages')).toHaveTextContent(/To Watson/i)
   })
 
   it('renders in Persian, right to left, with the host’s numbers', async () => {
@@ -628,6 +629,23 @@ describe('FinishedScreen', () => {
 })
 
 describe('Office papers', () => {
+  it('keeps two hands on a single page and offers an exchange from evidence', async () => {
+    const user = userEvent.setup()
+    await renderScreen(<InvestigationScreen/>,base({
+      receivedPackages:[{id:'letter',questions:['Which train?'],answers:['قطار شب']}],
+      hands:{letter:['sig-roman','sig-poster']}, exchange:{match:'case',offers:[],files:[]}
+    }))
+    await user.click(screen.getAllByRole('button',{name:'Evidence'})[0]!)
+    const paper = document.querySelector('article.case-paper')!
+    expect(paper.querySelector('[data-signature="sig-roman"]')).toHaveTextContent('Which train?')
+    expect(paper.querySelector('[data-signature="sig-poster"]')).toHaveTextContent('قطار شب')
+    expect(screen.getByRole('button',{name:'Exchange evidence'})).toBeEnabled()
+  })
+  it('shows a private commission even when the optional letter is missing', async () => {
+    await renderScreen(<InvestigationScreen/>,base({isJoker:true,jokerLetter:null}))
+    expect(screen.getByText(/tell one small truth/i)).toBeInTheDocument()
+  })
+
   it('keeps pins and notes per seat, without sending a guess', async () => {
     const user = userEvent.setup()
     const {host,intents} = await renderScreen(<InvestigationScreen/>,base({
@@ -641,13 +659,13 @@ describe('Office papers', () => {
     expect(suspect).toHaveAttribute('aria-pressed','false')
     await act(async()=>useSession.getState().setHost({...host,playerId:'p2'}))
     await user.click(screen.getAllByRole('button',{name:'Notebook'})[0] as HTMLElement)
-    await user.type(screen.getByRole('textbox',{name:/Private to this seat/}), 'blue key')
+    await user.type(screen.getByRole('textbox',{name:/Only you can see these notes/}), 'blue key')
     await act(async()=>useSession.getState().setHost(host))
     await user.click(screen.getAllByRole('button',{name:'Notebook'})[0] as HTMLElement)
-    expect(screen.getByRole('textbox',{name:/Private to this seat/})).toHaveValue('')
+    expect(screen.getByRole('textbox',{name:/Only you can see these notes/})).toHaveValue('')
     await act(async()=>useSession.getState().setHost({...host,playerId:'p2'}))
     await user.click(screen.getAllByRole('button',{name:'Notebook'})[0] as HTMLElement)
-    expect(screen.getByRole('textbox',{name:/Private to this seat/})).toHaveValue('blue key')
+    expect(screen.getByRole('textbox',{name:/Only you can see these notes/})).toHaveValue('blue key')
     expect(intents).toEqual([])
   })
 })

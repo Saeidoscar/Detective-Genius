@@ -117,6 +117,37 @@ try {
   assert.equal(letters[1][0].recipientId,views[1].playerId)
   assert.deepEqual(signals,[[],[{from:views[0].playerId,text:'signal'}],[],[]])
   console.log('PASS recipient isolation for letters and calls')
+  const joker = views.findIndex(v => v.isJoker)
+  const target = (joker + 1) % 4
+  const third = (joker + 2) % 4
+  const exchange = (i, j, action, exchangeId) => links[i].sendIntent({
+    type:'exchange', action, targetPlayerId:views[j].playerId, exchangeId,
+    exchangeMatch:views[i].exchange.match,
+  })
+  async function until(predicate) {
+    for(let i=0; i<80 && !predicate(); i++) await wait(50)
+    assert.ok(predicate(), 'missing exchange update')
+  }
+  const originals = views.map(v => v.receivedPackages[0])
+  await exchange(joker, target, 'offer')
+  await until(() => views[target].exchange.offers.length === 1)
+  const offer = views[target].exchange.offers[0]
+  assert.equal(offer.incoming, true)
+  assert.equal(views[third].exchange.offers.length, 0)
+  assert.ok(views.every(v => !v.exchange.files.length))
+  await assert.rejects(exchange(third, joker, 'accept', offer.id))
+  await exchange(target, joker, 'accept', offer.id)
+  await until(() => views[joker].exchange.files.length === 1)
+  await assert.rejects(exchange(target, joker, 'accept', offer.id))
+  assert.deepEqual(views[target].exchange.files[0].answers, originals[joker].answers)
+  assert.deepEqual(views[joker].exchange.files[0].questions, originals[target].questions)
+  assert.equal(views[target].jokerCompleteDatabase, null)
+  await exchange(target, third, 'offer')
+  await until(() => views[third].exchange.offers.length === 1)
+  await exchange(third, target, 'accept', views[third].exchange.offers[0].id)
+  assert.deepEqual(views[third].exchange.files.map(f => f.answers), [originals[target].answers])
+  assert.deepEqual(views.map(v => v.receivedPackages[0]), originals)
+  console.log('PASS reciprocal consent, Joker isolation, originals only')
   console.log('PASS profile, readiness, seat isolation, question and evidence flow')
 } catch (err) {
   // Avoid frame dumps, credentials, private projections or embedded module source in logs.

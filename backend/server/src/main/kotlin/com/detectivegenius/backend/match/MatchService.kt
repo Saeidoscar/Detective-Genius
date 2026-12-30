@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -176,7 +177,7 @@ class MatchService(
             playerId = caller.account.id.toString(),
             stateVersion = match.stateVersion,
             outcome = null,
-            body = runtime.projection(caller.account.id.toString()),
+            body = runtime.privateView(caller.account.id.toString(), match.id, clock.millis(), events.connections(match.id)),
             finished = runtime.isFinished,
         )
     }
@@ -202,7 +203,7 @@ class MatchService(
             playerId = accountId.toString(),
             stateVersion = match.stateVersion,
             outcome = null,
-            body = runtime.projection(accountId.toString()),
+            body = runtime.privateView(accountId.toString(), match.id, clock.millis(), events.connections(match.id)),
             finished = !match.status.active || runtime.isFinished,
         )
     }
@@ -261,17 +262,30 @@ class MatchService(
                 if (expected != version) throw MatchFailure.stale(expected, version)
             }
 
-            val outcome = applyIntent(runtime, playerId, room.ownerAccountId == caller.account.id, intent)
+            val exchange = if (intent.type == "EXCHANGE") {
+                runtime.exchange(intent, match.id, playerId, version, clock.millis(), events.connections(match.id))
+            } else null
+            val side = when (intent.type.trim().uppercase()) {
+                "SUBMIT_QUESTIONS" -> "q"
+                "SUBMIT_ANSWERS" -> "a"
+                else -> null
+            }
+            val hand = allowedHand(intent.hand)
+            val hands = if (side != null && hand != null) runtime.hands + ("$side:$playerId" to hand) else runtime.hands
+            val outcome = if (exchange != null) "exchange" else
+                applyIntent(runtime, playerId, room.ownerAccountId == caller.account.id, intent)
             val nextVersion = version + 1
 
             database.inTransaction { connection ->
                 matches.setStateVersion(connection, match.id, nextVersion, now)
-                writeSnapshot(connection, match, runtime, nextVersion, now)
+                writeSnapshot(connection, match, runtime, nextVersion, now, exchange ?: runtime.exchanges, hands)
                 // A guess can win the case. The row must say so in the same transaction, or the
                 // match is `IN_PROGRESS` in the database and finished in every projection.
                 finalizeIfFinished(connection, room, match, runtime, nextVersion, now)
             }
 
+            runtime.hands = hands
+            if (exchange != null) runtime.exchanges = exchange
             events.published(MatchUpdate(match.id, nextVersion, runtime.isFinished))
 
             MatchView(
@@ -279,7 +293,7 @@ class MatchService(
                 playerId = playerId,
                 stateVersion = nextVersion,
                 outcome = outcome,
-                body = runtime.projection(playerId),
+                body = runtime.privateView(playerId, match.id, clock.millis(), events.connections(match.id)),
                 finished = runtime.isFinished,
             )
         }
@@ -563,7 +577,12 @@ class MatchService(
             },
         )
 
-        return runtimes.computeIfAbsent(match.id) { EngineMatch.restore(snapshot) }
+        return runtimes.computeIfAbsent(match.id) {
+            EngineMatch.restore(snapshot).also { it.exchanges = envelope.restoreExchanges(snapshot)
+                it.hands = envelope["hands"]?.jsonObject?.mapNotNull { (key, value) ->
+                    allowedHand(value.jsonPrimitive.content)?.let { key to it }
+                }?.toMap().orEmpty() }
+        }
     }
 
     /**
@@ -616,8 +635,10 @@ class MatchService(
         runtime: EngineMatch,
         version: Long,
         now: Instant,
+        ledger: com.detectivegenius.gameengine.state.ExchangeLedger = runtime.exchanges,
+        hands: Map<String, String> = runtime.hands,
     ) {
-        val envelope = SnapshotCodec.envelope(runtime.snapshot(), engineVersion)
+        val envelope = SnapshotCodec.envelope(runtime.snapshot(), engineVersion).let { ledger.seal(it, hands) }
         matches.insertSnapshot(
             connection = connection,
             matchId = match.id,

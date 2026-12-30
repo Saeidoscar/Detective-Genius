@@ -69,6 +69,10 @@ class MatchHub : MatchEvents, RoomPresence {
     }
 
     /** [MatchEvents] — a match moved; wake everyone who is watching it. */
+    override fun connections(matchId: UUID): Map<String, String> = synchronized(lock) {
+        byMatch[matchId]?.values?.associate { it.accountId.toString() to it.connectionId.toString() }.orEmpty()
+    }
+
     override fun published(update: MatchUpdate) {
         synchronized(lock) {
             byMatch[update.matchId]?.values?.forEach { subscription -> subscription.refreshes.trySend(Unit) }

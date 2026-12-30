@@ -32,8 +32,11 @@ export function JokerLetter({ host }: { host: HostView }) {
   const readLetters = useSession((state) => state.readLetters)
   const setLetterFolded = useSession((state) => state.setLetterFolded)
 
-  const letter = host.jokerLetter
-  if (!host.isJoker || letter === null) return null
+  if (!host.isJoker) return null
+  const letter = host.jokerLetter ?? {
+    recipientId:host.playerId, roomPin:host.roomPin, jokerTarget:host.jokerTarget,
+    recipientNickname:host.players.find(p=>p.id===host.playerId)?.nickname ?? '',
+  }
 
   const key = `${letter.roomPin}:${letter.recipientId}`
   const folded = readLetters.includes(key)
@@ -67,7 +70,7 @@ export function JokerLetter({ host }: { host: HostView }) {
       </p>
       <p>{t('joker_letter_body')}</p>
       <p>
-        {t('joker_letter_target', { number: formatNumber(letter.jokerTarget, language) })}
+        {Boolean(letter.jokerTarget) && t('joker_letter_target', { number: formatNumber(letter.jokerTarget, language) })}
       </p>
       <p className="dg-muted">{t('joker_letter_immunity')}</p>
       <p className="dg-muted">{t('joker_letter_wave')}</p>

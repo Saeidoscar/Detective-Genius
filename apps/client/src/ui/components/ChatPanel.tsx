@@ -138,9 +138,9 @@ export function ChatPanel({ initial = 'public', partner = '' }: {initial?: 'publ
                   className={mine ? 'dg-missive dg-missive--mine' : 'dg-missive'}
                 >
                   <span className="dg-missive__who">
-                    {mine ? t('letters_from_you') : t('letters_from', { name: message.senderNickname })}
+                    {mine ? <>{t('letters_from_you')} · {language==='fa'?'به':'To'} <bdi>{host.players.find(p=>p.id===message.recipientId)?.nickname ?? message.recipientId}</bdi></> : t('letters_from', { name: message.senderNickname })}
                   </span>
-                  <p className="dg-missive__text">{message.text}</p>
+                  <p className="dg-missive__text" dir="auto" data-signature={message.hand}>{message.text}</p>
                   {mine && signatureEnabled ? (
                     <p className="dg-missive__signature" data-signature={signatureStyle}>
                       {profile.signature.text}

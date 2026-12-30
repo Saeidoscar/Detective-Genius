@@ -158,7 +158,7 @@ describe('the archive', () => {
     renderArchive([record()])
 
     await user.click(tab(/^losses$/i))
-    expect(screen.getByText(/no case in this filter/i)).toBeInTheDocument()
+    expect(screen.getByText(/no cases here yet/i)).toBeInTheDocument()
   })
 
   it('exports the record as a file, and names the count', async () => {

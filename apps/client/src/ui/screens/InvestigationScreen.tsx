@@ -90,7 +90,7 @@ function SuspectPicker({
  * texts and both names — the two halves of the assignment the Joker is trying to
  * reconstruct from the other side of the table.
  */
-function JokerDossier({ database }: { readonly database: HostView['jokerCompleteDatabase'] }) {
+function JokerDossier({ database, hands }: {hands: HostView['hands']; readonly database: HostView['jokerCompleteDatabase'] }) {
   const { t } = useTranslation()
   if (database === null) return null
 
@@ -140,7 +140,7 @@ function JokerDossier({ database }: { readonly database: HostView['jokerComplete
             </p>
             {pkg.questions.map((question, index) => (
               <p key={`${pkg.id}-${index}`}>
-                {question} — {pkg.answers[index] ?? t('joker_dossier_no_answer')}
+                <bdi data-signature={hands?.[pkg.id]?.[0]}>{question}</bdi> — <bdi data-signature={hands?.[pkg.id]?.[1]}>{pkg.answers[index] ?? t('joker_dossier_no_answer')}</bdi>
               </p>
             ))}
           </li>
@@ -270,9 +270,9 @@ export function InvestigationScreen() {
               {pkg.questions.map((question, index) => (
                 <div key={`${pkg.id}-${index}`} className="dg-panel">
                   <p className="dg-heading">{t('v2_question_label')}</p>
-                  <p>{question}</p>
+                  <p dir="auto" data-signature={host.hands?.[pkg.id]?.[0]}>{question}</p>
                   <p className="dg-heading">{t('v2_answer_label')}</p>
-                  <p>{pkg.answers[index] ?? '—'}</p>
+                  <p dir="auto" data-signature={host.hands?.[pkg.id]?.[1]}>{pkg.answers[index] ?? '—'}</p>
                 </div>
               ))}
             </div>
@@ -359,7 +359,7 @@ export function InvestigationScreen() {
       </section>
 
       {host.isJoker && host.jokerCompleteDatabase !== null ? (
-        <JokerDossier database={host.jokerCompleteDatabase} />
+        <JokerDossier hands={host.hands} database={host.jokerCompleteDatabase} />
       ) : null}
 
       {host.pendingWill === null ? null : (
@@ -446,7 +446,7 @@ export function InvestigationScreen() {
                 <p className="dg-heading">{pkg.eliminatedPlayerNickname}</p>
                 {pkg.questions.map((question, index) => (
                   <p key={`${pkg.packageId}-${index}`}>
-                    {question} — {pkg.answers[index] ?? '—'}
+                    <bdi data-signature={host.hands?.[pkg.packageId]?.[0]}>{question}</bdi> — <bdi data-signature={host.hands?.[pkg.packageId]?.[1]}>{pkg.answers[index] ?? '—'}</bdi>
                   </p>
                 ))}
               </li>

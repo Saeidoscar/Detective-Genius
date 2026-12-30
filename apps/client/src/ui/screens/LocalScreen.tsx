@@ -3,7 +3,7 @@ import { Briefing } from '../components/Briefing'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChoiceDrawer } from '../components/ChoiceDrawer'
-import { AVATARS, readProfile } from '../../state/profile'
+import { AVATARS, PORTRAITS, readProfile } from '../../state/profile'
 import { leaveLocalGame, startLocalGame, type LocalPlayerSeed } from '../../state/localGame'
 import { useSession } from '../../state/session'
 import { BottomNav } from '../components/BottomNav'
@@ -84,7 +84,7 @@ export function LocalScreen() {
                   className="dg-choice--avatar"
                   label={t('local_avatar_label')}
                   value={player.avatarId}
-                  options={AVATARS.map((avatar) => ({
+                  options={AVATARS.filter(a=>PORTRAITS.includes(a.id)).map((avatar) => ({
                     value: avatar.id,
                     glyph: <Face id={avatar.id}/>,
                     label: t(`avatar_name_${avatar.id}`),

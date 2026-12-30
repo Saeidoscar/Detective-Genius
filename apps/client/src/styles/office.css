@@ -91,3 +91,4 @@ textarea.case-paper{min-height:39vh;margin-top:8px;resize:vertical;font-family:v
 .thread-key{border-color:var(--pin)}
 .thread-key strong{color:var(--pin)}
 .pin-help{font-size:.82rem;line-height:1.45}
+.office-panel button.ticket{color:#25190c;font-weight:700}
