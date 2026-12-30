@@ -1,4 +1,4 @@
-.office .exchange-alert { position:absolute; inset-inline:0; bottom:18%; text-align:center; z-index:3; pointer-events:none }
+.office .exchange-alert { position:absolute; inset-inline:0; bottom:100%; text-align:center; z-index:3; pointer-events:none }
 .exchange-alert button { pointer-events:auto }
 .exchange { margin-block:1rem; padding-block:.8rem; border-block:1px solid currentColor; line-height:1.6; overflow-wrap:anywhere }
 .exchange h3,.exchange p { margin-block:.3rem .6rem }

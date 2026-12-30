@@ -334,6 +334,71 @@ class MatchIntentHttpTest {
     }
 
     @Test
+    fun `exchange grants survive restart without forwarding or restoring unsigned offers`() = testApplication {
+        val (database, _) = TestDatabase.require()
+        application { mount(database) }
+        val host = client.guest("host")
+        val code = client.createRoom(host)
+        val tokens = listOf(host) + client.seated(host, code)
+        tokens.forEachIndexed { index, token ->
+            assertEquals(HttpStatusCode.OK, client.intent(token, code, questions("player $index q")).status)
+        }
+        val auth = AuthService(database = database, settings = AuthSettings(), limiter = RateLimiter())
+        val hub = com.detectivegenius.backend.realtime.MatchHub()
+        fun service() = MatchService(database = database, engineVersion = "test-build", events = hub)
+        val game = service()
+        val seats = tokens.map { auth.authenticate(it) }
+        val matchId = game.projection(seats.first(), code).matchId
+        for (seat in seats) {
+            hub.subscribe(com.detectivegenius.backend.realtime.MatchHub.Subscription(
+                java.util.UUID.randomUUID(), matchId, seat.account.id, code, "test"))
+            val pending = game.projection(seat, code).body["assignedQuestionsToAnswer"] as List<*>
+            val answers = pending.associate { item ->
+                val key = (item as Map<*, *>)["id"] as String
+                key to "an answer to $key"
+            }
+            game.intent(seat, code, MatchIntent("SUBMIT_ANSWERS", answers = answers), null)
+        }
+        fun MatchView.rows(key: String) = (body["exchange"] as Map<*, *>)[key] as List<*>
+        fun MatchView.original() = (body["receivedPackages"] as List<*>).single() as Map<*, *>
+        val initial = seats.map { game.projection(it, code) }
+        val joker = initial.indexOfFirst { it.body["isJoker"] == true }
+        assertTrue(joker >= 0)
+        val other = (joker + 1) % seats.size
+        val third = (joker + 2) % seats.size
+        suspend fun act(a: Int, b: Int, action: String, id: String? = null): MatchView {
+            val current = game.projection(seats[a], code)
+            return game.intent(seats[a], code, MatchIntent("EXCHANGE", action = action,
+                targetPlayerId = seats[b].account.id.toString(), exchangeMatch = matchId.toString(),
+                expectedVersion = current.stateVersion, exchangeId = id), null)
+        }
+        val proposal = act(joker, other, "offer")
+        val id = (proposal.rows("offers").single() as Map<*, *>)["id"] as String
+        assertTrue(proposal.rows("files").isEmpty())
+        assertTrue(game.projection(seats[other], code).rows("files").isEmpty())
+        assertTrue(game.projection(seats[third], code).rows("offers").isEmpty())
+        kotlin.test.assertFailsWith<com.detectivegenius.backend.match.MatchFailure> {
+            act(third, joker, "accept", id)
+        }
+        val granted = act(other, joker, "accept", id)
+        val file = granted.rows("files").single() as Map<*, *>
+        assertEquals(setOf("peer", "questions", "answers"), file.keys.map { it.toString() }.toSet())
+        assertEquals(initial[joker].original()["answers"], file["answers"])
+        assertEquals(initial[other].original(), granted.original())
+        assertEquals(null, granted.body["jokerCompleteDatabase"])
+        val second = act(other, third, "offer")
+        val nextId = (second.rows("offers").single() as Map<*, *>)["id"] as String
+        val next = act(third, other, "accept", nextId)
+        assertEquals(initial[other].original()["answers"], (next.rows("files").single() as Map<*, *>)["answers"])
+        act(joker, third, "offer")
+        val restarted = service()
+        val restored = restarted.projection(seats[joker], code)
+        assertTrue(restored.rows("offers").isEmpty())
+        assertEquals(initial[other].original()["questions"], (restored.rows("files").single() as Map<*, *>)["questions"])
+        assertEquals(2, restarted.projection(seats[other], code).rows("files").size)
+    }
+
+    @Test
     fun `the snapshot route describes the trail and never carries the state`() = testApplication {
         val (database, _) = TestDatabase.require()
         application { mount(database) }
