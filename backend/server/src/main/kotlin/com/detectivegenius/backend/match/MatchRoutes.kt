@@ -61,6 +61,9 @@ data class IntentRequest(
     val willId: String? = null,
     val answerText: String? = null,
     val expectedVersion: Long? = null,
+    val exchangeMatch: String? = null,
+    val exchangeId: String? = null,
+    val action: String? = null,
 )
 
 fun Route.matchRoutes(surface: MatchSurface) {
@@ -171,6 +174,9 @@ internal fun IntentRequest.toIntent(): MatchIntent = MatchIntent(
     willId = willId,
     answerText = answerText,
     expectedVersion = expectedVersion,
+    exchangeMatch = exchangeMatch,
+    exchangeId = exchangeId,
+    action = action,
 )
 
 private fun MatchView.toDto(): MatchDto = MatchDto(

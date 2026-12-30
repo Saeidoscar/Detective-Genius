@@ -478,6 +478,9 @@ export async function startMatch(
  */
 export function toServerIntent(intent: HostIntent): Record<string, unknown> | null {
   switch (intent.type) {
+    case 'exchange':
+      return { type:'EXCHANGE', action:intent.action, targetPlayerId:intent.targetPlayerId,
+        exchangeMatch:intent.exchangeMatch, ...(intent.exchangeId ? {exchangeId:intent.exchangeId} : {}) }
     case 'questions':
       return { type: 'SUBMIT_QUESTIONS', questions: intent.questions }
     case 'answers':
@@ -677,7 +680,7 @@ export class OnlineTransport implements MatchTransport, HostLink {
     if (body === null) throw new OnlineRefusal('NOT_A_MATCH_INTENT', intent.type, 0)
 
     // Tie a guess to the board that was visible when the player tapped.
-    if (this.version >= 0 && (intent.type === 'guess' || intent.type === 'accuseJoker')) {
+    if (this.version >= 0 && (intent.type === 'exchange' || intent.type === 'guess' || intent.type === 'accuseJoker')) {
       body.expectedVersion = this.version
     }
     const answer = await onlineRequest(

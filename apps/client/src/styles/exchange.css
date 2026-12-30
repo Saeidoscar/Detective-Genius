@@ -1,0 +1,13 @@
+.office .exchange-alert { position:absolute; inset-inline:0; bottom:18%; text-align:center; z-index:3; pointer-events:none }
+.exchange-alert button { pointer-events:auto }
+.exchange { margin-block:1rem; padding-block:.8rem; border-block:1px solid currentColor; line-height:1.6; overflow-wrap:anywhere }
+.exchange h3,.exchange p { margin-block:.3rem .6rem }
+.exchange .dg-row,.dossier-tabs { flex-wrap:wrap; gap:.5rem }
+.exchange button,.dossier-tabs button { min-block-size:44px; max-inline-size:100%; white-space:normal; overflow-wrap:anywhere }
+.exchange-slip { padding:.85rem; margin-block:.5rem; border-inline-start:3px solid #ad8448; background:rgba(167,125,65,.1) }
+.exchange-slip .dg-row { margin-block-start:.6rem }
+@media (prefers-reduced-motion:no-preference) {
+  .exchange-slip,.exchange-receipt,.office-panel .case-paper { animation:unseal-file .24s ease-out }
+}
+@keyframes unseal-file { from { opacity:.3; transform:translateY(.45rem) } to { opacity:1; transform:none } }
+:dir(rtl) .exchange { letter-spacing:0 }

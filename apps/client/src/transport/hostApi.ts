@@ -136,7 +136,37 @@ export interface HostJokerRevealView {
   readonly jokerWon: boolean
 }
 
+export interface ExchangeView {
+  match: string
+  offers: { peer:string; id:string; incoming:boolean; until:number }[]
+  files: { peer:string; questions:string[]; answers:string[] }[]
+}
+
+function readExchange(raw:unknown): ExchangeView | undefined {
+  const x = asRecord(raw)
+  if (!x || typeof x.match !== 'string' || !x.match || !Array.isArray(x.offers) || !Array.isArray(x.files)) return
+  const offers: ExchangeView['offers'] = []
+  const files: ExchangeView['files'] = []
+  for (const value of x.offers) {
+    const row = asRecord(value)
+    if (row && typeof row.peer === 'string' && typeof row.id === 'string' &&
+        typeof row.incoming === 'boolean' && typeof row.remainingMs === 'number' &&
+        row.remainingMs > 0 && row.remainingMs <= 60000) {
+      offers.push({peer:row.peer, id:row.id, incoming:row.incoming, until:Date.now()+row.remainingMs})
+    }
+  }
+  for (const value of x.files) {
+    const row = asRecord(value)
+    if (!row || typeof row.peer !== 'string') continue
+    const questions = stringList(row.questions)
+    const answers = stringList(row.answers)
+    if (questions.length === 3 && answers.length === 3) files.push({peer:row.peer, questions, answers})
+  }
+  return {match:x.match, offers, files}
+}
+
 export interface HostView {
+  readonly exchange?: ExchangeView | undefined
   readonly playerId: string
   readonly phase: HostPhase
   readonly roomPin: string
@@ -221,6 +251,7 @@ export interface HostChatEvent extends HostChatMessage, HostEvent {
 }
 
 export type HostIntent =
+  | { type:'exchange'; action:'offer'|'accept'|'withdraw'|'decline'; targetPlayerId:string; exchangeMatch:string; exchangeId?:string | undefined }
   | { readonly type: 'ready'; readonly isReady: boolean }
   | { readonly type: 'start' }
   | { readonly type: 'questions'; readonly questions: readonly string[] }
@@ -404,6 +435,7 @@ export function parseHostView(raw: unknown): HostView | null {
   return {
     playerId,
     phase: phase as HostPhase,
+    ...(phase === 'INVESTIGATION' && root.exchange ? {exchange:readExchange(root.exchange)} : {}),
     roomPin: str(root.roomPin) ?? '',
     hostPlayerId: str(root.hostPlayerId) ?? '',
     players: (Array.isArray(root.players) ? root.players : []).flatMap((entry) => {

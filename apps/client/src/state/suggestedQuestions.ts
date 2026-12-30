@@ -4,7 +4,7 @@
  * A blank three-slot authoring screen is the hardest part of a first case:
  * everybody knows *how* to ask a question and nobody knows which questions are
  * worth a detective's turn. These ten are written to be useful against a real
- * table — they ask about what a player did, noticed, hid or believes, never about
+ * table — they ask about habits, language and imagined choices before play, never about
  * a rule — and they exist in both languages, because a suggestion in the wrong
  * script is not a suggestion.
  *

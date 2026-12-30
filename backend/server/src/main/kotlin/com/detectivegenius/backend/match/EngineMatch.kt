@@ -34,6 +34,9 @@ class EngineMatch private constructor(val engine: DetectiveGameEngine) {
      */
     val intentLock = Mutex()
 
+    // Publish the immutable ledger only after the snapshot transaction commits.
+    @Volatile internal var exchanges = com.detectivegenius.gameengine.state.ExchangeLedger()
+
     /** Starts the investigation, or returns the engine's own refusal. */
     fun start(): Result<Unit> = engine.startGame(engine.hostPlayerId)
 
