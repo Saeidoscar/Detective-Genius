@@ -162,7 +162,7 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
       <div className="shortcuts">{channels.map(id=><button key={id} onClick={()=>open(id)} title={labels[id]} aria-label={labels[id]}><ArtIcon name={id}/>{id==='letters' && letters>seen && <sup>●</sup>}</button>)}</div>
     {host?.exchange && !host.isEliminated && <Suspense fallback={null}>
       <Exchange host={host} desk={host.exchange} onOpen={()=>open('club')}/>
-    </Suspense>
+    </Suspense>}
     </div>
     <dialog ref={dialog} onClose={()=>setPanel(null)} className={'office-panel view-'+panel}>
       {panel && <>
