@@ -57,7 +57,15 @@
 - **انسان در برابر هوش مصنوعی** — صندلی‌های هوش مصنوعی به‌عنوان کلاینت معمولی همان API برش‌بندی، هرگز با دسترسی به نقشهٔ حل.
 - **فیزیکی و چندسکویی** — یک مجموعه‌قانون، با یک «بازرس ارشد» بی‌طرف به‌عنوان *تسهیل‌گر*، نه یک نقش.
 
-[`docs/GAME_EVOLUTION_SPEC.md`](docs/GAME_EVOLUTION_SPEC.md) مجموعهٔ کامل پیشنهادها، دفتر تصمیم شانزده‌ردیفی، برنامهٔ اعتبارسنجی و مرور آمادگی (فقط خواندنی) را دارد. هر گزاره با یکی از چهار برچسب **تأییدشده** (با نشانی فایل)، **پیشنهادی**، **توصیه‌شده** یا **باز** آمده است، و سه محدودیتی را نام می‌برد که پیشنهادها باید با آن‌ها طراحی شوند — از جمله اینکه دستِ شواهد هر بازیکن امروز یک آرایه *عمومی* است، پس «قلم به‌عنوان سرنخ نویسنده» اگر ساده‌لوحانه ساخته شود، کلید پاسخ را منتشر می‌کند.
+[`docs/GAME_EVOLUTION_SPEC.md`](docs/GAME_EVOLUTION_SPEC.md) مجموعهٔ کامل پیشنهادها، دفتر تصمیم شانزده‌ردیفی، برنامهٔ اعتبارسنجی و مرور آمادگی (فقط خواندنی) را دارد. پژوهش پشت آن هم منتشر شده است و هیچ‌کدام قاعدهٔ بازی نیست:
+
+- [`docs/DUAL_JOKER_RESEARCH.md`](docs/DUAL_JOKER_RESEARCH.md) — هر جایی که فرض «یک جوکر» در کد نشسته است، با نشانی فایل، به‌همراه گزینه‌های مهاجرت و هشت تصمیم باز.
+- [`docs/DUAL_JOKER_SIMULATION.md`](docs/DUAL_JOKER_SIMULATION.md) — یک مدل تعادل با دانهٔ تکرارپذیر (`scripts/dual-joker-sim/`، هزار آزمون برای هر خانه) که تصمیم‌ها را بر اساس اندازه مرتب می‌کند: مبنای آستانهٔ حذف حدود ۲۴ واحد، جریمهٔ جمعی تقریباً دست‌نیافتنی، و کیفیت اطلاعات از هر تنظیم جوکر مهم‌تر. یک مدل است، صریحاً نه خود موتور.
+- [`docs/DESK_AND_HANDWRITING_SPEC.md`](docs/DESK_AND_HANDWRITING_SPEC.md) — طراحی معرفتی میز کارآگاه و اینکه چرا «قلم به‌عنوان سرنخ» بدون افشای کلید پاسخ ساختنی نیست.
+- [`docs/SOCIAL_LAYER_SPEC.md`](docs/SOCIAL_LAYER_SPEC.md) — تبادل، کمیته‌ها و کیوسک عمومی، با رضایت، ترتیب و رفتار خطا.
+- [`docs/ENGINEERING_HARDENING.md`](docs/ENGINEERING_HARDENING.md) — یافته‌های F-2 تا F-9، از تکرارناپذیری درخواست تا بودجهٔ بار اولیه و وضعیت کلید امضا.
+- [`docs/GRAND_ARCHIVES_SPEC.md`](docs/GRAND_ARCHIVES_SPEC.md) — جهان بازی: شخصیت‌ها، چهل دنیا، خط تولید تصویر، اقتصاد آرایه‌ای و نسخهٔ بنیان‌گذار. فقط طراحی؛ چیزی برای فروش نیست.
+- [`docs/qa/DEVICE_CHECKLIST.md`](docs/qa/DEVICE_CHECKLIST.md) — همان نشست روی دستگاه که `PAR-1` می‌خواهد؛ همهٔ ردیف‌ها فعلاً **اجرانشده**اند. هر گزاره با یکی از چهار برچسب **تأییدشده** (با نشانی فایل)، **پیشنهادی**، **توصیه‌شده** یا **باز** آمده است، و سه محدودیتی را نام می‌برد که پیشنهادها باید با آن‌ها طراحی شوند — از جمله اینکه دستِ شواهد هر بازیکن امروز یک آرایه *عمومی* است، پس «قلم به‌عنوان سرنخ نویسنده» اگر ساده‌لوحانه ساخته شود، کلید پاسخ را منتشر می‌کند.
 
 ## دانلود <a id="download-fa"></a>
 
@@ -182,6 +190,9 @@ docs/              قوانین، معماری (با ۱۱ ADR)، محصول، آ
 | نسخهٔ ۲ در برابر نسخهٔ ۱ چه می‌کند؟ | [`docs/qa/PARITY_MATRIX.md`](docs/qa/PARITY_MATRIX.md) · [`PARITY_RUNBOOK.md`](docs/qa/PARITY_RUNBOOK.md) |
 | بازی چه حسی دارد و چه هزینه‌ای دارد؟ | [`docs/GAME_AUDIT.md`](docs/GAME_AUDIT.md) |
 | بعدی چه چیزی پیشنهاد شده و چه چیزی هنوز تصمیم نشده؟ | [`docs/GAME_EVOLUTION_SPEC.md`](docs/GAME_EVOLUTION_SPEC.md) |
+| پژوهش دو جوکر چه چیزی یافت؟ | [`docs/DUAL_JOKER_RESEARCH.md`](docs/DUAL_JOKER_RESEARCH.md) · [`DUAL_JOKER_SIMULATION.md`](docs/DUAL_JOKER_SIMULATION.md) |
+| جهان «آرشیو بزرگ» چیست؟ | [`docs/GRAND_ARCHIVES_SPEC.md`](docs/GRAND_ARCHIVES_SPEC.md) |
+| نشست روی دستگاه را چطور اجرا کنم؟ | [`docs/qa/DEVICE_CHECKLIST.md`](docs/qa/DEVICE_CHECKLIST.md) |
 | چه چیزی هنوز خراب است؟ | [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) · [`docs/online/ISSUE_TRIAGE.md`](docs/online/ISSUE_TRIAGE.md) |
 | مالک پروژه چه کاری باید بکند؟ | [`docs/OWNER_ACTIONS.md`](docs/OWNER_ACTIONS.md) |
 | چطور ساخته می‌شود؟ | [`docs/architecture/BUILD.md`](docs/architecture/BUILD.md) · [`SYSTEM_OVERVIEW.md`](docs/architecture/SYSTEM_OVERVIEW.md) |

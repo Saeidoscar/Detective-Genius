@@ -1,0 +1,3464 @@
+{
+  "schema": 1,
+  "generatedBy": "tools/dual-joker-sim/sim.mjs",
+  "seed": 20261230,
+  "trialsPerCell": 1000,
+  "model": "balance model, not the game engine — see tools/dual-joker-sim/README.md",
+  "elapsedMs": 2189,
+  "cells": [
+    {
+      "id": "control-p4",
+      "group": "control: single Joker",
+      "players": 4,
+      "jokers": 1,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "four seats",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 625,
+          "jokerWinRate": 0.625,
+          "jokerWinRate95": [
+            0.5946,
+            0.6545
+          ],
+          "detectiveWinRate": 0.375,
+          "meanRounds": 1.972,
+          "meanEliminations": 2.515,
+          "meanSolvedPerDetective": 1.353,
+          "causes": {
+            "sweep": 625,
+            "four-mysteries": 375
+          },
+          "eliminationReasons": {
+            "ROUND_2_QUALIFICATION_FAILED": 336,
+            "ROUND_1_QUALIFICATION_FAILED": 2109,
+            "ORDINARY_MISTAKES": 41,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 23,
+            "COLLECTIVE_PENALTY": 6
+          },
+          "meanPenaltyWaves": 0.004,
+          "accusationsPerMatch": 0.429,
+          "correctAccusationsPerMatch": 0.293,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 250,
+          "jokerWinRate": 0.25,
+          "jokerWinRate95": [
+            0.2242,
+            0.2778
+          ],
+          "detectiveWinRate": 0.75,
+          "meanRounds": 2.234,
+          "meanEliminations": 1.759,
+          "meanSolvedPerDetective": 2.093,
+          "causes": {
+            "four-mysteries": 750,
+            "sweep": 250
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 1365,
+            "ROUND_2_QUALIFICATION_FAILED": 163,
+            "COLLECTIVE_PENALTY": 146,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 64,
+            "ORDINARY_MISTAKES": 21
+          },
+          "meanPenaltyWaves": 0.077,
+          "accusationsPerMatch": 0.985,
+          "correctAccusationsPerMatch": 0.641,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 168,
+          "jokerWinRate": 0.168,
+          "jokerWinRate95": [
+            0.1461,
+            0.1924
+          ],
+          "detectiveWinRate": 0.832,
+          "meanRounds": 2.168,
+          "meanEliminations": 1.428,
+          "meanSolvedPerDetective": 2.306,
+          "causes": {
+            "four-mysteries": 832,
+            "sweep": 168
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 1065,
+            "ROUND_2_QUALIFICATION_FAILED": 92,
+            "COLLECTIVE_PENALTY": 216,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 40,
+            "ORDINARY_MISTAKES": 15
+          },
+          "meanPenaltyWaves": 0.11,
+          "accusationsPerMatch": 1.005,
+          "correctAccusationsPerMatch": 0.686,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 598,
+          "jokerWinRate": 0.598,
+          "jokerWinRate95": [
+            0.5673,
+            0.628
+          ],
+          "detectiveWinRate": 0.402,
+          "meanRounds": 1.91,
+          "meanEliminations": 2.488,
+          "meanSolvedPerDetective": 1.364,
+          "causes": {
+            "sweep": 598,
+            "four-mysteries": 402
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 1951,
+            "COLLECTIVE_PENALTY": 92,
+            "ROUND_2_QUALIFICATION_FAILED": 232,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 181,
+            "ORDINARY_MISTAKES": 32
+          },
+          "meanPenaltyWaves": 0.075,
+          "accusationsPerMatch": 1.402,
+          "correctAccusationsPerMatch": 0.588,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "control-p6",
+      "group": "control: single Joker",
+      "players": 6,
+      "jokers": 1,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 720,
+          "jokerWinRate": 0.72,
+          "jokerWinRate95": [
+            0.6914,
+            0.7469
+          ],
+          "detectiveWinRate": 0.28,
+          "meanRounds": 1.592,
+          "meanEliminations": 3.838,
+          "meanSolvedPerDetective": 1.258,
+          "causes": {
+            "target": 454,
+            "four-mysteries": 280,
+            "sweep": 234,
+            "target-while-identified": 32
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 3498,
+            "ROUND_2_QUALIFICATION_FAILED": 284,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 54,
+            "ORDINARY_MISTAKES": 2
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.511,
+          "correctAccusationsPerMatch": 0.147,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 290,
+          "jokerWinRate": 0.29,
+          "jokerWinRate95": [
+            0.2627,
+            0.3189
+          ],
+          "detectiveWinRate": 0.71,
+          "meanRounds": 1.987,
+          "meanEliminations": 2.675,
+          "meanSolvedPerDetective": 1.9,
+          "causes": {
+            "four-mysteries": 710,
+            "sweep": 51,
+            "target": 164,
+            "target-while-identified": 75
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 2317,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 100,
+            "ROUND_2_QUALIFICATION_FAILED": 162,
+            "COLLECTIVE_PENALTY": 94,
+            "ORDINARY_MISTAKES": 2
+          },
+          "meanPenaltyWaves": 0.032,
+          "accusationsPerMatch": 1.316,
+          "correctAccusationsPerMatch": 0.696,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 110,
+          "jokerWinRate": 0.11,
+          "jokerWinRate95": [
+            0.0921,
+            0.1309
+          ],
+          "detectiveWinRate": 0.89,
+          "meanRounds": 2.016,
+          "meanEliminations": 1.894,
+          "meanSolvedPerDetective": 2.159,
+          "causes": {
+            "four-mysteries": 890,
+            "target": 60,
+            "target-while-identified": 32,
+            "sweep": 18
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 1696,
+            "ROUND_2_QUALIFICATION_FAILED": 57,
+            "COLLECTIVE_PENALTY": 90,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 51
+          },
+          "meanPenaltyWaves": 0.03,
+          "accusationsPerMatch": 1.119,
+          "correctAccusationsPerMatch": 0.687,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 736,
+          "jokerWinRate": 0.736,
+          "jokerWinRate95": [
+            0.7078,
+            0.7624
+          ],
+          "detectiveWinRate": 0.264,
+          "meanRounds": 1.521,
+          "meanEliminations": 3.886,
+          "meanSolvedPerDetective": 1.177,
+          "causes": {
+            "four-mysteries": 264,
+            "target-while-identified": 192,
+            "sweep": 228,
+            "target": 316
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 3298,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 404,
+            "ROUND_2_QUALIFICATION_FAILED": 163,
+            "COLLECTIVE_PENALTY": 19,
+            "ORDINARY_MISTAKES": 2
+          },
+          "meanPenaltyWaves": 0.011,
+          "accusationsPerMatch": 2.247,
+          "correctAccusationsPerMatch": 0.524,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "control-p8",
+      "group": "control: single Joker",
+      "players": 8,
+      "jokers": 1,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 584,
+          "jokerWinRate": 0.584,
+          "jokerWinRate95": [
+            0.5532,
+            0.6142
+          ],
+          "detectiveWinRate": 0.416,
+          "meanRounds": 1.824,
+          "meanEliminations": 5.474,
+          "meanSolvedPerDetective": 1.25,
+          "causes": {
+            "four-mysteries": 416,
+            "target-while-identified": 39,
+            "target": 403,
+            "sweep": 142
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5005,
+            "ROUND_2_QUALIFICATION_FAILED": 396,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 72,
+            "ORDINARY_MISTAKES": 1
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.715,
+          "correctAccusationsPerMatch": 0.18,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 133,
+          "jokerWinRate": 0.133,
+          "jokerWinRate95": [
+            0.1134,
+            0.1555
+          ],
+          "detectiveWinRate": 0.867,
+          "meanRounds": 2.104,
+          "meanEliminations": 3.619,
+          "meanSolvedPerDetective": 1.854,
+          "causes": {
+            "four-mysteries": 867,
+            "sweep": 16,
+            "target": 67,
+            "target-while-identified": 50
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 3284,
+            "ROUND_2_QUALIFICATION_FAILED": 161,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 146,
+            "COLLECTIVE_PENALTY": 28
+          },
+          "meanPenaltyWaves": 0.007,
+          "accusationsPerMatch": 1.663,
+          "correctAccusationsPerMatch": 0.794,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 26,
+          "jokerWinRate": 0.026,
+          "jokerWinRate95": [
+            0.0178,
+            0.0378
+          ],
+          "detectiveWinRate": 0.974,
+          "meanRounds": 2.033,
+          "meanEliminations": 2.582,
+          "meanSolvedPerDetective": 2.071,
+          "causes": {
+            "sweep": 2,
+            "four-mysteries": 974,
+            "target": 10,
+            "target-while-identified": 14
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 2458,
+            "COLLECTIVE_PENALTY": 32,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 64,
+            "ROUND_2_QUALIFICATION_FAILED": 28
+          },
+          "meanPenaltyWaves": 0.008,
+          "accusationsPerMatch": 1.288,
+          "correctAccusationsPerMatch": 0.782,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 527,
+          "jokerWinRate": 0.527,
+          "jokerWinRate95": [
+            0.496,
+            0.5578
+          ],
+          "detectiveWinRate": 0.473,
+          "meanRounds": 1.799,
+          "meanEliminations": 5.363,
+          "meanSolvedPerDetective": 1.226,
+          "causes": {
+            "target": 214,
+            "four-mysteries": 473,
+            "sweep": 98,
+            "target-while-identified": 215
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 4485,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 646,
+            "ROUND_2_QUALIFICATION_FAILED": 211,
+            "COLLECTIVE_PENALTY": 21
+          },
+          "meanPenaltyWaves": 0.01,
+          "accusationsPerMatch": 3.531,
+          "correctAccusationsPerMatch": 0.875,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "control-p10",
+      "group": "control: single Joker",
+      "players": 10,
+      "jokers": 1,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 648,
+          "jokerWinRate": 0.648,
+          "jokerWinRate95": [
+            0.6179,
+            0.677
+          ],
+          "detectiveWinRate": 0.352,
+          "meanRounds": 1.582,
+          "meanEliminations": 6.753,
+          "meanSolvedPerDetective": 1.208,
+          "causes": {
+            "four-mysteries": 352,
+            "sweep": 66,
+            "target": 509,
+            "target-while-identified": 73
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 6381,
+            "ROUND_2_QUALIFICATION_FAILED": 312,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 60
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.702,
+          "correctAccusationsPerMatch": 0.211,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 127,
+          "jokerWinRate": 0.127,
+          "jokerWinRate95": [
+            0.1078,
+            0.1491
+          ],
+          "detectiveWinRate": 0.873,
+          "meanRounds": 2.004,
+          "meanEliminations": 4.456,
+          "meanSolvedPerDetective": 1.801,
+          "causes": {
+            "four-mysteries": 873,
+            "target": 82,
+            "target-while-identified": 44,
+            "sweep": 1
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 4164,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 141,
+            "ROUND_2_QUALIFICATION_FAILED": 146,
+            "COLLECTIVE_PENALTY": 5
+          },
+          "meanPenaltyWaves": 0.001,
+          "accusationsPerMatch": 1.717,
+          "correctAccusationsPerMatch": 0.872,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 28,
+          "jokerWinRate": 0.028,
+          "jokerWinRate95": [
+            0.0194,
+            0.0402
+          ],
+          "detectiveWinRate": 0.972,
+          "meanRounds": 2.002,
+          "meanEliminations": 3.278,
+          "meanSolvedPerDetective": 2.012,
+          "causes": {
+            "four-mysteries": 972,
+            "target": 19,
+            "target-while-identified": 9
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 3172,
+            "ROUND_2_QUALIFICATION_FAILED": 20,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 81,
+            "COLLECTIVE_PENALTY": 5
+          },
+          "meanPenaltyWaves": 0.001,
+          "accusationsPerMatch": 1.389,
+          "correctAccusationsPerMatch": 0.834,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 535,
+          "jokerWinRate": 0.535,
+          "jokerWinRate95": [
+            0.504,
+            0.5657
+          ],
+          "detectiveWinRate": 0.465,
+          "meanRounds": 1.658,
+          "meanEliminations": 6.44,
+          "meanSolvedPerDetective": 1.249,
+          "causes": {
+            "target": 246,
+            "target-while-identified": 257,
+            "four-mysteries": 465,
+            "sweep": 32
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5639,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 621,
+            "ROUND_2_QUALIFICATION_FAILED": 180
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 3.529,
+          "correctAccusationsPerMatch": 0.904,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "control-p12",
+      "group": "control: single Joker",
+      "players": 12,
+      "jokers": 1,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 722,
+          "jokerWinRate": 0.722,
+          "jokerWinRate95": [
+            0.6934,
+            0.7489
+          ],
+          "detectiveWinRate": 0.278,
+          "meanRounds": 1.44,
+          "meanEliminations": 8.063,
+          "meanSolvedPerDetective": 1.185,
+          "causes": {
+            "target-while-identified": 60,
+            "target": 643,
+            "four-mysteries": 278,
+            "sweep": 19
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 7741,
+            "ROUND_2_QUALIFICATION_FAILED": 271,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 51
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.585,
+          "correctAccusationsPerMatch": 0.172,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 128,
+          "jokerWinRate": 0.128,
+          "jokerWinRate95": [
+            0.1087,
+            0.1501
+          ],
+          "detectiveWinRate": 0.872,
+          "meanRounds": 1.964,
+          "meanEliminations": 5.352,
+          "meanSolvedPerDetective": 1.764,
+          "causes": {
+            "four-mysteries": 872,
+            "target-while-identified": 39,
+            "target": 88,
+            "sweep": 1
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5094,
+            "ROUND_2_QUALIFICATION_FAILED": 103,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 149,
+            "COLLECTIVE_PENALTY": 6
+          },
+          "meanPenaltyWaves": 0.001,
+          "accusationsPerMatch": 1.85,
+          "correctAccusationsPerMatch": 0.953,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 21,
+          "jokerWinRate": 0.021,
+          "jokerWinRate95": [
+            0.0138,
+            0.0319
+          ],
+          "detectiveWinRate": 0.979,
+          "meanRounds": 1.993,
+          "meanEliminations": 3.886,
+          "meanSolvedPerDetective": 1.969,
+          "causes": {
+            "four-mysteries": 979,
+            "target": 19,
+            "target-while-identified": 2
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 3803,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 72,
+            "ROUND_2_QUALIFICATION_FAILED": 11
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 1.318,
+          "correctAccusationsPerMatch": 0.803,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 682,
+          "jokerWinRate": 0.682,
+          "jokerWinRate95": [
+            0.6525,
+            0.7101
+          ],
+          "detectiveWinRate": 0.318,
+          "meanRounds": 1.459,
+          "meanEliminations": 7.936,
+          "meanSolvedPerDetective": 1.166,
+          "causes": {
+            "target": 269,
+            "target-while-identified": 403,
+            "four-mysteries": 318,
+            "sweep": 10
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 7009,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 748,
+            "ROUND_2_QUALIFICATION_FAILED": 175,
+            "COLLECTIVE_PENALTY": 4
+          },
+          "meanPenaltyWaves": 0.001,
+          "accusationsPerMatch": 4.24,
+          "correctAccusationsPerMatch": 1.005,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "dual-p4",
+      "group": "proposal: two Jokers",
+      "players": 4,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "degenerate: two detectives",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 747,
+          "jokerWinRate": 0.747,
+          "jokerWinRate95": [
+            0.7191,
+            0.773
+          ],
+          "detectiveWinRate": 0.253,
+          "meanRounds": 1.72,
+          "meanEliminations": 1.705,
+          "meanSolvedPerDetective": 1.347,
+          "causes": {
+            "sweep": 747,
+            "four-mysteries": 253
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 1406,
+            "ROUND_2_QUALIFICATION_FAILED": 274,
+            "ORDINARY_MISTAKES": 23,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 2
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.256,
+          "correctAccusationsPerMatch": 0.22,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 430,
+          "jokerWinRate": 0.43,
+          "jokerWinRate95": [
+            0.3996,
+            0.4609
+          ],
+          "detectiveWinRate": 0.57,
+          "meanRounds": 2.06,
+          "meanEliminations": 1.28,
+          "meanSolvedPerDetective": 2.032,
+          "causes": {
+            "sweep": 430,
+            "four-mysteries": 570
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 1012,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 28,
+            "COLLECTIVE_PENALTY": 52,
+            "ROUND_2_QUALIFICATION_FAILED": 177,
+            "ORDINARY_MISTAKES": 11
+          },
+          "meanPenaltyWaves": 0.028,
+          "accusationsPerMatch": 0.661,
+          "correctAccusationsPerMatch": 0.504,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 273,
+          "jokerWinRate": 0.273,
+          "jokerWinRate95": [
+            0.2463,
+            0.3014
+          ],
+          "detectiveWinRate": 0.727,
+          "meanRounds": 2.129,
+          "meanEliminations": 0.998,
+          "meanSolvedPerDetective": 2.398,
+          "causes": {
+            "four-mysteries": 727,
+            "sweep": 273
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 758,
+            "ROUND_2_QUALIFICATION_FAILED": 106,
+            "ORDINARY_MISTAKES": 15,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 26,
+            "COLLECTIVE_PENALTY": 93
+          },
+          "meanPenaltyWaves": 0.048,
+          "accusationsPerMatch": 0.748,
+          "correctAccusationsPerMatch": 0.57,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 855,
+          "jokerWinRate": 0.855,
+          "jokerWinRate95": [
+            0.8318,
+            0.8755
+          ],
+          "detectiveWinRate": 0.145,
+          "meanRounds": 1.514,
+          "meanEliminations": 1.846,
+          "meanSolvedPerDetective": 1.045,
+          "causes": {
+            "sweep": 855,
+            "four-mysteries": 145
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 1441,
+            "ROUND_2_QUALIFICATION_FAILED": 207,
+            "COLLECTIVE_PENALTY": 16,
+            "ORDINARY_MISTAKES": 21,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 161
+          },
+          "meanPenaltyWaves": 0.016,
+          "accusationsPerMatch": 1.084,
+          "correctAccusationsPerMatch": 0.361,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "dual-p6",
+      "group": "proposal: two Jokers",
+      "players": 6,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 530,
+          "jokerWinRate": 0.53,
+          "jokerWinRate95": [
+            0.499,
+            0.5608
+          ],
+          "detectiveWinRate": 0.47,
+          "meanRounds": 2.116,
+          "meanEliminations": 3.299,
+          "meanSolvedPerDetective": 1.339,
+          "causes": {
+            "sweep": 530,
+            "four-mysteries": 470
+          },
+          "eliminationReasons": {
+            "ROUND_2_QUALIFICATION_FAILED": 394,
+            "ROUND_1_QUALIFICATION_FAILED": 2864,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 40,
+            "ORDINARY_MISTAKES": 1
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.572,
+          "correctAccusationsPerMatch": 0.335,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 156,
+          "jokerWinRate": 0.156,
+          "jokerWinRate95": [
+            0.1348,
+            0.1798
+          ],
+          "detectiveWinRate": 0.844,
+          "meanRounds": 2.303,
+          "meanEliminations": 2.309,
+          "meanSolvedPerDetective": 1.966,
+          "causes": {
+            "four-mysteries": 844,
+            "sweep": 156
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 1934,
+            "ROUND_2_QUALIFICATION_FAILED": 227,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 103,
+            "COLLECTIVE_PENALTY": 45
+          },
+          "meanPenaltyWaves": 0.015,
+          "accusationsPerMatch": 1.249,
+          "correctAccusationsPerMatch": 0.694,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 64,
+          "jokerWinRate": 0.064,
+          "jokerWinRate95": [
+            0.0504,
+            0.0809
+          ],
+          "detectiveWinRate": 0.936,
+          "meanRounds": 2.164,
+          "meanEliminations": 1.649,
+          "meanSolvedPerDetective": 2.219,
+          "causes": {
+            "four-mysteries": 936,
+            "sweep": 64
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 1449,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 51,
+            "ROUND_2_QUALIFICATION_FAILED": 81,
+            "COLLECTIVE_PENALTY": 67,
+            "ORDINARY_MISTAKES": 1
+          },
+          "meanPenaltyWaves": 0.023,
+          "accusationsPerMatch": 1.104,
+          "correctAccusationsPerMatch": 0.705,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 514,
+          "jokerWinRate": 0.514,
+          "jokerWinRate95": [
+            0.483,
+            0.5449
+          ],
+          "detectiveWinRate": 0.486,
+          "meanRounds": 2.052,
+          "meanEliminations": 3.353,
+          "meanSolvedPerDetective": 1.247,
+          "causes": {
+            "four-mysteries": 486,
+            "sweep": 514
+          },
+          "eliminationReasons": {
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 381,
+            "ROUND_2_QUALIFICATION_FAILED": 313,
+            "ROUND_1_QUALIFICATION_FAILED": 2641,
+            "COLLECTIVE_PENALTY": 17,
+            "ORDINARY_MISTAKES": 1
+          },
+          "meanPenaltyWaves": 0.015,
+          "accusationsPerMatch": 2.403,
+          "correctAccusationsPerMatch": 0.801,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "dual-p8",
+      "group": "proposal: two Jokers",
+      "players": 8,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 405,
+          "jokerWinRate": 0.405,
+          "jokerWinRate95": [
+            0.375,
+            0.4357
+          ],
+          "detectiveWinRate": 0.595,
+          "meanRounds": 2.287,
+          "meanEliminations": 4.892,
+          "meanSolvedPerDetective": 1.32,
+          "causes": {
+            "four-mysteries": 595,
+            "sweep": 405
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 4257,
+            "ROUND_2_QUALIFICATION_FAILED": 554,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 74,
+            "COLLECTIVE_PENALTY": 4,
+            "ORDINARY_MISTAKES": 3
+          },
+          "meanPenaltyWaves": 0.001,
+          "accusationsPerMatch": 0.805,
+          "correctAccusationsPerMatch": 0.374,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 66,
+          "jokerWinRate": 0.066,
+          "jokerWinRate95": [
+            0.0522,
+            0.0831
+          ],
+          "detectiveWinRate": 0.934,
+          "meanRounds": 2.263,
+          "meanEliminations": 3.254,
+          "meanSolvedPerDetective": 1.89,
+          "causes": {
+            "four-mysteries": 934,
+            "sweep": 66
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 2868,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 141,
+            "ROUND_2_QUALIFICATION_FAILED": 229,
+            "COLLECTIVE_PENALTY": 16
+          },
+          "meanPenaltyWaves": 0.004,
+          "accusationsPerMatch": 1.563,
+          "correctAccusationsPerMatch": 0.788,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 11,
+          "jokerWinRate": 0.011,
+          "jokerWinRate95": [
+            0.0062,
+            0.0196
+          ],
+          "detectiveWinRate": 0.989,
+          "meanRounds": 2.091,
+          "meanEliminations": 2.203,
+          "meanSolvedPerDetective": 2.125,
+          "causes": {
+            "four-mysteries": 989,
+            "sweep": 11
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 2062,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 67,
+            "ROUND_2_QUALIFICATION_FAILED": 50,
+            "COLLECTIVE_PENALTY": 24
+          },
+          "meanPenaltyWaves": 0.006,
+          "accusationsPerMatch": 1.286,
+          "correctAccusationsPerMatch": 0.785,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 270,
+          "jokerWinRate": 0.27,
+          "jokerWinRate95": [
+            0.2434,
+            0.2984
+          ],
+          "detectiveWinRate": 0.73,
+          "meanRounds": 2.278,
+          "meanEliminations": 4.606,
+          "meanSolvedPerDetective": 1.358,
+          "causes": {
+            "four-mysteries": 730,
+            "sweep": 270
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 3830,
+            "ROUND_2_QUALIFICATION_FAILED": 345,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 421,
+            "COLLECTIVE_PENALTY": 8,
+            "ORDINARY_MISTAKES": 2
+          },
+          "meanPenaltyWaves": 0.003,
+          "accusationsPerMatch": 2.745,
+          "correctAccusationsPerMatch": 0.944,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "dual-p10",
+      "group": "proposal: two Jokers",
+      "players": 10,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 505,
+          "jokerWinRate": 0.505,
+          "jokerWinRate95": [
+            0.4741,
+            0.5359
+          ],
+          "detectiveWinRate": 0.495,
+          "meanRounds": 1.941,
+          "meanEliminations": 6.239,
+          "meanSolvedPerDetective": 1.268,
+          "causes": {
+            "four-mysteries": 495,
+            "sweep": 137,
+            "target": 305,
+            "target-while-identified": 63
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5676,
+            "ROUND_2_QUALIFICATION_FAILED": 471,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 92
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.865,
+          "correctAccusationsPerMatch": 0.258,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 74,
+          "jokerWinRate": 0.074,
+          "jokerWinRate95": [
+            0.0594,
+            0.0919
+          ],
+          "detectiveWinRate": 0.926,
+          "meanRounds": 2.12,
+          "meanEliminations": 4.171,
+          "meanSolvedPerDetective": 1.816,
+          "causes": {
+            "four-mysteries": 926,
+            "target": 41,
+            "sweep": 13,
+            "target-while-identified": 20
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 3856,
+            "ROUND_2_QUALIFICATION_FAILED": 160,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 150,
+            "COLLECTIVE_PENALTY": 5
+          },
+          "meanPenaltyWaves": 0.001,
+          "accusationsPerMatch": 1.768,
+          "correctAccusationsPerMatch": 0.877,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 16,
+          "jokerWinRate": 0.016,
+          "jokerWinRate95": [
+            0.0099,
+            0.0258
+          ],
+          "detectiveWinRate": 0.984,
+          "meanRounds": 2.033,
+          "meanEliminations": 2.931,
+          "meanSolvedPerDetective": 2.023,
+          "causes": {
+            "four-mysteries": 984,
+            "target": 9,
+            "target-while-identified": 7
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 2823,
+            "ROUND_2_QUALIFICATION_FAILED": 38,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 60,
+            "COLLECTIVE_PENALTY": 10
+          },
+          "meanPenaltyWaves": 0.002,
+          "accusationsPerMatch": 1.327,
+          "correctAccusationsPerMatch": 0.821,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 470,
+          "jokerWinRate": 0.47,
+          "jokerWinRate95": [
+            0.4392,
+            0.501
+          ],
+          "detectiveWinRate": 0.53,
+          "meanRounds": 1.891,
+          "meanEliminations": 6.179,
+          "meanSolvedPerDetective": 1.222,
+          "causes": {
+            "sweep": 94,
+            "target": 166,
+            "four-mysteries": 530,
+            "target-while-identified": 210
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5264,
+            "ROUND_2_QUALIFICATION_FAILED": 295,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 620
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 3.592,
+          "correctAccusationsPerMatch": 0.906,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "dual-p12",
+      "group": "proposal: two Jokers",
+      "players": 12,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 608,
+          "jokerWinRate": 0.608,
+          "jokerWinRate95": [
+            0.5774,
+            0.6378
+          ],
+          "detectiveWinRate": 0.392,
+          "meanRounds": 1.672,
+          "meanEliminations": 7.564,
+          "meanSolvedPerDetective": 1.218,
+          "causes": {
+            "four-mysteries": 392,
+            "target": 488,
+            "target-while-identified": 73,
+            "sweep": 47
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 7113,
+            "ROUND_2_QUALIFICATION_FAILED": 386,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 65
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.776,
+          "correctAccusationsPerMatch": 0.258,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 87,
+          "jokerWinRate": 0.087,
+          "jokerWinRate95": [
+            0.0711,
+            0.1061
+          ],
+          "detectiveWinRate": 0.913,
+          "meanRounds": 2.036,
+          "meanEliminations": 5.015,
+          "meanSolvedPerDetective": 1.763,
+          "causes": {
+            "four-mysteries": 913,
+            "target-while-identified": 40,
+            "target": 47
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 4757,
+            "ROUND_2_QUALIFICATION_FAILED": 133,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 125
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 1.726,
+          "correctAccusationsPerMatch": 0.865,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 21,
+          "jokerWinRate": 0.021,
+          "jokerWinRate95": [
+            0.0138,
+            0.0319
+          ],
+          "detectiveWinRate": 0.979,
+          "meanRounds": 2.003,
+          "meanEliminations": 3.643,
+          "meanSolvedPerDetective": 1.977,
+          "causes": {
+            "four-mysteries": 979,
+            "sweep": 2,
+            "target": 14,
+            "target-while-identified": 5
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 3539,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 73,
+            "COLLECTIVE_PENALTY": 10,
+            "ROUND_2_QUALIFICATION_FAILED": 21
+          },
+          "meanPenaltyWaves": 0.002,
+          "accusationsPerMatch": 1.285,
+          "correctAccusationsPerMatch": 0.776,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 557,
+          "jokerWinRate": 0.557,
+          "jokerWinRate95": [
+            0.5261,
+            0.5875
+          ],
+          "detectiveWinRate": 0.443,
+          "meanRounds": 1.693,
+          "meanEliminations": 7.432,
+          "meanSolvedPerDetective": 1.18,
+          "causes": {
+            "four-mysteries": 443,
+            "target-while-identified": 340,
+            "target": 192,
+            "sweep": 25
+          },
+          "eliminationReasons": {
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 793,
+            "ROUND_1_QUALIFICATION_FAILED": 6423,
+            "ROUND_2_QUALIFICATION_FAILED": 216
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 4.485,
+          "correctAccusationsPerMatch": 1.113,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "dual-p10-d-1-known",
+      "group": "decision D-1 known",
+      "players": 10,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "D-1 known",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 520,
+          "jokerWinRate": 0.52,
+          "jokerWinRate95": [
+            0.489,
+            0.5508
+          ],
+          "detectiveWinRate": 0.48,
+          "meanRounds": 1.891,
+          "meanEliminations": 6.212,
+          "meanSolvedPerDetective": 1.258,
+          "causes": {
+            "four-mysteries": 480,
+            "target": 341,
+            "sweep": 135,
+            "target-while-identified": 44
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5681,
+            "ROUND_2_QUALIFICATION_FAILED": 435,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 96
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.837,
+          "correctAccusationsPerMatch": 0.231,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 82,
+          "jokerWinRate": 0.082,
+          "jokerWinRate95": [
+            0.0666,
+            0.1006
+          ],
+          "detectiveWinRate": 0.918,
+          "meanRounds": 2.103,
+          "meanEliminations": 4.061,
+          "meanSolvedPerDetective": 1.824,
+          "causes": {
+            "target-while-identified": 27,
+            "four-mysteries": 918,
+            "target": 47,
+            "sweep": 8
+          },
+          "eliminationReasons": {
+            "ROUND_2_QUALIFICATION_FAILED": 150,
+            "ROUND_1_QUALIFICATION_FAILED": 3758,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 140,
+            "COLLECTIVE_PENALTY": 13
+          },
+          "meanPenaltyWaves": 0.003,
+          "accusationsPerMatch": 1.66,
+          "correctAccusationsPerMatch": 0.795,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 10,
+          "jokerWinRate": 0.01,
+          "jokerWinRate95": [
+            0.0054,
+            0.0183
+          ],
+          "detectiveWinRate": 0.99,
+          "meanRounds": 2.036,
+          "meanEliminations": 2.931,
+          "meanSolvedPerDetective": 2.043,
+          "causes": {
+            "four-mysteries": 990,
+            "sweep": 3,
+            "target-while-identified": 4,
+            "target": 3
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 2812,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 81,
+            "ROUND_2_QUALIFICATION_FAILED": 33,
+            "COLLECTIVE_PENALTY": 5
+          },
+          "meanPenaltyWaves": 0.001,
+          "accusationsPerMatch": 1.359,
+          "correctAccusationsPerMatch": 0.811,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 499,
+          "jokerWinRate": 0.499,
+          "jokerWinRate95": [
+            0.4681,
+            0.5299
+          ],
+          "detectiveWinRate": 0.501,
+          "meanRounds": 1.874,
+          "meanEliminations": 6.204,
+          "meanSolvedPerDetective": 1.21,
+          "causes": {
+            "target-while-identified": 199,
+            "four-mysteries": 501,
+            "target": 212,
+            "sweep": 88
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5212,
+            "ROUND_2_QUALIFICATION_FAILED": 302,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 690
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 3.682,
+          "correctAccusationsPerMatch": 0.88,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "dual-p10-d-1-unknown",
+      "group": "decision D-1 unknown",
+      "players": 10,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": false,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "D-1 unknown",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 504,
+          "jokerWinRate": 0.504,
+          "jokerWinRate95": [
+            0.4731,
+            0.5349
+          ],
+          "detectiveWinRate": 0.496,
+          "meanRounds": 1.928,
+          "meanEliminations": 6.221,
+          "meanSolvedPerDetective": 1.265,
+          "causes": {
+            "four-mysteries": 496,
+            "target": 315,
+            "target-while-identified": 55,
+            "sweep": 134
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5691,
+            "ROUND_2_QUALIFICATION_FAILED": 449,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 81
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.82,
+          "correctAccusationsPerMatch": 0.249,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 85,
+          "jokerWinRate": 0.085,
+          "jokerWinRate95": [
+            0.0693,
+            0.1039
+          ],
+          "detectiveWinRate": 0.915,
+          "meanRounds": 2.13,
+          "meanEliminations": 4.112,
+          "meanSolvedPerDetective": 1.831,
+          "causes": {
+            "four-mysteries": 915,
+            "target-while-identified": 37,
+            "target": 33,
+            "sweep": 15
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 3761,
+            "ROUND_2_QUALIFICATION_FAILED": 204,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 138,
+            "COLLECTIVE_PENALTY": 9
+          },
+          "meanPenaltyWaves": 0.002,
+          "accusationsPerMatch": 1.775,
+          "correctAccusationsPerMatch": 0.883,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 7,
+          "jokerWinRate": 0.007,
+          "jokerWinRate95": [
+            0.0034,
+            0.0144
+          ],
+          "detectiveWinRate": 0.993,
+          "meanRounds": 2.039,
+          "meanEliminations": 2.887,
+          "meanSolvedPerDetective": 2.037,
+          "causes": {
+            "four-mysteries": 993,
+            "target-while-identified": 2,
+            "target": 5
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 2782,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 72,
+            "ROUND_2_QUALIFICATION_FAILED": 23,
+            "COLLECTIVE_PENALTY": 10
+          },
+          "meanPenaltyWaves": 0.002,
+          "accusationsPerMatch": 1.311,
+          "correctAccusationsPerMatch": 0.776,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 469,
+          "jokerWinRate": 0.469,
+          "jokerWinRate95": [
+            0.4382,
+            0.5
+          ],
+          "detectiveWinRate": 0.531,
+          "meanRounds": 1.909,
+          "meanEliminations": 6.183,
+          "meanSolvedPerDetective": 1.225,
+          "causes": {
+            "target-while-identified": 211,
+            "four-mysteries": 531,
+            "sweep": 93,
+            "target": 165
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5204,
+            "ROUND_2_QUALIFICATION_FAILED": 329,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 650
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 3.64,
+          "correctAccusationsPerMatch": 0.92,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "dual-p10-d-3-either",
+      "group": "decision D-3 either",
+      "players": 10,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "D-3 either",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 505,
+          "jokerWinRate": 0.505,
+          "jokerWinRate95": [
+            0.4741,
+            0.5359
+          ],
+          "detectiveWinRate": 0.495,
+          "meanRounds": 1.901,
+          "meanEliminations": 6.246,
+          "meanSolvedPerDetective": 1.259,
+          "causes": {
+            "target": 322,
+            "four-mysteries": 495,
+            "sweep": 139,
+            "target-while-identified": 44
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5717,
+            "ROUND_2_QUALIFICATION_FAILED": 454,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 75
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.805,
+          "correctAccusationsPerMatch": 0.243,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 72,
+          "jokerWinRate": 0.072,
+          "jokerWinRate95": [
+            0.0576,
+            0.0897
+          ],
+          "detectiveWinRate": 0.928,
+          "meanRounds": 2.103,
+          "meanEliminations": 3.974,
+          "meanSolvedPerDetective": 1.839,
+          "causes": {
+            "four-mysteries": 928,
+            "target-while-identified": 29,
+            "sweep": 6,
+            "target": 37
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 3688,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 138,
+            "ROUND_2_QUALIFICATION_FAILED": 138,
+            "COLLECTIVE_PENALTY": 10
+          },
+          "meanPenaltyWaves": 0.002,
+          "accusationsPerMatch": 1.728,
+          "correctAccusationsPerMatch": 0.863,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 11,
+          "jokerWinRate": 0.011,
+          "jokerWinRate95": [
+            0.0062,
+            0.0196
+          ],
+          "detectiveWinRate": 0.989,
+          "meanRounds": 2.026,
+          "meanEliminations": 2.907,
+          "meanSolvedPerDetective": 2.038,
+          "causes": {
+            "four-mysteries": 989,
+            "sweep": 3,
+            "target": 4,
+            "target-while-identified": 4
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 2778,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 85,
+            "ROUND_2_QUALIFICATION_FAILED": 34,
+            "COLLECTIVE_PENALTY": 10
+          },
+          "meanPenaltyWaves": 0.002,
+          "accusationsPerMatch": 1.32,
+          "correctAccusationsPerMatch": 0.777,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 466,
+          "jokerWinRate": 0.466,
+          "jokerWinRate95": [
+            0.4353,
+            0.497
+          ],
+          "detectiveWinRate": 0.534,
+          "meanRounds": 1.908,
+          "meanEliminations": 6.16,
+          "meanSolvedPerDetective": 1.229,
+          "causes": {
+            "target-while-identified": 182,
+            "four-mysteries": 534,
+            "sweep": 96,
+            "target": 188
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5171,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 670,
+            "ROUND_2_QUALIFICATION_FAILED": 319
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 3.725,
+          "correctAccusationsPerMatch": 0.916,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "dual-p10-d-3-both",
+      "group": "decision D-3 both",
+      "players": 10,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "both",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "D-3 both",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 458,
+          "jokerWinRate": 0.458,
+          "jokerWinRate95": [
+            0.4273,
+            0.489
+          ],
+          "detectiveWinRate": 0.542,
+          "meanRounds": 1.953,
+          "meanEliminations": 6.177,
+          "meanSolvedPerDetective": 1.262,
+          "causes": {
+            "four-mysteries": 542,
+            "target": 323,
+            "timeout": 37,
+            "sweep": 98
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5688,
+            "ROUND_2_QUALIFICATION_FAILED": 421,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 68
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.777,
+          "correctAccusationsPerMatch": 0.235,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 48,
+          "jokerWinRate": 0.048,
+          "jokerWinRate95": [
+            0.0364,
+            0.0631
+          ],
+          "detectiveWinRate": 0.952,
+          "meanRounds": 2.128,
+          "meanEliminations": 4.024,
+          "meanSolvedPerDetective": 1.836,
+          "causes": {
+            "four-mysteries": 952,
+            "target": 40,
+            "sweep": 4,
+            "timeout": 4
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 3692,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 151,
+            "ROUND_2_QUALIFICATION_FAILED": 171,
+            "COLLECTIVE_PENALTY": 10
+          },
+          "meanPenaltyWaves": 0.002,
+          "accusationsPerMatch": 1.718,
+          "correctAccusationsPerMatch": 0.89,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 3,
+          "jokerWinRate": 0.003,
+          "jokerWinRate95": [
+            0.001,
+            0.0088
+          ],
+          "detectiveWinRate": 0.997,
+          "meanRounds": 2.037,
+          "meanEliminations": 2.905,
+          "meanSolvedPerDetective": 2.038,
+          "causes": {
+            "four-mysteries": 997,
+            "timeout": 2,
+            "target": 1
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 2801,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 71,
+            "ROUND_2_QUALIFICATION_FAILED": 28,
+            "COLLECTIVE_PENALTY": 5
+          },
+          "meanPenaltyWaves": 0.001,
+          "accusationsPerMatch": 1.368,
+          "correctAccusationsPerMatch": 0.818,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 320,
+          "jokerWinRate": 0.32,
+          "jokerWinRate95": [
+            0.2918,
+            0.3496
+          ],
+          "detectiveWinRate": 0.68,
+          "meanRounds": 2.245,
+          "meanEliminations": 6.175,
+          "meanSolvedPerDetective": 1.27,
+          "causes": {
+            "timeout": 126,
+            "four-mysteries": 680,
+            "target": 159,
+            "sweep": 35
+          },
+          "eliminationReasons": {
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 715,
+            "ROUND_1_QUALIFICATION_FAILED": 5067,
+            "ROUND_2_QUALIFICATION_FAILED": 391,
+            "COLLECTIVE_PENALTY": 2
+          },
+          "meanPenaltyWaves": 0.001,
+          "accusationsPerMatch": 3.887,
+          "correctAccusationsPerMatch": 0.998,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "dual-p10-d-4-pair",
+      "group": "decision D-4 pair",
+      "players": 10,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "pair",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "D-4 pair",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 483,
+          "jokerWinRate": 0.483,
+          "jokerWinRate95": [
+            0.4522,
+            0.514
+          ],
+          "detectiveWinRate": 0.517,
+          "meanRounds": 1.942,
+          "meanEliminations": 6.22,
+          "meanSolvedPerDetective": 1.264,
+          "causes": {
+            "sweep": 141,
+            "four-mysteries": 517,
+            "target-while-identified": 114,
+            "target": 228
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5714,
+            "ROUND_2_QUALIFICATION_FAILED": 496,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 10
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.727,
+          "correctAccusationsPerMatch": 0.589,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 64,
+          "jokerWinRate": 0.064,
+          "jokerWinRate95": [
+            0.0504,
+            0.0809
+          ],
+          "detectiveWinRate": 0.936,
+          "meanRounds": 2.11,
+          "meanEliminations": 3.994,
+          "meanSolvedPerDetective": 1.816,
+          "causes": {
+            "sweep": 10,
+            "four-mysteries": 936,
+            "target-while-identified": 28,
+            "target": 26
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 3780,
+            "ROUND_2_QUALIFICATION_FAILED": 145,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 35,
+            "COLLECTIVE_PENALTY": 34
+          },
+          "meanPenaltyWaves": 0.007,
+          "accusationsPerMatch": 1.471,
+          "correctAccusationsPerMatch": 1.121,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 11,
+          "jokerWinRate": 0.011,
+          "jokerWinRate95": [
+            0.0062,
+            0.0196
+          ],
+          "detectiveWinRate": 0.989,
+          "meanRounds": 2.038,
+          "meanEliminations": 2.948,
+          "meanSolvedPerDetective": 2.025,
+          "causes": {
+            "four-mysteries": 989,
+            "target-while-identified": 9,
+            "target": 2
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 2870,
+            "ROUND_2_QUALIFICATION_FAILED": 44,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 19,
+            "COLLECTIVE_PENALTY": 15
+          },
+          "meanPenaltyWaves": 0.003,
+          "accusationsPerMatch": 1.237,
+          "correctAccusationsPerMatch": 0.956,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 407,
+          "jokerWinRate": 0.407,
+          "jokerWinRate95": [
+            0.377,
+            0.4377
+          ],
+          "detectiveWinRate": 0.593,
+          "meanRounds": 1.923,
+          "meanEliminations": 6.058,
+          "meanSolvedPerDetective": 1.254,
+          "causes": {
+            "four-mysteries": 593,
+            "sweep": 109,
+            "target-while-identified": 223,
+            "target": 75
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5376,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 317,
+            "ROUND_2_QUALIFICATION_FAILED": 326,
+            "COLLECTIVE_PENALTY": 39
+          },
+          "meanPenaltyWaves": 0.014,
+          "accusationsPerMatch": 3.456,
+          "correctAccusationsPerMatch": 1.79,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "dual-p10-d-5-detectives",
+      "group": "decision D-5 detectives",
+      "players": 10,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "detectives",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "D-5 detectives",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 532,
+          "jokerWinRate": 0.532,
+          "jokerWinRate95": [
+            0.501,
+            0.5627
+          ],
+          "detectiveWinRate": 0.468,
+          "meanRounds": 1.893,
+          "meanEliminations": 6.247,
+          "meanSolvedPerDetective": 1.253,
+          "causes": {
+            "sweep": 134,
+            "target": 343,
+            "four-mysteries": 468,
+            "target-while-identified": 55
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5708,
+            "ROUND_2_QUALIFICATION_FAILED": 469,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 69,
+            "ORDINARY_MISTAKES": 1
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.823,
+          "correctAccusationsPerMatch": 0.261,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 82,
+          "jokerWinRate": 0.082,
+          "jokerWinRate95": [
+            0.0666,
+            0.1006
+          ],
+          "detectiveWinRate": 0.918,
+          "meanRounds": 2.096,
+          "meanEliminations": 4.056,
+          "meanSolvedPerDetective": 1.821,
+          "causes": {
+            "four-mysteries": 918,
+            "target-while-identified": 26,
+            "sweep": 7,
+            "target": 49
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 3768,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 146,
+            "ROUND_2_QUALIFICATION_FAILED": 142
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 1.686,
+          "correctAccusationsPerMatch": 0.838,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 11,
+          "jokerWinRate": 0.011,
+          "jokerWinRate95": [
+            0.0062,
+            0.0196
+          ],
+          "detectiveWinRate": 0.989,
+          "meanRounds": 2.038,
+          "meanEliminations": 2.97,
+          "meanSolvedPerDetective": 2.037,
+          "causes": {
+            "four-mysteries": 989,
+            "target-while-identified": 4,
+            "target": 5,
+            "sweep": 2
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 2840,
+            "ROUND_2_QUALIFICATION_FAILED": 38,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 77,
+            "COLLECTIVE_PENALTY": 15
+          },
+          "meanPenaltyWaves": 0.003,
+          "accusationsPerMatch": 1.444,
+          "correctAccusationsPerMatch": 0.85,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 472,
+          "jokerWinRate": 0.472,
+          "jokerWinRate95": [
+            0.4412,
+            0.503
+          ],
+          "detectiveWinRate": 0.528,
+          "meanRounds": 1.911,
+          "meanEliminations": 6.202,
+          "meanSolvedPerDetective": 1.235,
+          "causes": {
+            "target-while-identified": 219,
+            "four-mysteries": 528,
+            "target": 159,
+            "sweep": 94
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5251,
+            "ROUND_2_QUALIFICATION_FAILED": 330,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 620,
+            "ORDINARY_MISTAKES": 1
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 3.705,
+          "correctAccusationsPerMatch": 0.984,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "dual-p10-d-6-shared",
+      "group": "decision D-6 shared",
+      "players": 10,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "shared",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "D-6 shared",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 541,
+          "jokerWinRate": 0.541,
+          "jokerWinRate95": [
+            0.51,
+            0.5717
+          ],
+          "detectiveWinRate": 0.459,
+          "meanRounds": 1.865,
+          "meanEliminations": 6.258,
+          "meanSolvedPerDetective": 1.238,
+          "causes": {
+            "target": 358,
+            "target-while-identified": 72,
+            "four-mysteries": 459,
+            "sweep": 111
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5719,
+            "ROUND_2_QUALIFICATION_FAILED": 456,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 83
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.804,
+          "correctAccusationsPerMatch": 0.236,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 84,
+          "jokerWinRate": 0.084,
+          "jokerWinRate95": [
+            0.0684,
+            0.1028
+          ],
+          "detectiveWinRate": 0.916,
+          "meanRounds": 2.13,
+          "meanEliminations": 4.071,
+          "meanSolvedPerDetective": 1.842,
+          "causes": {
+            "four-mysteries": 916,
+            "target-while-identified": 34,
+            "target": 33,
+            "sweep": 17
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 3709,
+            "ROUND_2_QUALIFICATION_FAILED": 190,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 162,
+            "COLLECTIVE_PENALTY": 10
+          },
+          "meanPenaltyWaves": 0.002,
+          "accusationsPerMatch": 1.849,
+          "correctAccusationsPerMatch": 0.908,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 15,
+          "jokerWinRate": 0.015,
+          "jokerWinRate95": [
+            0.0091,
+            0.0246
+          ],
+          "detectiveWinRate": 0.985,
+          "meanRounds": 2.048,
+          "meanEliminations": 2.924,
+          "meanSolvedPerDetective": 2.039,
+          "causes": {
+            "four-mysteries": 985,
+            "target": 5,
+            "sweep": 3,
+            "target-while-identified": 7
+          },
+          "eliminationReasons": {
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 73,
+            "ROUND_1_QUALIFICATION_FAILED": 2790,
+            "ROUND_2_QUALIFICATION_FAILED": 51,
+            "COLLECTIVE_PENALTY": 10
+          },
+          "meanPenaltyWaves": 0.003,
+          "accusationsPerMatch": 1.36,
+          "correctAccusationsPerMatch": 0.795,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 471,
+          "jokerWinRate": 0.471,
+          "jokerWinRate95": [
+            0.4402,
+            0.502
+          ],
+          "detectiveWinRate": 0.529,
+          "meanRounds": 1.883,
+          "meanEliminations": 6.166,
+          "meanSolvedPerDetective": 1.216,
+          "causes": {
+            "four-mysteries": 529,
+            "sweep": 83,
+            "target-while-identified": 220,
+            "target": 168
+          },
+          "eliminationReasons": {
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 641,
+            "ROUND_1_QUALIFICATION_FAILED": 5233,
+            "ROUND_2_QUALIFICATION_FAILED": 287,
+            "COLLECTIVE_PENALTY": 5
+          },
+          "meanPenaltyWaves": 0.002,
+          "accusationsPerMatch": 3.628,
+          "correctAccusationsPerMatch": 0.961,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "dual-p10-d-6-none",
+      "group": "decision D-6 none",
+      "players": 10,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "none",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "D-6 none",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 533,
+          "jokerWinRate": 0.533,
+          "jokerWinRate95": [
+            0.502,
+            0.5637
+          ],
+          "detectiveWinRate": 0.467,
+          "meanRounds": 1.868,
+          "meanEliminations": 6.256,
+          "meanSolvedPerDetective": 1.242,
+          "causes": {
+            "target": 354,
+            "four-mysteries": 467,
+            "target-while-identified": 59,
+            "sweep": 120
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5738,
+            "ROUND_2_QUALIFICATION_FAILED": 433,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 85
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.8,
+          "correctAccusationsPerMatch": 0.238,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 71,
+          "jokerWinRate": 0.071,
+          "jokerWinRate95": [
+            0.0567,
+            0.0886
+          ],
+          "detectiveWinRate": 0.929,
+          "meanRounds": 2.123,
+          "meanEliminations": 4.054,
+          "meanSolvedPerDetective": 1.834,
+          "causes": {
+            "four-mysteries": 929,
+            "target": 30,
+            "sweep": 7,
+            "target-while-identified": 34
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 3730,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 155,
+            "ROUND_2_QUALIFICATION_FAILED": 165,
+            "COLLECTIVE_PENALTY": 4
+          },
+          "meanPenaltyWaves": 0.001,
+          "accusationsPerMatch": 1.773,
+          "correctAccusationsPerMatch": 0.895,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 11,
+          "jokerWinRate": 0.011,
+          "jokerWinRate95": [
+            0.0062,
+            0.0196
+          ],
+          "detectiveWinRate": 0.989,
+          "meanRounds": 2.024,
+          "meanEliminations": 2.909,
+          "meanSolvedPerDetective": 2.022,
+          "causes": {
+            "four-mysteries": 989,
+            "target-while-identified": 4,
+            "target": 7
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 2822,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 55,
+            "COLLECTIVE_PENALTY": 10,
+            "ROUND_2_QUALIFICATION_FAILED": 22
+          },
+          "meanPenaltyWaves": 0.002,
+          "accusationsPerMatch": 1.276,
+          "correctAccusationsPerMatch": 0.785,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 465,
+          "jokerWinRate": 0.465,
+          "jokerWinRate95": [
+            0.4343,
+            0.496
+          ],
+          "detectiveWinRate": 0.535,
+          "meanRounds": 1.889,
+          "meanEliminations": 6.162,
+          "meanSolvedPerDetective": 1.22,
+          "causes": {
+            "sweep": 102,
+            "target": 167,
+            "four-mysteries": 535,
+            "target-while-identified": 196
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5227,
+            "ROUND_2_QUALIFICATION_FAILED": 303,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 632
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 3.677,
+          "correctAccusationsPerMatch": 0.929,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "dual-p10-d-7-detectives",
+      "group": "decision D-7 detectives",
+      "players": 10,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "detectives",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "D-7 detectives",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 735,
+          "jokerWinRate": 0.735,
+          "jokerWinRate95": [
+            0.7068,
+            0.7614
+          ],
+          "detectiveWinRate": 0.265,
+          "meanRounds": 1.477,
+          "meanEliminations": 5.959,
+          "meanSolvedPerDetective": 1.194,
+          "causes": {
+            "target": 605,
+            "sweep": 72,
+            "four-mysteries": 265,
+            "target-while-identified": 58
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5652,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 49,
+            "ROUND_2_QUALIFICATION_FAILED": 258
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.531,
+          "correctAccusationsPerMatch": 0.144,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 204,
+          "jokerWinRate": 0.204,
+          "jokerWinRate95": [
+            0.1802,
+            0.2301
+          ],
+          "detectiveWinRate": 0.796,
+          "meanRounds": 1.957,
+          "meanEliminations": 4.053,
+          "meanSolvedPerDetective": 1.808,
+          "causes": {
+            "four-mysteries": 796,
+            "target": 134,
+            "target-while-identified": 63,
+            "sweep": 7
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 3756,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 131,
+            "ROUND_2_QUALIFICATION_FAILED": 166
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 1.603,
+          "correctAccusationsPerMatch": 0.82,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 38,
+          "jokerWinRate": 0.038,
+          "jokerWinRate95": [
+            0.0278,
+            0.0517
+          ],
+          "detectiveWinRate": 0.962,
+          "meanRounds": 2.001,
+          "meanEliminations": 2.876,
+          "meanSolvedPerDetective": 2.031,
+          "causes": {
+            "four-mysteries": 962,
+            "target": 28,
+            "target-while-identified": 9,
+            "sweep": 1
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 2785,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 63,
+            "COLLECTIVE_PENALTY": 5,
+            "ROUND_2_QUALIFICATION_FAILED": 23
+          },
+          "meanPenaltyWaves": 0.001,
+          "accusationsPerMatch": 1.275,
+          "correctAccusationsPerMatch": 0.779,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 715,
+          "jokerWinRate": 0.715,
+          "jokerWinRate95": [
+            0.6862,
+            0.7421
+          ],
+          "detectiveWinRate": 0.285,
+          "meanRounds": 1.476,
+          "meanEliminations": 5.931,
+          "meanSolvedPerDetective": 1.161,
+          "causes": {
+            "target": 349,
+            "four-mysteries": 285,
+            "target-while-identified": 308,
+            "sweep": 58
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5193,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 578,
+            "ROUND_2_QUALIFICATION_FAILED": 160
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 3.264,
+          "correctAccusationsPerMatch": 0.76,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "dual-p10-d-8-perjoker",
+      "group": "decision D-8 perJoker",
+      "players": 10,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "perJoker",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "D-8 perJoker",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 504,
+          "jokerWinRate": 0.504,
+          "jokerWinRate95": [
+            0.4731,
+            0.5349
+          ],
+          "detectiveWinRate": 0.496,
+          "meanRounds": 1.936,
+          "meanEliminations": 6.171,
+          "meanSolvedPerDetective": 1.281,
+          "causes": {
+            "target": 341,
+            "sweep": 116,
+            "four-mysteries": 496,
+            "target-while-identified": 47
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5600,
+            "ROUND_2_QUALIFICATION_FAILED": 481,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 87,
+            "COLLECTIVE_PENALTY": 3
+          },
+          "meanPenaltyWaves": 0.001,
+          "accusationsPerMatch": 0.845,
+          "correctAccusationsPerMatch": 0.256,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 99,
+          "jokerWinRate": 0.099,
+          "jokerWinRate95": [
+            0.082,
+            0.1191
+          ],
+          "detectiveWinRate": 0.901,
+          "meanRounds": 2.105,
+          "meanEliminations": 4.146,
+          "meanSolvedPerDetective": 1.835,
+          "causes": {
+            "four-mysteries": 901,
+            "sweep": 13,
+            "target": 30,
+            "target-while-identified": 56
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 3686,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 136,
+            "COLLECTIVE_PENALTY": 179,
+            "ROUND_2_QUALIFICATION_FAILED": 145
+          },
+          "meanPenaltyWaves": 0.061,
+          "accusationsPerMatch": 1.688,
+          "correctAccusationsPerMatch": 0.85,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 30,
+          "jokerWinRate": 0.03,
+          "jokerWinRate95": [
+            0.0211,
+            0.0425
+          ],
+          "detectiveWinRate": 0.97,
+          "meanRounds": 2.041,
+          "meanEliminations": 3.065,
+          "meanSolvedPerDetective": 2.025,
+          "causes": {
+            "four-mysteries": 970,
+            "target-while-identified": 22,
+            "target": 3,
+            "sweep": 5
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 2806,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 67,
+            "COLLECTIVE_PENALTY": 157,
+            "ROUND_2_QUALIFICATION_FAILED": 35
+          },
+          "meanPenaltyWaves": 0.053,
+          "accusationsPerMatch": 1.363,
+          "correctAccusationsPerMatch": 0.808,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 499,
+          "jokerWinRate": 0.499,
+          "jokerWinRate95": [
+            0.4681,
+            0.5299
+          ],
+          "detectiveWinRate": 0.501,
+          "meanRounds": 1.891,
+          "meanEliminations": 6.207,
+          "meanSolvedPerDetective": 1.213,
+          "causes": {
+            "four-mysteries": 501,
+            "target-while-identified": 246,
+            "target": 172,
+            "sweep": 81
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5196,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 668,
+            "ROUND_2_QUALIFICATION_FAILED": 242,
+            "COLLECTIVE_PENALTY": 101
+          },
+          "meanPenaltyWaves": 0.052,
+          "accusationsPerMatch": 3.655,
+          "correctAccusationsPerMatch": 0.924,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "sens-p10-coalition",
+      "group": "sensitivity: informed detectives",
+      "players": 10,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "coalition agent stands in for committees/exchange (not a rule)",
+      "mixes": [
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 12,
+          "jokerWinRate": 0.012,
+          "jokerWinRate95": [
+            0.0069,
+            0.0209
+          ],
+          "detectiveWinRate": 0.988,
+          "meanRounds": 2.04,
+          "meanEliminations": 2.904,
+          "meanSolvedPerDetective": 2.032,
+          "causes": {
+            "four-mysteries": 988,
+            "target": 5,
+            "target-while-identified": 7
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 2794,
+            "ROUND_2_QUALIFICATION_FAILED": 54,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 56
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 1.318,
+          "correctAccusationsPerMatch": 0.816,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "sens-p10-deceptive-joker",
+      "group": "sensitivity: deliberate late reveal",
+      "players": 10,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": true
+      },
+      "note": "Joker reveals in round 3 to bait collective accusations",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 512,
+          "jokerWinRate": 0.512,
+          "jokerWinRate95": [
+            0.481,
+            0.5429
+          ],
+          "detectiveWinRate": 0.488,
+          "meanRounds": 1.895,
+          "meanEliminations": 6.185,
+          "meanSolvedPerDetective": 1.267,
+          "causes": {
+            "four-mysteries": 488,
+            "target": 328,
+            "sweep": 131,
+            "target-while-identified": 53
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5621,
+            "ROUND_2_QUALIFICATION_FAILED": 482,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 78,
+            "COLLECTIVE_PENALTY": 4
+          },
+          "meanPenaltyWaves": 0.001,
+          "accusationsPerMatch": 0.964,
+          "correctAccusationsPerMatch": 0.391,
+          "jokerRevealedRate": 0.106
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 73,
+          "jokerWinRate": 0.073,
+          "jokerWinRate95": [
+            0.0585,
+            0.0908
+          ],
+          "detectiveWinRate": 0.927,
+          "meanRounds": 2.122,
+          "meanEliminations": 4.055,
+          "meanSolvedPerDetective": 1.832,
+          "causes": {
+            "four-mysteries": 927,
+            "target": 34,
+            "target-while-identified": 34,
+            "sweep": 5
+          },
+          "eliminationReasons": {
+            "ROUND_2_QUALIFICATION_FAILED": 172,
+            "ROUND_1_QUALIFICATION_FAILED": 3727,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 151,
+            "COLLECTIVE_PENALTY": 5
+          },
+          "meanPenaltyWaves": 0.001,
+          "accusationsPerMatch": 1.9,
+          "correctAccusationsPerMatch": 1.032,
+          "jokerRevealedRate": 0.071
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 17,
+          "jokerWinRate": 0.017,
+          "jokerWinRate95": [
+            0.0106,
+            0.0271
+          ],
+          "detectiveWinRate": 0.983,
+          "meanRounds": 2.04,
+          "meanEliminations": 3.025,
+          "meanSolvedPerDetective": 2.019,
+          "causes": {
+            "four-mysteries": 983,
+            "target": 6,
+            "sweep": 3,
+            "target-while-identified": 8
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 2874,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 70,
+            "ROUND_2_QUALIFICATION_FAILED": 51,
+            "COLLECTIVE_PENALTY": 30
+          },
+          "meanPenaltyWaves": 0.007,
+          "accusationsPerMatch": 1.366,
+          "correctAccusationsPerMatch": 0.846,
+          "jokerRevealedRate": 0.018
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 464,
+          "jokerWinRate": 0.464,
+          "jokerWinRate95": [
+            0.4333,
+            0.495
+          ],
+          "detectiveWinRate": 0.536,
+          "meanRounds": 1.9,
+          "meanEliminations": 6.172,
+          "meanSolvedPerDetective": 1.217,
+          "causes": {
+            "target": 176,
+            "four-mysteries": 536,
+            "target-while-identified": 199,
+            "sweep": 89
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5243,
+            "ROUND_2_QUALIFICATION_FAILED": 298,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 629,
+            "COLLECTIVE_PENALTY": 2
+          },
+          "meanPenaltyWaves": 0.001,
+          "accusationsPerMatch": 3.75,
+          "correctAccusationsPerMatch": 1.052,
+          "jokerRevealedRate": 0.089
+        }
+      ]
+    },
+    {
+      "id": "sens-p10-disconnect-10",
+      "group": "sensitivity: disconnected seats",
+      "players": 10,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0.1,
+        "jokerReveal": false
+      },
+      "note": "10% of seats never act (pessimistic reconnect pole)",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 593,
+          "jokerWinRate": 0.593,
+          "jokerWinRate95": [
+            0.5623,
+            0.623
+          ],
+          "detectiveWinRate": 0.407,
+          "meanRounds": 1.801,
+          "meanEliminations": 6.422,
+          "meanSolvedPerDetective": 1.126,
+          "causes": {
+            "target": 402,
+            "four-mysteries": 407,
+            "target-while-identified": 46,
+            "sweep": 145
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5905,
+            "ROUND_2_QUALIFICATION_FAILED": 443,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 74
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.736,
+          "correctAccusationsPerMatch": 0.216,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 117,
+          "jokerWinRate": 0.117,
+          "jokerWinRate95": [
+            0.0985,
+            0.1384
+          ],
+          "detectiveWinRate": 0.883,
+          "meanRounds": 2.106,
+          "meanEliminations": 4.428,
+          "meanSolvedPerDetective": 1.682,
+          "causes": {
+            "four-mysteries": 883,
+            "target-while-identified": 44,
+            "sweep": 10,
+            "target": 63
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 4106,
+            "ROUND_2_QUALIFICATION_FAILED": 177,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 140,
+            "COLLECTIVE_PENALTY": 5
+          },
+          "meanPenaltyWaves": 0.001,
+          "accusationsPerMatch": 1.754,
+          "correctAccusationsPerMatch": 0.867,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 33,
+          "jokerWinRate": 0.033,
+          "jokerWinRate95": [
+            0.0236,
+            0.046
+          ],
+          "detectiveWinRate": 0.967,
+          "meanRounds": 2.03,
+          "meanEliminations": 3.472,
+          "meanSolvedPerDetective": 1.84,
+          "causes": {
+            "four-mysteries": 967,
+            "target": 17,
+            "target-while-identified": 12,
+            "sweep": 4
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 3336,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 82,
+            "ROUND_2_QUALIFICATION_FAILED": 44,
+            "COLLECTIVE_PENALTY": 10
+          },
+          "meanPenaltyWaves": 0.002,
+          "accusationsPerMatch": 1.287,
+          "correctAccusationsPerMatch": 0.779,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 554,
+          "jokerWinRate": 0.554,
+          "jokerWinRate95": [
+            0.523,
+            0.5845
+          ],
+          "detectiveWinRate": 0.446,
+          "meanRounds": 1.797,
+          "meanEliminations": 6.417,
+          "meanSolvedPerDetective": 1.075,
+          "causes": {
+            "four-mysteries": 446,
+            "target": 209,
+            "sweep": 120,
+            "target-while-identified": 225
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5601,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 541,
+            "ROUND_2_QUALIFICATION_FAILED": 275
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 3.253,
+          "correctAccusationsPerMatch": 0.828,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "sens-p10-joker-first",
+      "group": "sensitivity: victory order",
+      "players": 10,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "joker-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "Joker victory checked before detective victory in the same action",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 535,
+          "jokerWinRate": 0.535,
+          "jokerWinRate95": [
+            0.504,
+            0.5657
+          ],
+          "detectiveWinRate": 0.465,
+          "meanRounds": 1.877,
+          "meanEliminations": 6.291,
+          "meanSolvedPerDetective": 1.235,
+          "causes": {
+            "target": 345,
+            "sweep": 138,
+            "four-mysteries": 465,
+            "target-while-identified": 52
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5787,
+            "ROUND_2_QUALIFICATION_FAILED": 426,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 78
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.79,
+          "correctAccusationsPerMatch": 0.241,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 74,
+          "jokerWinRate": 0.074,
+          "jokerWinRate95": [
+            0.0594,
+            0.0919
+          ],
+          "detectiveWinRate": 0.926,
+          "meanRounds": 2.103,
+          "meanEliminations": 4.053,
+          "meanSolvedPerDetective": 1.827,
+          "causes": {
+            "four-mysteries": 926,
+            "target": 40,
+            "sweep": 6,
+            "target-while-identified": 28
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 3741,
+            "ROUND_2_QUALIFICATION_FAILED": 159,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 143,
+            "COLLECTIVE_PENALTY": 10
+          },
+          "meanPenaltyWaves": 0.002,
+          "accusationsPerMatch": 1.639,
+          "correctAccusationsPerMatch": 0.813,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 11,
+          "jokerWinRate": 0.011,
+          "jokerWinRate95": [
+            0.0062,
+            0.0196
+          ],
+          "detectiveWinRate": 0.989,
+          "meanRounds": 2.03,
+          "meanEliminations": 2.927,
+          "meanSolvedPerDetective": 2.038,
+          "causes": {
+            "four-mysteries": 989,
+            "target-while-identified": 7,
+            "sweep": 1,
+            "target": 3
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 2811,
+            "ROUND_2_QUALIFICATION_FAILED": 36,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 65,
+            "COLLECTIVE_PENALTY": 15
+          },
+          "meanPenaltyWaves": 0.003,
+          "accusationsPerMatch": 1.332,
+          "correctAccusationsPerMatch": 0.792,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 451,
+          "jokerWinRate": 0.451,
+          "jokerWinRate95": [
+            0.4204,
+            0.482
+          ],
+          "detectiveWinRate": 0.549,
+          "meanRounds": 1.932,
+          "meanEliminations": 6.165,
+          "meanSolvedPerDetective": 1.227,
+          "causes": {
+            "four-mysteries": 549,
+            "target-while-identified": 203,
+            "target": 167,
+            "sweep": 81
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5229,
+            "ROUND_2_QUALIFICATION_FAILED": 284,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 650,
+            "COLLECTIVE_PENALTY": 2
+          },
+          "meanPenaltyWaves": 0.001,
+          "accusationsPerMatch": 3.717,
+          "correctAccusationsPerMatch": 0.987,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "sens-p10-pair-double-cost",
+      "group": "sensitivity: pair costs two",
+      "players": 10,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "pair",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 2,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "a pair naming two innocents is two wrong identifications",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 490,
+          "jokerWinRate": 0.49,
+          "jokerWinRate95": [
+            0.4591,
+            0.521
+          ],
+          "detectiveWinRate": 0.51,
+          "meanRounds": 1.913,
+          "meanEliminations": 6.226,
+          "meanSolvedPerDetective": 1.255,
+          "causes": {
+            "four-mysteries": 510,
+            "target": 266,
+            "sweep": 118,
+            "target-while-identified": 106
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5667,
+            "ROUND_2_QUALIFICATION_FAILED": 432,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 127
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.705,
+          "correctAccusationsPerMatch": 0.578,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mostly evidence",
+          "trials": 1000,
+          "jokerWins": 65,
+          "jokerWinRate": 0.065,
+          "jokerWinRate95": [
+            0.0513,
+            0.082
+          ],
+          "detectiveWinRate": 0.935,
+          "meanRounds": 2.128,
+          "meanEliminations": 4.257,
+          "meanSolvedPerDetective": 1.824,
+          "causes": {
+            "four-mysteries": 935,
+            "target": 26,
+            "sweep": 9,
+            "target-while-identified": 30
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 3751,
+            "ROUND_2_QUALIFICATION_FAILED": 141,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 350,
+            "COLLECTIVE_PENALTY": 15
+          },
+          "meanPenaltyWaves": 0.003,
+          "accusationsPerMatch": 1.506,
+          "correctAccusationsPerMatch": 1.156,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "coalition",
+          "trials": 1000,
+          "jokerWins": 10,
+          "jokerWinRate": 0.01,
+          "jokerWinRate95": [
+            0.0054,
+            0.0183
+          ],
+          "detectiveWinRate": 0.99,
+          "meanRounds": 2.037,
+          "meanEliminations": 3.092,
+          "meanSolvedPerDetective": 2.028,
+          "causes": {
+            "four-mysteries": 990,
+            "target-while-identified": 8,
+            "target": 1,
+            "sweep": 1
+          },
+          "eliminationReasons": {
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 272,
+            "ROUND_1_QUALIFICATION_FAILED": 2782,
+            "ROUND_2_QUALIFICATION_FAILED": 33,
+            "COLLECTIVE_PENALTY": 5
+          },
+          "meanPenaltyWaves": 0.001,
+          "accusationsPerMatch": 1.157,
+          "correctAccusationsPerMatch": 0.885,
+          "jokerRevealedRate": 0
+        },
+        {
+          "mix": "mixed",
+          "trials": 1000,
+          "jokerWins": 453,
+          "jokerWinRate": 0.453,
+          "jokerWinRate95": [
+            0.4224,
+            0.484
+          ],
+          "detectiveWinRate": 0.547,
+          "meanRounds": 1.875,
+          "meanEliminations": 6.222,
+          "meanSolvedPerDetective": 1.187,
+          "causes": {
+            "four-mysteries": 547,
+            "target-while-identified": 261,
+            "sweep": 102,
+            "target": 90
+          },
+          "eliminationReasons": {
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 1284,
+            "ROUND_1_QUALIFICATION_FAILED": 4624,
+            "ROUND_2_QUALIFICATION_FAILED": 300,
+            "COLLECTIVE_PENALTY": 14
+          },
+          "meanPenaltyWaves": 0.005,
+          "accusationsPerMatch": 2.868,
+          "correctAccusationsPerMatch": 1.584,
+          "jokerRevealedRate": 0
+        }
+      ]
+    },
+    {
+      "id": "sens-p10-cautious-vs-passive",
+      "group": "sensitivity: everything cautious",
+      "players": 10,
+      "jokers": 2,
+      "decisions": {
+        "jokersKnowEachOther": true,
+        "jokerWinMode": "either",
+        "accusationMode": "single",
+        "allowanceBasis": "players",
+        "rewardMode": "perJoker",
+        "jokerTargetBasis": "players",
+        "collectiveMode": "players",
+        "victoryOrder": "detective-first",
+        "pairCost": 1,
+        "disconnectRate": 0,
+        "jokerReveal": false
+      },
+      "note": "the low-aggression pole",
+      "mixes": [
+        {
+          "mix": "mostly cautious",
+          "trials": 1000,
+          "jokerWins": 498,
+          "jokerWinRate": 0.498,
+          "jokerWinRate95": [
+            0.4671,
+            0.5289
+          ],
+          "detectiveWinRate": 0.502,
+          "meanRounds": 1.919,
+          "meanEliminations": 6.19,
+          "meanSolvedPerDetective": 1.261,
+          "causes": {
+            "target": 334,
+            "four-mysteries": 502,
+            "sweep": 110,
+            "target-while-identified": 54
+          },
+          "eliminationReasons": {
+            "ROUND_1_QUALIFICATION_FAILED": 5702,
+            "ROUND_2_QUALIFICATION_FAILED": 430,
+            "SECOND_WRONG_JOKER_IDENTIFICATION": 58
+          },
+          "meanPenaltyWaves": 0,
+          "accusationsPerMatch": 0.76,
+          "correctAccusationsPerMatch": 0.226,
+          "jokerRevealedRate": 0
+        }
+      ]
+    }
+  ]
+}

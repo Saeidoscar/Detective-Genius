@@ -94,7 +94,25 @@ the questions can be argued with before anything is built:
 - **Physical / cross-platform** — one ruleset, with a neutral Chief Inspector as a *facilitator*, not a role.
 
 [`docs/GAME_EVOLUTION_SPEC.md`](docs/GAME_EVOLUTION_SPEC.md) carries the full proposal set, a sixteen-row
-decision register, a validation plan and a read-only readiness review. It labels every statement
+decision register, a validation plan and a read-only readiness review. The research behind it is published
+too, and none of it is gameplay:
+
+- [`docs/DUAL_JOKER_RESEARCH.md`](docs/DUAL_JOKER_RESEARCH.md) — every place the single-Joker assumption
+  lives, with file references, plus migration options and the eight open decisions mapped to real code.
+- [`docs/DUAL_JOKER_SIMULATION.md`](docs/DUAL_JOKER_SIMULATION.md) — a seeded, reproducible balance model
+  (`scripts/dual-joker-sim/`, 1,000 trials per cell) that ranks the decisions by size: the elimination
+  target's basis is worth ~24 points, the collective penalty turns out to be nearly unreachable, and
+  information quality outranks every Joker knob. A model, explicitly not the engine.
+- [`docs/DESK_AND_HANDWRITING_SPEC.md`](docs/DESK_AND_HANDWRITING_SPEC.md) — the Desk's epistemic design and
+  why "handwriting as a clue" cannot be built without publishing the answer key.
+- [`docs/SOCIAL_LAYER_SPEC.md`](docs/SOCIAL_LAYER_SPEC.md) — exchange, committees and the Newsstand, with
+  consent, ordering and failure semantics.
+- [`docs/ENGINEERING_HARDENING.md`](docs/ENGINEERING_HARDENING.md) — F-2…F-9: idempotency, provenance, the
+  clock, broadcast ordering, the launch budget, CI-versus-local evidence, and the signing identity.
+- [`docs/GRAND_ARCHIVES_SPEC.md`](docs/GRAND_ARCHIVES_SPEC.md) — the universe: characters, 40 worlds, the
+  asset pipeline, the cosmetic economy and the founding edition. Design only; nothing for sale.
+- [`docs/qa/DEVICE_CHECKLIST.md`](docs/qa/DEVICE_CHECKLIST.md) — the executable device session `PAR-1` needs,
+  every row currently **NOT RUN**. It labels every statement
 **confirmed** (with a file path), **proposed**, **recommended** or **unresolved**, and it names three
 constraints the proposals must design against — starting with the fact that a player's evidence hand is
 currently a *public* cosmetic, so "fonts as authorship clues" would publish the answer key if built
@@ -292,6 +310,9 @@ and `git show` if you want the original text back.
 | What is the profile / dossier system? | [`docs/product/IDENTITY_SYSTEM.md`](docs/product/IDENTITY_SYSTEM.md) |
 | What does the game feel like, and what does it cost? | [`docs/GAME_AUDIT.md`](docs/GAME_AUDIT.md) |
 | What is being proposed next, and what is still undecided? | [`docs/GAME_EVOLUTION_SPEC.md`](docs/GAME_EVOLUTION_SPEC.md) |
+| What did the dual-Joker research find? | [`docs/DUAL_JOKER_RESEARCH.md`](docs/DUAL_JOKER_RESEARCH.md) · [`DUAL_JOKER_SIMULATION.md`](docs/DUAL_JOKER_SIMULATION.md) |
+| What is the Grand Archives universe? | [`docs/GRAND_ARCHIVES_SPEC.md`](docs/GRAND_ARCHIVES_SPEC.md) |
+| How do I run the device session? | [`docs/qa/DEVICE_CHECKLIST.md`](docs/qa/DEVICE_CHECKLIST.md) |
 | What is still broken? | [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) · [`docs/online/ISSUE_TRIAGE.md`](docs/online/ISSUE_TRIAGE.md) |
 | What must the owner do? | [`docs/OWNER_ACTIONS.md`](docs/OWNER_ACTIONS.md) |
 | How is it built? | [`docs/architecture/BUILD.md`](docs/architecture/BUILD.md) · [`SYSTEM_OVERVIEW.md`](docs/architecture/SYSTEM_OVERVIEW.md) · [`docs/architecture/decisions/`](docs/architecture/decisions) |
