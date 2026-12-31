@@ -29,6 +29,9 @@ export default defineConfig({
   // Relative asset URLs so the Capacitor shell can serve the build from file://
   base: './',
   build: {
+    rollupOptions:{output:{manualChunks(id){
+      if(/\/campaign\/(questions|post)\.ts$/.test(id)) return "Casebook"
+    }}},
     outDir: 'dist',
     sourcemap: true,
   },

@@ -1,3 +1,5 @@
+import {answer,prompts,normalize} from './questions'
+import {ledger,evidenceReply,sharedTopic} from './post'
 import type { LocalTable } from '../engine/generated/engine.js'
 import type { LocalEngineModule } from '../engine/localEngine'
 import { parseHostView, type HostView } from '../transport/hostApi'
@@ -16,7 +18,8 @@ export type Move = {kind:'questions'|'answers', lines:string[]} |
 export type Case = {level:number, seed:number, fa:boolean, moves:Move[],
   // Disclosure budget per speaker/listener pair. Optional: saves written before this
   // field existed replay with an empty ledger, which is the stricter reading.
-  hints?:Record<string,number>}
+  hints?:Record<string,number>, edition?:number,
+  mail?:Record<string,{body:string,reply:string,matched:boolean}[]>}
 export type Career = {won:number, contacts:Record<string,number>, active?:Case}
 export function career():Career {
   const c=readStored(key) as Career|null
@@ -66,6 +69,15 @@ export function reply(q:string, place:string, item:string, fa:boolean, slot:numb
     fa?'این رو نمی‌دونم؛ چیزی که ندیدم رو حدس نمی‌زنم.':'I do not know that; I will not guess at what I did not see.'][slot===0?0:1]!
 }
 
+export function botEvidence(id:string,claims:Statement[],trades:Pick<ReturnType<typeof ledger>,"files">){
+  const heard=claims.filter(c=>c.peer!==id)
+  // A granted sheet is evidence, never a statement by the holder.
+  for(const copy of trades.files(id)){
+    const replies=heard.filter(c=>c.kind===2 && c.text===copy.answers[0])
+    if(replies.length===1) heard.push({peer:replies[0]!.peer,kind:1,text:copy.questions[0]!})
+  }
+  return heard
+}
 type Statement = {peer:string, kind:number, text:string}
 const facts=(v:HostView)=>[v.myQuestions[0]!,v.myAnswers[0]!.questionText,v.myAnswers[0]!.answerText]
 const targets=(v:HostView)=>[v.myQuestions[0]!,v.myAnswers[0]!.questionText,
@@ -128,16 +140,26 @@ export function deal(engine:LocalEngineModule, file:Case, names:string[], contac
   const person=(id:string)=>roster[ids.indexOf(id)]!
   const claims:Statement[]=[], copies:string[]=[], declined:string[]=[]
   // Both parties receive only the Q&A from the other original. No package IDs.
-  const shared = new Map<string, {questions:readonly string[],answers:readonly string[]}>()
+  if(!file.moves.length) file.edition=2
+  const trades=ledger(ids,id=>{
+    const {questions,answers}=read(id).receivedPackages[0]!
+    return {questions,answers}
+  },()=>Number(view().roundState?.currentRound.slice(-1)))
+  const mail = file.mail ??= {}
+  const relations=new Map<string,number>()
+  const thread=(peer:string)=>mail[peer]??[]
+  const affinity=(peer:string)=>thread(peer).some(m=>m.matched)?0.18:0
   const tried=new Set<string>()
   let turns=0
   const view=()=>read(me)
   const ended=()=>table.phase()==='FINISHED'||view().isEliminated
   function questions(lines:string[]) {
+    if(file.edition && new Set(lines.map(normalize)).size!==3) throw Error('duplicate')
     accept(table.questions(me,lines))
+    const draw=prompts(fa,lines,wrand)
     for(const id of peers) {
       const i=ids.indexOf(id), place=at(sites,i)[+fa]
-      accept(table.questions(id,fa?['نزدیک '+place+' چی دیدی؟','آخرین بار کی رو دیدی؟','ساعت چند رسیدی؟']:
+      accept(table.questions(id,file.edition?draw(person(id)):fa?['نزدیک '+place+' چی دیدی؟','آخرین بار کی رو دیدی؟','ساعت چند رسیدی؟']:
         ['What did you see near '+place+'?','Who did you see last?','When did you arrive?']))
     }
   }
@@ -146,7 +168,7 @@ export function deal(engine:LocalEngineModule, file:Case, names:string[], contac
       const qs=read(id).assignedQuestionsToAnswer
       const i=ids.indexOf(id)
       accept(table.answers(id,qs.map(q=>q.id),id===me?lines:qs.map((q,n)=>
-        reply(q.text,at(sites,i+n)[+fa]!,at(items,i+n)[+fa]!,fa,n,pick))))
+        (file.edition?answer(q.text,fa,person(id)):null)??reply(q.text,at(sites,i+n)[+fa]!,at(items,i+n)[+fa]!,fa,n,pick))))
     }
     for(const peer of ids) {
       const v=read(peer)
@@ -155,7 +177,23 @@ export function deal(engine:LocalEngineModule, file:Case, names:string[], contac
       claims.push({peer,kind,text:facts(v)[kind]!})
     }
   }
+  // One private approach per move. Both decisions use only the acting
+  // party's own sheet and a topic explicitly volunteered by the other.
+  function approach(){
+    if(!file.edition) return
+    const active=peers.filter(id=>!read(id).isEliminated)
+    const a=active[(seed+turns)%active.length]
+    if(!a) return
+    const b=active.find(id=>trades.eligible(a,id)&&!relations.has(a+id))
+    if(!b) return
+    const interested=sharedTopic(read(a).receivedPackages[0]!,read(b).receivedPackages[0]!) && (person(b)%3!==0 || trades.left(b)>1)
+    const accepts=interested && (person(a)%3!==0 || trades.left(a)>1)
+    relations.set(a+b,accepts?1:-1)
+    relations.set(b+a,interested?1:-1)
+    if(accepts) trades.grant(a,b)
+  }
   function bots() {
+    approach()
     const round=view().roundState?.currentRound
     for(const id of shuffle([...peers])) {
       if(ended()||view().roundState?.currentRound!==round) break
@@ -164,18 +202,7 @@ export function deal(engine:LocalEngineModule, file:Case, names:string[], contac
       // Only material this seat may legitimately use: public statements plus anything
       // an exchange put in its hands. Reading another seat's view here was the leak —
       // a bot could sample facts(read(other)) that nobody had told it.
-      const heard=claims.filter(c=>c.peer!==id)
-      for(const [peerId,sheet] of shared) {
-        if(peerId===id) continue
-        sheet.answers.forEach((text,kind)=>heard.push({peer:peerId,kind,text}))
-      }
-      // A shared sheet can link a volunteered reply to its corresponding
-      // question. Derive that link only for a unique match in heard testimony.
-      const copy=shared.get(id)
-      if(copy){
-        const replies=heard.filter(c=>c.kind===2 && c.text===copy.answers[0])
-        if(replies.length===1) heard.push({peer:replies[0]!.peer,kind:1,text:copy.questions[0]!})
-      }
+      const heard=botEvidence(id,claims,trades)
       const options=mysteries.flatMap((m,i)=>v.solvedChallenges.includes(m)?[]:
         scores(v,heard,i).filter(x=>!tried.has(id+m+x.id)).map(x=>({...x,m})))
       const best=options.sort((a,b)=>b.score-a.score)[0]
@@ -200,15 +227,14 @@ export function deal(engine:LocalEngineModule, file:Case, names:string[], contac
     if(!('peer' in move)||!peers.includes(move.peer)) throw Error('peer')
     const {peer,index}=move
     if(move.kind==='swap') {
-      if(copies.includes(peer)||declined.includes(peer)||read(peer).isEliminated) throw Error('exchange')
+      if(!trades.eligible(me,peer)||declined.includes(peer)||read(peer).isEliminated) throw Error('exchange')
       const familiar=contacts[PORTRAITS[person(peer)]!]??0
       // Compare the two legal responses. Shared state features cancel.
       const caution=(person(peer)%5)/4.0
       const advantage=weights['action=accept']-weights['action=decline']-weights.cautionXdecline*caution
-      const willing=advantage+Math.min(0.12,familiar*0.04)+(rand()-0.5)*0.6>0
+      const willing=advantage+(file.edition?index/100:0)+Math.min(0.12,familiar*0.04)+(rand()-0.5)*0.6>0
       if(willing) {
-        const {questions,answers}=view().receivedPackages[0]!
-        shared.set(peer,{questions,answers})
+        if(!trades.grant(me,peer)) throw Error("limit")
         copies.push(peer)
       }
       else declined.push(peer)
@@ -235,7 +261,7 @@ export function deal(engine:LocalEngineModule, file:Case, names:string[], contac
   const mine=()=>clauses([{question:'',answer:facts(view())[2]??''}],'shared',refOf(me))
   function contextFor(id:string):Context{
     return buildContext({speaker:refOf(id),listener:refOf(me),testimony:pairsOf(id),original:sheetOf(id),
-      shared:copies.includes(id)?sheetOf(id).slice(0,1):[],
+      shared:copies.includes(id)?sheetOf(id):[],
       listenerHeard:claims.filter(c=>c.peer!==id).flatMap(c=>clauses([{question:'',answer:c.text}],'public',refOf(c.peer))),
       hints,consentGiven:copies.includes(id),limit:1})
   }
@@ -261,10 +287,22 @@ export function deal(engine:LocalEngineModule, file:Case, names:string[], contac
     const ctx=contextFor(id), lead=leadsFor(ctx,faOut).find(l=>l.id===leadId), p=personaOf(person(id))
     return lead&&action!=='exchange' ? {text:say(p,action,faOut,lead.clause),clause:lead.clause} : {text:say(p,action==='exchange'?'exchange':'hold',faOut)}
   }
-  return {view,me,person,ended,claims,copies,declined,turns:()=>turns,
+  function send(peer:string,body:string){
+    if(!peers.includes(peer)||ended()||read(peer).isEliminated||!body.trim()||body.length>400||thread(peer).length>=24) throw Error('letter')
+    const key=refOf(peer)+'>'+refOf(me)
+    const reply=evidenceReply(read(peer).receivedPackages[0]!,body,person(peer),fa,!!hints[key])
+    if(reply.relevant){hints[key]=1;file.hints=hints}
+    ;(mail[peer]??=[]).push({body,reply:reply.text,matched:reply.relevant})
+  }
+  return {view,me,person,ended,claims,copies,declined,thread,send,
+    remaining:()=>trades.left(me),canTrade:(id:string)=>trades.eligible(me,id),
+    turns:()=>turns,
     interview:(id:string)=>peers.includes(id)?facts(read(id)):[],
     leads, hint, compare, speak,
     hints:()=>({...hints}),
     copy:(id:string)=>copies.includes(id)?read(id).receivedPackages[0]:undefined,
-    play(move:Move){act(move);file.moves.push(move)}}
+    play(move:Move){
+      const action=move.kind==='swap'?{...move,index:Math.round(affinity(move.peer)*100)}:move
+      act(action);file.moves.push(action)
+    }}
 }

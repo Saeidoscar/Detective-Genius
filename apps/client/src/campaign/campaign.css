@@ -18,3 +18,10 @@
 .campaign .folio strong{color:#175249}
 .campaign [role=status]:empty{display:none}
 .campaign [role=alert]{color:#ffb6a8}
+.campaign [role=log]{max-height:44dvh;overflow:auto;overflow-wrap:anywhere}
+.campaign [role=log] article:first-child{margin-inline-start:12%;background:#cce4d6}
+.campaign [role=log] article+article{margin-inline-end:12%}
+.campaign [role=log] article{padding:10px;margin-block:6px}
+.campaign summary{cursor:pointer;padding:6px}
+@media(prefers-reduced-motion:no-preference){.campaign [role=log] li:last-child,.campaign .folio{animation:open-room .28s ease-out}}
+.campaign .folio summary{color:#34220e;font-weight:700}.campaign textarea::placeholder{color:#b7c6bf}

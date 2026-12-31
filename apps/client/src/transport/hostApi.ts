@@ -137,6 +137,7 @@ export interface HostJokerRevealView {
 }
 
 export interface ExchangeView {
+  remaining?: number
   match: string
   offers: { peer:string; id:string; incoming:boolean; until:number }[]
   files: { peer:string; questions:string[]; answers:string[] }[]
@@ -162,7 +163,7 @@ function readExchange(raw:unknown): ExchangeView | undefined {
     const answers = stringList(row.answers)
     if (questions.length === 3 && answers.length === 3) files.push({peer:row.peer, questions, answers})
   }
-  return {match:x.match, offers, files}
+  return {match:x.match, offers, files, ...(typeof x.remaining==='number'?{remaining:x.remaining}:{})}
 }
 
 export interface HostView {
