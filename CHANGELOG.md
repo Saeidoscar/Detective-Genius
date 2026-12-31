@@ -1,5 +1,30 @@
 # Changelog
 
+## E02-A — letters, handwriting and exchange, with tests that can fail (unreleased)
+
+Assignment A of DG-ARENA-E02, on top of #191. Tests only: no product file changed, no rule,
+threshold or parity row moved. Every name, case and line in the fixtures is synthetic.
+
+### Added
+- **`apps/client/src/test/letters-and-hands.test.tsx`** (9 tests) — the parts of #191 that nothing
+  else reached: an outgoing letter's recipient stays legible **after** the recipient filter changes
+  and in Persian with a mixed-script nickname (`Sara رضایی`); the receiving seat sees its permitted
+  sender while a fourth seat sees neither line even when every line is already in that client's chat
+  state; one server echo produces exactly one visible line on a transport that echoes (and none
+  locally); a dropped socket that reconnects re-authenticates and re-subscribes without duplicating
+  a letter or losing its recipient and body; leaving a case clears the private history and stores
+  nothing — the test scans `localStorage` and `sessionStorage` to prove no message storage was added
+  to make it pass. Both `data-signature` attributes are asserted on the original, the shared copy
+  (`shared:<peer>`, the id the server publishes) and a public dossier; an invalid or missing style
+  attaches **no** attribute and never another player's hand.
+- **`exchange.test.ts` + `exchange-ui.test.tsx`** — the four gaps in exchange coverage: `decline`
+  (envelope and button), no copy while an offer is only an offer, a grant that carries a seat, a case
+  and a dossier but never a role, an answer key or a third party, both originals preserved after a
+  copy is granted, no onward offer of a filed copy, and the Joker taking the same path with nothing
+  about the role in the intent.
+- The tests were checked against deliberate mutations (removing the recipient label; loosening the
+  hand parser): 4 and 1 tests fail respectively, so they fail when the behaviour does.
+
 ## REL-01 — a Docker-free release lane (unreleased tooling)
 
 The online service could only be released through Docker. This adds a second supported path that
