@@ -1,0 +1,104 @@
+{
+  "fields": [
+    "bias",
+    "match",
+    "different",
+    "competingMatch",
+    "otherClaim",
+    "duplicate",
+    "smallTable"
+  ],
+  "weights": [
+    -1.2924778893588182,
+    5.2271601714512625,
+    -2.2322321174050455,
+    -0.9948596090242326,
+    0.08061654845714475,
+    0.03858047243652934,
+    0.2575725903834355
+  ],
+  "examples": 14733,
+  "results": [
+    {
+      "seats": 4,
+      "pairs": 60,
+      "baselineWins": 2,
+      "trainedWins": 4,
+      "guesses": 17,
+      "baselineCorrect": 3,
+      "trainedCorrect": 11
+    },
+    {
+      "seats": 6,
+      "pairs": 60,
+      "baselineWins": 7,
+      "trainedWins": 10,
+      "guesses": 19,
+      "baselineCorrect": 8,
+      "trainedCorrect": 8
+    },
+    {
+      "seats": 8,
+      "pairs": 60,
+      "baselineWins": 6,
+      "trainedWins": 7,
+      "guesses": 20,
+      "baselineCorrect": 3,
+      "trainedCorrect": 11
+    },
+    {
+      "seats": 10,
+      "pairs": 60,
+      "baselineWins": 8,
+      "trainedWins": 8,
+      "guesses": 21,
+      "baselineCorrect": 4,
+      "trainedCorrect": 4
+    },
+    {
+      "seats": 12,
+      "pairs": 60,
+      "baselineWins": 3,
+      "trainedWins": 4,
+      "guesses": 33,
+      "baselineCorrect": 5,
+      "trainedCorrect": 8
+    },
+    {
+      "seats": 14,
+      "pairs": 60,
+      "baselineWins": 6,
+      "trainedWins": 8,
+      "guesses": 26,
+      "baselineCorrect": 0,
+      "trainedCorrect": 4
+    },
+    {
+      "seats": 16,
+      "pairs": 60,
+      "baselineWins": 8,
+      "trainedWins": 7,
+      "guesses": 15,
+      "baselineCorrect": 1,
+      "trainedCorrect": 5
+    },
+    {
+      "seats": 18,
+      "pairs": 60,
+      "baselineWins": 5,
+      "trainedWins": 5,
+      "guesses": 21,
+      "baselineCorrect": 0,
+      "trainedCorrect": 6
+    },
+    {
+      "seats": 20,
+      "pairs": 60,
+      "baselineWins": 1,
+      "trainedWins": 2,
+      "guesses": 14,
+      "baselineCorrect": 0,
+      "trainedCorrect": 2
+    }
+  ]
+}

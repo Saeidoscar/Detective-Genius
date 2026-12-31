@@ -1,0 +1,29 @@
+{
+  "proxy": true,
+  "policy": "/home/user/Detective-Genius/scripts/campaign-lab/negotiation-policy.v1.json",
+  "heldOutSeeds": 60,
+  "trained": {
+    "episodes": 60,
+    "agreements": 52,
+    "episodesWithAgreement": 26,
+    "invalidActions": 0,
+    "consentViolations": 0,
+    "meanRounds": 6,
+    "repeatRate": 0,
+    "abstainRate": 0.246,
+    "meanReturn": 0.133
+  },
+  "control": {
+    "episodes": 60,
+    "agreements": 4,
+    "episodesWithAgreement": 2,
+    "invalidActions": 0,
+    "consentViolations": 0,
+    "meanRounds": 6,
+    "repeatRate": 0,
+    "abstainRate": 0.212,
+    "meanReturn": -0.267
+  },
+  "improved": true,
+  "consentViolations": 0
+}
