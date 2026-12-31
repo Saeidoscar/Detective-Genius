@@ -43,7 +43,7 @@ describe('screens', () => {
     expect(screen.getByRole('heading', { name: 'Online' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Local' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Campaign' })).toBeInTheDocument()
-    expect(screen.getByText('Coming Soon')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Campaign' })).toBeEnabled()
     expect(screen.queryByLabelText(/host phone|ip address|server address/i)).toBeNull()
     expect(screen.queryByRole('link', { name: /campaign/i })).toBeNull()
     expect(document.body.textContent ?? '').not.toMatch(/wi-fi|hotspot|\bLAN\b/i)

@@ -90,3 +90,11 @@ test('evaluation: nine sizes, paired arms, zero violations', () => {
     assert.equal(controlArm.observations, 0)
   }
 })
+
+test('ranking audit rejects duplicates, missing contacts, illegal targets and invalid scores',async()=>{
+  const {validRanking}=await import('./memory-eval.mjs')
+  const a={id:'a',trust:0.5}, b={id:'b',trust:0.6}
+  assert.ok(validRanking([b,a],['a','b']))
+  for(const list of [[a],[a,a],[a,{...b,id:'self'}],[a,{...b,trust:NaN}]])
+    assert.equal(validRanking(list,['a','b']),false)
+})

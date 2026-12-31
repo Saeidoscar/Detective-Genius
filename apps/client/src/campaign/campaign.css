@@ -1,0 +1,20 @@
+.campaign.dg-screen{max-width:560px;margin:auto;display:flex;flex-direction:column;gap:12px;padding:20px 16px 64px;background:linear-gradient(#071815c9,#071815 48%),url(/society/desk.webp) center top/100% auto no-repeat;color:#fff3d6;min-height:100dvh}
+.campaign header,.campaign nav,.campaign .chapter{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.campaign :is(h1,h2,h3,p,ol){margin:0}
+.campaign h1,.campaign header b,.campaign .ledger{color:#ffda93}
+.campaign h1{font:600 1.7rem var(--dg-font-display)}
+.campaign p{line-height:1.7}
+.campaign ol{list-style:none;padding:0}
+.campaign :is(form,li,.resume){display:grid;gap:10px;margin-block-end:8px}
+.campaign :is(button:not(.ticket),select,textarea){padding:11px;background:#102a24;border:1px solid #97784a;color:#fff1ce;border-radius:5px;min-height:46px;font:inherit}
+.campaign :is(textarea,select){display:block;width:100%;margin-top:5px}
+.campaign .chapter span:nth-child(2){flex:1;text-align:start;margin-inline:8px}
+.campaign .chapter small{color:#eac78a}
+.campaign nav button{flex:1}
+.campaign button:disabled{opacity:.62}
+.campaign button[aria-pressed=true]{background:#ffda93;color:#201605}
+.campaign .folio{padding:16px;background:linear-gradient(115deg,#fff1ce,#ecd6aa);color:#24180c;overflow-wrap:anywhere;border-inline-start:4px solid #a97832}
+.campaign .folio div{border-top:1px solid #6e542d44;margin-top:8px;padding-top:6px}
+.campaign .folio strong{color:#175249}
+.campaign [role=status]:empty{display:none}
+.campaign [role=alert]{color:#ffb6a8}

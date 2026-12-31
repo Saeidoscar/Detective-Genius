@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { families, unknowns, labels, datasetVersion, normalize } from './negotiation-data.mjs'
+import { families, unknowns, unknownManifest, labels, datasetVersion, normalize } from './negotiation-data.mjs'
 import {
   baselinePredict, canonical, classify, datasetChecksum, falseAcceptance, fit,
   macroF1, modelVersion,
@@ -36,10 +36,9 @@ export function wilson(accepted, total) {
 
 const allUnknown = (lang) => unknowns.filter((entry) => entry.lang === lang)
 
-const unknownBySplit = (split, lang) => unknowns
-  .map((entry, index) => ({ ...entry, index }))
-  .filter((entry) => (lang === undefined || entry.lang === lang))
-  .filter((entry, i) => (i % 2 === 0 ? 'dev' : 'test') === split)
+const splitById = new Map(Object.values(unknownManifest()).flat().map(x=>[x.id,x.split]))
+const unknownBySplit = (split, lang) => unknowns.filter(entry =>
+  (lang === undefined || entry.lang === lang) && splitById.get(entry.id) === split)
 
 /**
  * The abstention gate, tuned on dev only.

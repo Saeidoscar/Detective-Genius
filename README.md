@@ -36,8 +36,12 @@ V2 is a React + TypeScript PWA over the canonical Kotlin engine, wrapped in Capa
 Android. It installs *beside* V1 because it uses a different package id — updating V1 in place
 would break every saved game and every player's install.
 
-The two APKs are **local games**: no matchmaking, no payment, no cloud save, no AI campaign — the
-Campaign and Store surfaces are labelled as unimplemented rather than pretending otherwise. The
+**New V2 builds** include Campaign on the home screen. Play nine offline cases
+(4–20 seats) as a detective. Compare first lines in Evidence and Interviews, then
+name suspects in Deduce. Each guess, accusation or trade gives opponents a turn.
+End rounds manually. Win to unlock the next file. Progress and the current case
+are local to the device. Previously released APKs do not include this feature.
+The store is still unavailable. The
 online service is a third thing, and it is deliberately modest: guest sessions only (no email, no
 password, no "sign in with"), one host that you run, and no cloud anything. Between the three there
 is no matchmaking queue, no store, and no analytics.

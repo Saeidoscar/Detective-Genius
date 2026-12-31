@@ -8,12 +8,14 @@ import { BottomNav } from '../components/BottomNav'
 import { ArtIcon, useCopy } from '../components/Society'
 import { Office as Tour } from '../components/Office'
 
+const Campaign = lazy(()=>import('../../campaign/Campaign'))
 const CaseRules = lazy(() => import('./OnboardingScreen').then(m => ({ default: m.CaseRules })))
 
 export function HomeScreen() {
   const l = useCopy()
   const guide = useRef<HTMLDialogElement>(null)
   const [reading, setReading] = useState(false)
+  const [campaign, showCampaign] = useState(false)
   const [tour, showTour] = useState(false)
   const { t } = useTranslation()
   const startLocal = useSession((s) => s.startLocal)
@@ -36,6 +38,7 @@ export function HomeScreen() {
     else panel.open = true
   }, [reading])
 
+  if (campaign) return <Suspense fallback={<p>{t('common_loading')}</p>}><Campaign exit={()=>showCampaign(false)}/></Suspense>
   if (tour) return <Tour exit={() => showTour(false)} />
   return (
     <main className="dg-screen foyer">
@@ -65,9 +68,11 @@ export function HomeScreen() {
         <p className="dg-visually-hidden">{t('v2_mode_local_desc')}</p>
         <button className="ticket dark" onClick={startLocal}><ArtIcon name="profile"/>{t('v2_mode_local_cta')}</button>
         </li>
+        <li><h2 className="dg-visually-hidden">{t('mode_campaign_title')}</h2>
+          <button className="ticket dark" onClick={()=>showCampaign(true)}><ArtIcon name="notes"/>{t('mode_campaign_title')}</button>
+        </li>
         </ul>
         <button className="tour" onClick={()=>showTour(true)}><ArtIcon name="eye"/>{l('Explore office','بازدید از دفتر')}</button>
-        <div className="upcoming"><h2>{t('mode_campaign_title')}</h2> · <span>{t('v2_mode_campaign_status')}</span></div>
       </section>
       <BottomNav />
     </main>

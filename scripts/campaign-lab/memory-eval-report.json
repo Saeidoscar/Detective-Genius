@@ -17,23 +17,24 @@
    "size": 4,
    "evaluations": 30,
    "memory": {
-    "topChoiceAccuracy": 0.925,
-    "pairwiseAgreement": 0.467,
+    "topChoiceAccuracy": 0.949,
+    "pairwiseAgreement": 0.873,
     "observations": 74
    },
    "control": {
-    "topChoiceAccuracy": 0.7,
-    "pairwiseAgreement": 0.389
+    "topChoiceAccuracy": 0.718,
+    "pairwiseAgreement": 0.5
    },
    "paired": {
-    "wins": 16,
-    "losses": 9,
-    "ties": 5
+    "wins": 24,
+    "losses": 0,
+    "ties": 1,
+    "excluded": 5
    },
-   "regressions": 9,
+   "regressions": 0,
    "invalidActions": 0,
    "privacyViolations": 0,
-   "repetitionRate": 0,
+   "repetitionRate": null,
    "denominator": 60
   },
   {
@@ -41,22 +42,23 @@
    "evaluations": 30,
    "memory": {
     "topChoiceAccuracy": 0.967,
-    "pairwiseAgreement": 0.494,
+    "pairwiseAgreement": 0.919,
     "observations": 186
    },
    "control": {
     "topChoiceAccuracy": 0.594,
-    "pairwiseAgreement": 0.52
+    "pairwiseAgreement": 0.5
    },
    "paired": {
-    "wins": 12,
-    "losses": 14,
-    "ties": 4
+    "wins": 27,
+    "losses": 0,
+    "ties": 0,
+    "excluded": 3
    },
-   "regressions": 14,
+   "regressions": 0,
    "invalidActions": 0,
    "privacyViolations": 0,
-   "repetitionRate": 0,
+   "repetitionRate": null,
    "denominator": 60
   },
   {
@@ -64,22 +66,23 @@
    "evaluations": 30,
    "memory": {
     "topChoiceAccuracy": 0.983,
-    "pairwiseAgreement": 0.519,
+    "pairwiseAgreement": 0.938,
     "observations": 347
    },
    "control": {
     "topChoiceAccuracy": 0.754,
-    "pairwiseAgreement": 0.502
+    "pairwiseAgreement": 0.5
    },
    "paired": {
-    "wins": 15,
-    "losses": 12,
-    "ties": 3
+    "wins": 26,
+    "losses": 0,
+    "ties": 0,
+    "excluded": 4
    },
-   "regressions": 12,
+   "regressions": 0,
    "invalidActions": 0,
    "privacyViolations": 0,
-   "repetitionRate": 0,
+   "repetitionRate": null,
    "denominator": 60
   },
   {
@@ -87,22 +90,23 @@
    "evaluations": 30,
    "memory": {
     "topChoiceAccuracy": 0.99,
-    "pairwiseAgreement": 0.474,
+    "pairwiseAgreement": 0.952,
     "observations": 560
    },
    "control": {
     "topChoiceAccuracy": 0.76,
-    "pairwiseAgreement": 0.493
+    "pairwiseAgreement": 0.5
    },
    "paired": {
-    "wins": 14,
-    "losses": 16,
-    "ties": 0
+    "wins": 28,
+    "losses": 0,
+    "ties": 0,
+    "excluded": 2
    },
-   "regressions": 16,
+   "regressions": 0,
    "invalidActions": 0,
    "privacyViolations": 0,
-   "repetitionRate": 0,
+   "repetitionRate": null,
    "denominator": 60
   },
   {
@@ -110,22 +114,23 @@
    "evaluations": 30,
    "memory": {
     "topChoiceAccuracy": 0.992,
-    "pairwiseAgreement": 0.508,
+    "pairwiseAgreement": 0.945,
     "observations": 824
    },
    "control": {
     "topChoiceAccuracy": 0.633,
-    "pairwiseAgreement": 0.538
+    "pairwiseAgreement": 0.5
    },
    "paired": {
-    "wins": 10,
-    "losses": 20,
-    "ties": 0
+    "wins": 28,
+    "losses": 0,
+    "ties": 0,
+    "excluded": 2
    },
-   "regressions": 20,
+   "regressions": 0,
    "invalidActions": 0,
    "privacyViolations": 0,
-   "repetitionRate": 0,
+   "repetitionRate": null,
    "denominator": 60
   },
   {
@@ -133,22 +138,23 @@
    "evaluations": 30,
    "memory": {
     "topChoiceAccuracy": 1,
-    "pairwiseAgreement": 0.486,
+    "pairwiseAgreement": 0.94,
     "observations": 1133
    },
    "control": {
     "topChoiceAccuracy": 0.736,
-    "pairwiseAgreement": 0.452
+    "pairwiseAgreement": 0.5
    },
    "paired": {
-    "wins": 23,
-    "losses": 7,
-    "ties": 0
+    "wins": 30,
+    "losses": 0,
+    "ties": 0,
+    "excluded": 0
    },
-   "regressions": 7,
+   "regressions": 0,
    "invalidActions": 0,
    "privacyViolations": 0,
-   "repetitionRate": 0,
+   "repetitionRate": null,
    "denominator": 60
   },
   {
@@ -156,22 +162,23 @@
    "evaluations": 30,
    "memory": {
     "topChoiceAccuracy": 0.985,
-    "pairwiseAgreement": 0.504,
+    "pairwiseAgreement": 0.941,
     "observations": 1503
    },
    "control": {
     "topChoiceAccuracy": 0.698,
-    "pairwiseAgreement": 0.513
+    "pairwiseAgreement": 0.5
    },
    "paired": {
-    "wins": 14,
-    "losses": 16,
-    "ties": 0
+    "wins": 30,
+    "losses": 0,
+    "ties": 0,
+    "excluded": 0
    },
-   "regressions": 16,
+   "regressions": 0,
    "invalidActions": 0,
    "privacyViolations": 0,
-   "repetitionRate": 0,
+   "repetitionRate": null,
    "denominator": 60
   },
   {
@@ -179,22 +186,23 @@
    "evaluations": 30,
    "memory": {
     "topChoiceAccuracy": 0.991,
-    "pairwiseAgreement": 0.49,
+    "pairwiseAgreement": 0.942,
     "observations": 1913
    },
    "control": {
     "topChoiceAccuracy": 0.602,
-    "pairwiseAgreement": 0.48
+    "pairwiseAgreement": 0.5
    },
    "paired": {
-    "wins": 15,
-    "losses": 15,
-    "ties": 0
+    "wins": 30,
+    "losses": 0,
+    "ties": 0,
+    "excluded": 0
    },
-   "regressions": 15,
+   "regressions": 0,
    "invalidActions": 0,
    "privacyViolations": 0,
-   "repetitionRate": 0,
+   "repetitionRate": null,
    "denominator": 60
   },
   {
@@ -202,22 +210,23 @@
    "evaluations": 30,
    "memory": {
     "topChoiceAccuracy": 0.993,
-    "pairwiseAgreement": 0.5,
+    "pairwiseAgreement": 0.944,
     "observations": 2369
    },
    "control": {
     "topChoiceAccuracy": 0.89,
-    "pairwiseAgreement": 0.494
+    "pairwiseAgreement": 0.5
    },
    "paired": {
-    "wins": 18,
-    "losses": 12,
-    "ties": 0
+    "wins": 30,
+    "losses": 0,
+    "ties": 0,
+    "excluded": 0
    },
-   "regressions": 12,
+   "regressions": 0,
    "invalidActions": 0,
    "privacyViolations": 0,
-   "repetitionRate": 0,
+   "repetitionRate": null,
    "denominator": 60
   }
  ]

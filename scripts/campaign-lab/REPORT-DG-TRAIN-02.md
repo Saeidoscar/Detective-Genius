@@ -1,3 +1,5 @@
+> Historical run. See CORRECTIONS.md for corrected metrics and current reproducibility results.
+
 # DG-TRAIN-02 — negotiation research report
 
 **Status:** stages A, B and C are implemented, run and merged (PR #197, merge commit
@@ -110,12 +112,12 @@ request for disclosure, which is the `demand` boundary in English but not in Per
 ### 2.5 Target outcome, stated plainly
 
 - macro F1 ≥ 0.75 per language: **met for Persian (0.928), missed for English (0.710)**.
-- unknown false acceptance ≤ 15%: **met for English on the pooled estimate (0.167,
+- unknown false acceptance ≤ 15%: **missed for English on the pooled estimate (0.167,
   interval straddles the line), missed for Persian (0.333)**.
 
 The dev half met 0.111. Nine unknowns per language means one item is 11 points, so
-these rates are coarse; the pooled figures with intervals are the honest version, and
-they are why the report does not claim the target was hit.
+these rates are coarse; the pooled figures include tuning data, and
+the test split alone determines acceptance.
 
 ---
 
@@ -272,6 +274,6 @@ produce byte-identical artifact JSON, which is itself a test.
 | stage B policy, referee, wording, harness | **done** (proxy), merged in #197 |
 | stage C memory + 9-size paired evaluation | **done** (proxy), merged in #197 |
 | macro F1 ≥ 0.75 both languages | **partial** — fa met, en 0.710 |
-| unknown FA ≤ 15% | **partial** — en pooled 0.167, fa pooled 0.333 |
+| unknown FA ≤ 15% | **missed** — en pooled 0.167, fa pooled 0.333 |
 | engine-level negotiation evidence | **not attempted**, and out of scope while the engine does not adjudicate |
 | client, backend, device parity, REL-01 T01–T18 | **not run here**, untouched by this work |
