@@ -133,7 +133,7 @@ describe('LobbyScreen', () => {
 })
 
 describe('HomeScreen', () => {
-  it('shows exactly Online, Local and Campaign, with Campaign unavailable', async () => {
+  it('shows exactly Online, Local and Campaign, with Campaign available', async () => {
     render(
       <I18nextProvider i18n={i18n}>
         <HomeScreen />
@@ -143,7 +143,7 @@ describe('HomeScreen', () => {
     expect(screen.getByRole('heading', { name: 'Online' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Local' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Campaign' })).toBeInTheDocument()
-    expect(screen.getByText('Coming Soon')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Campaign' })).toBeEnabled()
     expect(screen.queryByLabelText(/ip address|host phone|server address/i)).toBeNull()
     expect(document.body.textContent ?? '').not.toMatch(/wi-fi|hotspot|\bLAN\b/i)
   })

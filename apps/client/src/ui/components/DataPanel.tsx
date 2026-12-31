@@ -1,3 +1,4 @@
+import {removeStored} from '../../state/storage'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatNumber } from '../../i18n/format'
@@ -214,6 +215,7 @@ export function DataPanel({ onDataChanged }: { onDataChanged: () => void }) {
               onClick={() => {
                 clearHistory()
                 clearInventory()
+                removeStored('dg:campaign:1')
                 onDataChanged()
                 setConfirmErase(false)
                 setStatus(t('data_erase_done'))

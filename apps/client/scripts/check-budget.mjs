@@ -5,7 +5,7 @@
  * A number nobody enforces is a wish. This fails CI when the client grows past
  * its allowance, so weight is a decision rather than an accident.
  *
- * Three budgets, because three different promises are being made:
+ * Four budgets, because three different promises are being made:
  *
  *  - **Launch payload — 152 KB gzipped.** The entry chunk (`index-*.js`) plus
  *    the entry stylesheet (`index-*.css`): what a tap on the icon has to fetch
@@ -16,6 +16,8 @@
  *    reached by a tap, never by a launch, so they are loaded on the tap. They
  *    are still capped: splitting a screen out is a way to keep it off the
  *    launch path, not a way to stop counting it.
+ *  - **Campaign — 12 KB gzipped.** Optional offline mode, including its styles
+ *    and fitted ranking weights, fetched only when the player opens it.
  *  - **The local engine — 60 KB gzipped.** The canonical Kotlin rules compiled
  *    to JavaScript, lazily imported when somebody deals a pass-the-phone case.
  *    It has its own allowance so it cannot grow by hiding inside the first
@@ -51,6 +53,7 @@ import { join } from 'node:path'
 
 const LAUNCH_BUDGET_BYTES = 152 * 1024
 const DEFERRED_BUDGET_BYTES = 40 * 1024
+const CAMPAIGN_BUDGET_BYTES = 12 * 1024
 const ENGINE_BUDGET_BYTES = 60 * 1024
 
 const ENTRY_CHUNK = /^index-.*\.(js|css)$/
@@ -59,6 +62,7 @@ const ASSETS = new URL('../dist/assets/', import.meta.url).pathname
 
 let launchTotal = 0
 let deferredTotal = 0
+let campaignTotal = 0
 let engineTotal = 0
 const launchRows = []
 const deferredRows = []
@@ -69,7 +73,9 @@ for (const file of readdirSync(ASSETS)) {
   const path = join(ASSETS, file)
   if (!statSync(path).isFile()) continue
   const gzipped = gzipSync(readFileSync(path)).length
-  if (ENGINE_CHUNK.test(file)) {
+  if (/^Campaign-[\w-]+\.(js|css)$/.test(file)) {
+    campaignTotal += gzipped
+  } else if (ENGINE_CHUNK.test(file)) {
     engineTotal += gzipped
     engineRows.push([file, gzipped])
   } else if (ENTRY_CHUNK.test(file)) {
@@ -96,6 +102,7 @@ console.log(row(['deferred chunks', deferredTotal], DEFERRED_BUDGET_BYTES))
 for (const entry of engineRows) console.log(row(entry, ENGINE_BUDGET_BYTES))
 console.log(row(['local engine', engineTotal], ENGINE_BUDGET_BYTES))
 
+console.log(row(['offline campaign', campaignTotal], CAMPAIGN_BUDGET_BYTES))
 let failed = false
 const fail = (label, total, budget) => {
   console.error(`\nFAIL: ${label} is ${(total / 1024).toFixed(1)} KB gz, over the ${budget / 1024} KB budget.`)
@@ -104,5 +111,6 @@ const fail = (label, total, budget) => {
 if (launchTotal > LAUNCH_BUDGET_BYTES) fail('the launch payload', launchTotal, LAUNCH_BUDGET_BYTES)
 if (deferredTotal > DEFERRED_BUDGET_BYTES) fail('the deferred chunks', deferredTotal, DEFERRED_BUDGET_BYTES)
 if (engineTotal > ENGINE_BUDGET_BYTES) fail('the local engine chunk', engineTotal, ENGINE_BUDGET_BYTES)
+if (campaignTotal > CAMPAIGN_BUDGET_BYTES) fail('offline campaign',campaignTotal,CAMPAIGN_BUDGET_BYTES)
 if (failed) process.exit(1)
 console.log('PASS: within budget')

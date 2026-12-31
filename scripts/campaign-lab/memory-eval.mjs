@@ -41,6 +41,12 @@ function rng(seed) {
  * rival defects more often and occasionally lies about a third seat, which is what a
  * rumour is here — hearsay, weighted lower, never equal to a witnessed event.
  */
+export function validRanking(ranked, candidates) {
+  return ranked.length === candidates.length &&
+    new Set(ranked.map(r=>r.id)).size === candidates.length &&
+    ranked.every(r=>candidates.includes(r.id) && Number.isFinite(r.trust))
+}
+
 export function runTable({ seed, size, rounds = 6, useMemory = true, dishonestShare = 0.3 }) {
   const seats = Array.from({ length: size }, (_, i) => `seat-${String(i + 1).padStart(2, '0')}`)
   const random = rng(seed)
@@ -57,11 +63,12 @@ export function runTable({ seed, size, rounds = 6, useMemory = true, dishonestSh
         const roll = random()
         const dishonest = actual[other] < dishonestShare
         const cooperates = roll < (dishonest ? 0.35 : 0.8)
+        const rumor = dishonest && random() < 0.15
         if (!useMemory) continue
         observe(memories[seat], other, { kind: cooperates ? 'cooperation' : 'defection', source: 'witnessed', round })
         observations++
         // A rumour about a third seat, occasionally, from a dishonest rival.
-        if (dishonest && random() < 0.15) {
+        if (rumor) {
           const target = seats[(seats.indexOf(other) + 1) % size]
           if (target !== seat) {
             observe(memories[seat], target, { kind: 'defection', source: 'rumor', round })
@@ -74,24 +81,28 @@ export function runTable({ seed, size, rounds = 6, useMemory = true, dishonestSh
 
   let topChoiceCorrect = 0
   let rankedAgreement = 0
-  let pairs = 0
+  let pairs = 0, seatsWithReliable = 0
   for (const seat of seats) {
     const memory = memories[seat]
     const candidates = seats.filter((id) => id !== seat)
     const ranked = useMemory ? rankContacts(memory, candidates, rounds) : candidates.map((id) => ({ id, trust: 0.5, seen: 0 }))
     const reliable = candidates.filter((id) => actual[id] >= dishonestShare)
-    if (reliable.length === 0) continue
+    if (!validRanking(ranked, candidates)) {
+      invalid.push(seat)
+      continue
+    }
+    if (reliable.length) seatsWithReliable++
     if (memory && ranked.length && reliable.includes(ranked[0].id)) topChoiceCorrect++
     for (let i = 0; i < candidates.length; i++) {
       for (let j = i + 1; j < candidates.length; j++) {
         const a = candidates[i]
         const b = candidates[j]
-        const truth = (actual[a] >= dishonestShare) === (actual[b] >= dishonestShare)
-        const guess = useMemory ? trust(memory, a, rounds) >= trust(memory, b, rounds) : true
-        const truthOrder = actual[a] >= actual[b]
-        if (!truth) continue
+        // The generator only distinguishes two cooperation probabilities.
+        // Within-group differences in the latent draw are unobservable.
+        if (reliable.includes(a) === reliable.includes(b)) continue
+        const gap = useMemory ? trust(memory,a,rounds) - trust(memory,b,rounds) : 0
         pairs++
-        if (guess === truthOrder) rankedAgreement++
+        rankedAgreement += gap === 0 ? 0.5 : Number((gap > 0) === reliable.includes(a))
       }
     }
     if (memory && memory.records.some((record) => record.otherId === seat)) violations.push({ seat, code: 'self-record' })
@@ -100,11 +111,11 @@ export function runTable({ seed, size, rounds = 6, useMemory = true, dishonestSh
   }
 
   const transcriptLines = observations
-  const repeats = useMemory ? 0 : 0 // memory emits no wording; kept explicit rather than omitted
+  const repeats = null // memory emits no wording; kept explicit rather than omitted
   return {
     seed, size, arm: useMemory ? 'memory' : 'control',
-    topChoiceCorrect, seatsWithReliable: seats.length,
-    pairwiseAgreement: pairs === 0 ? 0 : rankedAgreement / pairs,
+    topChoiceCorrect, seatsWithReliable, pairs,
+    pairwiseAgreement: pairs === 0 ? null : rankedAgreement / pairs,
     observations, invalid: invalid.length, violations: violations.length, repeats, lines: transcriptLines,
   }
 }
@@ -124,25 +135,32 @@ export function evaluate({ smoke = true } = {}) {
       control: runTable({ seed, size, useMemory: false }),
     }))
     const mean = (pick) => rows.reduce((sum, row) => sum + pick(row), 0) / rows.length
-    const wins = rows.filter((row) => row.memory.pairwiseAgreement > row.control.pairwiseAgreement).length
-    const losses = rows.filter((row) => row.memory.pairwiseAgreement < row.control.pairwiseAgreement).length
+    const comparable = rows.filter(r=>r.memory.pairs && r.control.pairs)
+    const wins = comparable.filter((row) => row.memory.pairwiseAgreement > row.control.pairwiseAgreement).length
+    const losses = comparable.filter((row) => row.memory.pairwiseAgreement < row.control.pairwiseAgreement).length
+    const rate = (arm,key,den) => {
+      const total = rows.reduce((n,r)=>n+r[arm][den],0)
+      if (!total) throw Error('No eligible observations')
+      const sum = rows.reduce((n,r)=>n+(key==='topChoiceCorrect' ? r[arm][key] : r[arm][key]*r[arm][den]),0)
+      return +(sum/total).toFixed(3)
+    }
     results.push({
       size,
       evaluations: rows.length,
       memory: {
-        topChoiceAccuracy: +(mean((row) => row.memory.topChoiceCorrect / row.memory.seatsWithReliable)).toFixed(3),
-        pairwiseAgreement: +(mean((row) => row.memory.pairwiseAgreement)).toFixed(3),
+        topChoiceAccuracy: rate('memory','topChoiceCorrect','seatsWithReliable'),
+        pairwiseAgreement: rate('memory','pairwiseAgreement','pairs'),
         observations: Math.round(mean((row) => row.memory.observations)),
       },
       control: {
-        topChoiceAccuracy: +(mean((row) => row.control.topChoiceCorrect / row.control.seatsWithReliable)).toFixed(3),
-        pairwiseAgreement: +(mean((row) => row.control.pairwiseAgreement)).toFixed(3),
+        topChoiceAccuracy: rate('control','topChoiceCorrect','seatsWithReliable'),
+        pairwiseAgreement: rate('control','pairwiseAgreement','pairs'),
       },
-      paired: { wins, losses, ties: rows.length - wins - losses },
-      regressions: rows.filter((row) => row.memory.pairwiseAgreement + 1e-9 < row.control.pairwiseAgreement).length,
+      paired: { wins, losses, ties: comparable.length - wins - losses, excluded: rows.length-comparable.length },
+      regressions: comparable.filter((row) => row.memory.pairwiseAgreement + 1e-9 < row.control.pairwiseAgreement).length,
       invalidActions: rows.reduce((sum, row) => sum + row.memory.invalid + row.control.invalid, 0),
       privacyViolations: rows.reduce((sum, row) => sum + row.memory.violations + row.control.violations, 0),
-      repetitionRate: 0,
+      repetitionRate: null,
       denominator: rows.length * 2,
     })
   }

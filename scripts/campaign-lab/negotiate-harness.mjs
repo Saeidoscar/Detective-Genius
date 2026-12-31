@@ -175,7 +175,7 @@ if (path === '--train') {
   const policy = { version: 'neg-policy-v1.0', model: 'neg-nb-v2.2', trainedOn: trainSeeds.length, weights, authored: true }
   writeFileSync(policyPath, `${JSON.stringify(policy, null, 1)}\n`)
   const report = {
-    proxy: true, policy: policyPath, heldOutSeeds: evalSeeds.length,
+    proxy: true, policy: 'negotiation-policy.v1.json', heldOutSeeds: evalSeeds.length,
     trained, control, improved: trained.meanReturn > control.meanReturn,
     consentViolations: trained.consentViolations + control.consentViolations,
   }
