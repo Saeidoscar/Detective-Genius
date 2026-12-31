@@ -54,7 +54,7 @@ it('uses all three original pairs, ignores unrelated inquiries and never quotes 
 
 it.each([5,8,12])('isolates private exchanges on deal %i',async seed=>{
   const g=deal(await loadLocalEngine(),{level:0,seed,fa:false,moves:[]},PORTRAITS,{})
-  g.play({kind:'questions',lines:['One?','Two?','Three?']})
+  g.play({kind:'questions',lines:['Which bus?','Where are you?','When was this?']})
   g.play({kind:'answers',lines:['First','Second','Last']})
   const ids=g.view().players.map(p=>p.id)
   const [partner,observer]=ids.filter(id=>id!==g.me)
@@ -62,4 +62,23 @@ it.each([5,8,12])('isolates private exchanges on deal %i',async seed=>{
   const before=botEvidence(observer!,g.claims,book)
   expect(book.grant(g.me,partner!)).toBe(true)
   expect(botEvidence(observer!,g.claims,book)).toEqual(before)
+})
+
+it('restores only the intended thread and keeps the hint spent after reopening',async()=>{
+  const engine=await loadLocalEngine()
+  const file={level:0,seed:5,fa:false,moves:[]}
+  const game=deal(engine,file,PORTRAITS,{})
+  game.play({kind:'questions',lines:['Which bus?','Where are you?','When was this?']})
+  game.play({kind:'answers',lines:['First','Second','Third']})
+  const [a,b]=game.view().players.filter(p=>p.id!==game.me)
+  const ask='family hero train letter time guard trust child door money photo rain sound book'
+  game.send(a!.id,ask)
+  const resumed=deal(engine,JSON.parse(JSON.stringify(file)),PORTRAITS,{})
+  expect(resumed.thread(b!.id)).toEqual([])
+  expect(resumed.thread(a!.id)).toEqual(game.thread(a!.id))
+  expect(resumed.thread(a!.id)[0]?.matched).toBe(true)
+  resumed.send(a!.id,ask)
+  resumed.send(a!.id,'unrelated')
+  expect(resumed.thread(a!.id)[1]?.matched).toBe(false)
+  expect(resumed.thread(a!.id)[2]?.reply).toBe(resumed.thread(a!.id)[1]?.reply)
 })
