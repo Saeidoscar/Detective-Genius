@@ -3,6 +3,7 @@ import type { LocalEngineModule } from '../engine/localEngine'
 import { parseHostView, type HostView } from '../transport/hostApi'
 import { PORTRAITS } from '../state/profile'
 import { readStored, writeStored } from '../state/storage'
+import {buildContext, clauses, hintable, leadsFor, objects, personaOf, places, say, type Clause, type Context, type Lead} from './dialogue'
 import {weights} from '../../../../scripts/campaign-lab/negotiation-policy.v1.json'
 import model from '../../../../scripts/campaign-lab/rival-model.json'
 
@@ -12,36 +13,57 @@ export const levels = [4,6,8,10,12,14,16,18,20]
 const key = 'dg:campaign:1'
 export type Move = {kind:'questions'|'answers', lines:string[]} |
   {kind:'next'} | {kind:'guess'|'joker'|'swap', peer:string, index:number}
-export type Case = {level:number, seed:number, fa:boolean, moves:Move[]}
+export type Case = {level:number, seed:number, fa:boolean, moves:Move[],
+  // Disclosure budget per speaker/listener pair. Optional: saves written before this
+  // field existed replay with an empty ledger, which is the stricter reading.
+  hints?:Record<string,number>}
 export type Career = {won:number, contacts:Record<string,number>, active?:Case}
 export function career():Career {
   const c=readStored(key) as Career|null
   if (!c || !Number.isInteger(c.won) || c.won<0 || c.won>9 || !c.contacts) return {won:0,contacts:{}}
+  if (c.active && c.active.hints && Object.values(c.active.hints).some(n=>!Number.isInteger(n)||n<0)) delete c.active.hints
   return c
 }
 export const save=(c:Career)=>writeStored(key,c)
 
-const places=[
-  ['the station','ایستگاه'],['the theatre','سالن تئاتر'],['the pier','اسکله'],['the bakery','نانوایی'],
-  ['the courthouse','دادگاه'],['the hotel','هتل'],['the park','پارک'],['the pharmacy','داروخانه'],
-  ['the gallery','گالری'],['the café','کافه'],['the library','کتابخانه'],['the bridge','پل'],
-  ['the market','بازار'],['the museum','موزه'],['the bank','بانک'],['the cinema','سینما'],
-  ['the clock tower','برج ساعت'],['the square','میدان'],['the harbour','بندر'],['the school','مدرسه'],
-]
-const objects=[
-  ['a torn ticket','بلیت پاره'],['a silver ring','انگشتر نقره'],['a red scarf','شال قرمز'],['a brass key','کلید برنجی'],
-  ['a wet coat','پالتوی خیس'],['a dusty camera','دوربین خاک‌گرفته'],['a blue pen','خودکار آبی'],['a family photo','عکس خانوادگی'],
-  ['a torn map','نقشهٔ پاره'],['a chess piece','مهرهٔ شطرنج'],['a paper crane','درنای کاغذی'],['a folded note','یادداشت تاشده'],
-  ['a broken watch','ساعت شکسته'],['a black glove','دستکش سیاه'],['a wax seal','مهر مومی'],['a gold coin','سکهٔ طلا'],
-  ['a burnt match','کبریت سوخته'],['a blank postcard','کارت‌پستال سفید'],['a glass bead','مهرهٔ شیشه‌ای'],['a violet','گل بنفشه'],
-]
-function reply(q:string, place:string, item:string, fa:boolean, slot:number) {
-  if (/where|کجا/i.test(q)) return fa?'پشت '+place+'، کنار در پشتی.':'Behind '+place+', by the back door.'
-  if (/when|time|کی بود|ساعت|چه وقت/i.test(q)) return fa?'بعد از بسته شدن '+place+'.':'Just after '+place+' closed.'
-  if (/who|چه کسی|کی رو|کیو/i.test(q)) return fa?'نگهبان '+place+' رو دیدم.':'The guard from '+place+'.'
-  if (/what|چی|چه چیزی/i.test(q)) return fa?'یه '+item+'، روی زمین.':'I saw '+item+' on the floor.'
-  return (fa?['دقیق یادم نیست. آخرین چیزی که یادمه '+place+' بود.','مطمئن نیستم. فقط یه '+item+' یادمه.','ترجیح می‌دم حدس نزنم.']:
-    ['I can only place myself near '+place+'.','All I remember is '+item+'.','I’d rather not guess.'])[slot]!
+// Habits, regrets, hypotheticals and trust questions are answered from a stable
+// fictional temperament, not from the case. Evidence is generated separately (the
+// assigned question) and is immutable once submitted; this function only writes the
+// reply to a question that was put to this witness.
+const temperament = {
+  regret: (fa:boolean)=>fa?'بیشتر از جایی که رفتم، از حرفی که نزدم پشیمونم.':'More than where I went, I regret what I did not say.',
+  habit: (fa:boolean)=>fa?'معمولاً آخر شب پیاده برمی‌گردم؛ عادتمه.':'I usually walk back late. It is a habit.',
+  hypothetical: (fa:boolean)=>fa?'اگه جای اون بودم، همون لحظه می‌رفتم بیرون.':'If it had been me, I would have walked out right then.',
+  trust: (fa:boolean)=>fa?'به کسی که بدون مدرک قسم می‌خوره اعتماد نمی‌کنم.':'I trust the paper, not the person who swears on it.',
+  unsupported: (fa:boolean)=>fa?'این رو نمی‌دونم؛ چیزی که ندیدم رو حدس نمی‌زنم.':'I do not know that. I will not guess at what I did not see.',
+}
+
+function personal(q:string, fa:boolean, slot:number, pick:(list:string[])=>string):string|null {
+  const k = /regret|sorry|wish|change(d)? (my|your) mind|عوض کردی|نظرت|پشیمون|افسوس/i.test(q)?'regret'
+    : /habit|usually|always|عادت|معمولاً|همیشه/i.test(q)?'habit'
+      : /would you|if you|suppose|hypothetical|اگه|اگر|فرض/i.test(q)?'hypothetical'
+        : /trust|believe|اعتماد|باور/i.test(q)?'trust'
+          : null
+  if(!k) return null
+  void pick; void slot
+  return temperament[k](fa)
+}
+
+export function reply(q:string, place:string, item:string, fa:boolean, slot:number, pick:(list:string[])=>string=(l)=>l[0]!) {
+  const own = personal(q, fa, slot, pick)
+  if (own) return own
+  // Only a question this witness can actually answer about the night gets an
+  // evidence line. A bare "what" used to be enough, which is how an unrelated object
+  // ended up as the answer to a question about changing one's mind.
+  if (/where (were|did|have) you|where did you go|کجا (بودی|رفتی|دیدی)/i.test(q)) return fa?'پشت '+place+'، کنار در پشتی.':'Behind '+place+', by the back door.'
+  if (/what time|when did|چه ساعتی|چه وقت|کِی |کی بود/i.test(q)) return fa?'بعد از بسته شدن '+place+'.':'Just after '+place+' closed.'
+  if (/who did you see|who was (there|last)|چه کسی|کی رو|کیو/i.test(q)) return fa?'نگهبان '+place+' رو دیدم.':'The guard from '+place+'.'
+  if (/what did you see|what did you (find|have)|چه دیدی|چی دیدی|چه چیزی دیدی/i.test(q)) return fa?'یه '+item+'، روی زمین.':'I saw '+item+' on the floor.'
+  // Anything the witness cannot honestly answer gets a short, explicit "I don't know"
+  // rather than a stock place or object line, which is how an unrelated object used to
+  // appear as an answer to a question about changing one's mind.
+  return [fa?'دقیق یادم نیست.':'I cannot place it precisely.',
+    fa?'این رو نمی‌دونم؛ چیزی که ندیدم رو حدس نمی‌زنم.':'I do not know that; I will not guess at what I did not see.'][slot===0?0:1]!
 }
 
 type Statement = {peer:string, kind:number, text:string}
@@ -73,6 +95,11 @@ export function deal(engine:LocalEngineModule, file:Case, names:string[], contac
   const ids=Array.from({length:count},(_,i)=>'s'+i)
   let state=seed
   function rand(){ state=(Math.imul(1664525,state)+1013904223)>>>0; return state/4294967296 }
+  // Wording draws from its own stream: reading a line, re-asking a hint or reloading
+  // must not advance the stream that decides guesses and trades.
+  let voice=(seed^0x9e3779b9)>>>0
+  function wrand(){ voice=(Math.imul(1103515245,voice)+12345)>>>0; return voice/4294967296 }
+  const pick=(list:string[])=>list[Math.floor(wrand()*list.length)]??list[0]!
   function shuffle<T>(list:T[]) {
     for(let i=list.length-1;i>0;i--){
       const j=Math.floor(rand()*(i+1))
@@ -82,6 +109,7 @@ export function deal(engine:LocalEngineModule, file:Case, names:string[], contac
   }
   const roster=shuffle([...Array.from({length:16},(_,i)=>16+i),1,2,3,4].slice(0,count))
   const sites=shuffle([...places]), items=shuffle([...objects])
+  const at=(list:readonly (readonly [string,string])[],i:number)=>list[i%list.length]!
   const read=(id:string)=>{
     const v=parseHostView(JSON.parse(table.view(id)))
     if(!v) throw Error('view')
@@ -108,7 +136,7 @@ export function deal(engine:LocalEngineModule, file:Case, names:string[], contac
   function questions(lines:string[]) {
     accept(table.questions(me,lines))
     for(const id of peers) {
-      const i=ids.indexOf(id), place=sites[i]![+fa]
+      const i=ids.indexOf(id), place=at(sites,i)[+fa]
       accept(table.questions(id,fa?['نزدیک '+place+' چی دیدی؟','آخرین بار کی رو دیدی؟','ساعت چند رسیدی؟']:
         ['What did you see near '+place+'?','Who did you see last?','When did you arrive?']))
     }
@@ -118,7 +146,7 @@ export function deal(engine:LocalEngineModule, file:Case, names:string[], contac
       const qs=read(id).assignedQuestionsToAnswer
       const i=ids.indexOf(id)
       accept(table.answers(id,qs.map(q=>q.id),id===me?lines:qs.map((q,n)=>
-        reply(q.text,sites[i]![+fa]!,items[i]![+fa]!,fa,n))))
+        reply(q.text,at(sites,i+n)[+fa]!,at(items,i+n)[+fa]!,fa,n,pick))))
     }
     for(const peer of ids) {
       const v=read(peer)
@@ -133,9 +161,13 @@ export function deal(engine:LocalEngineModule, file:Case, names:string[], contac
       if(ended()||view().roundState?.currentRound!==round) break
       const v=read(id)
       if(v.isJoker||v.isEliminated||rand()>0.34+level*0.065) continue
+      // Only material this seat may legitimately use: public statements plus anything
+      // an exchange put in its hands. Reading another seat's view here was the leak —
+      // a bot could sample facts(read(other)) that nobody had told it.
       const heard=claims.filter(c=>c.peer!==id)
-      for(const other of ids.filter(x=>x!==id)) {
-        if(rand()<0.12+level*0.055) facts(read(other)).forEach((text,kind)=>heard.push({peer:other,kind,text}))
+      for(const [peerId,sheet] of shared) {
+        if(peerId===id) continue
+        sheet.answers.forEach((text,kind)=>heard.push({peer:peerId,kind,text}))
       }
       // A shared sheet can link a volunteered reply to its corresponding
       // question. Derive that link only for a unique match in heard testimony.
@@ -191,8 +223,48 @@ export function deal(engine:LocalEngineModule, file:Case, names:string[], contac
     if(!ended()) bots()
   }
   for(const move of file.moves) act(move)
+
+  // --- Interviews -----------------------------------------------------------
+  // Everything below is built from the speaking seat's own view plus the disclosure
+  // ledger. `ref` values are session-local counters, so nothing here can learn who
+  // wrote a line by parsing an id.
+  const hints:Record<string,number>={...(file.hints??{})}
+  const refOf=(i:string)=>`ref-${ids.indexOf(i)+1}`
+  const pairsOf=(id:string)=>read(id).myAnswers.map(a=>({question:a.questionText,answer:a.answerText}))
+  const sheetOf=(id:string)=>{const p=read(id).receivedPackages[0];return p?p.questions.map((q,i)=>({question:q,answer:p.answers[i]??''})):[]}
+  const mine=()=>clauses([{question:'',answer:facts(view())[2]??''}],'shared',refOf(me))
+  function contextFor(id:string):Context{
+    return buildContext({speaker:refOf(id),listener:refOf(me),testimony:pairsOf(id),original:sheetOf(id),
+      shared:copies.includes(id)?sheetOf(id).slice(0,1):[],
+      listenerHeard:claims.filter(c=>c.peer!==id).flatMap(c=>clauses([{question:'',answer:c.text}],'public',refOf(c.peer))),
+      hints,consentGiven:copies.includes(id),limit:1})
+  }
+  const leads=(id:string,faOut:boolean):Lead[]=>peers.includes(id)?leadsFor(contextFor(id),faOut):[]
+  // One volunteered detail per speaker/listener per case, through this function only:
+  // repeated prompts, reopenings and reloads all share the persisted ledger.
+  function hint(id:string,faOut:boolean){
+    if(!peers.includes(id)) return {text:'',withheld:true}
+    const ctx=contextFor(id), used=hints[`${refOf(id)}>${refOf(me)}`]??0
+    const candidate=ctx.allowed.find(c=>hintable(c)&&!ctx.listenerHeard.some(h=>h.quote===c.quote))
+    const p=personaOf(person(id))
+    if(!candidate||used>=1) return {text:say(p,'hold',faOut),withheld:true}
+    hints[`${refOf(id)}>${refOf(me)}`]=used+1; file.hints=hints
+    return {text:say(p,'stood-out',faOut,candidate),quote:candidate.quote,withheld:false}
+  }
+  function compare(id:string,kind:Clause['kind'],faOut:boolean){
+    const ctx=contextFor(id), lead=leadsFor(ctx,faOut).find(l=>l.clause.kind===kind)
+    const ok=!!lead&&mine().some(c=>c.kind===kind)
+    return {text:ok?say(personaOf(person(id)),'compare',faOut,lead.clause):'',enabled:ok}
+  }
+  function speak(id:string,action:'stood-out'|'why'|'exchange',leadId:string|undefined,faOut:boolean){
+    if(!peers.includes(id)) return {text:''}
+    const ctx=contextFor(id), lead=leadsFor(ctx,faOut).find(l=>l.id===leadId), p=personaOf(person(id))
+    return lead&&action!=='exchange' ? {text:say(p,action,faOut,lead.clause),clause:lead.clause} : {text:say(p,action==='exchange'?'exchange':'hold',faOut)}
+  }
   return {view,me,person,ended,claims,copies,declined,turns:()=>turns,
     interview:(id:string)=>peers.includes(id)?facts(read(id)):[],
+    leads, hint, compare, speak,
+    hints:()=>({...hints}),
     copy:(id:string)=>copies.includes(id)?read(id).receivedPackages[0]:undefined,
     play(move:Move){act(move);file.moves.push(move)}}
 }

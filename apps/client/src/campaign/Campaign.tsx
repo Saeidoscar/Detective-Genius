@@ -19,6 +19,9 @@ export default function Campaign({exit}:{exit:()=>void}){
   const [peer,select]=useState('')
   const [index,choose]=useState(0)
   const [tab,open]=useState(0)
+  const [lead,pickLead]=useState<string|undefined>(undefined)
+  const [talk,addTalk]=useState<{mine:boolean,text:string}[]>([])
+  const [spent,markSpent]=useState<string[]>([])
   const [lines,write]=useState(['','',''])
   const names=PORTRAITS.map(id=>String(t('avatar_name_'+id)))
   function commit(b:Career){written(save(b));setBook({...b})}
@@ -29,6 +32,7 @@ export default function Campaign({exit}:{exit:()=>void}){
       setGame(session)
       select(session.view().players.find(p=>p.id!==session.me)!.id)
       open(0);choose(0);say('');warn('');write(['','',''])
+      pickLead(undefined);addTalk([]);markSpent([])
       commit({...book,active:file})
     }catch{warn(l('Could not open this file. Start a new case.','پرونده باز نشد. یک بازی تازه شروع کن.'))}
     finally{setBusy(false)}
@@ -66,6 +70,28 @@ export default function Campaign({exit}:{exit:()=>void}){
       warn(e instanceof Error && e.message==='repeat'?l('Already ruled out.','این حدس رو قبلاً رد کردی.'):
         l('Check your entry and try again.','ورودی رو بررسی کن و دوباره امتحان کن.'))
     }
+  }
+  const leads=game&&peer?game.leads(peer,fa):[]
+  const chosen=leads.find(l=>l.id===lead)
+  function converse(action:'stood-out'|'why'|'exchange'){
+    if(!game||!peer) return
+    const said=game.speak(peer,action,lead,fa)
+    addTalk(t=>[...t,{mine:false,text:said.text}])
+    if(action!=='exchange'&&lead) markSpent(s=>s.includes(lead)?s:[...s,lead])
+  }
+  function volunteer(){
+    if(!game||!peer) return
+    const hinted=game.hint(peer,fa)
+    addTalk(t=>[...t,{mine:false,text:hinted.text}])
+    const shown=leads.find(x=>x.clause.quote===hinted.quote)?.id
+    markSpent(s=>[...(s.includes('hint')?s:[...s,'hint']),...(shown&&!s.includes(shown)?[shown]:[])])
+  }
+  const canCompare=!!(game&&peer&&chosen&&game.compare(peer,chosen.clause.kind,fa).enabled)
+  const traded=!!game&&(game.copies.includes(peer)||game.declined.includes(peer))
+  function compare(){
+    if(!game||!peer||!chosen) return
+    const out=game.compare(peer,chosen.clause.kind,fa)
+    if(out.enabled) addTalk(t=>[...t,{mine:false,text:out.text}])
   }
   const asking=v?.phase==='QUESTION_CREATION'
   const titles=[l('The last train','آخرین قطار'),l('The silent witness','شاهد خاموش'),l('A missing page','صفحهٔ گمشده'),
@@ -125,13 +151,26 @@ export default function Campaign({exit}:{exit:()=>void}){
           {game.copies.map(id=>packet(l('Copy · ','رونوشت · ')+name(id),game.copy(id)!))}
           {v.publiclyRevealedPackages.map(p=>packet(p.eliminatedPlayerNickname,p))}
         </>:<>
-          <label>{l('Detective','کارآگاه')}<select value={peer} onChange={e=>{select(e.target.value);warn('');say('')}}>
+          <label>{l('Detective','کارآگاه')}<select value={peer} onChange={e=>{select(e.target.value);warn('');say('');pickLead(undefined);addTalk([]);markSpent([])}}>
             {suspects.map(p=><option key={p.id} value={p.id}>{p.nickname} · {p.solvedChallengesCount}/4 {p.isEliminated?l('out','حذف‌شده'):''}</option>)}</select></label>
           {tab===1?<>
             <article className="folio"><Portrait index={game.person(peer)}/><h3>{name(peer)} · {l('Past trades','تبادل‌های قبلی')} {book.contacts[suspect!.avatarId]??0}</h3>
               {game.interview(peer).map((s,i)=><div key={i}><small>{facts[i]}</small><p dir="auto">{s}</p></div>)}</article>
+            <section aria-label={l('Follow-up','پیگیری')}>
+              {leads.map((entry,i)=><button key={entry.id} aria-pressed={lead===entry.id} disabled={spent.includes(entry.id)}
+                onClick={()=>pickLead(entry.id)}>{i+1}. {entry.question}</button>)}
+              <div className="talk">
+                <button disabled={!chosen||spent.includes(lead??'')} onClick={()=>converse('stood-out')}>{l('What stood out?','چی برات عجیب بود؟')}</button>
+                <button disabled={!chosen||spent.includes(lead??'')} onClick={()=>converse('why')}>{l('Why?','از کجا می‌گی؟')}</button>
+                <button disabled={!canCompare} onClick={compare}>{l('Compare','مقایسه کن')}</button>
+              </div>
+              <button disabled={spent.includes('hint')||traded} onClick={volunteer}>{l('What would you share?','چی می‌تونی بگی؟')}</button>
+              {talk.length>0&&<ol className="talk" role="log" aria-live="polite">
+                {talk.map((line,i)=><li key={i}><b>{line.mine?l('You','تو'):name(peer)}</b> <bdi dir="auto">{line.text}</bdi></li>)}
+              </ol>}
+            </section>
             <p>{l('Offer a copy of your original for theirs. Both keep the originals. Copies cannot be passed on.','اگه هر دو موافق باشید، از اصل پرونده‌ها به هم رونوشت می‌دید. رونوشت قابل انتقال نیست.')}</p>
-            <button disabled={suspect?.isEliminated||game.copies.includes(peer)||game.declined.includes(peer)} onClick={()=>play({kind:'swap',index,peer})}>{l('Offer exchange','پیشنهاد تبادل')}</button>
+            <button disabled={suspect?.isEliminated||traded} onClick={()=>play({kind:'swap',index,peer})}>{l('Offer exchange','پیشنهاد تبادل')}</button>
             <button onClick={()=>open(2)}>{l('Review deductions','بررسی حدس‌ها')}</button>
           </>:<>
             {mysteries.map((m,i)=><button key={m} aria-pressed={index===i} disabled={v.solvedChallenges.includes(m)} onClick={()=>choose(i)}>
