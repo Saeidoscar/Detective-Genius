@@ -20,7 +20,7 @@ export default defineConfig({
           .map(f=>readFileSync(join(src,f),'utf8')).join('\n')
         const dict = JSON.parse(raw)
         for (const key of Object.keys(dict)) {
-          if (/^(ui|ph|ans|btn)_/.test(key) && !app.includes(key)) delete dict[key]
+          if (/^(ui|ph|ans|btn|host|join_room|home|modal|lobby)_/.test(key) && !app.includes(key)) delete dict[key]
         }
         return JSON.stringify(dict)
       },

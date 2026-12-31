@@ -56,13 +56,11 @@ function useSeatTargets(): readonly { seats: number; target: number }[] {
  */
 export function OnboardingScreen() {
   const { t } = useTranslation()
-  const language = useLanguage()
   const goToSetup = (): void => {
     markOnboardingSeen()
     // Not home yet: the next step asks who is holding the phone.
     useSession.setState({ screen: 'setup' })
   }
-  const targetRows = useSeatTargets()
 
   return (
     <main className="dg-screen">
@@ -83,35 +81,46 @@ export function OnboardingScreen() {
       >
         {t('v2_onboarding_cta')}
       </button>
-      <ol className="dg-list">
-        {RULES.map((index) => (
-          <li className="dg-panel" key={index}>
-            <h3 className="dg-heading">{t(`onboarding_rule_${index}_title`)}</h3>
-            <p className="dg-muted">{t(`onboarding_rule_${index}_desc`)}</p>
-
-            {index === 6 && targetRows.length > 0 ? (
-              <div className="dg-stake" data-testid="onboarding-joker-targets">
-                <p className="dg-eyebrow">{t('onboarding_joker_targets_heading')}</p>
-                {/* A description list, not a nested list: the seven cards are the
-                    only list items on this screen, and the numbers are pairs. */}
-                <dl className="dg-targets">
-                  {targetRows.map((entry) => (
-                    <div key={entry.seats} className="dg-targets__cell">
-                      <dt className="dg-muted">{formatNumber(entry.seats, language)}</dt>
-                      <dd>
-                        <strong>{formatNumber(entry.target, language)}</strong>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                <p className="dg-muted">{t('onboarding_joker_targets_note')}</p>
-              </div>
-            ) : null}
-          </li>
-        ))}
-      </ol>
-
-
+      <CaseRules />
     </main>
+  )
+}
+
+export function CaseRules() {
+  const { t } = useTranslation()
+  const language = useLanguage()
+  const targetRows = useSeatTargets()
+  return (
+    <ol className="dg-list">
+      {RULES.map((index) => (
+        <li className="dg-panel" key={index}>
+          <h3 className="dg-heading">{t(`onboarding_rule_${index}_title`)}</h3>
+          {index === 5 && <div className="mysteries">
+            {[1,2,3,4].map(n => <p key={n}>{t(`v2_mystery_q${n}`)}</p>)}
+            <p>{t('guide_rounds')}</p>
+          </div>}
+          <p className="dg-muted">{t(`onboarding_rule_${index}_desc`)}</p>
+
+          {index === 6 && targetRows.length > 0 ? (
+            <div className="dg-stake" data-testid="onboarding-joker-targets">
+              <p className="dg-eyebrow">{t('onboarding_joker_targets_heading')}</p>
+              {/* A description list, not a nested list: the seven cards are the
+                  only list items on this screen, and the numbers are pairs. */}
+              <dl className="dg-targets">
+                {targetRows.map((entry) => (
+                  <div key={entry.seats} className="dg-targets__cell">
+                    <dt className="dg-muted">{formatNumber(entry.seats, language)}</dt>
+                    <dd>
+                      <strong>{formatNumber(entry.target, language)}</strong>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="dg-muted">{t('onboarding_joker_targets_note')}</p>
+            </div>
+          ) : null}
+        </li>
+      ))}
+    </ol>
   )
 }

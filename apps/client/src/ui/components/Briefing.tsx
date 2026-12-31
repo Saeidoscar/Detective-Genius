@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { portraitIndex } from '../../state/profile'
+import { isShahnameh, portraitIndex } from '../../state/profile'
 import { atlasPosition, Atmosphere, useCopy } from './Society'
 import '../../styles/briefing.css'
 
@@ -63,7 +63,7 @@ export function Briefing({seats,capacity=seats.length,club=false,onPick,onMove,s
                 if(!p) {onMove?.(number);setUnfold(false);return}
                 setFocus(i);onPick?.(i)
               }}>
-              {p ? <i className="salon-actor" style={{backgroundPosition:atlasPosition(k)}}/> :
+              {p ? <i className="salon-actor" data-epic={isShahnameh(k)} style={{backgroundPosition:atlasPosition(k)}}/> :
                 <i className="vacancy">{onMove?'+':'◇'}</i>}
               <span><small>{number}</small><bdi>{p ? name:l('Free','آزاد')}</bdi>{p?.ready && ' ✓'}</span>
               {p?.waiting && <sup>✉</sup>}

@@ -38,7 +38,7 @@ export const NICKNAME_MAX_LENGTH = 24
 export const MOTTO_MAX_LENGTH = 60
 export const SIGNATURE_MAX_LENGTH = 32
 
-export type AvatarCategory = 'detectives' | 'animals' | 'mythical' | 'disguises' | 'objects'
+export type AvatarCategory = 'detectives' | 'shahnameh' | 'animals' | 'mythical' | 'disguises' | 'objects'
 
 export interface Avatar {
   readonly id: string
@@ -46,10 +46,14 @@ export interface Avatar {
   readonly category: AvatarCategory
 }
 
-export const PORTRAITS = ['detective', 'laleh', 'sterling', 'agatha', 'ryu', 'celeste', 'arjun', 'vera', 'santiago', 'noir', 'magnus', 'elias', 'zahra', 'flynn', 'chen', 'rose']
+const SOCIETY = ['detective', 'laleh', 'sterling', 'agatha', 'ryu', 'celeste', 'arjun', 'vera', 'santiago', 'noir', 'magnus', 'elias', 'zahra', 'flynn', 'chen', 'rose']
+const SHAHNAMEH = ['rostam', 'rudabeh', 'zal', 'tahmineh', 'sohrab', 'gordafarid', 'kaveh', 'farangis', 'siyavash', 'manizheh', 'bijan', 'piran', 'katayoun', 'esfandiar', 'sindokht', 'zahhak']
+export const PORTRAITS = [...SOCIETY, ...SHAHNAMEH]
+export const isShahnameh = (index: number) => index >= SOCIETY.length && index < PORTRAITS.length
+
 export function portraitIndex(id: string | undefined, fallback = 0): number {
   const index = PORTRAITS.indexOf(id ?? '')
-  return index < 0 ? fallback % PORTRAITS.length : index
+  return index < 0 ? fallback % SOCIETY.length : index
 }
 
 /**
@@ -59,7 +63,8 @@ export function portraitIndex(id: string | undefined, fallback = 0): number {
  * cosmetic metadata — the wire never sees them.
  */
 export const AVATARS: readonly Avatar[] = [
-  ...PORTRAITS.map(id => ({ id, emoji: '🕵️', category: 'detectives' as const })),
+  ...SOCIETY.map(id => ({ id, emoji: '🕵️', category: 'detectives' as const })),
+  ...SHAHNAMEH.map(id => ({ id, emoji: '🕵️', category: 'shahnameh' as const })),
   { id: 'owl', emoji: '🦉', category: 'animals' },
   { id: 'fox', emoji: '🦊', category: 'animals' },
   { id: 'cat', emoji: '🐱', category: 'animals' },

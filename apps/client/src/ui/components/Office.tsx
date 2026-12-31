@@ -1,6 +1,7 @@
 import { Briefing } from './Briefing'
 import { useOnline } from '../../state/online'
 import { portraitIndex } from '../../state/profile'
+import { readStored, writeStored } from '../../state/storage'
 import { usesReducedMotion } from '../../state/settings'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -23,6 +24,7 @@ const marks: Mark[] = ['red','green','yellow','blue']
 const symbols = {red:'!',green:'×',yellow:'?',blue:'◆'}
 interface Journal { notes: string; links: Links; colors?: Record<string, Mark> }
 const blank = (): Journal => ({notes:'',links:{}})
+const officeKey = 'dg:v2:office'
 const prefix = 'dg:society:'
 function read(key:string): Journal {
   try {
@@ -42,6 +44,8 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
     if(contact && panel==='club') contactActions.current?.scrollIntoView?.({block:'nearest',behavior:usesReducedMotion()?'auto':'smooth'})
   },[contact,panel])
   const seats=useOnline(s=>s.seats)
+  const [simorgh, setSimorgh] = useState(() => readStored(officeKey) === 'simorgh')
+  const [temporary, setTemporary] = useState(false)
   const [wide,setWide] = useState(false)
   const [file,selectFile] = useState(0)
   const [side,setSide] = useState(1)
@@ -145,7 +149,7 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
     </article>}
   </>
   return <section className="office" id="office" aria-label={l('Private office','دفتر شخصی')}>
-    <div className={'room-art'+(wide?' expanded':'')}>
+    <div data-simorgh={simorgh} className={'room-art'+(wide?' expanded':'')}>
       <div className="desk-layer" aria-hidden="true"/><Atmosphere/>
       {channels.map(id=><button type="button" className={'point p-'+id} key={id} onClick={()=>open(id)} aria-label={labels[id]}>
         <i/>{hints && <span>{labels[id]}{id==='letters' && letters>seen ? ' •':''}</span>}
@@ -158,6 +162,14 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
       <button onClick={()=>setWide(!wide)} aria-pressed={wide} aria-label={l('Wide view','نمای باز')}><ArtIcon name="zoom"/></button>
     </div>
     <div className="office-foot">
+      {exit && <div className="office-picker" role="group" aria-label={l('Office style','سبک دفتر')}>
+        {[l('Society','انجمن'),l('Simorgh','سیمرغ')].map((name,i) =>
+          <button key={name} aria-pressed={simorgh === (i===1)} onClick={()=>{
+            setSimorgh(i===1)
+            setTemporary(!writeStored(officeKey,i===1?'simorgh':'society'))
+          }}>{name}</button>)}
+        {temporary && <span role="alert">{l('Preview only. Could not save.','فقط پیش‌نمایش. ذخیره نشد.')}</span>}
+      </div>}
       {host && <button className="case-status" onClick={()=>open('desk')}>{host.isJoker ? t('joker_letter_title') : host.isEliminated ? t('local_pass_cant_act') : t('v2_solved')+' '+host.solvedChallenges.length+'/4'} · {l('View report','مشاهدهٔ گزارش')}</button>}
       <div className="shortcuts">{channels.map(id=><button key={id} onClick={()=>open(id)} title={labels[id]} aria-label={labels[id]}><ArtIcon name={id}/>{id==='letters' && letters>seen && <sup>●</sup>}</button>)}</div>
     {host?.exchange && !host.isEliminated && <Suspense fallback={null}>

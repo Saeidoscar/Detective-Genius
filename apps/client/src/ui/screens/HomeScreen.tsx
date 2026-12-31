@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { leaveLocalGame } from '../../state/localGame'
 import { readSettings } from '../../state/settings'
@@ -8,8 +8,12 @@ import { BottomNav } from '../components/BottomNav'
 import { ArtIcon, useCopy } from '../components/Society'
 import { Office as Tour } from '../components/Office'
 
+const CaseRules = lazy(() => import('./OnboardingScreen').then(m => ({ default: m.CaseRules })))
+
 export function HomeScreen() {
   const l = useCopy()
+  const guide = useRef<HTMLDialogElement>(null)
+  const [reading, setReading] = useState(false)
   const [tour, showTour] = useState(false)
   const { t } = useTranslation()
   const startLocal = useSession((s) => s.startLocal)
@@ -25,9 +29,29 @@ export function HomeScreen() {
     leaveLocalGame()
   }, [])
 
+  useEffect(() => {
+    const panel = guide.current
+    if (!panel || panel.open) return
+    if (panel.showModal) panel.showModal()
+    else panel.open = true
+  }, [reading])
+
   if (tour) return <Tour exit={() => showTour(false)} />
   return (
     <main className="dg-screen foyer">
+      <button className="how" aria-haspopup="dialog" onClick={()=>setReading(true)}>
+        <ArtIcon name="notes"/>{t('home_how_to_play')}
+      </button>
+      {reading && <dialog ref={guide} className="office-panel guide" aria-labelledby="guide-title" onClose={()=>setReading(false)}>
+        <header><h2 id="guide-title">{t('home_how_to_play')}</h2>
+          <button aria-label={t('btn_close')} onClick={()=>{
+            guide.current?.close?.()
+            setReading(false)
+          }}><ArtIcon name="back"/></button>
+        </header>
+        {hints && <p>{t('home_mode_online_body')}</p>}
+        <Suspense fallback={<p>{t('common_loading')}</p>}><CaseRules/></Suspense>
+      </dialog>}
       <header className="society-title">
         <p>{l('Elite Detective Society','انجمن کارآگاهان برگزیده')}</p>
         <h1>{t('app_brand')}</h1>
@@ -43,10 +67,6 @@ export function HomeScreen() {
         </li>
         </ul>
         <button className="tour" onClick={()=>showTour(true)}><ArtIcon name="eye"/>{l('Explore office','بازدید از دفتر')}</button>
-        {hints && <details className="how"><summary>{t('home_how_to_play')}</summary>
-          <p>{t('home_mode_online_body')}</p>
-
-        </details>}
         <div className="upcoming"><h2>{t('mode_campaign_title')}</h2> · <span>{t('v2_mode_campaign_status')}</span></div>
       </section>
       <BottomNav />

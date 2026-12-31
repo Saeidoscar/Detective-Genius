@@ -114,14 +114,22 @@ describe('screens', () => {
     expect(useSession.getState().screen).toBe('home')
   })
 
-  it('drops the hub hint when the player turned hints off', async () => {
+  it('keeps the rulebook available when hints are off', async () => {
     const first = await renderApp()
     expect(screen.getByText(/how to play/i)).toBeInTheDocument()
     first.unmount()
 
     localStorage.setItem('dg:v2:settings', JSON.stringify({ showTutorialHints: false }))
     await renderApp()
-    expect(screen.queryByText(/how to play/i)).not.toBeInTheDocument()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button',{name:/how to play/i}))
+    const guide = within(screen.getByRole('dialog'))
+    expect(await guide.findByText(/three in total/)).toBeVisible()
+    expect(guide.getByText(/Both must agree/)).toBeVisible()
+    expect(guide.queryByText(/browse public rooms/)).toBeNull()
+    await user.click(guide.getByRole('button',{name:'Close'}))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(useSession.getState().screen).toBe('home')
   })
 
   it('says when the link to the host is degraded', () => {
