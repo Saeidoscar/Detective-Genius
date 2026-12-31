@@ -104,7 +104,7 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
   }
   function open(next:Panel, peer='') {
     selectContact(peer)
-    cue()
+    cue(next === 'files' || next === 'letters' ? 'paper' : 'tap')
     if(next==='desk' && host) {
       dialog.current?.close?.()
       document.getElementById('terminal')?.scrollIntoView({behavior:usesReducedMotion()?'auto':'smooth'})

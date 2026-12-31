@@ -145,9 +145,10 @@ export function SettingsScreen() {
         titleKey="v2_settings_feedback"
         introKey="v2_settings_feedback_note"
         onReset={() => {
-          const next: Settings = { ...settings, sfx: true, haptics: true }
+          const next: Settings = { ...settings, sfx: true, music: false, haptics: true }
           setSettings(next)
           saveSettings(next)
+          applySettings(next)
           setReceipt(t('settings_saved_receipt'))
         }}
       >
@@ -159,6 +160,18 @@ export function SettingsScreen() {
             className="dg-switch__input"
             checked={settings.sfx}
             onChange={(event) => update({ sfx: event.target.checked })}
+          />
+          <span className="dg-switch__track" aria-hidden="true" />
+        </label>
+
+        <label className="dg-switch" htmlFor="setting-music">
+          <span>{t('settings_music')}</span>
+          <input
+            id="setting-music"
+            type="checkbox"
+            className="dg-switch__input"
+            checked={settings.music}
+            onChange={(event) => update({ music: event.target.checked })}
           />
           <span className="dg-switch__track" aria-hidden="true" />
         </label>

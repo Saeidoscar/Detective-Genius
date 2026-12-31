@@ -78,6 +78,16 @@ const OnlineScreen = lazy(loadOnline)
 
 export function App() {
   const screen = useSession((s) => s.screen)
+  const inMenu = ['home', 'profile', 'settings', 'studio'].includes(screen)
+  useEffect(() => {
+    if (!inMenu) return
+    let left = false
+    let stop: (() => void) | undefined
+    void import('./ui/soundtrack').then(({ menuMusic }) => {
+      if (!left) stop = menuMusic()
+    }).catch(() => {})
+    return () => { left = true; stop?.() }
+  }, [inMenu])
   useEffect(() => {
     if (screen === 'home' && /^#room=[A-Z0-9]{6}$/.test(location.hash)) useSession.getState().goOnline()
   }, [screen])
@@ -134,6 +144,16 @@ export function App() {
 function ChunkFallback() {
   const { t } = useTranslation()
   const screen = useSession((s) => s.screen)
+  const inMenu = ['home', 'profile', 'settings', 'studio'].includes(screen)
+  useEffect(() => {
+    if (!inMenu) return
+    let left = false
+    let stop: (() => void) | undefined
+    void import('./ui/soundtrack').then(({ menuMusic }) => {
+      if (!left) stop = menuMusic()
+    }).catch(() => {})
+    return () => { left = true; stop?.() }
+  }, [inMenu])
   const hub =
     screen === 'setup' ||
     screen === 'local' ||

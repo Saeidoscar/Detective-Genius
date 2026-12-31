@@ -65,6 +65,7 @@ describe('settings', () => {
       textScale: 'default',
       density: 'comfortable',
       sfx: true,
+      music: false,
       haptics: true,
       reduceMotion: false,
       highContrast: false,

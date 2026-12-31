@@ -38,6 +38,7 @@ export interface Settings {
   readonly textScale: TextScale
   readonly density: Density
   readonly sfx: boolean
+  readonly music: boolean
   readonly haptics: boolean
   /** Honoured even when the OS does not ask for it. */
   readonly reduceMotion: boolean
@@ -56,6 +57,7 @@ export const DEFAULT_SETTINGS: Settings = {
   textScale: 'default',
   density: 'comfortable',
   sfx: true,
+  music: false,
   haptics: true,
   reduceMotion: false,
   highContrast: false,
@@ -78,6 +80,7 @@ export function parseSettingsRecord(record: Record<string, unknown> | null): Set
     // Default on, like V1's `checked` switches; only an explicit false turns
     // a cue off.
     sfx: asBoolean(record.sfx, true),
+    music: asBoolean(record.music, false),
     haptics: asBoolean(record.haptics, true),
     reduceMotion: asBoolean(record.reduceMotion, false),
     highContrast: asBoolean(record.highContrast, false),
@@ -118,6 +121,7 @@ let systemListenerAttached = false
  * because `dir` and `lang` also live on this element.
  */
 export function applySettings(settings: Settings): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("dg-music", {detail: settings.music}))
   if (typeof document === 'undefined') return
   const root = document.documentElement
   root.dataset.dgTheme = resolvesToDark(settings.theme) ? 'dark' : 'light'
