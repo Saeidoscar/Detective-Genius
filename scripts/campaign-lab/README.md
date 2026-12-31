@@ -97,3 +97,47 @@ for both languages (dev was 0.111). Nine unknowns per language means one item is
 points, and the reject class does not generalise from authored topics to unseen ones —
 a bag-of-words detector with 180 training lines is the bottleneck, not intent
 recognition.
+
+## v2 negotiation policy, wording and harness (stage B)
+
+| file | what it is |
+| --- | --- |
+| `negotiation-policy.mjs` | 50 synthetic seats with authored traits, five legal actions, a learned linear action preference, and the referee that owns consent |
+| `negotiation-dialogue.mjs` | 88 authored EN/FA templates, keyed by intent × offer state, with an action→intent alias map |
+| `negotiate-harness.mjs` | `--train` (fit + save weights), `--report`, `--transcript <seed>` |
+| `negotiation-policy.v1.json`, `negotiation-policy-report.json` | weights and the paired report |
+
+This is a **proxy experiment**: the engine does not adjudicate exchanges. What is
+measured is what the harness can actually decide — agreements reached, illegal actions,
+and whether a copy ever moved without two explicit acceptances.
+
+Consent, enforced in code rather than in prose: `accept` is filtered out of the action
+set unless an offer is pending *and* symmetric; the referee refuses exchange without
+two acceptances, refuses duplicates, expiry, forwarding, and any seat sending an
+original it was not assigned. Originals never move; only copies do.
+
+Held-out seeds 61000–61059, 60 paired episodes, 6 rounds:
+
+| arm | agreements | episodes with agreement | invalid | consent violations | repeat rate | mean return |
+| --- | --- | --- | --- | --- | --- | --- |
+| learned weights | 52 | 26/60 | 0 | 0 | 0.000 | 0.133 |
+| zero weights (control) | 4 | 2/60 | 0 | 0 | 0.000 | −0.267 |
+
+The classifier abstains on 24.6% of the authored template lines — the wording is
+deliberately more colloquial than the training set, and that is a real gap, not a
+rounding error.
+
+## v2 rival memory (stage C)
+
+`rival-memory.mjs` keeps a closed-schema relationship record (id, kind, source, round,
+weight) with neutral start 0.5, decay towards neutral, rumours weighted 0.45 against
+1.0 witnessed and 1.5 verified, and recovery after cooperation. `memory-eval.mjs`
+runs nine table sizes (4–20), one smoke case per size, then 30 paired evaluations per
+size from seeds 90000+.
+
+Proxy metrics only (no engine outcomes): 270 paired evaluations, memory vs control
+(no memory). Best-contact accuracy **0.981 vs 0.707**; full pairwise ordering
+**0.494 vs 0.487** — paired 137 wins / 121 losses / 12 ties, with regressions at six
+of nine sizes. Invalid actions 0, privacy violations 0, repetition rate 0 throughout.
+Read that as: memory reliably finds the *most* reliable contact and does not
+reliably order the rest, which is what a decayed, rumour-weighted scalar should do.
