@@ -18,7 +18,7 @@ import { IdentityCard } from './IdentityCard'
 
 const CATEGORIES: readonly AvatarCategory[] = [
   'detectives',
-
+  'shahnameh',
 ]
 
 /**
@@ -31,7 +31,7 @@ const CATEGORIES: readonly AvatarCategory[] = [
  * applied through the inventory, which is the only thing that decides what may
  * be worn.
  *
- * Legacy IDs remain readable, but only Society portraits can be chosen.
+ * Legacy IDs remain readable, but only illustrated portraits can be chosen.
  */
 export function AvatarStudio({
   profile,

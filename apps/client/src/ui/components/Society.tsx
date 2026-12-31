@@ -1,4 +1,4 @@
-import { portraitIndex } from '../../state/profile'
+import { isShahnameh, portraitIndex } from '../../state/profile'
 import { useLanguage } from '../../i18n/useLanguage'
 
 export function useCopy() {
@@ -32,7 +32,7 @@ export function atlasPosition(index:number) {
 }
 
 export function Portrait({ index }: { index: number }) {
-  return <span aria-hidden="true" className="portrait" style={{ backgroundPosition: atlasPosition(index) }} />
+  return <span aria-hidden="true" className="portrait" data-epic={isShahnameh(index)} style={{ backgroundPosition: atlasPosition(index) }} />
 }
 
 export function Atmosphere() {

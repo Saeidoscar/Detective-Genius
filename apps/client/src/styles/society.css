@@ -26,8 +26,13 @@ body{background:#050908}
 .ticket.dark{background:linear-gradient(120deg,#183c33,#08241e);color:#ffeac6;outline-color:#a88b53}
 .tour{background:none;color:#fce7bf;border:0;outline:none;min-height:40px;font-size:.96rem;box-shadow:none;text-shadow:1px 1px 5px #000}
 .ticket:active,.tour:active,.shortcuts button:active{transform:scale(.97)}
-.how{text-align:center;color:#fff4d7;font-size:.84rem}
-.dg-screen .how summary{padding:1px;color:inherit}
+.how{position:absolute;inset-block-start:env(safe-area-inset-top,0px);inset-inline-end:4%;display:flex;align-items:center;gap:6px;min-height:44px;background:transparent;border:0;color:#ffe1a3;font:inherit;font-size:.85rem;text-shadow:0 1px 5px black;cursor:pointer}
+.how:hover,.how:focus-visible{text-decoration:underline}
+.foyer .society-title{margin-top:calc(max(48px,6vh) + env(safe-area-inset-top))}
+.mysteries p{margin-block:4px}
+.mysteries p:last-child{margin-block:12px;color:var(--dg-gold-bright)}
+.portrait[data-epic=true]{background-image:url(/society/epic.webp)}
+.salon-actor[data-epic=true]{background-image:url(/society/epic-seats.webp)}
 .dg-screen .dg-nav{z-index:3;gap:0;bottom:0;border:0;border-top:1px solid #a48c60;border-radius:0;margin-top:auto;background:#091412f7;color:#e3ddca;padding:6px 0}
 .dg-screen.foyer .dg-nav{margin-top:5px}
 .dg-screen .dg-nav__item{color:#cec5b2;background:none;min-height:48px}
