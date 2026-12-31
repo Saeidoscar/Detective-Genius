@@ -45,6 +45,7 @@ export default function Exchange({host,desk,contact,onLetter,onOpen}:Props) {
     'هر دو تا پایان بازی یک نسخه از مدارک اصلی همدیگر را دارید. نمی‌توانید این نسخه را برای کسی بفرستید.')
   return <section className="exchange">
     <h3>{l('Compare dossiers','تبادل مدارک')}</h3>
+    {desk.remaining!==undefined && <p>{l('Exchanges left','تبادل باقی‌مانده')} · {desk.remaining}</p>}
     {!person && !offers.length && <p>{l('Pick a seat. Talk it over in a letter, then decide whether to share.',
       'یک نفر را انتخاب کن. اول با نامه حرف‌هایتان را بزنید، بعد تصمیم بگیر.')}</p>}
     {(offers.length>0 || (person && !shared)) && <p>{terms}</p>}
@@ -54,13 +55,13 @@ export default function Exchange({host,desk,contact,onLetter,onOpen}:Props) {
       {' · '}<bdi>{Math.max(1,Math.round((o.until-now)/1000)).toLocaleString(l('en','fa'))}</bdi> {l('sec','ثانیه')}
       <div className="dg-row">
         <button className="dg-btn" onClick={()=>onLetter?.(o.peer)}>{l('Write privately','نامهٔ خصوصی')}</button>
-        {o.incoming && <button className="ticket" disabled={busy} onClick={()=>act('accept',o.peer,o.id)}>
+        {o.incoming && <button className="ticket" disabled={busy||desk.remaining===0} onClick={()=>act('accept',o.peer,o.id)}>
           {l('Accept and share mine','قبول و ارسال مدارکم')}</button>}
         <button className="dg-btn" disabled={busy} onClick={()=>act(o.incoming?'decline':'withdraw',o.peer,o.id)}>
           {o.incoming?l('Decline','رد پیشنهاد'):l('Withdraw','پس گرفتن پیشنهاد')}</button>
       </div>
     </div>)}
-    {person && !shared && !offers.some(o=>o.peer===person.id) && <div className="dg-row">
+    {desk.remaining!==0 && person && !shared && !offers.some(o=>o.peer===person.id) && <div className="dg-row">
       {confirm===person.id ? <>
         <p>{l('If they accept, both dossiers open immediately.','اگر قبول کند، هر دو پرونده همان لحظه باز می‌شوند.')}</p>
         <button className="ticket" disabled={busy} onClick={()=>act('offer',person.id)}>

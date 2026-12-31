@@ -25,7 +25,7 @@ internal fun EngineMatch.exchange(
     val action = intent.action ?: refuse()
     val id = if (action == "offer") "$matchId:$version" else intent.exchangeId ?: refuse()
     return exchanges.change(action, player, intent.targetPlayerId ?: refuse(), id, state.currentRound.name,
-        now, round.deadlineEpochMillis, state.eligible(connections)) ?: refuse()
+        now, round.deadlineEpochMillis, state.eligible(connections), round.originalPlayerCount) ?: refuse()
 }
 
 internal fun allowedHand(value: String?) = value?.takeIf {
@@ -64,7 +64,7 @@ internal fun EngineMatch.privateView(
             for (peer in book.sources(player)) if (peer in pkg.recipientIds) add("shared:$peer" to ink)
         }
     }.flatten().toMap()
-    return base + ("hands" to visible) + ("exchange" to mapOf("match" to matchId.toString(), "offers" to offers, "files" to files))
+    return base + ("hands" to visible) + ("exchange" to mapOf("match" to matchId.toString(), "remaining" to book.remaining(player, state.originalPlayerCount, state.currentRound.name), "offers" to offers, "files" to files))
 }
 
 // Persist only mutual rights. Socket-bound offers intentionally die on restart.

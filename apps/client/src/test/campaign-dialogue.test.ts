@@ -209,20 +209,21 @@ describe('privacy in the playable UI',()=>{
     fireEvent.click(screen.getByRole('button',{name:/Seal questions/}))
     screen.getAllByRole('textbox').forEach((el,i)=>fireEvent.change(el,{target:{value:'Witness '+i}}))
     fireEvent.click(screen.getByRole('button',{name:/Open the case/}))
-    fireEvent.click(screen.getByRole('button',{name:/Interviews/}))
+    fireEvent.click(document.querySelector('.office .p-letters')!)
     const body=document.body.textContent??''
     expect(body).not.toMatch(/ref-\d+/)
     expect(body).not.toMatch(/\bseed\b/i)
-    const panel=screen.getByLabelText('Follow-up')
-    fireEvent.click(within(panel).getByRole('button',{name:/What would you share/}))
+    const panel=screen.getByLabelText('Correspondence')
+    fireEvent.change(within(panel).getByRole('textbox'),{target:{value:'Any family connection?'}})
+    fireEvent.click(within(panel).getByRole('button',{name:/Send letter/}))
     await waitFor(()=>expect(within(panel).getByRole('log')).toBeInTheDocument())
     const logEl=within(panel).getByRole('log')
     const log=logEl.textContent??''
     expect(log.length).toBeGreaterThan(0)
     expect(log).not.toMatch(/ref-\d+/)
     // mixed-script lines are isolated so a Persian quote cannot reorder the Latin sentence
-    expect(logEl.querySelector('bdi[dir="auto"]')).toBeTruthy()
-    const offers=screen.getAllByRole('button',{name:/What would you share/})
+    expect(logEl.querySelector('p[dir="auto"]')).toBeTruthy()
+    const offers=screen.getAllByRole('button',{name:/Send letter/})
     expect(offers[0]).toBeDisabled()
   },30000)
 

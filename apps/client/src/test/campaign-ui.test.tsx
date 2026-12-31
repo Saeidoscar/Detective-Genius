@@ -16,7 +16,7 @@ it('starts, pauses, resumes and closes a case without giving credit for a loss',
   click(/Seal questions/)
   screen.getAllByRole('textbox').forEach((el,i)=>fireEvent.change(el,{target:{value:'Witness '+i}}))
   click(/Open the case/)
-  click(/Interviews/)
+  fireEvent.click(document.querySelectorAll(".campaign nav button")[1]!)
   click(/Offer exchange/)
   click(/Save & leave/)
   click(/Resume/)

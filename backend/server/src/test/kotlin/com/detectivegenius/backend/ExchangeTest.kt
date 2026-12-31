@@ -8,7 +8,23 @@ class ExchangeTest {
     private fun ExchangeLedger.act(action: String, me: String, other: String,
         id: String = "case:1", time: Long = 1, round: String = "R1",
         seats: Map<String, String> = peers) =
-        change(action, me, other, id, round, time, 100000L, seats)
+        change(action, me, other, id, round, time, 100000L, seats, 4)
+
+    @Test fun cumulativeCapsAndCompetingAccepts() {
+        for (n in 4..20 step 2) for (r in 1..3) {
+            assertEquals(minOf(n-1, (n*(40+r*10)+99)/100), ExchangeLedger().remaining("a",n,"ROUND_$r"))
+        }
+        val all = peers + ("d" to "4")
+        val book = ExchangeLedger(listOf("b" to "a"))
+            .act("offer","c","a","c",seats=all)!!
+            .act("offer","d","a","d",seats=all)!!
+            .act("accept","a","c","c",seats=all)!!
+        assertNull(book.act("accept","a","d","d",seats=all))
+        assertNull(book.act("offer","d","a","more",seats=all))
+        assertEquals(0,book.remaining("a",4,"ROUND_1"))
+        assertEquals(1,book.remaining("c",4,"ROUND_1"))
+        assertEquals(1,book.remaining("a",4,"ROUND_2"))
+    }
 
     @Test fun onlyRecipientCanCommit() {
         val empty = ExchangeLedger()

@@ -34,7 +34,7 @@ function read(key:string): Journal {
   return blank()
 }
 
-export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?:()=>void}) {
+export function Office({host, clock, exit, campaign}:{campaign?:(tab:number, peer:string)=>void;host?:HostView; clock?:string; exit?:()=>void}) {
   const l = useCopy()
   const { t } = useTranslation()
   const [panel, setPanel] = useState<Panel|null>(null)
@@ -43,7 +43,9 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
   useEffect(()=>{
     if(contact && panel==='club') contactActions.current?.scrollIntoView?.({block:'nearest',behavior:usesReducedMotion()?'auto':'smooth'})
   },[contact,panel])
-  const seats=useOnline(s=>s.seats)
+  const onlineSeats=useOnline(s=>s.seats)
+  const seats:Record<string,number>=campaign?{}:onlineSeats
+  const [armed,arm]=useState<Panel>()
   const [simorgh, setSimorgh] = useState(() => readStored(officeKey) === 'simorgh')
   const [temporary, setTemporary] = useState(false)
   const [wide,setWide] = useState(false)
@@ -85,7 +87,7 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
   const pins = book.links[tag] ?? []
   const labels = {
     board:l('Case board','تابلوی سرنخ‌ها'), files:l('Evidence','مدارک'), desk:l('Terminal','رایانه'),
-    phone:l('Telephone','تلفن'), notes:l('Notebook','دفترچه'),letters:l('Letters','نامه‌ها'),club:l('Common Room','سالن عمومی')
+    phone:campaign?l('Call desk · leave a letter','تماس · ارسال نامه'):l('Telephone','تلفن'), notes:l('Notebook','دفترچه'),letters:l('Letters','نامه‌ها'),club:l('Common Room','سالن عمومی')
   }
   const channels = ['board','files','desk','phone','letters','notes','club'] as const
   const head = l('Office tour','بازدید از دفتر')
@@ -105,6 +107,11 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
   function open(next:Panel, peer='') {
     selectContact(peer)
     cue()
+    if(campaign && (next==='letters'||next==='phone'||next==='desk')){
+      dialog.current?.close?.()
+      campaign(next==='desk'?2:1,peer)
+      return
+    }
     if(next==='desk' && host) {
       dialog.current?.close?.()
       document.getElementById('terminal')?.scrollIntoView({behavior:usesReducedMotion()?'auto':'smooth'})
@@ -171,8 +178,9 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
         {temporary && <span role="alert">{l('Preview only. Could not save.','فقط پیش‌نمایش. ذخیره نشد.')}</span>}
       </div>}
       {host && <button className="case-status" onClick={()=>open('desk')}>{host.isJoker ? t('joker_letter_title') : host.isEliminated ? t('local_pass_cant_act') : t('v2_solved')+' '+host.solvedChallenges.length+'/4'} · {l('View report','مشاهدهٔ گزارش')}</button>}
-      <div className="shortcuts">{channels.map(id=><button key={id} onClick={()=>open(id)} title={labels[id]} aria-label={labels[id]}><ArtIcon name={id}/>{id==='letters' && letters>seen && <sup>●</sup>}</button>)}</div>
-    {host?.exchange && !host.isEliminated && <Suspense fallback={null}>
+      {armed&&<strong role="status">{labels[armed]}</strong>}
+      <div className="shortcuts">{channels.map(id=><button key={id} onClick={()=>campaign&&armed!==id?arm(id):(arm(undefined),open(id))} title={labels[id]} aria-label={labels[id]}><ArtIcon name={id}/>{id==='letters' && letters>seen && <sup>●</sup>}</button>)}</div>
+    {!campaign && host?.exchange && !host.isEliminated && <Suspense fallback={null}>
       <Exchange host={host} desk={host.exchange} onOpen={()=>open('club')}/>
     </Suspense>}
     </div>
@@ -204,7 +212,7 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
               : (host?.myAnswers??[{questionText:l('When did you leave?','کی رفتی؟'),answerText:l('At midnight.','نیمه‌شب.')}]).map((a,i)=><div key={i}><p dir="auto">{a.questionText}</p><p dir="auto">{a.answerText}</p></div>)}
           </article>}
         </>}
-        {panel==='files' && <>{host?.exchange && !host.isEliminated && <button className="ticket" onClick={()=>open('club')}>{l('Exchange evidence','تبادل مدارک')}</button>}{pages}<button className="ticket" onClick={()=>{setSide(3);open('board')}}>{labels.board}</button></>}
+        {panel==='files' && <>{!campaign && host?.exchange && !host.isEliminated && <button className="ticket" onClick={()=>open('club')}>{l('Exchange evidence','تبادل مدارک')}</button>}{pages}<button className="ticket" onClick={()=>{setSide(3);open('board')}}>{labels.board}</button></>}
         {panel==='notes' && <>
           <label>{l('Only you can see these notes.','این یادداشت‌ها را فقط خودت می‌بینی.')}
             <textarea dir="auto" maxLength={5000} className="case-paper" value={book.notes} onChange={e=>save({...book,notes:e.target.value})} placeholder={l('Who knew about the key?','چه کسی از کلید خبر داشت؟')}/>
@@ -220,20 +228,21 @@ export function Office({host, clock, exit}:{host?:HostView; clock?:string; exit?
               onPick={i=>selectContact(people[i]?.id??'')}/>
             {contact && host && contact!==host.playerId && <div ref={contactActions} className="dg-row">
               <bdi>{people.find(p=>p.id===contact)?.nickname}</bdi>
+              {campaign&&<small>{[l('Prefers corroboration','دنبال تأیید دومه'),l('Likes a direct offer','پیشنهاد روشن رو ترجیح می‌ده'),l('Questions first impressions','به برداشت اول شک می‌کنه')][portraitIndex(people.find(p=>p.id===contact)?.avatarId)%3]}</small>}
               <button className="dg-btn" onClick={()=>open('letters',contact)}>{labels.letters}</button>
               <button className="dg-btn" onClick={()=>open('phone',contact)}>{labels.phone}</button>
             </div>}
           </>}
-          {host?.exchange && !host.isEliminated && <Suspense fallback={null}>
+          {!campaign && host?.exchange && !host.isEliminated && <Suspense fallback={null}>
             <Exchange host={host} desk={host.exchange} contact={contact}
               onLetter={id=>open('letters',id)} />
           </Suspense>}
-          {host ? <Suspense fallback={<p>{t('common_loading')}</p>}><ChatPanel key={panel} partner={panel==='letters'?contact:''} initial={panel==='club'?'public':'private'}/></Suspense> : <p>{l('Start a case to talk to other players.','برای گفت‌وگو با دیگران، یک پرونده باز کن.')}</p>}
-          {actionError && <p role="alert">{actionError}</p>}
+          {campaign ? null : host ? <Suspense fallback={<p>{t('common_loading')}</p>}><ChatPanel key={panel} partner={panel==='letters'?contact:''} initial={panel==='club'?'public':'private'}/></Suspense> : <p>{l('Start a case to talk to other players.','برای گفت‌وگو با دیگران، یک پرونده باز کن.')}</p>}
+          {!campaign && actionError && <p role="alert">{actionError}</p>}
         </>}
         {unsaved && <p role="alert">{l('Storage unavailable. Changes last only until you leave this view.','ذخیره‌سازی در دسترس نیست. تغییرات فقط تا خروج از این صفحه می‌ماند.')}</p>}
       </>}
-      <Telephone host={host} target={contact} visible={panel==='phone'} hide={()=>dialog.current?.close?.()} />
+      {!campaign && <Telephone host={host} target={contact} visible={panel==='phone'} hide={()=>dialog.current?.close?.()} />}
     </dialog>
   </section>
 }

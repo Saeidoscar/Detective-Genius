@@ -1,5 +1,13 @@
 package com.detectivegenius.gameengine.state
 
+// The same nine immutable rows are imported by the offline campaign.
+private val limits by lazy {
+    val text = requireNotNull(ExchangeLedger::class.java.getResourceAsStream("/exchange-limits.json"))
+        .bufferedReader().use { it.readText() }
+    Regex("[0-9]+").findAll(text).map { it.value.toInt() }.toList().chunked(4)
+        .associate { it.first() to it.drop(1) }
+}
+
 /** Online-only rule. Each grant is one unordered pair of original holders, never a package selector. */
 data class ExchangeLedger(
     val grants: List<Pair<String, String>> = emptyList(),
@@ -18,13 +26,21 @@ data class ExchangeLedger(
         when (viewer) { a -> b; b -> a; else -> null }
     }
 
+    fun remaining(player: String, startingSeats: Int, round: String): Int {
+        val index = (round.lastOrNull()?.digitToIntOrNull() ?: 0) - 1
+        val limit = limits[startingSeats]?.getOrNull(index) ?: return 0
+        return (limit - sources(player).size).coerceAtLeast(0)
+    }
+
     /** The caller supplies one authenticated seat, server time and current eligible connections. */
     fun change(
         action: String, me: String, peer: String, id: String, round: String,
-        now: Long, deadline: Long, seats: Map<String, String>,
+        now: Long, deadline: Long, seats: Map<String, String>, startingSeats: Int,
     ): ExchangeLedger? {
         if (me == peer || me !in seats || peer !in seats || now >= deadline ||
             id.isBlank() || peer in sources(me)) return null
+        fun available(id: String) = remaining(id, startingSeats, round) > 0
+        if ((action == "offer" || action == "accept") && (!available(me) || !available(peer))) return null
         val live = offers.filter { it.live(round, now, seats) }
         if (action == "offer") {
             if (live.any { (it.from == me && it.to == peer) || (it.from == peer && it.to == me) }) return null
@@ -37,7 +53,13 @@ data class ExchangeLedger(
         if (me != offer.to || peer != offer.from) return null
         return when (action) {
             "decline" -> closed
-            "accept" -> closed.copy(grants = grants + (peer to me))
+            "accept" -> {
+                val updated = closed.copy(grants = grants + (peer to me))
+                updated.copy(offers = updated.offers.filter {
+                    updated.remaining(it.from, startingSeats, round) > 0 &&
+                        updated.remaining(it.to, startingSeats, round) > 0
+                })
+            }
             else -> null
         }
     }
