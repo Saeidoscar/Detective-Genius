@@ -29,7 +29,7 @@
 |---|---|---|---|
 | **نسخهٔ ۱ — بازی منتشرشده** | ۱٫۰٫۱ (کد نسخه ۲) | `com.detectivegenius` | منتشر شده و ثابت مانده است. همان APK داخل [`release/`](release/) |
 | **نسخهٔ ۲ — کلاینت این شاخه** | ۲٫۰٫۰ | `com.detectivegenius.online` | کامل بازی می‌شود، اما هنوز محصول منتشرشده نیست. تازه‌ترین بستهٔ آزمایشی با امضای دیباگ در [`release/`](release/) و روی صفحهٔ انتشارها (`v2.0.0-test.6`) است |
-| **سرویس آنلاین** | بی‌نسخه، منتشرنشده | `backend/` (Ktor + PostgreSQL) و `deploy/` | **اجرا می‌شود؛ هیچ‌جا مستقر نشده است.** همان سروری است که کلاینت نسخهٔ ۲ اتاقش را روی آن نگه می‌دارد. تا خودتان اجرایش نکنید هیچ‌چیز عمومی نیست — [`docs/online/RUN_LOCAL.md`](docs/online/RUN_LOCAL.md) چهار فرمان است و [`docs/online/DEPLOY.md`](docs/online/DEPLOY.md) شکلی که روی یک ماشین می‌ماند |
+| **سرویس آنلاین** | بی‌نسخه، منتشرنشده | `backend/` (Ktor + PostgreSQL) و `deploy/` | **اجرا می‌شود؛ هیچ‌جا مستقر نشده است.** همان سروری است که کلاینت نسخهٔ ۲ اتاقش را روی آن نگه می‌دارد. تا خودتان اجرایش نکنید هیچ‌چیز عمومی نیست — [`docs/online/RUN_LOCAL.md`](docs/online/RUN_LOCAL.md) چهار فرمان است، [`docs/online/DEPLOY.md`](docs/online/DEPLOY.md) شکلی که روی یک ماشین می‌ماند، و [`docs/online/NATIVE_DEPLOY.md`](docs/online/NATIVE_DEPLOY.md) همان سرویس بدون Docker |
 
 نسخهٔ ۲ یک PWA با React و TypeScript روی موتور مرجع Kotlin است که با Capacitor برای اندروید بسته‌بندی می‌شود. چون شناسهٔ بستهٔ دیگری دارد، **کنار** نسخهٔ ۱ نصب می‌شود و جای آن را نمی‌گیرد.
 
@@ -205,6 +205,8 @@ docs/              قوانین، معماری (با ۱۱ ADR)، محصول، آ
 | چطور مشارکت کنم؟ | [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`AGENTS.md`](AGENTS.md) |
 | چطور از لپ‌تاپ میزبانی کنم؟ | [`docs/operations/HOST_FROM_LAPTOP.md`](docs/operations/HOST_FROM_LAPTOP.md) |
 | چطور سرور آنلاین را روی ماشین خودم اجرا کنم؟ | [`docs/online/RUN_LOCAL.md`](docs/online/RUN_LOCAL.md) · [`DEPLOY.md`](docs/online/DEPLOY.md) · [`ONLINE_API.md`](docs/online/ONLINE_API.md) · [`SECURITY.md`](docs/online/SECURITY.md) |
+| چطور بدون Docker اجرا و یک نسخه آزموده شود؟ | [`docs/online/NATIVE_DEPLOY.md`](docs/online/NATIVE_DEPLOY.md) · [`scripts/rel01/`](scripts/rel01) |
+| می‌شود رایگان میزبانی کرد؟ آن تصمیم به کجا رسید؟ | [`docs/online/REL01_PROVIDER_DECISION.md`](docs/online/REL01_PROVIDER_DECISION.md) |
 | انتشار چطور انجام می‌شود؟ | [`docs/RELEASE.md`](docs/RELEASE.md) · [`docs/qa/RELEASE_CHECKLIST.md`](docs/qa/RELEASE_CHECKLIST.md) |
 | چه چیزی و چه زمانی تغییر کرد؟ | [`CHANGELOG.md`](CHANGELOG.md) · [`RELEASE_NOTES.md`](RELEASE_NOTES.md) |
 | پروندهٔ ثبت اختراع؟ | [`docs/patent/README.md`](docs/patent/README.md) |

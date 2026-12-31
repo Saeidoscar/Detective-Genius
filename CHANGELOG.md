@@ -1,5 +1,77 @@
 # Changelog
 
+## E02-A — letters, handwriting and exchange, with tests that can fail (unreleased)
+
+Assignment A of DG-ARENA-E02, on top of #191. Tests only: no product file changed, no rule,
+threshold or parity row moved. Every name, case and line in the fixtures is synthetic.
+
+### Added
+- **`apps/client/src/test/letters-and-hands.test.tsx`** (9 tests) — the parts of #191 that nothing
+  else reached: an outgoing letter's recipient stays legible **after** the recipient filter changes
+  and in Persian with a mixed-script nickname (`Sara رضایی`); the receiving seat sees its permitted
+  sender while a fourth seat sees neither line even when every line is already in that client's chat
+  state; one server echo produces exactly one visible line on a transport that echoes (and none
+  locally); a dropped socket that reconnects re-authenticates and re-subscribes without duplicating
+  a letter or losing its recipient and body; leaving a case clears the private history and stores
+  nothing — the test scans `localStorage` and `sessionStorage` to prove no message storage was added
+  to make it pass. Both `data-signature` attributes are asserted on the original, the shared copy
+  (`shared:<peer>`, the id the server publishes) and a public dossier; an invalid or missing style
+  attaches **no** attribute and never another player's hand.
+- **`exchange.test.ts` + `exchange-ui.test.tsx`** — the four gaps in exchange coverage: `decline`
+  (envelope and button), no copy while an offer is only an offer, a grant that carries a seat, a case
+  and a dossier but never a role, an answer key or a third party, both originals preserved after a
+  copy is granted, no onward offer of a filed copy, and the Joker taking the same path with nothing
+  about the role in the intent.
+- The tests were checked against deliberate mutations (removing the recipient label; loosening the
+  hand parser): 4 and 1 tests fail respectively, so they fail when the behaviour does.
+
+## REL-01 — a Docker-free release lane (unreleased tooling)
+
+The online service could only be released through Docker. This adds a second supported path that
+needs no container runtime, and the probes that make either path testable on a machine that has
+neither a database nor a JVM. **No host was provisioned, nothing was billed, and no step that needs a
+real JVM, a PostgreSQL server or a running host was executed** — the matrix in the runbook says so
+row by row.
+
+### Added
+- **`scripts/rel01/doctor.sh`** — read-only preflight, `PASS`/`FAIL`/`NOT RUN` per check, and the
+  exit status is the contract: `0` all ran, `1` something failed, `2` something could not be
+  checked. It reads the environment file as data (never `source`), reports each key as
+  `SET`/`EMPTY`/`PLACEHOLDER`, and never prints a value. It fails on the four things `AppConfig`
+  refuses in production — a loopback `APP_HOST`, a non-https `PUBLIC_BASE_URL`, a non-https CORS
+  origin, and an unstated `DB_MIGRATE_ON_START`.
+- **`scripts/rel01/build-dist.sh`** — `:server:installDist` into a checksummed tarball with a
+  `manifest.txt` (commit, Java and Gradle versions, migration head, per-file SHA-256). Refuses a
+  dirty worktree, exits `2` without the pinned toolchain, and produces nothing when it cannot build.
+- **`scripts/rel01/verify-native.sh`** — runs the backend's JUnit suite and reads the XML, because
+  `build.gradle.kts` *skips* the database tests when `DATABASE_*` is absent: a green Gradle exit is
+  not a pass, so a run with skips exits `2`.
+- **`scripts/rel01/smoke-test.mjs`** — dependency-free protocol smoke: liveness, readiness, `meta`,
+  guest bootstrap, bearer auth (401 without a token, own account with one), room create and join,
+  the WebSocket upgrade with a real `AUTH` frame, and that a token in the query string does **not**
+  authenticate. Tokens are never printed. Pointed at the public URL it tests TLS, the proxy and the
+  process in one run.
+- **`scripts/rel01/selftest.sh`** — 46 checks that prove the others fail when they should: the smoke
+  test passes against a stub that speaks the contract and **fails** against one whose readiness is
+  503, whose socket never answers and whose room join 500s; `doctor`, `build-dist` and
+  `verify-native` exit `2`, not `0`, without their prerequisites. The stub shares no code with the
+  backend — it proves the harness, not the server.
+- **`deploy/native/`** — a systemd unit (`ProtectSystem=strict`, `NoNewPrivileges`, and
+  `MemoryDenyWriteExecute` deliberately absent because the JIT needs writable-executable pages;
+  `systemd-analyze verify` clean), a Caddyfile retargeted from `api:8080` to `127.0.0.1:8080` with
+  `TRUSTED_PROXIES=127.0.0.1`, an environment example with no real values, `install-release.sh`
+  (checksum → immutable release directory → atomic symlink → health gate → automatic rollback) and
+  `rollback.sh`.
+- **[`docs/online/NATIVE_DEPLOY.md`](docs/online/NATIVE_DEPLOY.md)** — the runbook, with T01–T18 as
+  an explicit NOT RUN matrix, and **[`docs/online/REL01_PROVIDER_DECISION.md`](docs/online/REL01_PROVIDER_DECISION.md)**
+  — the provider decision record: no public host confirmed, zero cash spent, and the exact
+  authorisation (provider, region, cap, duration) any future one would need.
+
+### Unchanged
+- The compose path (`deploy/prod/`), the Dockerfile, the CI workflows, the engine, the database
+  schema and every test expectation. No gameplay, auth or UI change. Mission 03 (SEC-01, F-2, F-1,
+  PAR-1) is untouched.
+
 ## Society — unreleased development candidate
 
 - Recovered the original Society desk and seating commits with their checkpoint tags, preserving later main-branch research.
