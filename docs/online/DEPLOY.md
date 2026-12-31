@@ -7,6 +7,12 @@ person running it, and it says what is **not** covered as clearly as what is.
 The local machine — a laptop, WSL2, `scripts/run-local-server.sh` — is [`RUN_LOCAL.md`](RUN_LOCAL.md).
 Nothing here is needed for that, and none of it makes a laptop server public.
 
+If the host cannot or should not run Docker, [`NATIVE_DEPLOY.md`](NATIVE_DEPLOY.md) is the same
+service supervised by `systemd` with PostgreSQL and Caddy from the distribution: one artifact pinned
+by commit, one symlink to roll back, the same database, the same socket, the same backup scripts.
+Which host to use, and whether one can be had for no money, is
+[`REL01_PROVIDER_DECISION.md`](REL01_PROVIDER_DECISION.md) — it is a decision record, not a promise.
+
 ## 1. The shape
 
 ```

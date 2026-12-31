@@ -1,0 +1,74 @@
+# Caddy in front of the backend on the same host — the Docker-free twin of
+# deploy/prod/Caddyfile. Read that file first: the reasoning is there and is not
+# repeated. Only what differs is explained here.
+#
+#   docker path:  reverse_proxy api:8080   + TRUSTED_PROXIES=172.30.0.0/24
+#   native path:  reverse_proxy 127.0.0.1:8080 + TRUSTED_PROXIES=127.0.0.1
+#
+# The backend must NOT be told to listen on the loopback address:
+# AppConfig.fromEnvironment rejects APP_HOST=127.0.0.1 (and `localhost`) when
+# APP_ENV=production — "behind the proxy, bind 0.0.0.0"
+# (backend/server/src/main/kotlin/com/detectivegenius/backend/AppConfig.kt:197).
+# So the process binds 0.0.0.0:8080, this proxy is the only thing that talks to
+# it on the loopback interface, and the firewall closes 8080 to everyone else.
+# Binding 0.0.0.0 without that firewall rule is the one way to get this wrong.
+#
+# Install as /etc/caddy/Caddyfile. DOMAIN and ACME_EMAIL come from the Caddy
+# service environment — either a drop-in
+#   /etc/systemd/system/caddy.service.d/override.conf
+#     [Service]
+#     EnvironmentFile=/etc/detective-genius/caddy.env
+# or edit them in place. The web client is built with the deployment's own API
+# origin baked in (see NATIVE_DEPLOY.md §4), so it is served from the same origin
+# as the API and no CORS entry is needed for it.
+
+{
+	email {$ACME_EMAIL}
+	admin off
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Cross-Origin-Opener-Policy "same-origin"
+		-Server
+	}
+
+	# The socket. `flush_interval -1` disables response buffering, which is the one
+	# proxy setting a WebSocket needs: without it frames wait for a full buffer and
+	# a pushed STATE looks like a dead table.
+	@ws path /api/v1/ws
+	handle @ws {
+		reverse_proxy 127.0.0.1:8080 {
+			flush_interval -1
+		}
+	}
+
+	handle /api/v1/* {
+		reverse_proxy 127.0.0.1:8080
+	}
+
+	handle /health/* {
+		header Cache-Control "no-store"
+		reverse_proxy 127.0.0.1:8080
+	}
+
+	# The built web client, unpacked next to the release by install-release.sh.
+	handle {
+		root * /opt/detective-genius/client
+		try_files {path} /index.html
+		file_server
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

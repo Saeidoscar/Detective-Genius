@@ -1,0 +1,92 @@
+# systemd unit for the Docker-free ("native") deployment path.
+#
+# The equivalent of deploy/prod/compose.yaml for a host that runs the JVM directly
+# and keeps PostgreSQL and Caddy in the distribution's packages. The runbook is
+# docs/online/NATIVE_DEPLOY.md; this file is the part of it that must be exact.
+#
+# Install as /etc/systemd/system/detective-genius.service after creating the
+# `detective` system user and /opt/detective-genius (see install-release.sh).
+# Adjust User/Group/Paths only together with that layout — the hardening below
+# assumes the application is the only thing writing under its own tree.
+
+[Unit]
+Description=Detective Genius online backend (Ktor)
+Documentation=https://github.com/Saeidoscar/Detective-Genius/blob/main/docs/online/NATIVE_DEPLOY.md
+# `network-online.target` rather than `network.target`: the process binds a socket
+# and opens a database connection at once, and coming up before the interface does
+# would only produce a restart loop.
+After=network-online.target postgresql.service
+Wants=network-online.target
+# Not `Requires=postgresql.service`: a host may run PostgreSQL in a container or on
+# another machine. Readiness (`GET /health/ready`) is the authority on that, not the
+# unit graph — this unit starts, answers /health/live, and reports not-ready until
+# the database is reachable.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=detective
+Group=detective
+WorkingDirectory=/opt/detective-genius/current
+# EnvironmentFile, not Environment=: the file holds DATABASE_PASSWORD and the
+# token secrets, is owned root:detective with mode 0640, and never enters git.
+# Every key is validated at boot by AppConfig — a wrong one is a startup failure
+# with a named problem, not a silent default.
+EnvironmentFile=/etc/detective-genius/server.env
+# The Gradle `application` start script reads JAVA_OPTS, so the heap cap lives in
+# the environment file with the rest of the sizing rather than here:
+#   JAVA_OPTS=-Xms128m -Xmx512m -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8
+# 512m is chosen for the 2 GB / 2 vCPU host in the runbook. Raise it and DB_POOL_MAX
+# together or not at all; a bigger heap over the same four connections buys nothing.
+ExecStart=/opt/detective-genius/current/bin/server
+# SIGTERM is what the server's shutdown hook expects (in-flight match writes are
+# drained); 30 s is the same grace the compose file gives it.
+KillSignal=SIGTERM
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+# A JVM that exited 0 said so on purpose (a failed config check exits non-zero; a
+# normal stop is SIGTERM). Restarting on failure only keeps a crash loop visible in
+# `systemctl status` instead of hiding it.
+SuccessExitStatus=143
+
+# --- Hardening ---------------------------------------------------------------
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077
+# MemoryDenyWriteExecute is deliberately absent: the JVM's JIT writes executable
+# pages, and enabling it makes the process die at startup with SIGSEGV inside the
+# code cache — a confusing failure that looks like a corrupted build.
+#
+# ProtectSystem=strict makes everything read-only; the application writes no files
+# (logs go to stdout, the database does the storing), so nothing is added to
+# ReadWritePaths. If a future version gains an on-disk cache, add that one path
+# here and say why — do not reach for `ReadWritePaths=/`.
+
+# Both streams land in the journal: `journalctl -u detective-genius -f`.
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=detective-genius
+
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

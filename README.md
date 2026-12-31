@@ -30,7 +30,7 @@ Three things live here, and they are not the same product:
 |---|---|---|---|
 | **V1 — the shipped game** | 1.0.1 (`versionCode` 2) | `com.detectivegenius` | Released, frozen. The APK in [`release/`](release/) and on the Releases page is this build, byte for byte |
 | **V2 — the client in this tree** | 2.0.0 | `com.detectivegenius.online` | Playable, not yet a released product. The newest debug-signed test build is in [`release/`](release/) and on the Releases page (`v2.0.0-test.6`) |
-| **The online service** | unversioned, unreleased | `backend/` (Ktor + PostgreSQL) and `deploy/` | **Runs; deployed nowhere.** It is the server the V2 client holds a room on. Nothing here is public until you run it — [`docs/online/RUN_LOCAL.md`](docs/online/RUN_LOCAL.md) is four commands, [`docs/online/DEPLOY.md`](docs/online/DEPLOY.md) is the machine you would leave it on |
+| **The online service** | unversioned, unreleased | `backend/` (Ktor + PostgreSQL) and `deploy/` | **Runs; deployed nowhere.** It is the server the V2 client holds a room on. Nothing here is public until you run it — [`docs/online/RUN_LOCAL.md`](docs/online/RUN_LOCAL.md) is four commands, [`docs/online/DEPLOY.md`](docs/online/DEPLOY.md) is the machine you would leave it on, and [`docs/online/NATIVE_DEPLOY.md`](docs/online/NATIVE_DEPLOY.md) is the same service without Docker |
 
 V2 is a React + TypeScript PWA over the canonical Kotlin engine, wrapped in Capacitor for
 Android. It installs *beside* V1 because it uses a different package id — updating V1 in place
@@ -332,6 +332,8 @@ and `git show` if you want the original text back.
 | How do I contribute? | [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`AGENTS.md`](AGENTS.md) |
 | How do I host a room from a laptop? | [`docs/operations/HOST_FROM_LAPTOP.md`](docs/operations/HOST_FROM_LAPTOP.md) |
 | How do I run the online server on my own machine? | [`docs/online/RUN_LOCAL.md`](docs/online/RUN_LOCAL.md) · [`DEPLOY.md`](docs/online/DEPLOY.md) · [`ONLINE_API.md`](docs/online/ONLINE_API.md) · [`SECURITY.md`](docs/online/SECURITY.md) |
+| How do I run it without Docker, and how is a release tested? | [`docs/online/NATIVE_DEPLOY.md`](docs/online/NATIVE_DEPLOY.md) · [`scripts/rel01/`](scripts/rel01) |
+| Can it be hosted for free, and what did that decision come to? | [`docs/online/REL01_PROVIDER_DECISION.md`](docs/online/REL01_PROVIDER_DECISION.md) |
 | How is a release cut? | [`docs/RELEASE.md`](docs/RELEASE.md) · [`docs/qa/RELEASE_CHECKLIST.md`](docs/qa/RELEASE_CHECKLIST.md) |
 | What changed, when? | [`CHANGELOG.md`](CHANGELOG.md) · [`RELEASE_NOTES.md`](RELEASE_NOTES.md) |
 | What about the patent? | [`docs/patent/README.md`](docs/patent/README.md) |
