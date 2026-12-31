@@ -1,0 +1,224 @@
+{
+ "sizes": [
+  4,
+  6,
+  8,
+  10,
+  12,
+  14,
+  16,
+  18,
+  20
+ ],
+ "firstSeed": 90000,
+ "evaluationsPerSize": 30,
+ "results": [
+  {
+   "size": 4,
+   "evaluations": 30,
+   "memory": {
+    "topChoiceAccuracy": 0.925,
+    "pairwiseAgreement": 0.467,
+    "observations": 74
+   },
+   "control": {
+    "topChoiceAccuracy": 0.7,
+    "pairwiseAgreement": 0.389
+   },
+   "paired": {
+    "wins": 16,
+    "losses": 9,
+    "ties": 5
+   },
+   "regressions": 9,
+   "invalidActions": 0,
+   "privacyViolations": 0,
+   "repetitionRate": 0,
+   "denominator": 60
+  },
+  {
+   "size": 6,
+   "evaluations": 30,
+   "memory": {
+    "topChoiceAccuracy": 0.967,
+    "pairwiseAgreement": 0.494,
+    "observations": 186
+   },
+   "control": {
+    "topChoiceAccuracy": 0.594,
+    "pairwiseAgreement": 0.52
+   },
+   "paired": {
+    "wins": 12,
+    "losses": 14,
+    "ties": 4
+   },
+   "regressions": 14,
+   "invalidActions": 0,
+   "privacyViolations": 0,
+   "repetitionRate": 0,
+   "denominator": 60
+  },
+  {
+   "size": 8,
+   "evaluations": 30,
+   "memory": {
+    "topChoiceAccuracy": 0.983,
+    "pairwiseAgreement": 0.519,
+    "observations": 347
+   },
+   "control": {
+    "topChoiceAccuracy": 0.754,
+    "pairwiseAgreement": 0.502
+   },
+   "paired": {
+    "wins": 15,
+    "losses": 12,
+    "ties": 3
+   },
+   "regressions": 12,
+   "invalidActions": 0,
+   "privacyViolations": 0,
+   "repetitionRate": 0,
+   "denominator": 60
+  },
+  {
+   "size": 10,
+   "evaluations": 30,
+   "memory": {
+    "topChoiceAccuracy": 0.99,
+    "pairwiseAgreement": 0.474,
+    "observations": 560
+   },
+   "control": {
+    "topChoiceAccuracy": 0.76,
+    "pairwiseAgreement": 0.493
+   },
+   "paired": {
+    "wins": 14,
+    "losses": 16,
+    "ties": 0
+   },
+   "regressions": 16,
+   "invalidActions": 0,
+   "privacyViolations": 0,
+   "repetitionRate": 0,
+   "denominator": 60
+  },
+  {
+   "size": 12,
+   "evaluations": 30,
+   "memory": {
+    "topChoiceAccuracy": 0.992,
+    "pairwiseAgreement": 0.508,
+    "observations": 824
+   },
+   "control": {
+    "topChoiceAccuracy": 0.633,
+    "pairwiseAgreement": 0.538
+   },
+   "paired": {
+    "wins": 10,
+    "losses": 20,
+    "ties": 0
+   },
+   "regressions": 20,
+   "invalidActions": 0,
+   "privacyViolations": 0,
+   "repetitionRate": 0,
+   "denominator": 60
+  },
+  {
+   "size": 14,
+   "evaluations": 30,
+   "memory": {
+    "topChoiceAccuracy": 1,
+    "pairwiseAgreement": 0.486,
+    "observations": 1133
+   },
+   "control": {
+    "topChoiceAccuracy": 0.736,
+    "pairwiseAgreement": 0.452
+   },
+   "paired": {
+    "wins": 23,
+    "losses": 7,
+    "ties": 0
+   },
+   "regressions": 7,
+   "invalidActions": 0,
+   "privacyViolations": 0,
+   "repetitionRate": 0,
+   "denominator": 60
+  },
+  {
+   "size": 16,
+   "evaluations": 30,
+   "memory": {
+    "topChoiceAccuracy": 0.985,
+    "pairwiseAgreement": 0.504,
+    "observations": 1503
+   },
+   "control": {
+    "topChoiceAccuracy": 0.698,
+    "pairwiseAgreement": 0.513
+   },
+   "paired": {
+    "wins": 14,
+    "losses": 16,
+    "ties": 0
+   },
+   "regressions": 16,
+   "invalidActions": 0,
+   "privacyViolations": 0,
+   "repetitionRate": 0,
+   "denominator": 60
+  },
+  {
+   "size": 18,
+   "evaluations": 30,
+   "memory": {
+    "topChoiceAccuracy": 0.991,
+    "pairwiseAgreement": 0.49,
+    "observations": 1913
+   },
+   "control": {
+    "topChoiceAccuracy": 0.602,
+    "pairwiseAgreement": 0.48
+   },
+   "paired": {
+    "wins": 15,
+    "losses": 15,
+    "ties": 0
+   },
+   "regressions": 15,
+   "invalidActions": 0,
+   "privacyViolations": 0,
+   "repetitionRate": 0,
+   "denominator": 60
+  },
+  {
+   "size": 20,
+   "evaluations": 30,
+   "memory": {
+    "topChoiceAccuracy": 0.993,
+    "pairwiseAgreement": 0.5,
+    "observations": 2369
+   },
+   "control": {
+    "topChoiceAccuracy": 0.89,
+    "pairwiseAgreement": 0.494
+   },
+   "paired": {
+    "wins": 18,
+    "losses": 12,
+    "ties": 0
+   },
+   "regressions": 12,
+   "invalidActions": 0,
+   "privacyViolations": 0,
+   "repetitionRate": 0,
+   "denominator": 60
+  }
+ ]
+}

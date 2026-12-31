@@ -10,6 +10,9 @@
 // game engine decides. The engine does not adjudicate exchanges, so claiming engine
 // outcomes here would be a category error.
 import { createHash } from 'node:crypto'
+import { writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
 import { auditMemory, createMemory, observe, rankContacts, trust } from './rival-memory.mjs'
 
 export const sizes = Object.freeze([4, 6, 8, 10, 12, 14, 16, 18, 20])
@@ -148,6 +151,9 @@ export function evaluate({ smoke = true } = {}) {
 
 if (process.argv[2] === '--run') {
   const report = evaluate()
+  // Saved next to the module so the numbers in the report are reviewable without
+  // re-running 270 paired evaluations.
+  writeFileSync(join(dirname(fileURLToPath(import.meta.url)), 'memory-eval-report.json'), `${JSON.stringify(report, null, 1)}\n`)
   const aggregate = report.results.reduce((out, row) => ({
     evaluations: out.evaluations + row.evaluations,
     memoryTop: out.memoryTop + row.memory.topChoiceAccuracy,
