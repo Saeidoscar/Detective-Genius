@@ -83,13 +83,26 @@ Design commitments:
 
 | language | model macro F1 | coverage | unknown false acceptance | cue-table baseline |
 | --- | --- | --- | --- | --- |
-| en | 0.710 | 0.67 | 0.222 (2/9) | 0.484 |
+| en | 0.710 | 0.67 | 0.333 (3/9) | 0.484 |
 | fa | 0.928 | 1.00 | 0.444 (4/9) | 0.599 |
 
-Stricter dev-selected operating point (`margin 0.35`, `rejectGap 0.7`): en 0.604 F1 /
-0.47 coverage / 0.222 FA; fa 0.798 / 0.80 / 0.222. With the gate removed entirely the
-classifier reaches 0.810 (en) and 0.928 (fa), but accepts 89% and 67% of unknowns —
-that ablation is where the loss lives.
+Nine unknowns per language cannot carry a 15% claim, so `negotiation-report.v2.json`
+also reports the pooled rate over both halves (a measurement, never a selection input):
+
+| language | pooled unknowns | pooled false acceptance | 95% interval |
+| --- | --- | --- | --- |
+| en | 3/18 | 0.167 | 0.06 – 0.40 |
+| fa | 6/18 | 0.333 | 0.16 – 0.56 |
+
+Stricter dev-selected operating point (`margin 0`, `rejectGap 1.4`): en 0.419 F1 /
+0.40 coverage / 2-of-9 FA; fa 0.892 / 0.83 / 2-of-9. With the gate removed entirely
+the classifier reaches 0.810 (en) and 0.928 (fa), but accepts 89% and 67% of unknowns
+— that ablation is where the loss lives.
+
+One finding worth keeping: the first off-topic training batch contained two lines that
+were paraphrases of held-out unknowns («راستی آخر هفته‌ت چطور بود؟», "How was your
+weekend, by the way?"). They were removed and a Jaccard ≤ 0.4 check over content words
+now guards the reject class against exactly that mistake.
 
 The macro-F1 target (≥0.75 both languages) is met for Persian at the balanced point
 and missed for English; the false-acceptance target (≤15%) is missed on the test half

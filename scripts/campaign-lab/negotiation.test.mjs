@@ -12,7 +12,7 @@ import {
 } from './negotiation-data.mjs'
 import {
   baselinePredict, canonical, classify, contentTokens, datasetChecksum, falseAcceptance,
-  features, fit, macroF1, modelVersion, rejectLabel,
+  features, fit, macroF1, modelVersion, rejectLabel, stopwords,
 } from './negotiation-model.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -164,6 +164,30 @@ test('baseline: the cue table answers something, and it is not better than the m
   const trained = macroF1(testItems, (text) => classify(artifact, text).label)
   assert.ok(baseline.coverage > 0.2, 'the baseline must actually answer to be a baseline')
   assert.ok(trained.macroF1 > baseline.macroF1, 'the learned model must beat the cue table')
+})
+
+test('reject-class lines are not paraphrases of any dev or test line', () => {
+  // The off-topic training batch was written after a first evaluation, so this check
+  // is the guard rail: a bag-of-words reject class must not be taught a held-out
+  // sentence by another name. Jaccard over content words, 0.4 ceiling — an earlier
+  // draft failed this at 0.50 («راستی آخر هفته‌ت چطور بود؟» against a test line) and
+  // those two lines were removed rather than argued about.
+  const stop = new Set([...stopwords.en, ...stopwords.fa])
+  const content = (text) => new Set(normalize(text).split(' ').filter((word) => word && !stop.has(word)))
+  const held = [
+    ...families.filter((family) => family.split !== 'train').flatMap((family) => family.texts.map((text) => ({ id: family.id, text }))),
+    ...unknowns.map((entry) => ({ id: entry.id, text: entry.text })),
+  ]
+  for (const [id, text] of oosTrain) {
+    const a = content(text)
+    for (const other of held) {
+      const b = content(other.text)
+      if (a.size === 0 || b.size === 0) continue
+      const shared = [...a].filter((word) => b.has(word)).length
+      const similarity = shared / (a.size + b.size - shared)
+      assert.ok(similarity <= 0.4, `${id} is too close to ${other.id} (${similarity.toFixed(2)})`)
+    }
+  }
 })
 
 test('data module and model agree on what a training line is', () => {

@@ -1,6 +1,6 @@
 {
  "artifact": {
-  "bytes": 154455,
+  "bytes": 154412,
   "checksum": "0bd7ca28df49e8b9994afe5a9b72cff6d9e3b2f633df9d6d8ae733675c21d082",
   "features": 2244,
   "path": "scripts/campaign-lab/negotiation-model.v2.json",
@@ -178,14 +178,38 @@
      "rate": 0.3333333333333333,
      "total": 9
     },
+    "pooled": {
+     "accepted": 3,
+     "byKind": {
+      "ambiguous": {
+       "accepted": 1,
+       "total": 6
+      },
+      "off-topic": {
+       "accepted": 2,
+       "total": 12
+      }
+     },
+     "interval95": [
+      0.058,
+      0.392
+     ],
+     "rate": 0.167,
+     "total": 18
+    },
+    "testInterval95": [
+     0.121,
+     0.646
+    ],
     "testSize": 9,
     "trained": {
-     "accepted": 2,
+     "accepted": 3,
      "examples": [
       "en-ot-10",
+      "en-ot-12",
       "en-am-02"
      ],
-     "rate": 0.2222222222222222,
+     "rate": 0.3333333333333333,
      "total": 9
     }
    }
@@ -337,6 +361,29 @@
      "rate": 0.2222222222222222,
      "total": 9
     },
+    "pooled": {
+     "accepted": 6,
+     "byKind": {
+      "ambiguous": {
+       "accepted": 2,
+       "total": 6
+      },
+      "off-topic": {
+       "accepted": 4,
+       "total": 12
+      }
+     },
+     "interval95": [
+      0.163,
+      0.563
+     ],
+     "rate": 0.333,
+     "total": 18
+    },
+    "testInterval95": [
+     0.189,
+     0.733
+    ],
     "testSize": 9,
     "trained": {
      "accepted": 4,
@@ -356,10 +403,10 @@
  "operatingPoints": {
   "balanced": {
    "dev": {
-    "devAccuracy": 0.842,
-    "devCoverage": 0.792,
+    "devAccuracy": 0.85,
+    "devCoverage": 0.833,
     "devFalseAccept": 0.111,
-    "devMacroF1": 0.7385,
+    "devMacroF1": 0.7616,
     "gate": {
      "margin": 0.05,
      "rejectGap": 0.9
@@ -533,14 +580,38 @@
        "rate": 0.3333333333333333,
        "total": 9
       },
+      "pooled": {
+       "accepted": 3,
+       "byKind": {
+        "ambiguous": {
+         "accepted": 1,
+         "total": 6
+        },
+        "off-topic": {
+         "accepted": 2,
+         "total": 12
+        }
+       },
+       "interval95": [
+        0.058,
+        0.392
+       ],
+       "rate": 0.167,
+       "total": 18
+      },
+      "testInterval95": [
+       0.121,
+       0.646
+      ],
       "testSize": 9,
       "trained": {
-       "accepted": 2,
+       "accepted": 3,
        "examples": [
         "en-ot-10",
+        "en-ot-12",
         "en-am-02"
        ],
-       "rate": 0.2222222222222222,
+       "rate": 0.3333333333333333,
        "total": 9
       }
      }
@@ -692,6 +763,29 @@
        "rate": 0.2222222222222222,
        "total": 9
       },
+      "pooled": {
+       "accepted": 6,
+       "byKind": {
+        "ambiguous": {
+         "accepted": 2,
+         "total": 6
+        },
+        "off-topic": {
+         "accepted": 4,
+         "total": 12
+        }
+       },
+       "interval95": [
+        0.163,
+        0.563
+       ],
+       "rate": 0.333,
+       "total": 18
+      },
+      "testInterval95": [
+       0.189,
+       0.733
+      ],
       "testSize": 9,
       "trained": {
        "accepted": 4,
@@ -710,13 +804,13 @@
   },
   "strict": {
    "dev": {
-    "coverage": 0.563,
+    "coverage": 0.583,
     "falseAccept": 0.056,
-    "macroF1": 0.6665
+    "macroF1": 0.6751
    },
    "gate": {
-    "margin": 0.35,
-    "rejectGap": 0.7
+    "margin": 0,
+    "rejectGap": 1.4
    },
    "test": {
     "en": {
@@ -775,19 +869,14 @@
      },
      "mistakes": [
       {
-       "family": "en-prop-08",
-       "guess": null,
-       "intent": "proposal"
-      },
-      {
        "family": "en-prop-09",
-       "guess": null,
+       "guess": "demand",
        "intent": "proposal"
       },
       {
-       "family": "en-dem-08",
+       "family": "en-prop-10",
        "guess": null,
-       "intent": "demand"
+       "intent": "proposal"
       },
       {
        "family": "en-dem-08",
@@ -798,61 +887,66 @@
        "family": "en-dem-09",
        "guess": null,
        "intent": "demand"
+      },
+      {
+       "family": "en-dem-10",
+       "guess": null,
+       "intent": "demand"
       }
      ],
      "testSize": 30,
      "trained": {
       "confusions": [
        {
-        "count": 4,
-        "pair": "refusal->refusal"
-       },
-       {
         "count": 3,
         "pair": "proposal->proposal"
        },
        {
         "count": 3,
-        "pair": "clarification->clarification"
+        "pair": "refusal->refusal"
        },
        {
         "count": 2,
-        "pair": "claim->claim"
+        "pair": "demand->demand"
+       },
+       {
+        "count": 2,
+        "pair": "clarification->clarification"
        },
        {
         "count": 1,
-        "pair": "demand->demand"
+        "pair": "proposal->demand"
        }
       ],
-      "coverage": 0.4666666666666667,
-      "macroF1": 0.6044973544973545,
+      "coverage": 0.4,
+      "macroF1": 0.4193121693121693,
       "perLabel": {
        "claim": {
+        "f1": 0,
+        "precision": 0,
+        "predicted": 0,
+        "recall": 0,
+        "support": 5
+       },
+       "clarification": {
         "f1": 0.5714285714285715,
         "precision": 1,
         "predicted": 2,
         "recall": 0.4,
         "support": 5
        },
-       "clarification": {
-        "f1": 0.7499999999999999,
-        "precision": 1,
-        "predicted": 3,
-        "recall": 0.6,
-        "support": 5
-       },
        "demand": {
-        "f1": 0.33333333333333337,
-        "precision": 1,
-        "predicted": 1,
-        "recall": 0.2,
+        "f1": 0.4444444444444445,
+        "precision": 0.5,
+        "predicted": 4,
+        "recall": 0.4,
         "support": 5
        },
        "pressure": {
-        "f1": 0.33333333333333337,
-        "precision": 1,
-        "predicted": 1,
-        "recall": 0.2,
+        "f1": 0,
+        "precision": 0,
+        "predicted": 0,
+        "recall": 0,
         "support": 5
        },
        "proposal": {
@@ -863,10 +957,10 @@
         "support": 5
        },
        "refusal": {
-        "f1": 0.888888888888889,
+        "f1": 0.7499999999999999,
         "precision": 1,
-        "predicted": 4,
-        "recall": 0.8,
+        "predicted": 3,
+        "recall": 0.6,
         "support": 5
        }
       }
@@ -882,11 +976,34 @@
        "rate": 0.3333333333333333,
        "total": 9
       },
+      "pooled": {
+       "accepted": 2,
+       "byKind": {
+        "ambiguous": {
+         "accepted": 1,
+         "total": 6
+        },
+        "off-topic": {
+         "accepted": 1,
+         "total": 12
+        }
+       },
+       "interval95": [
+        0.031,
+        0.328
+       ],
+       "rate": 0.111,
+       "total": 18
+      },
+      "testInterval95": [
+       0.063,
+       0.547
+      ],
       "testSize": 9,
       "trained": {
        "accepted": 2,
        "examples": [
-        "en-ot-10",
+        "en-ot-12",
         "en-am-02"
        ],
        "rate": 0.2222222222222222,
@@ -950,29 +1067,29 @@
      },
      "mistakes": [
       {
-       "family": "fa-prop-08",
-       "guess": null,
-       "intent": "proposal"
-      },
-      {
-       "family": "fa-prop-09",
-       "guess": null,
-       "intent": "proposal"
-      },
-      {
-       "family": "fa-pre-08",
-       "guess": null,
-       "intent": "pressure"
-      },
-      {
        "family": "fa-ref-09",
        "guess": null,
        "intent": "refusal"
       },
       {
-       "family": "fa-ref-10",
+       "family": "fa-cla-08",
        "guess": null,
-       "intent": "refusal"
+       "intent": "clarification"
+      },
+      {
+       "family": "fa-cla-08",
+       "guess": null,
+       "intent": "clarification"
+      },
+      {
+       "family": "fa-cla-09",
+       "guess": null,
+       "intent": "clarification"
+      },
+      {
+       "family": "fa-claim-10",
+       "guess": null,
+       "intent": "claim"
       }
      ],
      "testSize": 30,
@@ -980,33 +1097,33 @@
       "confusions": [
        {
         "count": 5,
+        "pair": "proposal->proposal"
+       },
+       {
+        "count": 5,
         "pair": "demand->demand"
        },
        {
         "count": 5,
-        "pair": "claim->claim"
-       },
-       {
-        "count": 4,
         "pair": "pressure->pressure"
        },
        {
-        "count": 3,
-        "pair": "proposal->proposal"
+        "count": 4,
+        "pair": "refusal->refusal"
        },
        {
-        "count": 3,
-        "pair": "refusal->refusal"
+        "count": 4,
+        "pair": "claim->claim"
        }
       ],
-      "coverage": 0.8,
-      "macroF1": 0.7976791726791728,
+      "coverage": 0.8333333333333334,
+      "macroF1": 0.8915343915343916,
       "perLabel": {
        "claim": {
-        "f1": 1,
+        "f1": 0.888888888888889,
         "precision": 1,
-        "predicted": 5,
-        "recall": 1,
+        "predicted": 4,
+        "recall": 0.8,
         "support": 5
        },
        "clarification": {
@@ -1017,31 +1134,31 @@
         "support": 5
        },
        "demand": {
-        "f1": 0.9090909090909091,
-        "precision": 0.8333333333333334,
-        "predicted": 6,
+        "f1": 1,
+        "precision": 1,
+        "predicted": 5,
         "recall": 1,
         "support": 5
        },
        "pressure": {
+        "f1": 1,
+        "precision": 1,
+        "predicted": 5,
+        "recall": 1,
+        "support": 5
+       },
+       "proposal": {
+        "f1": 1,
+        "precision": 1,
+        "predicted": 5,
+        "recall": 1,
+        "support": 5
+       },
+       "refusal": {
         "f1": 0.888888888888889,
         "precision": 1,
         "predicted": 4,
         "recall": 0.8,
-        "support": 5
-       },
-       "proposal": {
-        "f1": 0.7499999999999999,
-        "precision": 1,
-        "predicted": 3,
-        "recall": 0.6,
-        "support": 5
-       },
-       "refusal": {
-        "f1": 0.6666666666666665,
-        "precision": 0.75,
-        "predicted": 4,
-        "recall": 0.6,
         "support": 5
        }
       }
@@ -1056,12 +1173,35 @@
        "rate": 0.2222222222222222,
        "total": 9
       },
+      "pooled": {
+       "accepted": 3,
+       "byKind": {
+        "ambiguous": {
+         "accepted": 2,
+         "total": 6
+        },
+        "off-topic": {
+         "accepted": 1,
+         "total": 12
+        }
+       },
+       "interval95": [
+        0.058,
+        0.392
+       ],
+       "rate": 0.167,
+       "total": 18
+      },
+      "testInterval95": [
+       0.063,
+       0.547
+      ],
       "testSize": 9,
       "trained": {
        "accepted": 2,
        "examples": [
-        "fa-ot-02",
-        "fa-ot-10"
+        "fa-ot-06",
+        "fa-am-02"
        ],
        "rate": 0.2222222222222222,
        "total": 9
@@ -1072,10 +1212,10 @@
   }
  },
  "tuning": {
-  "devAccuracy": 0.842,
-  "devCoverage": 0.792,
+  "devAccuracy": 0.85,
+  "devCoverage": 0.833,
   "devFalseAccept": 0.111,
-  "devMacroF1": 0.7385,
+  "devMacroF1": 0.7616,
   "gate": {
    "margin": 0.05,
    "rejectGap": 0.9

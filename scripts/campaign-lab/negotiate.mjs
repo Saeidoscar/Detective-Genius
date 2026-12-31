@@ -23,6 +23,19 @@ const bySplit = (split, lang) => families
   .filter((family) => family.split === split && (lang === undefined || family.lang === lang))
   .flatMap((family) => family.texts.map((text) => ({ text, intent: family.intent, family: family.id, lang: family.lang })))
 
+/** Wilson 95% interval: with 9 items, a rate of 0.222 is 0.06–0.55, and saying so is
+ * more useful than quoting the point estimate as if it were precise. */
+export function wilson(accepted, total) {
+  if (total === 0) return [0, 1]
+  const z = 1.96
+  const p = accepted / total
+  const centre = (p + (z * z) / (2 * total)) / (1 + (z * z) / total)
+  const spread = (z / (1 + (z * z) / total)) * Math.sqrt((p * (1 - p)) / total + (z * z) / (4 * total * total))
+  return [Math.max(0, +(centre - spread).toFixed(3)), Math.min(1, +(centre + spread).toFixed(3))]
+}
+
+const allUnknown = (lang) => unknowns.filter((entry) => entry.lang === lang)
+
 const unknownBySplit = (split, lang) => unknowns
   .map((entry, index) => ({ ...entry, index }))
   .filter((entry) => (lang === undefined || entry.lang === lang))
@@ -83,7 +96,27 @@ function report(model, gate = model.gate) {
       testSize: test.length,
       baseline: { macroF1: baseline.macroF1, coverage: baseline.coverage, perLabel: baseline.perLabel },
       trained: { macroF1: trained.macroF1, coverage: trained.coverage, perLabel: trained.perLabel, confusions: trained.confusions },
-      unknown: { testSize: testUnknown.length, trained: faTrained, baseline: faBaseline },
+      unknown: {
+        testSize: testUnknown.length, trained: faTrained, baseline: faBaseline,
+        testInterval95: wilson(faTrained.accepted, faTrained.total),
+        // Pooled over both halves, because nine unknowns per language cannot carry a
+        // 15% claim on their own. This is a measurement, never a selection input: the
+        // gate was chosen on dev before any of these numbers existed.
+        pooled: (() => {
+          const items = allUnknown(lang)
+          const accepted = items.filter((item) => classify(model, item.text, gate).label !== null)
+          const kind = (name) => {
+            const subset = items.filter((item) => item.kind === name)
+            return { total: subset.length, accepted: subset.filter((item) => classify(model, item.text, gate).label !== null).length }
+          }
+          return {
+            total: items.length, accepted: accepted.length,
+            rate: items.length === 0 ? 0 : +(accepted.length / items.length).toFixed(3),
+            interval95: wilson(accepted.length, items.length),
+            byKind: { 'off-topic': kind('off-topic'), ambiguous: kind('ambiguous') },
+          }
+        })(),
+      },
       mistakes,
       // Not a candidate policy: the same model with the abstention gate removed, shown
       // so a reader can see how much of the loss is the classifier and how much is the
