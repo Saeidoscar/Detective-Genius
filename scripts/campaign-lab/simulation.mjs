@@ -44,7 +44,7 @@ export function observe(view) {
   }
 }
 
-const clues = ['I asked about ', 'I answered ', 'My reply was ']
+export const clues = ['I asked about ', 'I answered ', 'My reply was ']
 function statements(seat, profile, random) {
   const honest = [seat.asked, seat.answered, seat.reply]
   const decoys = [seat.question, seat.question, seat.answer]
@@ -73,7 +73,7 @@ const locations = ['the station','the theatre','the pier','the museum','the bake
   'the archive','the hotel','the library','the bridge','the market','the studio','the airport',
   'the bank','the hospital','the gallery','the harbour','the embassy','the clock tower','the café']
 
-export function simulate(seed, count=4) {
+export function simulate(seed, count=4, {collect, rank, focus} = {}) {
   if (!Number.isInteger(seed) || seed<0 || seed>0x7fffffff) throw new RangeError('Invalid seed')
   if (!tables.includes(count) || !new Rulebook().seatCounts().includes(count)) throw new RangeError('Invalid table')
   const table = new LocalTable('1000','s0',seed)
@@ -119,7 +119,16 @@ export function simulate(seed, count=4) {
       const before=read(p)
       if (before.roundState.currentRound!==round.currentRound) break
       if (before.isEliminated) continue
-      const choice=decide(observe(before),p.profile,p.tried,p.random)
+      const seat=observe(before)
+      let choice=decide(seat,p.profile,p.tried,p.random)
+      // Keep the original risk, timing and choice of mystery. Only re-rank
+      // speculative candidates, using the same seat-local evidence.
+      if (rank && (focus==='all' || p.id===focus) && choice?.basis==='speculation') {
+        const eligible=seat.others.filter(id=>!p.tried[choice.i].has(id))
+        const id=rank(seat,choice.i,eligible,choice.id)
+        if (!eligible.includes(id)) throw new Error('Ineligible candidate')
+        choice={...choice,id}
+      }
       if (!choice) continue
       acted=true
       p.tried[choice.i].add(choice.id)
@@ -127,6 +136,7 @@ export function simulate(seed, count=4) {
       const after=read(p)
       events.push({seat:p.id, round:round.currentRound, mystery:choice.i+1, basis:choice.basis,
         correct:after.solvedChallenges.includes(mysteries[choice.i]), out:after.isEliminated})
+      if (collect) collect(seat, choice, events.at(-1).correct)
       if (after.pendingWill) accept(table.skipWill(p.id))
     }
     if (!acted) {
