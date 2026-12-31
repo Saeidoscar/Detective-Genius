@@ -39,3 +39,61 @@ Training uses 450 baseline matches at seeds 10000–10449, cycling through nine 
 Evaluation uses 60 unseen seeds per size, 50000–50539. Each deal runs with the original policy and again with a single rotating focus seat using the model against unchanged opponent policies. Count the focus seat's first speculative guess only, before the two runs can diverge. Count individual detective wins over all assigned seats, including unchanged Joker assignments as zero in both arms. Later play can diverge. The optional --trained tournament instead gives every detective the model.
 
 This measures a fixed English exact-claim scenario with unique clue tokens. It cannot establish open-ended language understanding, personality recognition, human difficulty, generalization to new opponents or long-term trust. Reserve new seeds and new dialogue scenarios before tuning against these results.
+
+## v2 negotiation intent model (DG-TRAIN-02, stage A)
+
+A second, separate model. `agent.mjs` (`trainSeat`) is untouched: it is the v1
+baseline and stays the thing the v2 work is compared against.
+
+| file | what it is |
+| --- | --- |
+| `negotiation-data.mjs` | 120 authored phrase families (6 intents × en/fa × 5 train / 2 dev / 3 test), 36 unknowns (off-topic + ambiguous), 28+28 off-topic *training* lines for a rejection class, and `normalize()` |
+| `negotiation-model.mjs` | features, smoothed multinomial Naive Bayes fit, the reject class, the abstention gate, the cue-table baseline, and the metrics |
+| `negotiate.mjs` | CLI: `--train`, `--report`, `--predict "<text>"` |
+| `negotiation-model.v2.json` | the artifact: counts, vocabulary, gate, dataset checksum. No sentences. |
+| `negotiation-report.v2.json` | the metrics file produced by `--train`, for review without re-running |
+
+Reproduce:
+
+```
+node scripts/campaign-lab/negotiate.mjs --train
+node scripts/campaign-lab/negotiate.mjs --report
+node scripts/campaign-lab/negotiate.mjs --predict "Swap files with me and we both keep a copy."
+node --test scripts/campaign-lab/negotiation.test.mjs
+```
+
+Design commitments:
+
+* **Splits are frozen by family before fitting.** A family is one way of saying
+  something; paraphrases, slot variants and spelling variants live together, so a
+  test line can never have a near-twin in train. The tests assert this.
+* **Intent only.** The classifier says *what move this is*, never *what to do about
+  it*; policy is `negotiation-policy.mjs`, wording is `negotiation-dialogue.mjs`.
+* **Text is never consent.** The classifier has no "agree" label and no output that
+  releases a copy; `accept` exists only as a policy action, and only an explicit
+  mutual agreement releases anything.
+* **Abstention is a first-class answer.** Three rules: the trained `__oos__` class
+  fires (this is not a negotiation), the fragment has fewer than two content words,
+  or the gate (`margin`, `rejectGap`) is not cleared. All thresholds are tuned on dev
+  only; test is read once, after the artifact is written.
+* **No raw input stored.** The artifact holds feature counts; a test asserts that no
+  utterance from the data appears in it.
+
+### Stage A result (test half, 30 utterances per language)
+
+| language | model macro F1 | coverage | unknown false acceptance | cue-table baseline |
+| --- | --- | --- | --- | --- |
+| en | 0.710 | 0.67 | 0.222 (2/9) | 0.484 |
+| fa | 0.928 | 1.00 | 0.444 (4/9) | 0.599 |
+
+Stricter dev-selected operating point (`margin 0.35`, `rejectGap 0.7`): en 0.604 F1 /
+0.47 coverage / 0.222 FA; fa 0.798 / 0.80 / 0.222. With the gate removed entirely the
+classifier reaches 0.810 (en) and 0.928 (fa), but accepts 89% and 67% of unknowns —
+that ablation is where the loss lives.
+
+The macro-F1 target (≥0.75 both languages) is met for Persian at the balanced point
+and missed for English; the false-acceptance target (≤15%) is missed on the test half
+for both languages (dev was 0.111). Nine unknowns per language means one item is 11
+points, and the reject class does not generalise from authored topics to unseen ones —
+a bag-of-words detector with 180 training lines is the bottleneck, not intent
+recognition.
