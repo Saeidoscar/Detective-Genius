@@ -3,11 +3,7 @@ import { readSettings } from '../state/settings'
 /**
  * Sound and haptics, behind the two switches V1 ships.
  *
- * V1 plays `audio/<name>.wav` and calls the native vibrator; V2 ships no audio
- * assets (a bundle budget and a licence question, not an oversight), so the cues
- * are two-tone WebAudio blips. They are deliberately short: a cue that is longer
- * than the tap that caused it gets in the way of talking at a table.
- *
+ * A single reusable paper sample accompanies local file and letter actions.
  * Every call re-reads the settings, so flipping a switch takes effect on the next
  * cue without a reload. Both paths are wrapped: a browser without WebAudio, a
  * phone with vibration disabled by policy, and a jsdom test all have to keep
@@ -61,12 +57,21 @@ export function vibrate(milliseconds = 15): void {
 }
 
 /** Plays one cue, honouring the switches. Never throws. */
-export function cue(name: CueName = 'tap'): void {
+let paper: HTMLAudioElement | undefined
+export function cue(name: CueName | 'paper' = 'tap'): void {
   const settings = readSettings()
 
   if (settings.haptics) vibrate()
 
   if (!settings.sfx) return
+  if (name === 'paper') {
+    if (typeof Audio === 'undefined' || document.hidden) return
+    paper ??= new Audio('/audio/folio.mp3')
+    if (!paper.canPlayType('audio/mpeg')) return
+    paper.currentTime = 0
+    void paper.play()?.catch(() => {})
+    return
+  }
   const context = audioContext()
   if (context === null) return
 
